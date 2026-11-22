@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight, GripVertical, Lock, AlertTriangle, Info, Palmtree } from "lucide-react";
+import { ChevronLeft, ChevronRight, GripVertical, Lock, AlertTriangle, Info, Palmtree, CheckCircle2 } from "lucide-react";
+import { downloadCSV } from "@/lib/csv";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { offOn, ymd } from "@/lib/logic";
 import { TimeOffPanel } from "@/components/timeoff";
@@ -23,7 +24,8 @@ export default function Dispatch() {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [hover, setHover] = useState<{ pid: number; min: number } | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: "warn" | "ok" } | null>(null);
-  const [view, setView] = useState<"day" | "week">("day");
+  const [view, setView] = useState<"day" | "week" | "month" | "list">("day");
+  const [resize, setResize] = useState<{ woId: number; roleId: number; pid: number; startMs: number; endMs: number; laneLeft: number; laneW: number } | null>(null);
   const [showOff, setShowOff] = useState(false);
   const timer = useRef<number | undefined>(undefined);
 
@@ -85,7 +87,21 @@ export default function Dispatch() {
   const nowMin = (now.getHours() - START_H) * 60 + now.getMinutes();
   const nowPct = sameDay(now, day) && nowMin >= 0 && nowMin <= SPAN * 60 ? (nowMin / (SPAN * 60)) * 100 : null;
 
-  const shift = (n: number) => setDay((d) => { const x = new Date(d); x.setDate(x.getDate() + n * (view === "week" ? 7 : 1)); return x; });
+  const shift = (n: number) => setDay((d) => { const x = new Date(d); if (view === "month") x.setMonth(x.getMonth() + n); else x.setDate(x.getDate() + n * (view === "week" ? 7 : view === "list" ? 14 : 1)); return x; });
+  /** Resize: drag a block's right edge; snaps to 30 minutes, minimum 30. */
+  const onResizeMove = (e: React.PointerEvent) => {
+    if (!resize) return;
+    const frac = Math.min(Math.max((e.clientX - resize.laneLeft) / resize.laneW, 0), 1);
+    const d0 = new Date(resize.startMs); d0.setHours(START_H, 0, 0, 0);
+    const endMs = d0.getTime() + Math.round((frac * SPAN * 60) / 30) * 30 * 60000;
+    setResize({ ...resize, endMs: Math.max(resize.startMs + 30 * 60000, endMs) });
+  };
+  const onResizeEnd = () => {
+    if (!resize) return;
+    s.scheduleRole(resize.woId, resize.roleId, resize.pid, new Date(resize.startMs).toISOString(), new Date(resize.endMs).toISOString());
+    flash(`#${resize.woId} now ${((resize.endMs - resize.startMs) / 36e5).toFixed(1)} h`);
+    setResize(null);
+  };
   const weekStart = (() => { const d = new Date(day); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
   const weekDays = Array.from({ length: 7 }, (_, i) => { const d = new Date(weekStart); d.setDate(d.getDate() + i); return d; });
   const holiday = offOn(s.timeOff.filter((t) => t.personId === 0), 0, ymd(day));
@@ -129,9 +145,9 @@ export default function Dispatch() {
           <button className="btn !px-2" onClick={() => shift(-1)} aria-label="Previous day"><ChevronLeft size={16} /></button>
           <button className="btn" onClick={() => { const d = new Date(); d.setHours(0, 0, 0, 0); setDay(d); }}>Today</button>
           <button className="btn !px-2" onClick={() => shift(1)} aria-label="Next day"><ChevronRight size={16} /></button>
-          <span className="ml-2 font-semibold min-w-44 text-right">{view === "week" ? `Week of ${weekStart.toLocaleDateString("en-CA", { month: "short", day: "numeric" })}` : day.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" })}</span>
+          <span className="ml-2 font-semibold min-w-44 text-right">{view === "month" ? day.toLocaleDateString("en-CA", { month: "long", year: "numeric" }) : view === "list" ? `${day.toLocaleDateString("en-CA", { month: "short", day: "numeric" })} + 14 days` : view === "week" ? `Week of ${weekStart.toLocaleDateString("en-CA", { month: "short", day: "numeric" })}` : day.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" })}</span>
           <div className="ml-3 inline-flex rounded-md border border-line-strong overflow-hidden">
-            {(["day", "week"] as const).map((v) => <button key={v} className={clsx("px-3 h-8 text-[13px] font-medium", view === v ? "bg-primary-soft text-primary" : "bg-raised text-ink-2")} onClick={() => setView(v)}>{v === "day" ? "Day" : "Week"}</button>)}
+            {(["day", "week", "month", "list"] as const).map((v) => <button key={v} className={clsx("px-3 h-8 text-[13px] font-medium capitalize", view === v ? "bg-primary-soft text-primary" : "bg-raised text-ink-2")} onClick={() => setView(v)}>{v}</button>)}
           </div>
           {s.persona !== "tech" && <button className={clsx("btn ml-2", showOff && "!bg-primary-soft")} onClick={() => setShowOff(!showOff)}><Palmtree size={15} />Time off</button>}
         </div>} />
@@ -149,7 +165,7 @@ export default function Dispatch() {
           </div>
         </aside>
 
-        {view === "week" ? (
+        {view === "month" ? <MonthView day={day} onPick={(d) => { setDay(d); setView("day"); }} /> : view === "list" ? <ListView from={day} /> : view === "week" ? (
           <section className="card overflow-x-auto">
             <table className="w-full min-w-[900px] border-collapse">
               <thead><tr><th className="w-52 text-left label px-3 h-10 border-b border-line">Technician</th>
@@ -229,6 +245,7 @@ export default function Dispatch() {
                         onDragOver={(e) => { if (!drag) return; e.preventDefault(); setHover({ pid: p.id, min: minFromEvent(e) }); }}
                         onDragLeave={() => setHover(null)}
                         onDrop={(e) => { e.preventDefault(); drop(p, minFromEvent(e)); setDrag(null); setHover(null); }}
+                        onPointerMove={onResizeMove} onPointerUp={onResizeEnd}
                       >
                         {Array.from({ length: SPAN }).map((_, i) => (
                           <span key={i} className="absolute inset-y-0 border-l border-line/70" style={{ left: `${(i / SPAN) * 100}%` }} />
@@ -241,7 +258,8 @@ export default function Dispatch() {
                         )}
                         {mine.map(({ w, r }) => {
                           const st = r.status === "Complete" ? "complete" : r.status === "Responding" ? "responding" : r.status === "Incomplete" ? "incomplete" : "assigned";
-                          const l = pct(r.start!), wd = pct(r.end!) - l;
+                          const live = resize && resize.roleId === r.id ? new Date(resize.endMs).toISOString() : r.end!;
+                          const l = pct(r.start!), wd = pct(live) - l;
                           const b = L.building(w.buildingId);
                           const conflict = conflicts.has(r.id);
                           return (
@@ -254,7 +272,17 @@ export default function Dispatch() {
                               <div className="text-[12px] font-semibold truncate flex items-center gap-1" style={{ color: `var(--s-${st})` }}>
                                 {conflict && <AlertTriangle size={11} />}#{w.id} · {r.status}
                               </div>
-                              <div className="text-[12px] truncate text-ink">{b?.name}</div>
+                              <div className="text-[12px] truncate text-ink flex items-center gap-1">{r.confirmedAt && <CheckCircle2 size={11} style={{ color: "var(--ok)" }} />}{b?.name}</div>
+                              {!readOnly && (!selfOnly || p.id === me.id) && (
+                                <span title="Drag to change duration" className="absolute right-0 inset-y-0 w-2 cursor-ew-resize hover:bg-[var(--primary)]/30"
+                                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                                  onPointerDown={(e) => {
+                                    e.preventDefault(); e.stopPropagation();
+                                    const lane = (e.currentTarget.parentElement!.parentElement as HTMLElement).getBoundingClientRect();
+                                    (e.currentTarget.parentElement!.parentElement as HTMLElement).setPointerCapture(e.pointerId);
+                                    setResize({ woId: w.id, roleId: r.id, pid: p.id, startMs: new Date(r.start!).getTime(), endMs: new Date(r.end!).getTime(), laneLeft: lane.left, laneW: lane.width });
+                                  }} />
+                              )}
                             </Link>
                           );
                         })}
@@ -279,5 +307,78 @@ export default function Dispatch() {
         </div>
       )}
     </div>
+  );
+}
+
+function scheduled(workOrders: WorkOrder[]) {
+  return workOrders.filter((w) => w.kind === "WO" && !w.closed).flatMap((w) => w.roles.filter((r) => r.personId && r.start).map((r) => ({ w, r })));
+}
+
+function MonthView({ day, onPick }: { day: Date; onPick: (d: Date) => void }) {
+  const s = useStore(); const L = useLookups();
+  const first = new Date(day.getFullYear(), day.getMonth(), 1);
+  const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
+  const cells = Array.from({ length: 42 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
+  const all = scheduled(s.workOrders);
+  const techCount = s.people.filter((p) => p.kind === "staff" && p.group !== "Office").length;
+  return (
+    <section className="card overflow-x-auto">
+      <div className="grid grid-cols-7 min-w-[760px]">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="label px-2 py-2 border-b border-line">{d}</div>)}
+        {cells.map((d) => {
+          const k = ymd(d); const items = all.filter(({ r }) => ymd(new Date(r.start!)) === k);
+          const hrs = items.reduce((a, { r }) => a + (r.end ? (new Date(r.end).getTime() - new Date(r.start!).getTime()) / 36e5 : 0), 0);
+          const hol = offOn(s.timeOff.filter((t) => t.personId === 0), 0, k);
+          const offCount = s.timeOff.filter((t) => t.personId !== 0 && t.start <= k && k <= t.end).length;
+          const inMonth = d.getMonth() === day.getMonth();
+          const load = Math.min(1, hrs / (Math.max(1, techCount - offCount) * 8));
+          return (
+            <button key={k} onClick={() => onPick(d)} className={clsx("text-left h-24 p-1.5 border-b border-l border-line hover:bg-primary-soft/40 align-top", !inMonth && "opacity-45")}
+              style={hol ? { background: "repeating-linear-gradient(135deg, var(--sunken) 0 6px, transparent 6px 12px)" } : undefined}>
+              <div className="flex items-center justify-between">
+                <span className={clsx("num text-[12.5px] font-semibold", ymd(new Date()) === k && "text-primary")}>{d.getDate()}</span>
+                {items.length > 0 && <span className="num text-[11px] text-ink-3">{items.length} · {hrs.toFixed(0)} h</span>}
+              </div>
+              {hol && <div className="text-[11px]" style={{ color: "var(--s-posted)" }}>{hol.note ?? "Holiday"}</div>}
+              {offCount > 0 && <div className="text-[11px] text-ink-3">{offCount} off</div>}
+              {items.length > 0 && <div className="mt-1 h-1.5 rounded-full bg-sunken overflow-hidden" title={`${Math.round(load * 100)}% of available tech hours`}>
+                <div className="h-full rounded-full" style={{ width: `${load * 100}%`, background: load > 0.9 ? "var(--warn)" : "var(--primary)" }} /></div>}
+              <div className="mt-1 space-y-0.5">{items.slice(0, 2).map(({ w, r }) => <div key={r.id} className="text-[11px] truncate text-ink-2"><span className="num">{new Date(r.start!).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}</span> {L.person(r.personId)?.initials} #{w.id}</div>)}
+                {items.length > 2 && <div className="text-[11px] text-ink-3">+{items.length - 2} more</div>}</div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function ListView({ from }: { from: Date }) {
+  const s = useStore(); const L = useLookups();
+  const end = new Date(from); end.setDate(end.getDate() + 14);
+  const items = scheduled(s.workOrders).filter(({ r }) => new Date(r.start!) >= from && new Date(r.start!) < end).sort((a, b) => a.r.start!.localeCompare(b.r.start!));
+  const byDay = new Map<string, typeof items>();
+  for (const it of items) { const k = ymd(new Date(it.r.start!)); byDay.set(k, [...(byDay.get(k) ?? []), it]); }
+  return (
+    <section className="card overflow-hidden">
+      <div className="px-4 h-11 flex items-center justify-between border-b border-line">
+        <span className="font-semibold">{items.length} visits</span>
+        <button className="btn btn-sm" onClick={() => downloadCSV("schedule", ["Date", "Start", "End", "Technician", "Role", "WO", "Building", "Address", "Request", "Status", "Confirmed"],
+          items.map(({ w, r }) => { const b = L.building(w.buildingId); return [ymd(new Date(r.start!)), new Date(r.start!).toTimeString().slice(0, 5), r.end ? new Date(r.end).toTimeString().slice(0, 5) : "", L.person(r.personId)?.name, r.type, w.id, b?.name, `${b?.address}, ${b?.city}`, w.customerRequest, r.status, r.confirmedAt ? "yes" : ""]; }))}>CSV</button>
+      </div>
+      {items.length === 0 ? <p className="p-4 text-ink-3">Nothing scheduled in these 14 days.</p> : [...byDay.entries()].map(([k, list]) => (
+        <div key={k}>
+          <div className="px-4 py-1.5 bg-sunken/60 border-b border-line text-[12px] font-semibold uppercase tracking-wide text-ink-3">{new Date(k + "T12:00").toLocaleDateString("en-CA", { weekday: "long", month: "short", day: "numeric" })}</div>
+          {list.map(({ w, r }) => { const b = L.building(w.buildingId); const p = L.person(r.personId); return (
+            <Link key={r.id} href={`/work-orders/view?id=${w.id}`} className="flex items-center gap-3 px-4 py-2 border-b border-line last:border-0 hover:bg-primary-soft/40">
+              <span className="num text-ink-2 w-24 shrink-0">{new Date(r.start!).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}{r.end ? `–${new Date(r.end).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}` : ""}</span>
+              {p && <Avatar initials={p.initials} size={24} title={p.name} />}
+              <span className="min-w-0 flex-1"><span className="font-medium">{b?.name}</span> <span className="text-ink-3">· #{w.id} · {r.type}</span><span className="block text-[12.5px] text-ink-2 truncate">{w.customerRequest}</span></span>
+              {r.confirmedAt && <span title="Date confirmed" style={{ color: "var(--ok)" }}><CheckCircle2 size={14} /></span>}
+              <RoleStatusBadge s={r.status} size="sm" />
+            </Link>); })}
+        </div>
+      ))}
+    </section>
   );
 }

@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowRight, CalendarClock, Calculator, Eye, Inbox, Send,
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, fmtDateTime, invoiceSubtotal, money, relTime, MARGIN_THRESHOLD } from "@/lib/logic";
 import { Notices } from "@/components/notices";
+import { Tasks } from "@/components/tasks";
 import { Avatar, InvoiceStatusBadge, MarginMeter, RoleStatusBadge, UrgencyTag, WOStatusBadge } from "@/components/ui";
 import type { WorkOrder } from "@/lib/types";
 
@@ -144,6 +145,8 @@ export default function Today() {
               })}
           </Section>
         </div>
+        <div className="space-y-5">
+        <Tasks mine title="My tasks & reminders" />
         <Section title="Today's schedule" action={<Link href="/dispatch" className="text-primary text-[13px] font-medium inline-flex items-center gap-1"><CalendarClock size={14} />Board</Link>}>
           {d.todays.length === 0 ? <p className="p-4 text-ink-3">Nothing scheduled today.</p> :
             <ul>
@@ -166,6 +169,7 @@ export default function Today() {
               })}
             </ul>}
         </Section>
+        </div>
       </div>
 
       {d.onsite.length > 0 && (

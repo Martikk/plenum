@@ -6,7 +6,7 @@ import { useState } from "react";
 import clsx from "clsx";
 import {
   ArrowLeft, Building2, KeyRound, MessageSquarePlus, PauseCircle, CheckCheck, Receipt, Trash2, Plus, AlertTriangle,
-  Calculator, Send, ThumbsUp, FileDown, ThumbsDown, ArrowRightLeft, Check, ScrollText, Wrench, Phone, Mail,
+  Calculator, Send, ThumbsUp, FileDown, Copy, CheckCircle2, Clock, ThumbsDown, ArrowRightLeft, Check, ScrollText, Wrench, Phone, Mail,
 } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import {
@@ -18,6 +18,7 @@ import {
 import type { MaterialType, QuoteStatus, RoleStatus, RoleType, TimeType, WorkOrder } from "@/lib/types";
 import { TECH_ROLES } from "@/lib/types";
 import { WOFiles } from "@/components/files";
+import { Tasks } from "@/components/tasks";
 import { findPrice } from "@/lib/price";
 
 const ROLE_STATUSES: RoleStatus[] = ["Holding", "Posted", "Assigned", "Declined", "Responding", "Incomplete", "Complete"];
@@ -69,12 +70,15 @@ function WODetail() {
               <UrgencyTag u={w.urgency} />
               {w.onHold && <span className="text-[12px] font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}>On hold</span>}
               {w.billType !== "Billable" && <span className="text-[12px] text-ink-3">{w.billType}</span>}
+              {w.callback && <span className="text-[12px] font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--s-incomplete-bg)", color: "var(--s-incomplete)" }}>Callback</span>}
+              {w.copiedFrom && <Link href={`/work-orders/view?id=${w.copiedFrom}`} className="text-[12px] text-ink-3 hover:text-primary">copy of #{w.copiedFrom}</Link>}
             </div>
             <h1 className="text-[22px] font-semibold tracking-tight mt-1.5"><span className="num text-ink-3 mr-2">#{w.id}</span>{b.name}</h1>
             <p className="text-ink-2">{b.address}, {b.city} · {o.name}{w.po ? <> · PO <span className="font-mono">{w.po}</span></> : c.poRequired ? <span style={{ color: "var(--danger)" }}> · PO required</span> : null}</p>
           </div>
           <div className="flex gap-2 flex-wrap">
             <Link className="btn" href={`/print?doc=${isQ ? "quote" : "wo"}&id=${w.id}`}><FileDown size={15} />{isQ ? "Quote PDF" : "Field report"}</Link>
+            <button className="btn" title="Copy to a new record (same site and scope, no actuals)" onClick={() => { const id = s.copyWO(w.id); router.push(`/work-orders/view?id=${id}`); }}><Copy size={15} />Copy</button>
             <button className="btn" onClick={() => s.toggleHold(w.id)}><PauseCircle size={15} />{w.onHold ? "Release hold" : "Hold"}</button>
             {!isQ && <button className="btn" onClick={() => s.completeAllRoles(w.id)}><CheckCheck size={15} />Complete all</button>}
             {!isQ && <button className="btn btn-primary" onClick={() => { s.createInvoice(w.id); setTab("invoices"); }}><Receipt size={15} />Create invoice</button>}
@@ -153,6 +157,7 @@ function WODetail() {
 
         {/* Context rail */}
         <aside className="space-y-3">
+          <Tasks woId={w.id} />
           <div className="card p-4">
             <div className="flex items-center gap-2 font-semibold mb-2"><Building2 size={15} className="text-ink-3" />Site</div>
             <div className="font-medium">{b.name}</div>
@@ -257,8 +262,19 @@ function Overview({ w }: { w: WorkOrder }) {
   const L = useLookups();
   const c = L.contract(w.contractId)!;
   const up = (k: keyof WorkOrder) => (ev: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => s.updateWO(w.id, { [k]: ev.target.value } as Partial<WorkOrder>);
+  // Possible callback: completed work at the same site (same equipment if any) in the 30 days before this one.
+  const prior = w.kind === "WO" ? s.workOrders.find((x) => x.id !== w.id && x.kind === "WO" && x.buildingId === w.buildingId
+    && ["Complete", "Closed"].includes(deriveStatus(x))
+    && (w.equipmentIds.length === 0 || x.equipmentIds.some((e) => w.equipmentIds.includes(e)))
+    && new Date(x.createdAt) < new Date(w.createdAt) && new Date(w.createdAt).getTime() - new Date(x.createdAt).getTime() < 30 * 864e5) : undefined;
   return (
     <div className="space-y-4">
+      {w.kind === "WO" && (prior || w.callback) && (
+        <div className="card px-4 py-3 flex flex-wrap items-center gap-3" style={!w.callback ? { background: "var(--warn-bg)", borderColor: "var(--warn-border)" } : undefined}>
+          {prior && <span className="text-[13.5px]">Possible return visit: <Link className="text-primary num" href={`/work-orders/view?id=${prior.id}`}>#{prior.id}</Link> at this site was completed {fmtDate(prior.createdAt)} ({prior.customerRequest.slice(0, 60)}{prior.customerRequest.length > 60 ? "…" : ""}).</span>}
+          <label className="inline-flex items-center gap-1.5 text-[13.5px] font-medium ml-auto"><input type="checkbox" checked={!!w.callback} onChange={(e) => s.updateWO(w.id, { callback: e.target.checked })} />Callback (same problem came back)</label>
+        </div>
+      )}
       {w.kind === "QO" && <QuoteFlow w={w} />}
       <div className="card p-4 grid md:grid-cols-2 gap-4">
         <Field label="Customer request" className="md:col-span-2"><textarea className="field" value={w.customerRequest} onChange={up("customerRequest")} /></Field>
@@ -302,7 +318,7 @@ function Roles({ w }: { w: WorkOrder }) {
   return (
     <div className="card overflow-hidden">
       <table className="tbl">
-        <thead><tr><th>Role</th><th>Person</th><th>Scheduled</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>Role</th><th>Person</th><th>Scheduled</th><th>Date confirmed</th><th>Status</th><th></th></tr></thead>
         <tbody>
           {w.roles.map((r) => {
             const p = L.person(r.personId);
@@ -313,6 +329,14 @@ function Roles({ w }: { w: WorkOrder }) {
                 <td>{p ? <span className="inline-flex items-center gap-2"><Avatar initials={p.initials} />{p.name}</span> : <span className="text-ink-3">Unassigned</span>}
                   {r.instruction && <div className="text-[12px] text-ink-3 mt-1 max-w-80">{r.instruction}</div>}</td>
                 <td className="num whitespace-nowrap text-ink-2">{r.start ? <>{fmtDateTime(r.start)}<span className="text-ink-3"> – {new Date(r.end!).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}</span></> : tech ? <Link href="/dispatch" className="text-primary">Schedule</Link> : "—"}</td>
+                <td className="whitespace-nowrap text-[12.5px]">
+                  {tech && r.start ? (r.confirmedAt
+                    ? <span className="inline-flex items-center gap-1" style={{ color: "var(--ok)" }}><CheckCircle2 size={13} />{fmtDateTime(r.confirmedAt)}</span>
+                    : r.confirmRequestedAt
+                      ? <span className="inline-flex items-center gap-1" style={{ color: "var(--warn)" }}><Clock size={13} />Asked {fmtDateTime(r.confirmRequestedAt)}{s.persona !== "tech" && <button className="ml-1 text-primary" onClick={() => s.confirmDate(w.id, r.id)}>Mark confirmed</button>}</span>
+                      : s.persona !== "tech" ? <button className="text-primary" onClick={() => s.requestConfirm(w.id, r.id)}>Ask to confirm</button> : <span className="text-ink-3">—</span>)
+                    : <span className="text-ink-3">—</span>}
+                </td>
                 <td>
                   {tech ? (
                     <div className="flex items-center gap-2">

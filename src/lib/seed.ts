@@ -1,5 +1,5 @@
 import type {
-  Notice, TimeOff, PriceItem, MaintProfile, Building, Contract, Equipment, Invoice, Org, Person, WorkOrder, Role, MaterialEntry, TimeEntry, HistoryItem,
+  Task, Notice, TimeOff, PriceItem, MaintProfile, Building, Contract, Equipment, Invoice, Org, Person, WorkOrder, Role, MaterialEntry, TimeEntry, HistoryItem,
 } from "./types";
 
 /** All names, addresses and amounts below are fictional demo data. */
@@ -230,4 +230,10 @@ export const timeOff: TimeOff[] = [
   { id: 4, personId: 0, start: "2026-12-25", end: "2026-12-25", kind: "Stat holiday", note: "Christmas Day" },
   { id: 5, personId: 0, start: "2026-12-26", end: "2026-12-26", kind: "Stat holiday", note: "Boxing Day" },
   { id: 6, personId: 0, start: "2027-01-01", end: "2027-01-01", kind: "Stat holiday", note: "New Year's Day" },
+];
+
+export const tasks: Task[] = [
+  { id: 1, text: "Call Helen re: access to P1 mech room for boiler PM", assigneeId: 21, due: day(0), done: false, woId: 43012, createdBy: "Morgan Hale", createdAt: at(-2, 10) },
+  { id: 2, text: "Chase crane subtrade invoice before progress bill #2", assigneeId: 20, due: day(-1), done: false, woId: 43018, createdBy: "Morgan Hale", createdAt: at(-4, 9) },
+  { id: 3, text: "Order spare zone valves for truck stock", assigneeId: 3, due: day(3), done: false, createdBy: "Rafael Ortiz", createdAt: at(-1, 15) },
 ];

@@ -33,6 +33,12 @@ export function Notifications() {
           out.push({ id: `p${h.id}`, at: h.at, icon: ok ? <ThumbsUp size={14} /> : <ThumbsDown size={14} />, tone: ok ? "complete" : "declined", text: `Quote #${w.id} ${ok ? "approved" : "declined"} on portal · ${bname(w.buildingId)}`, href });
         }
       }
+      for (const r of w.roles) {
+        if (!r.start || w.closed) continue;
+        const soon = new Date(r.start).getTime() - Date.now();
+        if (persona === "tech" && r.personId === me && r.confirmRequestedAt && !r.confirmedAt) out.push({ id: `cr${r.id}-${r.confirmRequestedAt}`, at: r.confirmRequestedAt, icon: <CalendarPlus size={14} />, tone: "responding", text: `Please confirm your visit: #${w.id} ${bname(w.buildingId)}`, href: "/my" });
+        if (persona === "dispatcher" && r.confirmRequestedAt && !r.confirmedAt && soon > 0 && soon < 48 * 36e5) out.push({ id: `uc${r.id}-${r.start}`, at: r.confirmRequestedAt, icon: <AlertTriangle size={14} />, tone: "responding", text: `Visit not confirmed yet: #${w.id} ${bname(w.buildingId)} (${s.people.find((p) => p.id === r.personId)?.name})`, href });
+      }
       if (persona === "dispatcher" && w.requestedOnline && deriveStatus(w) === "Unassigned") {
         out.push({ id: `rq${w.id}`, at: w.requestedOnline.at, icon: <CalendarPlus size={14} />, tone: "posted", text: `New portal request #${w.id} · ${bname(w.buildingId)} (${w.urgency})`, href });
       }
@@ -50,11 +56,15 @@ export function Notifications() {
         if (c) { const e = economics(w, c, s.people, s.invoices); if (e.actual.sell > 0 && (e.actual.margin ?? 1) < MARGIN_THRESHOLD) out.push({ id: `m${w.id}`, at: w.createdAt, icon: <AlertTriangle size={14} />, tone: "responding", text: `GP ${((e.actual.margin ?? 0) * 100).toFixed(1)}% on #${w.id} · ${bname(w.buildingId)}`, href }); }
       }
     }
+    const today = new Date().toISOString().slice(0, 10);
+    for (const t of s.tasks) if (t.assigneeId === me && !t.done && t.due && t.due <= today) {
+      out.push({ id: `t${t.id}-${t.due}`, at: t.due + "T08:00:00", icon: <AlertTriangle size={14} />, tone: t.due < today ? "declined" : "responding", text: `${t.due < today ? "Overdue" : "Due today"}: ${t.text}`, href: t.woId ? `/work-orders/view?id=${t.woId}` : "/" });
+    }
     if (persona === "manager" || persona === "ceo") for (const i of s.invoices) if (i.status === "Review Reqd") {
       out.push({ id: `i${i.id}-rr`, at: i.date, icon: <Eye size={14} />, tone: "posted", text: `Invoice ${i.id} waiting for your review`, href: `/invoices?open=${i.id}` });
     }
     return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30);
-  }, [s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.persona]);
+  }, [s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.persona, s.tasks]);
 
   const unread = notes.filter((n) => !seen.has(n.id)).length;
   const markAll = () => { const next = new Set([...seen, ...notes.map((n) => n.id)]); setSeen(next); try { localStorage.setItem(KEY, JSON.stringify([...next].slice(-500))); } catch {} };

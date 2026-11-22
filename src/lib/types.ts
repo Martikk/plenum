@@ -90,6 +90,8 @@ export interface Role {
   id: number; type: RoleType; personId?: number; status: RoleStatus;
   start?: string; end?: string; instruction?: string; skill?: Skill; skillRequired?: boolean;
   remindIfNotStatus?: { status: RoleStatus; by: string };
+  /** Date confirmation: office asks, the assignee confirms the scheduled visit. */
+  confirmRequestedAt?: string; confirmedAt?: string;
 }
 
 export interface TimeEntry {
@@ -123,6 +125,8 @@ export interface WorkOrder {
   quoteStatus?: QuoteStatus; quoteSentAt?: string; pricingAlertAt?: string;
   closed?: boolean; onHold?: boolean;
   requestedOnline?: { by: string; phone?: string; preferred?: string; at: string };
+  /** Return visit for the same problem (service quality KPI). */
+  callback?: boolean; copiedFrom?: number;
   roles: Role[];
   quotedTime: TimeEntry[]; time: TimeEntry[];
   quotedMaterials: MaterialEntry[]; materials: MaterialEntry[];
@@ -152,3 +156,6 @@ export interface Notice { id: number; text: string; alert: boolean; by: string; 
 
 /** Time off / stat holiday. personId 0 = whole company (stat holiday). Dates inclusive, YYYY-MM-DD. */
 export interface TimeOff { id: number; personId: number; start: string; end: string; kind: "Vacation" | "Sick" | "Training" | "Stat holiday" | "Other"; note?: string }
+
+/** Task / reminder on a record (or standalone), assigned to a staff member. */
+export interface Task { id: number; text: string; assigneeId: number; due?: string; done: boolean; woId?: number; createdBy: string; createdAt: string }

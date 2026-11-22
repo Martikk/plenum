@@ -8,7 +8,7 @@ import type {
   QuoteStatus, Role, RoleStatus, RoleType, TimeEntry, WorkOrder,
 } from "./types";
 import { applySettings, billing, deriveStatus, DEFAULT_SETTINGS, type CalcSettings } from "./logic";
-import type { MaintProfile, Notice, PriceItem, TimeOff } from "./types";
+import type { MaintProfile, Notice, PriceItem, Task, TimeOff } from "./types";
 
 export type Persona = "dispatcher" | "coordinator" | "tech" | "manager" | "ceo";
 export const PERSONAS: Record<Persona, { label: string; personId: number; blurb: string }> = {
@@ -21,7 +21,7 @@ export const PERSONAS: Record<Persona, { label: string; personId: number; blurb:
 
 interface Data {
   orgs: Org[]; buildings: Building[]; equipment: Equipment[]; people: Person[]; contracts: Contract[];
-  workOrders: WorkOrder[]; invoices: Invoice[]; profiles: MaintProfile[]; settings: CalcSettings; priceBook: PriceItem[]; notices: Notice[]; timeOff: TimeOff[];
+  workOrders: WorkOrder[]; invoices: Invoice[]; profiles: MaintProfile[]; settings: CalcSettings; priceBook: PriceItem[]; notices: Notice[]; timeOff: TimeOff[]; tasks: Task[];
 }
 
 interface State extends Data {
@@ -64,6 +64,12 @@ interface State extends Data {
   removeTimeOff: (id: number) => void;
   /** Draft credit note reversing an invoice (negated lines). */
   createCredit: (invoiceId: number) => number;
+  saveTask: (t: Omit<Task, "id" | "createdBy" | "createdAt"> & { id?: number }) => void;
+  removeTask: (id: number) => void;
+  /** Copy a work order or quote: same site, scope and estimate; no actuals, techs unassigned. */
+  copyWO: (woId: number) => number;
+  requestConfirm: (woId: number, roleId: number) => void;
+  confirmDate: (woId: number, roleId: number) => void;
   upsertPrice: (p: Omit<PriceItem, "id" | "updatedAt"> & { id?: number }) => void;
   removePrice: (id: number) => void;
   importItems: (kind: "org" | "building" | "equipment" | "contact" | "contract", items: { id: number }[]) => void;
@@ -72,7 +78,7 @@ interface State extends Data {
 const fresh = (): Data => structuredClone({
   orgs: seed.orgs, buildings: seed.buildings, equipment: seed.equipment, people: seed.people,
   contracts: seed.contracts, workOrders: seed.workOrders, invoices: seed.invoices,
-  profiles: seed.profiles, settings: DEFAULT_SETTINGS, priceBook: seed.priceBook, notices: seed.notices, timeOff: seed.timeOff,
+  profiles: seed.profiles, settings: DEFAULT_SETTINGS, priceBook: seed.priceBook, notices: seed.notices, timeOff: seed.timeOff, tasks: seed.tasks,
 });
 
 let seq = Date.now() % 100000;
@@ -109,7 +115,7 @@ export const useStore = create<State>()(
           const p = get().people.find((p) => p.id === personId)!;
           return withStatusLog(w, {
             ...w,
-            roles: w.roles.map((r) => (r.id === roleId ? { ...r, personId, start, end, status: r.status === "Responding" ? r.status : "Assigned" } : r)),
+            roles: w.roles.map((r) => (r.id === roleId ? { ...r, personId, start, end, status: r.status === "Responding" ? r.status : "Assigned", confirmedAt: r.start === start && r.personId === personId ? r.confirmedAt : undefined } : r)),
             history: [hist("Change", `Scheduled ${p.name} ${new Date(start).toLocaleString("en-CA", { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })}`), ...w.history],
           });
         }),
@@ -239,6 +245,34 @@ export const useStore = create<State>()(
           return { timeOff: s.timeOff.some((x) => x.id === id) ? s.timeOff.map((x) => (x.id === id ? item : x)) : [...s.timeOff, item] };
         }),
         removeTimeOff: (id) => set((s) => ({ timeOff: s.timeOff.filter((x) => x.id !== id) })),
+        saveTask: (t) => set((s) => {
+          const id = t.id ?? Math.max(0, ...s.tasks.map((x) => x.id)) + 1;
+          const prev = s.tasks.find((x) => x.id === id);
+          const item: Task = { ...prev, ...t, id, createdBy: prev?.createdBy ?? me(), createdAt: prev?.createdAt ?? new Date().toISOString() } as Task;
+          return { tasks: prev ? s.tasks.map((x) => (x.id === id ? item : x)) : [...s.tasks, item] };
+        }),
+        removeTask: (id) => set((s) => ({ tasks: s.tasks.filter((x) => x.id !== id) })),
+        copyWO: (woId) => {
+          const st = get(); const src = st.workOrders.find((w) => w.id === woId)!;
+          const id = Math.max(...st.workOrders.map((w) => w.id)) + 1;
+          const b = st.buildings.find((x) => x.id === src.buildingId)!;
+          const techTypes = ["Primary Tech", "Secondary Tech", "Team Leader"];
+          const copy: WorkOrder = {
+            ...structuredClone(src), id, name: `${b.name}-${id}-${src.kind}`, createdAt: new Date().toISOString(), copiedFrom: src.id,
+            closed: false, onHold: false, callback: false, requestedOnline: undefined, workPerformed: undefined,
+            quoteStatus: src.kind === "QO" ? "Draft" : undefined, quoteSentAt: undefined, pricingAlertAt: undefined, pricePending: src.kind === "QO",
+            roles: src.roles.filter((r) => r.type !== "Service Coordinator").map((r) => techTypes.includes(r.type) ? { id: nid(), type: r.type, status: "Holding" as RoleStatus, skill: r.skill, skillRequired: r.skillRequired, instruction: r.instruction } : { ...r, id: nid() }),
+            time: [], materials: [],
+            history: [hist("Change", `Copied from #${src.id}`)],
+          };
+          set((s) => ({ workOrders: [copy, ...s.workOrders] }));
+          patchWO(src.id, (w) => ({ ...w, history: [hist("Change", `Copied to #${id}`), ...w.history] }));
+          return id;
+        },
+        requestConfirm: (woId, roleId) => patchWO(woId, (w) => ({ ...w, roles: w.roles.map((r) => (r.id === roleId ? { ...r, confirmRequestedAt: new Date().toISOString(), confirmedAt: undefined } : r)),
+          history: [hist("Change", "Date confirmation requested"), ...w.history] })),
+        confirmDate: (woId, roleId) => patchWO(woId, (w) => ({ ...w, roles: w.roles.map((r) => (r.id === roleId ? { ...r, confirmedAt: new Date().toISOString() } : r)),
+          history: [hist("Status", "Visit date confirmed"), ...w.history] })),
         createCredit: (invoiceId) => {
           const st = get(); const src = st.invoices.find((i) => i.id === invoiceId)!;
           const id = Math.max(...st.invoices.map((i) => i.id)) + 1;
@@ -263,7 +297,7 @@ export const useStore = create<State>()(
     {
       name: "plenum-demo-v1",
       // Older saved states lack newer collections — fill them from seed.
-      merge: (persisted, current) => ({ ...current, ...(persisted as object), ...(!(persisted as State)?.profiles ? { profiles: current.profiles } : {}), ...(!(persisted as State)?.settings ? { settings: current.settings } : {}), ...(!(persisted as State)?.priceBook ? { priceBook: current.priceBook } : {}), ...(!(persisted as State)?.notices ? { notices: current.notices } : {}), ...(!(persisted as State)?.timeOff ? { timeOff: current.timeOff } : {}) }),
+      merge: (persisted, current) => ({ ...current, ...(persisted as object), ...(!(persisted as State)?.profiles ? { profiles: current.profiles } : {}), ...(!(persisted as State)?.settings ? { settings: current.settings } : {}), ...(!(persisted as State)?.priceBook ? { priceBook: current.priceBook } : {}), ...(!(persisted as State)?.notices ? { notices: current.notices } : {}), ...(!(persisted as State)?.timeOff ? { timeOff: current.timeOff } : {}), ...(!(persisted as State)?.tasks ? { tasks: current.tasks } : {}) }),
       onRehydrateStorage: () => (st) => applySettings(st?.settings),
     },
   ),

@@ -5,6 +5,7 @@ import { AlertTriangle } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, money, MARGIN_THRESHOLD } from "@/lib/logic";
 import { Avatar, Chip, PageHeader } from "@/components/ui";
+import { Trend } from "@/components/trend";
 import type { ContractType, QuoteStatus } from "@/lib/types";
 
 type Range = 30 | 90 | 365;
@@ -90,7 +91,8 @@ export default function Reports() {
 
     const lowJobs = billable.filter((r) => (r.e.actual.margin ?? 1) < MARGIN_THRESHOLD).sort((a, b) => (a.e.actual.margin ?? 0) - (b.e.actual.margin ?? 0));
     const open = rows.filter((r) => r.st !== "Closed" && r.st !== "Complete").length;
-    return { revenue, cost, gm: revenue > 0 ? (revenue - cost) / revenue : null, byType, respMedian: median(resp), respN: resp.length, funnel, conv: decided ? qs("Approved") / decided : null, techs, lowJobs, open, n: rows.length };
+    const callbacks = rows.filter((r) => r.w.callback);
+    return { revenue, cost, gm: revenue > 0 ? (revenue - cost) / revenue : null, byType, respMedian: median(resp), respN: resp.length, funnel, conv: decided ? qs("Approved") / decided : null, techs, lowJobs, open, n: rows.length, callbacks, cbRate: rows.length ? callbacks.length / rows.length : null };
   }, [s.workOrders, s.invoices, s.people, range, L]);
 
   const maxType = Math.max(...d.byType.map((x) => x.gm ?? 0), MARGIN_THRESHOLD * 1.5, 0.01);
@@ -101,13 +103,16 @@ export default function Reports() {
       <PageHeader title="Reports" sub="Work orders created in the selected period. Revenue = invoiced (finished jobs) or time-and-materials forecast (jobs in progress)."
         actions={<div className="flex gap-1.5">{([30, 90, 365] as Range[]).map((r) => <Chip key={r} active={range === r} onClick={() => setRange(r)}>{r === 365 ? "12 months" : `${r} days`}</Chip>)}</div>} />
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
         <Tile label="Billable revenue" value={money(d.revenue)} sub={`${d.n} work orders`} />
         <Tile label="Gross margin" value={d.gm == null ? "—" : `${(d.gm * 100).toFixed(1)}%`} sub={`Target ≥ ${(MARGIN_THRESHOLD * 100).toFixed(0)}%`} />
         <Tile label="Open work orders" value={String(d.open)} />
         <Tile label="Request → scheduled" value={d.respMedian == null ? "—" : d.respMedian < 48 ? `${d.respMedian.toFixed(1)} h` : `${(d.respMedian / 24).toFixed(1)} d`} sub={`median of ${d.respN}`} />
+        <Tile label="Callbacks" value={String(d.callbacks.length)} sub={d.cbRate == null ? "—" : `${(d.cbRate * 100).toFixed(1)}% of work orders`} />
         <Tile label="Quote win rate" value={d.conv == null ? "—" : `${(d.conv * 100).toFixed(0)}%`} sub="approved ÷ decided" />
       </div>
+
+      <Trend />
 
       <div className="grid lg:grid-cols-2 gap-4">
         <Panel title="Gross margin by contract type" sub={`Line marks the ${(MARGIN_THRESHOLD * 100).toFixed(0)}% threshold`}>
@@ -156,6 +161,14 @@ export default function Reports() {
           )}
         </Panel>
       </div>
+      {d.callbacks.length > 0 && (
+        <Panel title="Callbacks" sub="Return visits for the same problem, marked on the work order">
+          <table className="tbl"><thead><tr><th>WO</th><th>Building</th><th>Request</th><th>Techs</th></tr></thead>
+            <tbody>{d.callbacks.map(({ w }) => (
+              <tr key={w.id}><td><Link className="num text-primary font-medium" href={`/work-orders/view?id=${w.id}`}>{w.id}</Link></td><td>{L.building(w.buildingId)?.name}</td>
+                <td className="truncate max-w-80">{w.customerRequest}</td><td className="text-ink-2">{w.roles.filter((r) => r.personId && ["Primary Tech", "Secondary Tech"].includes(r.type)).map((r) => L.person(r.personId)?.initials).join(", ")}</td></tr>))}</tbody></table>
+        </Panel>
+      )}
     </div>
   );
 }

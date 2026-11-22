@@ -45,6 +45,10 @@ function JobCard({ w, r }: { w: WorkOrder; r: Role }) {
             {contact ? <a className="btn justify-center !h-11" href={`tel:${contact.phone}`}><Phone size={16} />{contact.name.split(" ")[0]}</a>
               : <Link className="btn justify-center !h-11" href={`/work-orders/view?id=${w.id}`}><FileText size={16} />Full WO</Link>}
           </div>
+          {r.start && r.confirmRequestedAt && !r.confirmedAt && (
+            <button className="btn btn-primary w-full justify-center !h-11" onClick={() => s.confirmDate(w.id, r.id)}>Confirm I'll be there {fmtDateTime(r.start)}</button>
+          )}
+          {r.confirmedAt && <p className="text-[12.5px]" style={{ color: "var(--ok)" }}>Date confirmed {fmtDateTime(r.confirmedAt)}</p>}
           {b.access && <div className="rounded-md p-3 bg-sunken flex gap-2 text-[13.5px]"><KeyRound size={15} className="text-ink-3 mt-0.5 shrink-0" />{b.access}</div>}
           {r.instruction && <div className="rounded-md p-3 text-[13.5px] border" style={{ background: "var(--warn-bg)", borderColor: "var(--warn-border)" }}>{r.instruction}</div>}
 
