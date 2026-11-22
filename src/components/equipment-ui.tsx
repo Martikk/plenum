@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Download, Plus, Search, AlertTriangle, Pencil, Check } from "lucide-react";
+import { Download, Plus, Search, AlertTriangle, Pencil, Check, QrCode } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
 import { Chip, Field, PageHeader } from "./ui";
@@ -17,7 +17,7 @@ export function EquipmentSpecs({ e }: { e: Equipment }) {
   const rows: [keyof Equipment, string, "text" | "number" | "refrigerant"][] = [
     ["tag", "Tag", "text"], ["type", "Type", "text"], ["manufacturer", "Manufacturer", "text"], ["model", "Model", "text"],
     ["serial", "Serial #", "text"], ["installedYear", "Installed (year)", "number"], ["location", "Location", "text"], ["areaServed", "Area served", "text"],
-    ["refrigerant", "Refrigerant", "refrigerant"], ["refrigerantLbs", "Charge (lb)", "number"], ["filters", "Filters", "text"], ["belts", "Belts", "text"],
+    ["refrigerant", "Refrigerant", "refrigerant"], ["refrigerantLbs", "Charge (lb)", "number"], ["filters", "Filters", "text"], ["belts", "Belts", "text"], ["filtersChangedAt", "Filters changed", "text"],
   ];
   const save = () => { s.saveRecord("equipment", { ...f, installedYear: f.installedYear ? Number(f.installedYear) : undefined, refrigerantLbs: f.refrigerantLbs ? Number(f.refrigerantLbs) : undefined } as unknown as Record<string, unknown>); setEdit(false); };
   return (
@@ -26,7 +26,11 @@ export function EquipmentSpecs({ e }: { e: Equipment }) {
         <h2 className="font-semibold">Specifications</h2>
         {s.persona !== "customer" as string && (edit
           ? <div className="flex gap-2"><button className="btn btn-sm" onClick={() => { setF(e); setEdit(false); }}>Cancel</button><button className="btn btn-primary btn-sm" disabled={!f.tag || !f.type} onClick={save}><Check size={13} />Save</button></div>
-          : <button className="btn btn-sm" onClick={() => { setF(e); setEdit(true); }}><Pencil size={13} />Edit</button>)}
+          : <div className="flex gap-2">
+              <Link className="btn btn-sm" href={`/labels?ids=${e.id}`}><QrCode size={13} />QR label</Link>
+              {e.filters && <button className="btn btn-sm" title="Record that filters were replaced today" onClick={() => s.markFiltersChanged(e.id)}>Filters changed</button>}
+              <button className="btn btn-sm" onClick={() => { setF(e); setEdit(true); }}><Pencil size={13} />Edit</button>
+            </div>)}
       </div>
       <dl className="grid sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-3">
         {rows.map(([k, label, kind]) => (

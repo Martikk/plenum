@@ -53,7 +53,7 @@ export async function pull() {
   const data = await call<Record<string, unknown>>("/api/bootstrap");
   const user = useSync.getState().user ?? storedUser();
   applying = true;
-  useStore.setState({ priceBook: [], profiles: [], notices: [], timeOff: [], tasks: [], ...(data as object), ...(user && user.role !== "customer" ? { persona: user.role } : {}) });
+  useStore.setState({ priceBook: [], profiles: [], notices: [], timeOff: [], tasks: [], procedures: [], dayDone: [], ...(data as object), ...(user && user.role !== "customer" ? { persona: user.role } : {}) });
   applying = false;
   useSync.getState().set({ ready: true, user });
 }
@@ -88,7 +88,7 @@ export const users = {
   changeMine: (current: string, next: string) => call("/api/me/password", { method: "POST", body: JSON.stringify({ current, next }) }),
 };
 
-async function push(kind: "work-orders" | "invoices" | "profiles" | "settings" | "price" | `records/${"org" | "building" | "equipment" | "contact"}` | "simple/notices" | "simple/timeoff" | "simple/tasks", item: WorkOrder | Invoice | MaintProfile | object, id?: number) {
+async function push(kind: "work-orders" | "invoices" | "profiles" | "settings" | "price" | `records/${"org" | "building" | "equipment" | "contact"}` | "simple/notices" | "simple/timeoff" | "simple/tasks" | "simple/procedures" | "simple/daydone", item: WorkOrder | Invoice | MaintProfile | object, id?: number) {
   const s = useSync.getState();
   s.set({ pending: s.pending + 1 });
   try {
@@ -129,6 +129,9 @@ export function startSync(onAuthRequired: () => void) {
     for (const n of prev.notices) if (!next.notices.some((x) => x.id === n.id)) call(`/api/simple/notices/${n.id}`, { method: "DELETE" }).catch((e) => useSync.getState().set({ error: e.message }));
     for (const t of diff(next.timeOff, prev.timeOff)) push("simple/timeoff", t, t.id);
     for (const t of diff(next.tasks, prev.tasks)) push("simple/tasks", t, t.id);
+    for (const p of diff(next.procedures, prev.procedures)) push("simple/procedures", p, p.id);
+    for (const p of prev.procedures) if (!next.procedures.some((x) => x.id === p.id)) call(`/api/simple/procedures/${p.id}`, { method: "DELETE" }).catch((e) => useSync.getState().set({ error: e.message }));
+    for (const d of diff(next.dayDone, prev.dayDone)) push("simple/daydone", d, d.id);
     for (const t of prev.tasks) if (!next.tasks.some((x) => x.id === t.id)) call(`/api/simple/tasks/${t.id}`, { method: "DELETE" }).catch((e) => useSync.getState().set({ error: e.message }));
     for (const t of prev.timeOff) if (!next.timeOff.some((x) => x.id === t.id)) call(`/api/simple/timeoff/${t.id}`, { method: "DELETE" }).catch((e) => useSync.getState().set({ error: e.message }));
     for (const p of prev.priceBook) if (!next.priceBook.some((x) => x.id === p.id)) call(`/api/price/${p.id}`, { method: "DELETE" }).catch((e) => useSync.getState().set({ error: e.message }));

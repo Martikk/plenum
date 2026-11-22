@@ -23,7 +23,7 @@ export default function Login() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
-    try { const u = await login(email, password); window.location.href = u.role === "customer" ? "/portal" : "/"; }
+    try { const u = await login(email, password); const next = new URLSearchParams(window.location.search).get("next"); window.location.href = u.role === "customer" ? "/portal" : next && next.startsWith("/") && !next.startsWith("//") ? next : "/"; }
     catch (x) { setErr((x as Error).message); }
     finally { setBusy(false); }
   };

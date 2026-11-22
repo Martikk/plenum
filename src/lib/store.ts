@@ -8,7 +8,7 @@ import type {
   QuoteStatus, Role, RoleStatus, RoleType, TimeEntry, WorkOrder,
 } from "./types";
 import { applySettings, billing, deriveStatus, DEFAULT_SETTINGS, type CalcSettings } from "./logic";
-import type { MaintProfile, Notice, PriceItem, Task, TimeOff } from "./types";
+import type { Checklist, DayDone, MaintProfile, Notice, PriceItem, Procedure, Task, TimeOff } from "./types";
 
 export type Persona = "dispatcher" | "coordinator" | "tech" | "manager" | "ceo";
 export const PERSONAS: Record<Persona, { label: string; personId: number; blurb: string }> = {
@@ -21,7 +21,7 @@ export const PERSONAS: Record<Persona, { label: string; personId: number; blurb:
 
 interface Data {
   orgs: Org[]; buildings: Building[]; equipment: Equipment[]; people: Person[]; contracts: Contract[];
-  workOrders: WorkOrder[]; invoices: Invoice[]; profiles: MaintProfile[]; settings: CalcSettings; priceBook: PriceItem[]; notices: Notice[]; timeOff: TimeOff[]; tasks: Task[];
+  workOrders: WorkOrder[]; invoices: Invoice[]; profiles: MaintProfile[]; settings: CalcSettings; priceBook: PriceItem[]; notices: Notice[]; timeOff: TimeOff[]; tasks: Task[]; procedures: Procedure[]; dayDone: DayDone[];
 }
 
 interface State extends Data {
@@ -69,6 +69,12 @@ interface State extends Data {
   /** Copy a work order or quote: same site, scope and estimate; no actuals, techs unassigned. */
   copyWO: (woId: number) => number;
   requestConfirm: (woId: number, roleId: number) => void;
+  saveProcedure: (p: Omit<Procedure, "id"> & { id?: number }) => number;
+  removeProcedure: (id: number) => void;
+  attachProcedure: (woId: number, procedureId: number) => void;
+  tickItem: (woId: number, listIdx: number, itemIdx: number, done: boolean, note?: string) => void;
+  markFiltersChanged: (equipmentId: number) => void;
+  closeDay: (d: Omit<DayDone, "id" | "at" | "date">) => void;
   confirmDate: (woId: number, roleId: number) => void;
   upsertPrice: (p: Omit<PriceItem, "id" | "updatedAt"> & { id?: number }) => void;
   removePrice: (id: number) => void;
@@ -78,7 +84,7 @@ interface State extends Data {
 const fresh = (): Data => structuredClone({
   orgs: seed.orgs, buildings: seed.buildings, equipment: seed.equipment, people: seed.people,
   contracts: seed.contracts, workOrders: seed.workOrders, invoices: seed.invoices,
-  profiles: seed.profiles, settings: DEFAULT_SETTINGS, priceBook: seed.priceBook, notices: seed.notices, timeOff: seed.timeOff, tasks: seed.tasks,
+  profiles: seed.profiles, settings: DEFAULT_SETTINGS, priceBook: seed.priceBook, notices: seed.notices, timeOff: seed.timeOff, tasks: seed.tasks, procedures: seed.procedures, dayDone: seed.dayDone,
 });
 
 let seq = Date.now() % 100000;
@@ -215,9 +221,19 @@ export const useStore = create<State>()(
               quotedTime: p.techIds.length ? [{ id: nid(), personId: p.techIds[0], hours: p.hours, type: "Regular" }] : [],
               time: [], quotedMaterials: [], materials: [],
               history: [hist("Change", `PM work order generated from profile "${p.name}" (${ym})`)],
+              profileId: p.id, invoiceOnly: !!p.invoiceOnly,
+              checklists: (() => { const pr = st.procedures.find((x) => x.id === p.procedureId); return pr ? [{ procedureId: pr.id, name: pr.name, items: pr.steps.map((t) => ({ text: t, done: false })) }] : []; })(),
             };
           });
+          // Invoice-only profiles: draft invoice at the agreed price, ready for review.
+          let invId = Math.max(...st.invoices.map((i) => i.id));
+          const newInvoices = created.filter((w) => w.invoiceOnly).map((w) => {
+            const p = due.find((x) => x.id === w.profileId)!;
+            return { id: ++invId, woId: w.id, date: new Date().toISOString().slice(0, 10), status: "Draft" as const, progress: false,
+              lines: [{ kind: "Per Agreement" as const, description: `${p.name} (${ym})`, amount: p.price ?? 0 }] };
+          });
           set((s) => ({
+            invoices: [...newInvoices, ...s.invoices],
             workOrders: [...created, ...s.workOrders],
             profiles: s.profiles.map((p) => (due.some((d) => d.id === p.id) ? { ...p, generated: [...p.generated, ym] } : p)),
           }));
@@ -269,6 +285,27 @@ export const useStore = create<State>()(
           patchWO(src.id, (w) => ({ ...w, history: [hist("Change", `Copied to #${id}`), ...w.history] }));
           return id;
         },
+        saveProcedure: (p) => {
+          const id = p.id ?? Math.max(0, ...get().procedures.map((x) => x.id)) + 1;
+          const item = { ...p, id } as Procedure;
+          set((s) => ({ procedures: s.procedures.some((x) => x.id === id) ? s.procedures.map((x) => (x.id === id ? item : x)) : [...s.procedures, item] }));
+          return id;
+        },
+        removeProcedure: (id) => set((s) => ({ procedures: s.procedures.filter((x) => x.id !== id) })),
+        attachProcedure: (woId, procedureId) => {
+          const pr = get().procedures.find((x) => x.id === procedureId); if (!pr) return;
+          const list: Checklist = { procedureId, name: pr.name, items: pr.steps.map((t) => ({ text: t, done: false })) };
+          patchWO(woId, (w) => ({ ...w, checklists: [...(w.checklists ?? []), list], history: [hist("Change", `Procedure "${pr.name}" attached`), ...w.history] }));
+        },
+        tickItem: (woId, li, ii, done, note) => patchWO(woId, (w) => ({
+          ...w, checklists: (w.checklists ?? []).map((l, i) => i !== li ? l : { ...l, items: l.items.map((it, j) => j !== ii ? it : { ...it, done, note: note ?? it.note, by: done ? me() : undefined, at: done ? new Date().toISOString() : undefined }) }),
+        })),
+        markFiltersChanged: (equipmentId) => set((s) => ({ equipment: s.equipment.map((e) => (e.id === equipmentId ? { ...e, filtersChangedAt: new Date().toISOString().slice(0, 10) } : e)) })),
+        closeDay: (d) => set((s) => {
+          const date = new Date().toISOString().slice(0, 10);
+          const id = Math.max(0, ...s.dayDone.map((x) => x.id)) + 1;
+          return { dayDone: [...s.dayDone.filter((x) => !(x.personId === d.personId && x.date === date)), { ...d, id, date, at: new Date().toISOString() }] };
+        }),
         requestConfirm: (woId, roleId) => patchWO(woId, (w) => ({ ...w, roles: w.roles.map((r) => (r.id === roleId ? { ...r, confirmRequestedAt: new Date().toISOString(), confirmedAt: undefined } : r)),
           history: [hist("Change", "Date confirmation requested"), ...w.history] })),
         confirmDate: (woId, roleId) => patchWO(woId, (w) => ({ ...w, roles: w.roles.map((r) => (r.id === roleId ? { ...r, confirmedAt: new Date().toISOString() } : r)),
@@ -297,7 +334,7 @@ export const useStore = create<State>()(
     {
       name: "plenum-demo-v1",
       // Older saved states lack newer collections — fill them from seed.
-      merge: (persisted, current) => ({ ...current, ...(persisted as object), ...(!(persisted as State)?.profiles ? { profiles: current.profiles } : {}), ...(!(persisted as State)?.settings ? { settings: current.settings } : {}), ...(!(persisted as State)?.priceBook ? { priceBook: current.priceBook } : {}), ...(!(persisted as State)?.notices ? { notices: current.notices } : {}), ...(!(persisted as State)?.timeOff ? { timeOff: current.timeOff } : {}), ...(!(persisted as State)?.tasks ? { tasks: current.tasks } : {}) }),
+      merge: (persisted, current) => ({ ...current, ...(persisted as object), ...(!(persisted as State)?.profiles ? { profiles: current.profiles } : {}), ...(!(persisted as State)?.settings ? { settings: current.settings } : {}), ...(!(persisted as State)?.priceBook ? { priceBook: current.priceBook } : {}), ...(!(persisted as State)?.notices ? { notices: current.notices } : {}), ...(!(persisted as State)?.timeOff ? { timeOff: current.timeOff } : {}), ...(!(persisted as State)?.tasks ? { tasks: current.tasks } : {}), ...(!(persisted as State)?.procedures ? { procedures: current.procedures, dayDone: current.dayDone } : {}) }),
       onRehydrateStorage: () => (st) => applySettings(st?.settings),
     },
   ),

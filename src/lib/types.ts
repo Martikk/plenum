@@ -63,6 +63,7 @@ export interface Equipment {
   refrigerant?: string; refrigerantLbs?: number;     // e.g. R-410A, 18.5 lb
   filters?: string; belts?: string;                   // e.g. "4 × 20x25x2 MERV 8", "2 × A42"
   notes?: string;
+  filtersChangedAt?: string;
 }
 
 export interface Person {
@@ -127,6 +128,8 @@ export interface WorkOrder {
   requestedOnline?: { by: string; phone?: string; preferred?: string; at: string };
   /** Return visit for the same problem (service quality KPI). */
   callback?: boolean; copiedFrom?: number;
+  invoiceOnly?: boolean; profileId?: number;
+  checklists?: Checklist[];
   roles: Role[];
   quotedTime: TimeEntry[]; time: TimeEntry[];
   quotedMaterials: MaterialEntry[]; materials: MaterialEntry[];
@@ -144,6 +147,9 @@ export interface MaintProfile {
   description: string;
   active: boolean;
   generated: string[];         // "YYYY-MM" periods already generated
+  /** Invoice-only: the visit is billed at `price`; time and materials can't be entered on its work orders. */
+  invoiceOnly?: boolean; price?: number;
+  procedureId?: number;        // checklist attached to generated work orders
 }
 
 /** Price book entry: purchase cost used to fill material lines automatically. */
@@ -159,3 +165,10 @@ export interface TimeOff { id: number; personId: number; start: string; end: str
 
 /** Task / reminder on a record (or standalone), assigned to a staff member. */
 export interface Task { id: number; text: string; assigneeId: number; due?: string; done: boolean; woId?: number; createdBy: string; createdAt: string }
+
+/** Procedure = reusable checklist; a copy is attached to a work order and ticked off in the field. */
+export interface Procedure { id: number; name: string; equipmentType?: string; steps: string[] }
+export interface Checklist { procedureId: number; name: string; items: { text: string; done: boolean; by?: string; at?: string; note?: string }[] }
+
+/** Technician closes the day: time check + safety check-in. */
+export interface DayDone { id: number; personId: number; date: string; at: string; hours: number; note?: string; safe: boolean }

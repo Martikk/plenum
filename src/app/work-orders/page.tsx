@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { Search, Download } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Search, Download, Bookmark, Link2 } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
 import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, fmtDate, money, typeCode, MARGIN_THRESHOLD } from "@/lib/logic";
@@ -16,6 +16,18 @@ export default function WorkOrders() {
   const [f, setF] = useState<F>("open");
   const [q, setQ] = useState("");
   const [ctype, setCtype] = useState<string>("");
+  const [saved, setSaved] = useState<{ name: string; f: F; q: string; t: string }[]>([]);
+  // Saved searches: the filter lives in the URL (shareable link) and named views in this browser.
+  useEffect(() => {
+    const u = new URLSearchParams(window.location.search);
+    if (u.get("f")) setF(u.get("f") as F); if (u.get("q")) setQ(u.get("q")!); if (u.get("t")) setCtype(u.get("t")!);
+    try { setSaved(JSON.parse(localStorage.getItem("plenum-saved-wo") ?? "[]")); } catch {}
+  }, []);
+  useEffect(() => {
+    const u = new URLSearchParams(); if (f !== "open") u.set("f", f); if (q) u.set("q", q); if (ctype) u.set("t", ctype);
+    window.history.replaceState(null, "", `/work-orders${u.toString() ? `?${u}` : ""}`);
+  }, [f, q, ctype]);
+  const persist = (list: typeof saved) => { setSaved(list); try { localStorage.setItem("plenum-saved-wo", JSON.stringify(list)); } catch {} };
 
   const rows = useMemo(() => s.workOrders.filter((w) => w.kind === "WO").map((w) => {
     const c = L.contract(w.contractId)!;
@@ -56,6 +68,14 @@ export default function WorkOrders() {
           <Chip active={f === "low"} onClick={() => setF("low")} count={count("low")}>GP &lt; 20%</Chip>
           <Chip active={f === "hold"} onClick={() => setF("hold")} count={count("hold")}>On hold</Chip>
           <Chip active={f === "all"} onClick={() => setF("all")} count={count("all")}>All</Chip>
+          {saved.map((v) => (
+            <span key={v.name} className="inline-flex items-center">
+              <Chip active={f === v.f && q === v.q && ctype === v.t} onClick={() => { setF(v.f); setQ(v.q); setCtype(v.t); }}><Bookmark size={12} />{v.name}</Chip>
+              <button className="text-ink-3 hover:text-ink -ml-1 px-1" aria-label={`Remove ${v.name}`} onClick={() => persist(saved.filter((x) => x.name !== v.name))}>×</button>
+            </span>
+          ))}
+          <button className="btn btn-ghost btn-sm" onClick={() => { const name = prompt("Name this view"); if (name?.trim()) persist([...saved.filter((x) => x.name !== name.trim()), { name: name.trim(), f, q, t: ctype }]); }}><Bookmark size={12} />Save view</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => navigator.clipboard?.writeText(window.location.href)} title="Copy a link to this filtered list"><Link2 size={12} />Copy link</button>
           <button className="btn btn-sm" title="Export the filtered list" onClick={() => downloadCSV("work-orders", ["WO", "Type", "Status", "Building", "City", "Organization", "Request", "Urgency", "PO", "Techs", "Quoted sell", "Cost to date", "GP%", "Created"],
             list.map(({ w, c, e, st }) => [w.id, typeCode(c, "WO"), st, L.building(w.buildingId)?.name, L.building(w.buildingId)?.city, L.org(w.orgId)?.name, w.customerRequest, w.urgency, w.po, techs(w).map((p) => p.name).join("; "),
               e.quote.sell.toFixed(2), e.actual.totalCostPst.toFixed(2), e.actual.margin == null ? "" : (e.actual.margin * 100).toFixed(1), w.createdAt.slice(0, 10)]))}><Download size={13} />CSV</button>

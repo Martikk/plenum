@@ -19,6 +19,7 @@ import type { MaterialType, QuoteStatus, RoleStatus, RoleType, TimeType, WorkOrd
 import { TECH_ROLES } from "@/lib/types";
 import { WOFiles } from "@/components/files";
 import { Tasks } from "@/components/tasks";
+import { Checklists } from "@/components/checklists";
 import { findPrice } from "@/lib/price";
 
 const ROLE_STATUSES: RoleStatus[] = ["Holding", "Posted", "Assigned", "Declined", "Responding", "Incomplete", "Complete"];
@@ -275,7 +276,9 @@ function Overview({ w }: { w: WorkOrder }) {
           <label className="inline-flex items-center gap-1.5 text-[13.5px] font-medium ml-auto"><input type="checkbox" checked={!!w.callback} onChange={(e) => s.updateWO(w.id, { callback: e.target.checked })} />Callback (same problem came back)</label>
         </div>
       )}
+      {w.invoiceOnly && <div className="card px-4 py-3 text-[13.5px]" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Invoice-only PM visit: billed at the profile's fixed price. Time and materials are not entered on this work order.</div>}
       {w.kind === "QO" && <QuoteFlow w={w} />}
+      {w.kind === "WO" && <Checklists w={w} />}
       <div className="card p-4 grid md:grid-cols-2 gap-4">
         <Field label="Customer request" className="md:col-span-2"><textarea className="field" value={w.customerRequest} onChange={up("customerRequest")} /></Field>
         {w.kind === "QO" ? (
@@ -410,7 +413,7 @@ function Materials({ w }: { w: WorkOrder }) {
                 {rows.length === 0 && <tr><td colSpan={7} className="text-center text-ink-3 py-6">No entries.</td></tr>}
               </tbody>
             </table>
-            {!ro && (
+            {!ro && !w.invoiceOnly && (
               <div className="p-3 border-t border-line flex flex-wrap gap-2 items-end bg-sunken/40">
                 <Field label="Type"><select className="field" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as MaterialType })}>{MAT_TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
                 <Field label="Item" className="flex-1 min-w-48"><input className="field" list="pricebook" value={form.item} placeholder="Type or pick from price book"
@@ -458,7 +461,7 @@ function Time({ w }: { w: WorkOrder }) {
                 {w[key].length === 0 && <tr><td colSpan={6} className="text-center text-ink-3 py-6">No entries.</td></tr>}
               </tbody>
             </table>
-            {!ro && (
+            {!ro && !w.invoiceOnly && (
               <div className="p-3 border-t border-line flex flex-wrap gap-2 items-end bg-sunken/40">
                 <Field label="Tech"><select className="field" value={f.personId} onChange={(e) => setF({ ...f, personId: Number(e.target.value) })}>{techs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
                 {!quotedMode && <Field label="Date"><input type="date" className="field" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>}

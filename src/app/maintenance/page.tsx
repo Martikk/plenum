@@ -5,6 +5,8 @@ import clsx from "clsx";
 import { CalendarPlus, Plus } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { Avatar, Chip, Field, PageHeader } from "@/components/ui";
+import { FiltersToOrder, MaintReport, ProfileEditor } from "@/components/maint-extra";
+import { money } from "@/lib/logic";
 
 const M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const ymOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -15,6 +17,7 @@ export default function Maintenance() {
   const [ym, setYm] = useState(() => ymOf(new Date()));
   const [result, setResult] = useState<number[] | null>(null);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
   const [f, setF] = useState({ name: "", contractId: s.contracts[0].id, buildingId: s.contracts[0].buildingIds[0], months: [] as number[], hours: 2, techId: 0, description: "" });
 
   const month = Number(ym.slice(5));
@@ -64,6 +67,7 @@ export default function Maintenance() {
         </div>
       )}
 
+      {editing != null && s.profiles.find((p) => p.id === editing) && <div className="mb-4"><ProfileEditor key={editing} p={s.profiles.find((p) => p.id === editing)!} onClose={() => setEditing(null)} /></div>}
       <div className="card overflow-x-auto">
         <table className="tbl">
           <thead><tr><th>Profile</th><th>Contract · building</th><th>Months</th><th className="text-right">Hours</th><th>Tech</th><th>{M[month - 1]}</th><th>Active</th></tr></thead>
@@ -73,7 +77,8 @@ export default function Maintenance() {
               const isDue = p.months.includes(month); const done = p.generated.includes(ym);
               return (
                 <tr key={p.id} className={clsx(!p.active && "opacity-55")}>
-                  <td><div className="font-medium">{p.name}</div><div className="text-[12.5px] text-ink-3 max-w-80 truncate">{p.description}</div></td>
+                  <td>{office ? <button className="font-medium text-primary text-left hover:underline" onClick={() => setEditing(p.id)}>{p.name}</button> : <div className="font-medium">{p.name}</div>}
+                    <div className="text-[12.5px] text-ink-3 max-w-80 truncate">{p.invoiceOnly ? `Invoice-only ${money(p.price ?? 0)} · ` : ""}{p.procedureId ? `${s.procedures.find((x) => x.id === p.procedureId)?.name ?? "Procedure"} · ` : ""}{p.description}</div></td>
                   <td><div>{c?.type}-{c?.serviceType}</div><div className="text-ink-2">{b?.name}</div></td>
                   <td><div className="flex gap-0.5 whitespace-nowrap">{M.map((m, i) => <span key={m} className={clsx("text-[11px] px-1 rounded", p.months.includes(i + 1) ? "bg-primary-soft text-primary font-semibold" : "text-ink-3")}>{m[0]}</span>)}</div></td>
                   <td className="text-right num">{p.hours}</td>
@@ -85,6 +90,10 @@ export default function Maintenance() {
             })}
           </tbody>
         </table>
+      </div>
+      <div className="grid lg:grid-cols-2 gap-4 mt-4 items-start">
+        <MaintReport ym={ym} />
+        <FiltersToOrder ym={ym} />
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import type {
-  Task, Notice, TimeOff, PriceItem, MaintProfile, Building, Contract, Equipment, Invoice, Org, Person, WorkOrder, Role, MaterialEntry, TimeEntry, HistoryItem,
+  Procedure, DayDone, Task, Notice, TimeOff, PriceItem, MaintProfile, Building, Contract, Equipment, Invoice, Org, Person, WorkOrder, Role, MaterialEntry, TimeEntry, HistoryItem,
 } from "./types";
 
 /** All names, addresses and amounts below are fictional demo data. */
@@ -192,11 +192,11 @@ export const invoices: Invoice[] = [
 const ym = (o: number) => { const d = new Date(); d.setMonth(d.getMonth() + o); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 
 export const profiles: MaintProfile[] = [
-  { id: 701, name: "Quarterly boiler PM – The Larchway", contractId: 1002, buildingId: 101, months: [2, 5, 8, 11], hours: 4, techIds: [3, 7], equipmentIds: [501, 502], description: "Combustion analysis B-1/B-2, expansion tank pre-charge, glycol check.", active: true, generated: [ym(-3)] },
+  { id: 701, name: "Quarterly boiler PM – The Larchway", contractId: 1002, buildingId: 101, months: [2, 5, 8, 11], hours: 4, techIds: [3, 7], equipmentIds: [501, 502], description: "Combustion analysis B-1/B-2, expansion tank pre-charge, glycol check.", active: true, generated: [ym(-3)], procedureId: 1 },
   { id: 702, name: "DHW flush & anode – The Larchway", contractId: 1002, buildingId: 101, months: [5, 11], hours: 3, techIds: [3], equipmentIds: [503], description: "Flush DHW-1, inspect anode, test T&P.", active: true, generated: [] },
   { id: 703, name: "Annual backflow test – Cedarpoint A", contractId: 1004, buildingId: 103, months: [4], hours: 1.5, techIds: [2], equipmentIds: [508], description: "Test BF-2, submit report to municipality.", active: true, generated: [] },
-  { id: 704, name: "Semi-annual RTU PM – Lynn Creek", contractId: 1005, buildingId: 105, months: [4, 10], hours: 3, techIds: [6], equipmentIds: [506], description: "Filters, belts, coil clean, economizer check.", active: false, generated: [] },
-  { id: 705, name: "Monthly sump check – Harbour View", contractId: 1001, buildingId: 102, months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], hours: 1, techIds: [4], equipmentIds: [505], description: "Test float and alarm, clean pit screen.", active: true, generated: [ym(-1)] },
+  { id: 704, name: "Semi-annual RTU PM – Lynn Creek", contractId: 1005, buildingId: 105, months: [4, 10, 11], hours: 3, techIds: [6], equipmentIds: [506], description: "Filters, belts, coil clean, economizer check.", active: true, generated: [], procedureId: 2 },
+  { id: 705, name: "Monthly sump check – Harbour View", contractId: 1001, buildingId: 102, months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], hours: 1, techIds: [4], equipmentIds: [505], description: "Test float and alarm, clean pit screen.", active: true, generated: [ym(-1)], invoiceOnly: true, price: 185 },
 ];
 
 const pi = (id: number, sku: string, name: string, type: PriceItem["type"], unitCost: number, vendor: string): PriceItem => ({ id, sku, name, type, unitCost, vendor, updatedAt: day(-20) });
@@ -237,3 +237,16 @@ export const tasks: Task[] = [
   { id: 2, text: "Chase crane subtrade invoice before progress bill #2", assigneeId: 20, due: day(-1), done: false, woId: 43018, createdBy: "Morgan Hale", createdAt: at(-4, 9) },
   { id: 3, text: "Order spare zone valves for truck stock", assigneeId: 3, due: day(3), done: false, createdBy: "Rafael Ortiz", createdAt: at(-1, 15) },
 ];
+
+export const procedures: Procedure[] = [
+  { id: 1, name: "Boiler PM (commercial)", equipmentType: "Boiler", steps: [
+    "Lock out / tag out, verify zero energy", "Inspect burner and clean flame sensor", "Combustion analysis: record O2, CO, flue temp",
+    "Check expansion tank pre-charge", "Test low-water cut-off and relief valve", "Inspect venting and condensate trap", "Return to service, verify operation" ] },
+  { id: 2, name: "Rooftop unit PM", equipmentType: "Rooftop Unit", steps: [
+    "Replace filters (record size)", "Inspect belts, adjust or replace", "Clean condenser coil", "Check refrigerant pressures and superheat",
+    "Test economizer operation", "Check electrical connections and amp draw", "Clear condensate drain" ] },
+  { id: 3, name: "Backflow test (RP)", equipmentType: "Backflow Preventer (RP)", steps: [
+    "Record serial and size", "Test check valve #1", "Test check valve #2", "Test relief valve opening point", "Complete municipal test report" ] },
+];
+
+export const dayDone: DayDone[] = [];

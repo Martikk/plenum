@@ -8,6 +8,7 @@ import { fmtDateTime } from "@/lib/logic";
 import { RoleStatusBadge, UrgencyTag } from "@/components/ui";
 import { WOFiles } from "@/components/files";
 import { findPrice } from "@/lib/price";
+import { Checklists } from "@/components/checklists";
 import type { Role, WorkOrder } from "@/lib/types";
 
 function JobCard({ w, r }: { w: WorkOrder; r: Role }) {
@@ -69,6 +70,7 @@ function JobCard({ w, r }: { w: WorkOrder; r: Role }) {
             <textarea className="field mt-1 !min-h-24" value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (w.workPerformed ?? "") && s.updateWO(w.id, { workPerformed: notes })} placeholder="What you found and what you did" />
           </label>
 
+          {w.invoiceOnly ? <p className="text-[12.5px] text-ink-3">Fixed-price PM visit: no time or materials to enter.</p> : <>
           <div>
             <div className="label flex items-center gap-1 mb-1.5"><Clock size={13} />Time today: <span className="num font-semibold text-ink">{myHours.toFixed(2)} h</span></div>
             <div className="flex gap-2 flex-wrap">
@@ -77,6 +79,8 @@ function JobCard({ w, r }: { w: WorkOrder; r: Role }) {
               <button className="btn !h-10" disabled={!custom} onClick={() => { addHours(Number(custom)); setCustom(""); }}>Add</button>
             </div>
           </div>
+
+          {(w.checklists?.length ?? 0) > 0 && <div><div className="label mb-1">Procedure</div><Checklists w={w} compact /></div>}
 
           <div>
             <div className="label mb-1.5">Photos</div>
@@ -94,6 +98,7 @@ function JobCard({ w, r }: { w: WorkOrder; r: Role }) {
             <datalist id="pricebook-my">{s.priceBook.map((p) => <option key={p.id} value={p.name} />)}</datalist>
             <p className="text-[12px] text-ink-3 mt-1">Pick from the list to use the price book cost; anything else the office prices from the supplier invoice.</p>
           </div>
+          </>}
         </div>
       )}
     </div>
@@ -119,8 +124,29 @@ export default function MyJobs() {
       <h2 className="label uppercase tracking-wide">Today ({today.length})</h2>
       {today.length === 0 && <p className="text-ink-3">Nothing scheduled today.</p>}
       {today.map(({ w, r }) => <JobCard key={r.id} w={w} r={r} />)}
+      <EndOfDay me={me} />
       {open.length > 0 && <h2 className="label uppercase tracking-wide pt-2">Upcoming & open ({open.length})</h2>}
       {open.map(({ w, r }) => <JobCard key={r.id} w={w} r={r} />)}
+    </div>
+  );
+}
+
+function EndOfDay({ me }: { me?: number }) {
+  const s = useStore();
+  const today = new Date().toISOString().slice(0, 10);
+  const hours = s.workOrders.flatMap((w) => w.time).filter((t) => t.personId === me && t.date === today).reduce((a, t) => a + t.hours, 0);
+  const done = s.dayDone.find((d) => d.personId === me && d.date === today);
+  const [safe, setSafe] = useState(true);
+  const [note, setNote] = useState("");
+  if (!me) return null;
+  if (done) return <div className="card p-3 text-[13.5px]" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>Day closed at {new Date(done.at).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })} · {done.hours.toFixed(2)} h logged{done.safe ? "" : " · safety issue reported"}</div>;
+  return (
+    <div className="card p-4 space-y-2">
+      <div className="flex items-center justify-between"><span className="font-semibold">End of day</span><span className="num text-ink-2">{hours.toFixed(2)} h logged today</span></div>
+      {hours === 0 && <p className="text-[12.5px]" style={{ color: "var(--warn)" }}>No time entered today. Add your hours on each job first.</p>}
+      <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" className="w-5 h-5" checked={safe} onChange={(e) => setSafe(e.target.checked)} />I'm off site and safe</label>
+      {!safe && <textarea className="field" placeholder="What happened? The office will call you." value={note} onChange={(e) => setNote(e.target.value)} />}
+      <button className="btn btn-primary w-full justify-center !h-11" onClick={() => s.closeDay({ personId: me, hours, safe, note: note || undefined })}>Close my day</button>
     </div>
   );
 }
