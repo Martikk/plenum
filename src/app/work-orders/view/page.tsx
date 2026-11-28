@@ -26,6 +26,8 @@ const ROLE_STATUSES: RoleStatus[] = ["Holding", "Posted", "Assigned", "Declined"
 const MAT_TYPES: MaterialType[] = ["Equipment", "Materials", "Parts", "Supplies", "Tools", "Subtrade", "Quote Fee", "Truck Charge", "Other", "Filters from Stock", "Refrigerant Purchased", "Refrigerant from Stock", "Truck Stock Purchased", "Truck Stock from Stock"];
 const TIME_TYPES: TimeType[] = ["Regular", "OT 1.5", "OT 2.0", "Call Out 1.5", "Call Out 2.0"];
 
+import { AlertBanner, FlagChip, PmProposal, WhatsNew, useLastSeen } from "@/components/wo-extra";
+import type { NoteFlag } from "@/lib/types";
 type Tab = "overview" | "roles" | "materials" | "time" | "invoices" | "files" | "history";
 
 export default function Page() {
@@ -40,6 +42,8 @@ function WODetail() {
   const w = L.wo(Number(id));
   const [tab, setTab] = useState<Tab>("overview");
   const [note, setNote] = useState("");
+  const [flag, setFlag] = useState<NoteFlag | "">("");
+  const since = useLastSeen(Number(id), s.persona);
 
   if (!w) return <Empty>Work order {id} not found. <Link className="text-primary" href="/work-orders">Back to list</Link></Empty>;
   const c = L.contract(w.contractId)!;
@@ -60,6 +64,8 @@ function WODetail() {
     <div>
       <Link href={isQ ? "/quotes" : "/work-orders"} className="inline-flex items-center gap-1 text-ink-2 hover:text-ink mb-3"><ArrowLeft size={15} /> {isQ ? "Quotes" : "Work orders"}</Link>
 
+      <AlertBanner w={w} />
+      <WhatsNew w={w} since={since} me={L.person(PERSONAS[s.persona]?.personId)?.name} />
       {/* Header */}
       <div className="card p-4 mb-4">
         <div className="flex flex-wrap items-start gap-4">
@@ -137,18 +143,22 @@ function WODetail() {
           {tab === "history" && (
             <div className="card">
               <div className="p-3 border-b border-line flex gap-2">
-                <input className="field" placeholder="Add a note (visible to office)" value={note} onChange={(ev) => setNote(ev.target.value)}
-                  onKeyDown={(ev) => { if (ev.key === "Enter" && note.trim()) { s.addNote(w.id, note.trim()); setNote(""); } }} />
-                <button className="btn" disabled={!note.trim()} onClick={() => { s.addNote(w.id, note.trim()); setNote(""); }}><MessageSquarePlus size={15} />Add</button>
+                <input className="field flex-1 min-w-0" placeholder={flag === "Public" ? "Note the customer will see on the portal" : "Add a note (visible to office)"} value={note} onChange={(ev) => setNote(ev.target.value)}
+                  onKeyDown={(ev) => { if (ev.key === "Enter" && note.trim()) { s.addNote(w.id, note.trim(), flag || undefined); setNote(""); setFlag(""); } }} />
+                <select className="field !w-28 shrink-0" aria-label="Note flag" value={flag} onChange={(ev) => setFlag(ev.target.value as NoteFlag | "")}>
+                  <option value="">Internal</option><option value="Public">Public</option><option value="Pending">Pending</option><option value="Alert">Alert</option>
+                </select>
+                <button className="btn shrink-0" disabled={!note.trim()} onClick={() => { s.addNote(w.id, note.trim(), flag || undefined); setNote(""); setFlag(""); }}><MessageSquarePlus size={15} />Add</button>
               </div>
               <ol className="p-2">
                 {w.history.map((h) => (
-                  <li key={h.id} className="flex gap-3 px-2 py-2.5">
+                  <li key={h.id} className={clsx("flex gap-3 px-2 py-2.5 rounded-md", since && h.at > since && "bg-primary-soft")}>
                     <span className="mt-1.5 w-2 h-2 rounded-full shrink-0" style={{ background: h.kind === "Alert" ? "var(--danger)" : h.kind === "Status" ? "var(--primary)" : h.kind === "Note" ? "var(--s-posted)" : "var(--border-strong)" }} />
                     <div className="min-w-0 flex-1">
-                      <div>{h.text}</div>
-                      <div className="text-[12px] text-ink-3">{h.kind} · {h.by} · {fmtDateTime(h.at)}</div>
+                      <div className="flex items-start gap-2 flex-wrap"><span>{h.text}</span><FlagChip h={h} /></div>
+                      <div className="text-[12px] text-ink-3">{h.kind} · {h.by} · {fmtDateTime(h.at)}{h.resolvedAt && <> · resolved by {h.resolvedBy} {fmtDateTime(h.resolvedAt)}</>}</div>
                     </div>
+                    {(h.flag === "Pending" || h.flag === "Alert") && !h.resolvedAt && s.persona !== "tech" && <button className="btn btn-sm self-start" onClick={() => s.resolveNote(w.id, h.id)}>Resolve</button>}
                   </li>
                 ))}
               </ol>
@@ -245,7 +255,9 @@ function QuoteFlow({ w }: { w: WorkOrder }) {
           <button className="btn" onClick={() => s.setQuoteStatus(w.id, "Declined")}><ThumbsDown size={15} />Declined</button>
           <span className="text-[12.5px] text-ink-3">Sent {fmtDateTime(w.quoteSentAt)} · customer can also approve on the portal</span>
         </>}
-        {cur === "Approved" && <button className="btn btn-primary" onClick={() => s.convertQuote(w.id)}><ArrowRightLeft size={15} />Convert to work order</button>}
+        {cur === "Approved" && !w.closed && (w.pmProposal
+          ? <button className="btn btn-primary" onClick={() => s.proposalToProfile(w.id)}><ArrowRightLeft size={15} />Create maintenance profile</button>
+          : <button className="btn btn-primary" onClick={() => s.convertQuote(w.id)}><ArrowRightLeft size={15} />Convert to work order</button>)}
         {!canSend && (cur === "Draft" || cur === "Pricing") && <span className="text-[12.5px] text-ink-3">Only senior techs and office can send quotes.</span>}
         {canSend && missing > 0 && cur === "Draft" && <span className="text-[12.5px]" style={{ color: "var(--warn)" }}>{missing} material cost(s) missing — request pricing or fill them in.</span>}
       </div>
@@ -278,6 +290,7 @@ function Overview({ w }: { w: WorkOrder }) {
       )}
       {w.invoiceOnly && <div className="card px-4 py-3 text-[13.5px]" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Invoice-only PM visit: billed at the profile's fixed price. Time and materials are not entered on this work order.</div>}
       {w.kind === "QO" && <QuoteFlow w={w} />}
+      {w.kind === "QO" && <PmProposal w={w} />}
       {w.kind === "WO" && <Checklists w={w} />}
       <div className="card p-4 grid md:grid-cols-2 gap-4">
         <Field label="Customer request" className="md:col-span-2"><textarea className="field" value={w.customerRequest} onChange={up("customerRequest")} /></Field>

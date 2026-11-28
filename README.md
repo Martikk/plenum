@@ -64,16 +64,17 @@ Plenum puts the whole chain in one place and gives each role its own view. It wa
 | **Today** | Role-specific queue, KPI tiles, margin alerts, company notices, today's schedule |
 | **Dispatch** | Day/week resource timeline, backlog, skill rules, conflict detection |
 | **Work orders** | Filter chips, derived status, GP% meter; tabs for roles, materials, time, invoices, history |
-| **Quotes** | Draft → price → send → approve → convert to WO |
+| **Quotes** | Draft → price → send → approve → convert to WO, or to a maintenance profile when the quote is a PM proposal |
 | **Invoices** | Review queue, approve and send, request changes, credit notes |
-| **Contracts / Buildings** | Rates, markups, default roles; sites, access notes, equipment |
+| **Contracts / Buildings** | Editable rates and markups (management), rates templates with "set all rates", new contract from template; sites, access notes, equipment; merge duplicate buildings |
 | **Equipment** | Register with serials, refrigerant charge, filters and belts; service history; duplicate-serial check |
-| **Maintenance** | Recurring PM profiles that generate the month's work orders into the backlog |
+| **Maintenance** | Recurring PM profiles that generate the month's work orders into the backlog; annual fee increase on fixed-price profiles |
 | **Price book** | Material costs by SKU/vendor, auto-fill on match, stale prices flagged |
 | **Reports** | Revenue, GP%, request-to-scheduled time, quote win rate, tech load, jobs below margin |
-| **Organizations / People** | Parent/child hierarchy with roll-up, contact cards |
+| **Organizations / People** | Parent/child hierarchy with roll-up, contact cards, printable statements with aging, merge duplicates |
 | **Documents** | Printable PDF quotes, field reports and invoices |
-| **Settings** | Taxes, GP% threshold, labour cost, user admin, activity log |
+| **Notes** | Public (shown on the customer portal), Pending (office queue on Today), Alert (banner on the work order); "updates since you last opened" |
+| **Settings** | Taxes, GP% threshold, labour cost, user admin, activity log, 30-day usage metrics |
 
 Full list with exact counts: [docs/feature-catalog.md](docs/feature-catalog.md).
 

@@ -4,16 +4,9 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
-import { deriveStatus, economics, money, pct, typeCode } from "@/lib/logic";
-import { Empty, Field, MarginMeter, QuoteStatusBadge, WOStatusBadge } from "@/components/ui";
-import type { Contract } from "@/lib/types";
-
-const RULES: [keyof Contract, string, string][] = [
-  ["allInclusive", "All-Inclusive", "New PM work orders become Non-Billable"],
-  ["poRequired", "PO Required", "PO is mandatory on every new work order"],
-  ["lockRates", "Lock Rates", "Protected from bulk rate updates"],
-  ["ratesTemplate", "Rates Template", "Template for new contracts of the same type & service"],
-];
+import { deriveStatus, economics, money, typeCode } from "@/lib/logic";
+import { Empty, MarginMeter, QuoteStatusBadge, WOStatusBadge } from "@/components/ui";
+import { ContractEditor } from "@/components/contract-tools";
 
 export default function Page() {
   return <Suspense><ContractDetail /></Suspense>;
@@ -47,39 +40,11 @@ function ContractDetail() {
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-4 items-start">
-        <div className="card p-4">
-          <h2 className="font-semibold mb-3">Rates & markups</h2>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Journeyman rate"><input className="field num" disabled={c.lockRates} defaultValue={c.rates.journeyman} /></Field>
-            <Field label="Apprentice rate"><input className="field num" disabled={c.lockRates} defaultValue={c.rates.apprentice} /></Field>
-            <Field label="Travel rate"><input className="field num" disabled={c.lockRates} defaultValue={c.rates.travel} /></Field>
-            <Field label="Travel hours cap"><input className="field num" disabled={c.lockRates} defaultValue={c.rates.travelHoursCap} /></Field>
-            <Field label="Material markup" hint="Service & Maintenance"><input className="field num" defaultValue={pct(c.materialMarkup)} disabled /></Field>
-            <Field label="Subtrade markup"><input className="field num" defaultValue={pct(c.subtradeMarkup)} disabled /></Field>
-            <Field label="Installation markup" hint="Installation only; replaces subtrade markup"><input className="field num" defaultValue={pct(c.installationMarkup)} disabled /></Field>
-            <Field label="Quote markup" hint="Quoted labour only, all contract types"><input className="field num" defaultValue={pct(c.quoteMarkup)} disabled /></Field>
-          </div>
-          {c.lockRates && <p className="text-[12.5px] text-ink-3 mt-3">Rates are locked on this contract.</p>}
-        </div>
-        <div className="card p-4">
-          <h2 className="font-semibold mb-3">Rules</h2>
-          <ul className="space-y-2.5">
-            {RULES.map(([k, label, desc]) => (
-              <li key={k} className="flex items-start gap-3">
-                <span className="mt-0.5 w-8 h-[18px] rounded-full relative shrink-0" style={{ background: c[k] ? "var(--primary)" : "var(--border-strong)" }}>
-                  <span className="absolute top-0.5 w-3.5 h-3.5 rounded-full bg-white transition-all" style={{ left: c[k] ? 16 : 2 }} />
-                </span>
-                <span><span className="font-medium">{label}</span><span className="block text-[12.5px] text-ink-3">{desc}</span></span>
-              </li>
-            ))}
-          </ul>
-          {(c.poDefault || c.poNote) && <div className="mt-3 text-[13px] rounded-md bg-sunken p-2">{c.poDefault && <>PO default <span className="font-mono">{c.poDefault}</span>. </>}{c.poNote}</div>}
-          <div className="mt-4">
-            <div className="label mb-1">Auto-added to every new work order</div>
-            {c.defaultRolePersonIds.length ? c.defaultRolePersonIds.map((p) => <div key={p}>{L.person(p)?.name} <span className="text-ink-3">· {L.person(p)?.title}</span></div>) : <span className="text-ink-3">Nobody</span>}
-          </div>
-        </div>
+      <ContractEditor key={JSON.stringify(c)} c={c} />
+      <div className="card p-4 mt-4">
+        <div className="label mb-1">Auto-added to every new work order</div>
+        {c.defaultRolePersonIds.length ? c.defaultRolePersonIds.map((p) => <div key={p}>{L.person(p)?.name} <span className="text-ink-3">· {L.person(p)?.title}</span></div>) : <span className="text-ink-3">Nobody</span>}
+        {(c.poDefault || c.poNote) && <div className="mt-3 text-[13px] rounded-md bg-sunken p-2">{c.poDefault && <>PO default <span className="font-mono">{c.poDefault}</span>. </>}{c.poNote}</div>}
       </div>
 
       <div className="card mt-4 overflow-x-auto">

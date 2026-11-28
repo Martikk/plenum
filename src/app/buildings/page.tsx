@@ -4,6 +4,7 @@ import { KeyRound, Wrench } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, fmtDate } from "@/lib/logic";
 import { PageHeader, WOStatusBadge } from "@/components/ui";
+import { MergeInto } from "@/components/admin-tools";
 
 export default function Buildings() {
   const s = useStore();
@@ -26,6 +27,7 @@ export default function Buildings() {
                 {eq.map((e) => <Link href={`/equipment?id=${e.id}`} key={e.id} className="text-[12px] px-1.5 py-0.5 rounded bg-sunken hover:bg-primary-soft hover:text-primary" title={[e.manufacturer, e.model, e.location].filter(Boolean).join(" · ")}><span className="font-mono">{e.tag}</span> {e.type}{e.lastInspected ? ` · insp. ${fmtDate(e.lastInspected)}` : ""}</Link>)}
                 {eq.length === 0 && <span className="text-[12.5px] text-ink-3">None on file</span>}
               </div>
+              <div className="mt-3"><MergeInto kind="building" keepId={b.id} /></div>
               {recent.length > 0 && (
                 <ul className="mt-3 border-t border-line pt-2 space-y-1.5">
                   {recent.map((w) => <li key={w.id} className="flex items-center gap-2 text-[13px]"><Link href={`/work-orders/view?id=${w.id}`} className="num text-primary font-medium">#{w.id}</Link><span className="truncate flex-1 text-ink-2">{w.customerRequest}</span><WOStatusBadge s={deriveStatus(w)} size="sm" /></li>)}

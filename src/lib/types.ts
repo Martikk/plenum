@@ -114,7 +114,10 @@ export interface Invoice {
   credit?: boolean; creditFor?: number; // credit note against invoice `creditFor`
 }
 
-export interface HistoryItem { id: number; at: string; by: string; kind: "Note" | "Change" | "Email Sent" | "Alert" | "File" | "Status"; text: string; }
+export type NoteFlag = "Public" | "Pending" | "Alert";
+export interface HistoryItem { id: number; at: string; by: string; kind: "Note" | "Change" | "Email Sent" | "Alert" | "File" | "Status"; text: string;
+  /** Notes only: Public → shown to the customer on the portal; Pending → open item for the office until resolved; Alert → banner on the work order. */
+  flag?: NoteFlag; resolvedAt?: string; resolvedBy?: string }
 
 export interface WorkOrder {
   id: number; kind: "QO" | "WO"; name: string;
@@ -129,6 +132,8 @@ export interface WorkOrder {
   /** Return visit for the same problem (service quality KPI). */
   callback?: boolean; copiedFrom?: number;
   invoiceOnly?: boolean; profileId?: number;
+  /** PM proposal: an approved quote becomes a maintenance profile instead of a work order. */
+  pmProposal?: { months: number[]; hours: number; pricePerVisit: number; procedureId?: number };
   checklists?: Checklist[];
   roles: Role[];
   quotedTime: TimeEntry[]; time: TimeEntry[];

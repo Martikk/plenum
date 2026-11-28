@@ -6,6 +6,7 @@ import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, fmtDateTime, invoiceSubtotal, money, relTime, MARGIN_THRESHOLD } from "@/lib/logic";
 import { Notices } from "@/components/notices";
 import { Tasks } from "@/components/tasks";
+import { PendingNotes } from "@/components/wo-extra";
 import { Avatar, InvoiceStatusBadge, MarginMeter, RoleStatusBadge, UrgencyTag, WOStatusBadge } from "@/components/ui";
 import type { WorkOrder } from "@/lib/types";
 
@@ -125,6 +126,7 @@ export default function Today() {
       </div>
 
       <Notices />
+      <PendingNotes />
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <Stat href="/dispatch" icon={<Inbox size={17} />} label="Unassigned work orders" value={d.unassigned.length} tone="holding" />

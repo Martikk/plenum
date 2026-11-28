@@ -8,6 +8,8 @@ import { deriveStatus, economics, fmtDate, invoiceSubtotal, money } from "@/lib/
 import { downloadCSV } from "@/lib/csv";
 import { Avatar, Empty, Field, InvoiceStatusBadge, PageHeader, WOStatusBadge } from "@/components/ui";
 import type { Org } from "@/lib/types";
+import { MergeInto } from "@/components/admin-tools";
+import { FileText } from "lucide-react";
 
 const CATEGORIES = ["Customer", "Property Management Company", "Strata Unit", "Owner", "Educational Institution", "Corporation", "Contractor", "Subtrade", "Supplier", "Business Unit", "Other"];
 
@@ -89,6 +91,7 @@ function OrgCard({ id }: { id: number }) {
             <h1 className="text-[22px] font-semibold tracking-tight">{o.name}</h1>
             <p className="text-ink-2 flex flex-wrap gap-x-4">{o.phone && <span className="inline-flex items-center gap-1"><Phone size={13} />{o.phone}</span>}{o.email && <span className="inline-flex items-center gap-1"><Mail size={13} />{o.email}</span>}{o.address && <span>{o.address}</span>}</p>
           </div>
+          <Link className="btn" href={`/print?doc=statement&org=${id}`}><FileText size={14} />Statement</Link>
           {canEdit && !edit && <button className="btn" onClick={() => { setF(o); setEdit(true); }}><Pencil size={14} />Edit</button>}
         </div>
         {edit && f && (
@@ -109,6 +112,7 @@ function OrgCard({ id }: { id: number }) {
           {[["Revenue (billable WOs)", money(d.revenue)], ["Outstanding invoices", money(d.outstanding)], ["Buildings", String(buildings.length)], ["Active contracts", String(contracts.filter((c) => c.active).length)]].map(([k, v]) => (
             <div key={k} className="bg-surface p-3"><div className="label">{k}</div><div className="num text-[17px] font-semibold mt-0.5">{v}</div></div>))}
         </div>
+        <div className="mt-3"><MergeInto kind="org" keepId={id} /></div>
         {subs.length > 0 && <p className="text-[12.5px] text-ink-3 mt-2">Totals include {subs.length} sub-organization{subs.length > 1 ? "s" : ""}: {subs.map((x, i) => <span key={x.id}>{i ? ", " : ""}<Link className="text-primary" href={`/orgs?id=${x.id}`}>{x.name}</Link></span>)}</p>}
       </div>
 

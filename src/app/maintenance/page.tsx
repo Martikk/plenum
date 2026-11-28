@@ -6,6 +6,7 @@ import { CalendarPlus, Plus } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { Avatar, Chip, Field, PageHeader } from "@/components/ui";
 import { FiltersToOrder, MaintReport, ProfileEditor } from "@/components/maint-extra";
+import { FeeIncrease } from "@/components/contract-tools";
 import { money } from "@/lib/logic";
 
 const M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -94,6 +95,7 @@ export default function Maintenance() {
       <div className="grid lg:grid-cols-2 gap-4 mt-4 items-start">
         <MaintReport ym={ym} />
         <FiltersToOrder ym={ym} />
+        <FeeIncrease />
       </div>
     </div>
   );

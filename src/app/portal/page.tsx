@@ -150,6 +150,7 @@ export default function Portal() {
                 <div className="mt-3 text-[13.5px] space-y-2">
                   <div><span className="label">Request · </span>{r.request}</div>
                   <div><div className="label mb-0.5">Work performed</div><p className="whitespace-pre-wrap">{r.workPerformed}</p></div>
+                  {r.notes && r.notes.length > 0 && <div><div className="label mb-0.5">Notes from our team</div><ul className="space-y-1">{r.notes.map((n, i) => <li key={i}>{n.text} <span className="text-[12px] text-ink-3">{fmtDate(n.at)}</span></li>)}</ul></div>}
                   {r.files && r.files.length > 0 && <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">{r.files.map((f) => <Thumb key={f.id} id={f.id} mime={f.mime} name={f.name} portal className="w-full aspect-square" />)}</div>}
                   <div className="text-ink-2 text-[13px]">{r.techs.length ? `Technician${r.techs.length > 1 ? "s" : ""}: ${r.techs.join(", ")} · ` : ""}{r.hours ? `${r.hours.toFixed(1)} h on site` : ""}{r.equipment.length ? ` · ${r.equipment.join(", ")}` : ""}</div>
                 </div>
@@ -213,6 +214,7 @@ function Requests({ data, canRequest, onDone }: { data: PortalData; canRequest: 
             <div className="flex items-center gap-2"><span className="num text-ink-3">#{r.id}</span><Pill tone={tone(r.status)}>{r.status}</Pill></div>
             <div className="font-semibold mt-0.5">{r.building}</div>
             <p className="text-ink-2 text-[13.5px]">{r.request}</p>
+            {r.notes && r.notes.length > 0 && <ul className="mt-1 text-[13px] space-y-0.5">{r.notes.map((n, i) => <li key={i}><span className="text-ink-3">Update {fmtDate(n.at)}:</span> {n.text}</li>)}</ul>}
           </div>
           <div className="text-right text-[12.5px] text-ink-3 num">{fmtDate(r.at)}{r.scheduled && <div className="text-ink-2">visit {new Date(r.scheduled).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}</div>}</div>
         </article>

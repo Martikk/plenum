@@ -1,0 +1,155 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Copy, Percent, Plus, Save } from "lucide-react";
+import { useLookups, useStore } from "@/lib/store";
+import { money, pct } from "@/lib/logic";
+import { Field } from "@/components/ui";
+import type { Contract, ContractType, ServiceType } from "@/lib/types";
+
+export const isMgmt = (p: string) => p === "manager" || p === "ceo";
+const num = (v: string) => (v.trim() === "" || isNaN(Number(v)) ? null : Number(v));
+
+/** Editable rates/markups/rules for management; read-only for everyone else. */
+export function ContractEditor({ c }: { c: Contract }) {
+  const s = useStore(); const mgmt = isMgmt(s.persona);
+  const [d, setD] = useState<Contract>(c);
+  const [msg, setMsg] = useState<string | null>(null);
+  const dirty = JSON.stringify(d) !== JSON.stringify(c);
+  const rate = (k: keyof Contract["rates"]) => (
+    <input className="field num" disabled={!mgmt || c.lockRates} value={d.rates[k]} onChange={(e) => { const n = num(e.target.value); if (n != null && n >= 0) setD({ ...d, rates: { ...d.rates, [k]: n } }); }} />
+  );
+  const mk = (k: "materialMarkup" | "subtradeMarkup" | "installationMarkup" | "quoteMarkup") => (
+    <input className="field num" disabled={!mgmt || c.lockRates} defaultValue={Math.round(d[k] * 1000) / 10} onChange={(e) => { const n = num(e.target.value); if (n != null && n >= 0 && n < 500) setD({ ...d, [k]: n / 100 }); }} />
+  );
+  const flag = (k: "allInclusive" | "poRequired" | "lockRates" | "ratesTemplate", label: string, desc: string) => (
+    <label key={k} className="flex items-start gap-3 cursor-pointer">
+      <input type="checkbox" className="mt-1" disabled={!mgmt} checked={!!d[k]} onChange={(e) => setD({ ...d, [k]: e.target.checked })} />
+      <span><span className="font-medium">{label}</span><span className="block text-[12.5px] text-ink-3">{desc}</span></span>
+    </label>
+  );
+  const save = () => { s.saveContract(d); setMsg("Saved"); setTimeout(() => setMsg(null), 2000); };
+  return (
+    <div className="grid lg:grid-cols-2 gap-4 items-start">
+      <div className="card p-4">
+        <h2 className="font-semibold mb-3">Rates & markups</h2>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Journeyman rate">{rate("journeyman")}</Field>
+          <Field label="Apprentice rate">{rate("apprentice")}</Field>
+          <Field label="Travel rate">{rate("travel")}</Field>
+          <Field label="Travel hours cap">{rate("travelHoursCap")}</Field>
+          <Field label="Material markup %" hint="Service & Maintenance">{mk("materialMarkup")}</Field>
+          <Field label="Subtrade markup %">{mk("subtradeMarkup")}</Field>
+          <Field label="Installation markup %" hint="Installation only">{mk("installationMarkup")}</Field>
+          <Field label="Quote markup %" hint="Quoted labour only">{mk("quoteMarkup")}</Field>
+        </div>
+        {c.lockRates && <p className="text-[12.5px] text-ink-3 mt-3">Rates are locked on this contract. Unlock it under Rules to change them.</p>}
+        {!mgmt && <p className="text-[12.5px] text-ink-3 mt-3">Only management can change contracts.</p>}
+      </div>
+      <div className="card p-4">
+        <h2 className="font-semibold mb-3">Rules</h2>
+        <div className="space-y-2.5">
+          {flag("allInclusive", "All-Inclusive", "New PM work orders become Non-Billable")}
+          {flag("poRequired", "PO Required", "PO is mandatory on every new work order")}
+          {flag("lockRates", "Lock Rates", "Protected from bulk rate updates and fee increases")}
+          {flag("ratesTemplate", "Rates Template", "Template for new contracts of the same type & service")}
+        </div>
+        {mgmt && <div className="flex items-center gap-2 mt-4">
+          <button className="btn btn-primary" disabled={!dirty} onClick={save}><Save size={15} />Save contract</button>
+          {dirty && <button className="btn" onClick={() => setD(c)}>Discard</button>}
+          {msg && <span className="text-[13px] text-ink-2">{msg}</span>}
+        </div>}
+        {mgmt && c.ratesTemplate && !dirty && <ApplyTemplate c={c} />}
+      </div>
+    </div>
+  );
+}
+
+function ApplyTemplate({ c }: { c: Contract }) {
+  const s = useStore(); const L = useLookups();
+  const [done, setDone] = useState<number[] | null>(null);
+  const targets = s.contracts.filter((x) => x.id !== c.id && x.type === c.type && x.serviceType === c.serviceType);
+  const unlocked = targets.filter((x) => !x.lockRates);
+  if (done) return <p className="mt-4 text-[13px] rounded-md bg-sunken p-2">Rates copied to {done.length} contract{done.length === 1 ? "" : "s"}: {done.map((i) => `#${i}`).join(", ") || "none"}.</p>;
+  return (
+    <div className="mt-4 border-t border-line pt-3">
+      <div className="font-medium flex items-center gap-1.5"><Copy size={14} />Set all rates from this template</div>
+      <p className="text-[12.5px] text-ink-3 mb-2">Copies rates and markups to every unlocked {c.type}-{c.serviceType} contract. Locked contracts are skipped.</p>
+      <table className="tbl text-[13px] mb-2">
+        <thead><tr><th>Contract</th><th className="text-right">Journeyman now</th><th className="text-right">After</th></tr></thead>
+        <tbody>{targets.map((x) => (
+          <tr key={x.id} className={x.lockRates ? "opacity-50" : ""}><td>#{x.id} {L.org(x.orgId)?.name}{x.lockRates && " (locked)"}</td>
+            <td className="text-right num">{money(x.rates.journeyman)}</td><td className="text-right num">{x.lockRates ? "—" : money(c.rates.journeyman)}</td></tr>))}
+          {!targets.length && <tr><td colSpan={3} className="text-ink-3">No other contracts of this type and service.</td></tr>}
+        </tbody>
+      </table>
+      <button className="btn" disabled={!unlocked.length} onClick={() => { if (confirm(`Overwrite rates on ${unlocked.length} contract(s)?`)) setDone(s.applyRatesTemplate(c.id)); }}>Apply to {unlocked.length} contract{unlocked.length === 1 ? "" : "s"}</button>
+    </div>
+  );
+}
+
+const TYPES: ContractType[] = ["Service", "Maintenance", "Installation"];
+const SERVICES: ServiceType[] = ["HVAC", "Plumbing", "Controls", "Hydronics", "Piping", "Consult"];
+
+export function NewContract({ onClose }: { onClose: () => void }) {
+  const s = useStore(); const router = useRouter();
+  const [type, setType] = useState<ContractType>("Service");
+  const [svc, setSvc] = useState<ServiceType>("HVAC");
+  const [orgId, setOrgId] = useState<number>(s.orgs[0]?.id ?? 0);
+  const [bIds, setBIds] = useState<number[]>([]);
+  const tpl = s.contracts.find((c) => c.ratesTemplate && c.type === type && c.serviceType === svc);
+  const orgBuildings = s.buildings.filter((b) => b.orgId === orgId);
+  const create = () => {
+    const id = Math.max(1000, ...s.contracts.map((c) => c.id)) + 1;
+    const base: Contract = tpl ?? { id, type, serviceType: svc, orgId, buildingIds: [], start: "", active: true, allInclusive: false, poRequired: false,
+      rates: { journeyman: 0, apprentice: 0, travel: 0, travelHoursCap: 1 }, installationMarkup: 0.25, subtradeMarkup: 0.15, quoteMarkup: 0.1, materialMarkup: 0.3, lockRates: false, ratesTemplate: false, defaultRolePersonIds: [] };
+    const c: Contract = { ...base, id, type, serviceType: svc, orgId, buildingIds: bIds, rates: { ...base.rates }, start: new Date().toISOString().slice(0, 10), end: undefined, active: true, lockRates: false, ratesTemplate: false, poDefault: undefined, poNote: undefined };
+    s.saveContract(c); router.push(`/contracts/view?id=${id}`);
+  };
+  return (
+    <div className="card p-4 mb-4 space-y-3">
+      <h2 className="font-semibold">New contract</h2>
+      <div className="grid sm:grid-cols-3 gap-3">
+        <Field label="Type"><select className="field" value={type} onChange={(e) => setType(e.target.value as ContractType)}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
+        <Field label="Service"><select className="field" value={svc} onChange={(e) => setSvc(e.target.value as ServiceType)}>{SERVICES.map((t) => <option key={t}>{t}</option>)}</select></Field>
+        <Field label="Customer"><select className="field" value={orgId} onChange={(e) => { setOrgId(Number(e.target.value)); setBIds([]); }}>{s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
+      </div>
+      <div>
+        <div className="label mb-1">Buildings</div>
+        <div className="flex flex-wrap gap-3">{orgBuildings.map((b) => (
+          <label key={b.id} className="inline-flex items-center gap-1.5"><input type="checkbox" checked={bIds.includes(b.id)} onChange={(e) => setBIds(e.target.checked ? [...bIds, b.id] : bIds.filter((x) => x !== b.id))} />{b.name}</label>))}
+          {!orgBuildings.length && <span className="text-ink-3">This customer has no buildings yet.</span>}
+        </div>
+      </div>
+      <p className="text-[13px] text-ink-2">{tpl ? <>Rates from template <b>#{tpl.id}</b>: journeyman {money(tpl.rates.journeyman)}, material markup {pct(tpl.materialMarkup)}.</> : <>No rates template for {type}-{svc}: rates start at zero.</>}</p>
+      <div className="flex gap-2"><button className="btn btn-primary" disabled={!bIds.length} onClick={create}><Plus size={15} />Create contract</button><button className="btn" onClick={onClose}>Cancel</button></div>
+    </div>
+  );
+}
+
+/** Annual maintenance fee increase on fixed-price (invoice-only) PM profiles. */
+export function FeeIncrease() {
+  const s = useStore(); const L = useLookups();
+  const [p, setP] = useState("4");
+  const [done, setDone] = useState<number[] | null>(null);
+  if (!isMgmt(s.persona)) return null;
+  const pctN = num(p) ?? 0;
+  const rows = s.profiles.filter((x) => x.active && x.invoiceOnly && x.price);
+  const locked = (cid: number) => !!s.contracts.find((c) => c.id === cid)?.lockRates;
+  return (
+    <section className="card p-4">
+      <h2 className="font-semibold flex items-center gap-1.5"><Percent size={15} />Maintenance fee increase</h2>
+      <p className="text-[12.5px] text-ink-3 mb-2">Raises the fixed price per visit on active invoice-only profiles. Profiles on rate-locked contracts are skipped.</p>
+      {done ? <p className="text-[13px] rounded-md bg-sunken p-2">Raised {done.length} profile{done.length === 1 ? "" : "s"} by {pctN}%. <button className="underline" onClick={() => setDone(null)}>Again</button></p> : <>
+        <table className="tbl text-[13px] mb-2"><thead><tr><th>Profile</th><th className="text-right">Now</th><th className="text-right">After</th></tr></thead>
+          <tbody>{rows.map((x) => { const lk = locked(x.contractId); return (
+            <tr key={x.id} className={lk ? "opacity-50" : ""}><td>{x.name} <span className="text-ink-3">· {L.building(x.buildingId)?.name}{lk && " (locked)"}</span></td>
+              <td className="text-right num">{money(x.price!)}</td><td className="text-right num">{lk ? "—" : money(Math.round(x.price! * (1 + pctN / 100) * 100) / 100)}</td></tr>); })}
+            {!rows.length && <tr><td colSpan={3} className="text-ink-3">No fixed-price profiles.</td></tr>}</tbody></table>
+        <div className="flex items-end gap-2">
+          <Field label="Increase %"><input className="field num w-24" value={p} onChange={(e) => setP(e.target.value)} /></Field>
+          <button className="btn" disabled={!(pctN > 0 && pctN <= 50) || !rows.some((x) => !locked(x.contractId))} onClick={() => { if (confirm(`Raise fixed PM prices by ${pctN}%?`)) setDone(s.raisePmFees(pctN / 100)); }}>Apply increase</button>
+        </div></>}
+    </section>
+  );
+}

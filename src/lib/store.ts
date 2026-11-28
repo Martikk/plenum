@@ -8,6 +8,7 @@ import type {
   QuoteStatus, Role, RoleStatus, RoleType, TimeEntry, WorkOrder,
 } from "./types";
 import { applySettings, billing, deriveStatus, DEFAULT_SETTINGS, type CalcSettings } from "./logic";
+import { planMerge } from "./merge";
 import type { Checklist, DayDone, MaintProfile, Notice, PriceItem, Procedure, Task, TimeOff } from "./types";
 
 export type Persona = "dispatcher" | "coordinator" | "tech" | "manager" | "ceo";
@@ -41,7 +42,15 @@ interface State extends Data {
   setQuoteStatus: (woId: number, s: QuoteStatus) => void;
   convertQuote: (woId: number) => number;
   createQuote: (wo: Omit<WorkOrder, "id" | "name" | "history" | "createdAt">) => number;
-  addNote: (woId: number, text: string) => void;
+  addNote: (woId: number, text: string, flag?: import("./types").NoteFlag) => void;
+  resolveNote: (woId: number, noteId: number) => void;
+  saveContract: (c: Contract) => void;
+  /** Copy template rates/markups to every unlocked contract of the same type and service. Returns ids changed. */
+  applyRatesTemplate: (templateId: number) => number[];
+  /** Raise fixed PM prices by pct (e.g. 0.04) on active invoice-only profiles of unlocked contracts. Returns profile ids. */
+  raisePmFees: (pct: number) => number[];
+  /** Approved PM proposal → maintenance profile. Returns profile id. */
+  proposalToProfile: (woId: number) => number;
   createInvoice: (woId: number) => number;
   /** Progress invoice for pct% of the contract value, optionally withholding holdbackPct%. */
   createProgressInvoice: (woId: number, pct: number, holdbackPct: number) => number;
@@ -60,6 +69,8 @@ interface State extends Data {
   saveRecord: (kind: "org" | "building" | "equipment" | "contact", rec: { id?: number } & Record<string, unknown>) => number;
   saveNotice: (n: Omit<Notice, "id" | "by" | "createdAt"> & { id?: number }) => void;
   removeNotice: (id: number) => void;
+  /** Local (demo) merge; in API mode the server merges and the client re-pulls. */
+  mergeLocal: (kind: "org" | "building", keepId: number, dropId: number) => string | number;
   saveTimeOff: (t: Omit<TimeOff, "id"> & { id?: number }) => void;
   removeTimeOff: (id: number) => void;
   /** Draft credit note reversing an invoice (negated lines). */
@@ -161,7 +172,31 @@ export const useStore = create<State>()(
           set((s) => ({ workOrders: [{ ...input, id, name: `${b.name}-${id}-QO`, createdAt: new Date().toISOString(), history: [hist("Change", "Quote created")] }, ...s.workOrders] }));
           return id;
         },
-        addNote: (woId, text) => patchWO(woId, (w) => ({ ...w, history: [hist("Note", text), ...w.history] })),
+        addNote: (woId, text, flag) => patchWO(woId, (w) => ({ ...w, history: [{ ...hist("Note", text), ...(flag ? { flag } : {}) }, ...w.history] })),
+        resolveNote: (woId, noteId) => patchWO(woId, (w) => ({ ...w, history: w.history.map((h) => (h.id === noteId ? { ...h, resolvedAt: new Date().toISOString(), resolvedBy: me() } : h)) })),
+        saveContract: (c) => set((s) => ({ contracts: s.contracts.some((x) => x.id === c.id) ? s.contracts.map((x) => (x.id === c.id ? c : x)) : [...s.contracts, c] })),
+        applyRatesTemplate: (templateId) => {
+          const t = get().contracts.find((c) => c.id === templateId)!;
+          const targets = get().contracts.filter((c) => c.id !== t.id && c.type === t.type && c.serviceType === t.serviceType && !c.lockRates);
+          set((s) => ({ contracts: s.contracts.map((c) => (targets.some((x) => x.id === c.id) ? { ...c, rates: { ...t.rates }, materialMarkup: t.materialMarkup, subtradeMarkup: t.subtradeMarkup, installationMarkup: t.installationMarkup, quoteMarkup: t.quoteMarkup } : c)) }));
+          return targets.map((c) => c.id);
+        },
+        raisePmFees: (pct) => {
+          const st = get();
+          const ids = st.profiles.filter((p) => p.active && p.invoiceOnly && p.price && !st.contracts.find((c) => c.id === p.contractId)?.lockRates).map((p) => p.id);
+          set((s) => ({ profiles: s.profiles.map((p) => (ids.includes(p.id) ? { ...p, price: Math.round((p.price ?? 0) * (1 + pct) * 100) / 100 } : p)) }));
+          return ids;
+        },
+        proposalToProfile: (woId) => {
+          const st = get(); const w = st.workOrders.find((x) => x.id === woId)!; const pp = w.pmProposal!;
+          const id = Math.max(700, ...st.profiles.map((p) => p.id)) + 1;
+          const b = st.buildings.find((x) => x.id === w.buildingId)!;
+          const techId = w.roles.find((r) => r.type === "Primary Tech")?.personId;
+          set((s) => ({ profiles: [...s.profiles, { id, name: `PM – ${b.name}`, contractId: w.contractId, buildingId: w.buildingId, months: pp.months, hours: pp.hours, techIds: techId ? [techId] : [],
+            equipmentIds: w.equipmentIds, description: w.workRecommended || w.customerRequest, active: true, generated: [], invoiceOnly: true, price: pp.pricePerVisit, procedureId: pp.procedureId }] }));
+          patchWO(woId, (x) => ({ ...x, closed: true, history: [hist("Change", `Maintenance profile #${id} created from approved PM proposal`), ...x.history] }));
+          return id;
+        },
         createInvoice: (woId) => {
           const id = Math.max(...get().invoices.map((i) => i.id)) + 1;
           set((s) => ({ invoices: [{ id, woId, date: new Date().toISOString().slice(0, 10), status: "Draft", progress: false, lines: [{ kind: "Work Noted Above", description: "Per work performed", amount: 0 }] }, ...s.invoices] }));
@@ -255,6 +290,20 @@ export const useStore = create<State>()(
           return { notices: prev ? s.notices.map((x) => (x.id === id ? item : x)) : [item, ...s.notices] };
         }),
         removeNotice: (id) => set((s) => ({ notices: s.notices.filter((x) => x.id !== id) })),
+        mergeLocal: (kind, keepId, dropId) => {
+          const st = get();
+          const plan = planMerge(st, kind, keepId, dropId);
+          if (typeof plan === "string") return plan;
+          const by = (k: string) => new Map(plan.changed.filter((c) => c.kind === k).map((c) => [c.data.id, c.data]));
+          const upd = <T extends { id: number }>(arr: T[], k: string) => { const m = by(k); return arr.map((x) => (m.get(x.id) as T | undefined) ?? x); };
+          set((s) => ({
+            orgs: upd(s.orgs, "org").filter((x) => !(kind === "org" && x.id === dropId)),
+            buildings: upd(s.buildings, "building").filter((x) => !(kind === "building" && x.id === dropId)),
+            equipment: upd(s.equipment, "equipment"), people: upd(s.people, "person"), contracts: upd(s.contracts, "contract"),
+            workOrders: upd(s.workOrders, "wo"), profiles: upd(s.profiles, "profile"),
+          }));
+          return plan.changed.length;
+        },
         saveTimeOff: (t) => set((s) => {
           const id = t.id ?? Math.max(0, ...s.timeOff.map((x) => x.id)) + 1;
           const item = { ...t, id } as TimeOff;

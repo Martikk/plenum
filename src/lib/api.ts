@@ -67,9 +67,9 @@ export interface UserRow { id: number; email: string; role: Role; person_id: num
 export interface PortalData {
   org: { id: number; name: string }; gst: number;
   quotes: { id: number; status: "Sent" | "Approved" | "Declined"; sentAt?: string; building: string; address: string; request: string; recommended?: string; equipment: string[]; estimate: boolean; lines: { description: string; amount: number }[]; subtotal: number }[];
-  requests: { id: number; building: string; at: string; request: string; status: string; scheduled?: string }[];
+  requests: { id: number; building: string; at: string; request: string; status: string; scheduled?: string; notes?: { at: string; text: string }[] }[];
   buildings: { id: number; name: string; address: string }[];
-  reports: { id: number; building: string; address: string; completedAt: string; request: string; workPerformed: string; techs: string[]; equipment: string[]; hours: number; files?: { id: number; name: string; mime: string }[] }[];
+  reports: { id: number; building: string; address: string; completedAt: string; request: string; workPerformed: string; techs: string[]; equipment: string[]; hours: number; notes?: { at: string; text: string }[]; files?: { id: number; name: string; mime: string }[] }[];
   invoices: { id: number; woId: number; date: string; status: "Sent" | "Paid"; building: string; po?: string; progress: boolean; lines: { kind: string; description: string; amount: number }[]; subtotal: number }[];
 }
 export const portal = {
@@ -88,7 +88,7 @@ export const users = {
   changeMine: (current: string, next: string) => call("/api/me/password", { method: "POST", body: JSON.stringify({ current, next }) }),
 };
 
-async function push(kind: "work-orders" | "invoices" | "profiles" | "settings" | "price" | `records/${"org" | "building" | "equipment" | "contact"}` | "simple/notices" | "simple/timeoff" | "simple/tasks" | "simple/procedures" | "simple/daydone", item: WorkOrder | Invoice | MaintProfile | object, id?: number) {
+async function push(kind: "work-orders" | "invoices" | "profiles" | "settings" | "price" | "contracts" | `records/${"org" | "building" | "equipment" | "contact"}` | "simple/notices" | "simple/timeoff" | "simple/tasks" | "simple/procedures" | "simple/daydone", item: WorkOrder | Invoice | MaintProfile | object, id?: number) {
   const s = useSync.getState();
   s.set({ pending: s.pending + 1 });
   try {
@@ -130,6 +130,7 @@ export function startSync(onAuthRequired: () => void) {
     for (const t of diff(next.timeOff, prev.timeOff)) push("simple/timeoff", t, t.id);
     for (const t of diff(next.tasks, prev.tasks)) push("simple/tasks", t, t.id);
     for (const p of diff(next.procedures, prev.procedures)) push("simple/procedures", p, p.id);
+    for (const c of diff(next.contracts, prev.contracts)) push("contracts", c, c.id);
     for (const p of prev.procedures) if (!next.procedures.some((x) => x.id === p.id)) call(`/api/simple/procedures/${p.id}`, { method: "DELETE" }).catch((e) => useSync.getState().set({ error: e.message }));
     for (const d of diff(next.dayDone, prev.dayDone)) push("simple/daydone", d, d.id);
     for (const t of prev.tasks) if (!next.tasks.some((x) => x.id === t.id)) call(`/api/simple/tasks/${t.id}`, { method: "DELETE" }).catch((e) => useSync.getState().set({ error: e.message }));
@@ -183,3 +184,8 @@ export const importItems = (kind: string, items: { id: number }[]) =>
 
 export interface AuditRow { id: number; at: string; user_id: number | null; kind: string; entity_id: number; action: string; email: string | null }
 export const auditLog = () => call<AuditRow[]>("/api/audit");
+
+export const mergeRecords = (kind: "org" | "building", keepId: number, dropId: number) =>
+  call<{ ok: true; moved: number }>("/api/merge", { method: "POST", body: JSON.stringify({ kind, keepId, dropId }) });
+export interface Metrics { byUser: { email: string; n: number }[]; byKind: { kind: string; n: number }[]; byDay: { day: string; n: number }[]; logins: { email: string; last: string | null }[] }
+export const metrics = () => call<Metrics>("/api/metrics");

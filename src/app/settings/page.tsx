@@ -8,6 +8,7 @@ import { Field, PageHeader } from "@/components/ui";
 import { apiEnabled } from "@/lib/api";
 import { Users } from "@/components/users";
 import { AuditLog, MyPassword } from "@/components/account";
+import { UsageMetrics } from "@/components/admin-tools";
 
 const pctIn = (v: number) => Math.round(v * 1000) / 10;
 
@@ -67,6 +68,7 @@ export default function Settings() {
       )}
       {apiEnabled && canEdit && <Users />}
       <MyPassword />
+      {canEdit && <UsageMetrics />}
       {canEdit && <AuditLog />}
     </div>
   );

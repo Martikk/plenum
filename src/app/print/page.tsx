@@ -77,6 +77,35 @@ function Doc() {
     );
   }
 
+  if (doc === "statement") {
+    const org = s.orgs.find((o) => o.id === Number(q.get("org")));
+    if (!org) return <p>Organization not found.</p>;
+    const ids = new Set([org.id, ...s.orgs.filter((o) => o.parentId === org.id).map((o) => o.id)]);
+    const today = new Date(); const ageOf = (d: string) => Math.floor((today.getTime() - new Date(d).getTime()) / 864e5);
+    const rows = s.invoices.filter((i) => i.status === "Sent" && ids.has(L.wo(i.woId)?.orgId ?? -1)).sort((a, b) => a.date.localeCompare(b.date))
+      .map((i) => { const w = L.wo(i.woId)!; const total = invoiceSubtotal(i) * (1 + GST); return { i, w, total, age: ageOf(i.date) }; });
+    const buckets = [["Current (0–30)", 0, 30], ["31–60", 31, 60], ["61–90", 61, 90], ["Over 90", 91, 1e9]] as const;
+    const sum = rows.reduce((a, r) => a + r.total, 0);
+    return (
+      <>
+        <Header title="Statement" no={org.accountCode ?? String(org.id)} date={fmtDate(today.toISOString().slice(0, 10))} />
+        <div className="mb-6 text-[13px]"><div className="label mb-1">Account</div><div className="font-medium">{org.name}</div>{org.address && <div className="text-ink-2">{org.address}</div>}{org.email && <div className="text-ink-2">{org.email}</div>}</div>
+        <table className="w-full text-[13px] border-collapse">
+          <thead><tr className="border-b border-ink text-left"><th className="py-1.5">Date</th><th>Invoice</th><th>Site · work order</th><th>PO</th><th className="text-right">Days</th><th className="text-right">Amount incl. GST</th></tr></thead>
+          <tbody>{rows.map(({ i, w, total, age }) => (
+            <tr key={i.id} className="border-b border-line"><td className="py-1.5 num">{fmtDate(i.date)}</td><td className="num">{i.credit ? "Credit " : ""}#{i.id}</td><td>{L.building(w.buildingId)?.name} · #{w.id}</td><td className="font-mono">{w.po ?? ""}</td><td className="text-right num">{age}</td><td className="text-right num">{money2(total)}</td></tr>))}
+            {!rows.length && <tr><td colSpan={6} className="py-3 text-ink-2">No outstanding invoices. Thank you.</td></tr>}
+          </tbody>
+        </table>
+        <div className="grid grid-cols-5 gap-px bg-line border border-line mt-6 text-[13px] num">
+          {buckets.map(([label, lo, hi]) => <div key={label} className="bg-surface p-2"><div className="label">{label}</div><div className="font-semibold mt-0.5">{money2(rows.filter((r) => r.age >= lo && r.age <= hi).reduce((a, r) => a + r.total, 0))}</div></div>)}
+          <div className="bg-surface p-2"><div className="label">Balance due</div><div className="font-semibold mt-0.5 text-[15px]">{money2(sum)}</div></div>
+        </div>
+        <p className="mt-10 text-[12px] text-ink-2">Please remit within 30 days of invoice date. {COMPANY.gst}. Questions about this statement: {COMPANY.phone}.</p>
+      </>
+    );
+  }
+
   const w = L.wo(id);
   if (!w) return <p>Record not found.</p>;
   const c = L.contract(w.contractId)!;
