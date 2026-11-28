@@ -11,6 +11,10 @@ import { TECH_ROLES } from "./types";
 export interface CalcSettings {
   pst: number; gst: number; marginThreshold: number;
   labourCost: { Journeyman: number; Apprentice: number; Office: number };
+  /** Reusable note snippets offered in the note box. */
+  noteTemplates?: string[];
+  /** Days a sent quote stays approvable. */
+  quoteValidDays?: number;
 }
 export const DEFAULT_SETTINGS: CalcSettings = {
   pst: 0.07, gst: 0.05, marginThreshold: 0.2, labourCost: { Journeyman: 58, Apprentice: 34, Office: 40 },
@@ -60,6 +64,13 @@ function personCost(p: Person | undefined) {
 }
 function personRate(p: Person | undefined, c: Contract) {
   return p?.group === "Apprentice" ? c.rates.apprentice : c.rates.journeyman;
+}
+/** Billable sell of one time entry at contract rates (no quote markup). */
+export function timeSell(t: TimeEntry, p: Person | undefined, c: Contract) {
+  return t.hours * personRate(p, c) * TIME_MULT[t.type];
+}
+export function timeRate(t: TimeEntry, p: Person | undefined, c: Contract) {
+  return personRate(p, c) * TIME_MULT[t.type];
 }
 
 export function materialSell(m: MaterialEntry, c: Contract) {
@@ -174,3 +185,22 @@ export function offOn(timeOff: { personId: number; start: string; end: string; k
   return timeOff.find((t) => (t.personId === personId || t.personId === 0) && t.start <= date && date <= t.end);
 }
 export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** Quick date entry: "t" today, "tm" tomorrow, "+3" in 3 days, "+2w" in 2 weeks, "mon".."sun" next weekday, "15" the 15th (this or next month), or ISO. */
+export function quickDate(input: string, now = new Date()): string | null {
+  const v = input.trim().toLowerCase();
+  if (!v) return null;
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const out = (x: Date) => ymd(x);
+  if (v === "t" || v === "today") return out(d);
+  if (v === "tm" || v === "tomorrow") { d.setDate(d.getDate() + 1); return out(d); }
+  let m = v.match(/^\+(\d{1,3})\s*([dwm]?)$/);
+  if (m) { const n = Number(m[1]); if (m[2] === "w") d.setDate(d.getDate() + 7 * n); else if (m[2] === "m") d.setMonth(d.getMonth() + n); else d.setDate(d.getDate() + n); return out(d); }
+  const days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+  const wi = days.indexOf(v.slice(0, 3));
+  if (wi >= 0 && /^[a-z]+$/.test(v)) { const add = ((wi - d.getDay() + 7) % 7) || 7; d.setDate(d.getDate() + add); return out(d); }
+  m = v.match(/^(\d{1,2})$/);
+  if (m) { const day = Number(m[1]); if (day < 1 || day > 31) return null; const x = new Date(d.getFullYear(), d.getMonth(), day); if (x < d) x.setMonth(x.getMonth() + 1); return out(x); }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v).getTime())) return v;
+  return null;
+}

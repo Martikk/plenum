@@ -27,6 +27,11 @@ export function Notifications() {
 
     for (const w of s.workOrders) {
       const href = `/work-orders/view?id=${w.id}`;
+      if ((w.watchers ?? []).includes(me)) {
+        const myName = s.people.find((p) => p.id === me)?.name;
+        for (const h of w.history.slice(0, 5)) if (h.by !== myName && new Date(h.at).getTime() > week)
+          out.push({ id: `wt${w.id}-${h.id}`, at: h.at, icon: <Eye size={14} />, tone: "assigned", text: `Watching #${w.id}: ${h.text.length > 70 ? h.text.slice(0, 70) + "…" : h.text} (${h.by})`, href });
+      }
       if (office) for (const h of w.history) {
         if (h.by === "Customer Portal" && new Date(h.at).getTime() > week) {
           const ok = /approved/i.test(h.text);

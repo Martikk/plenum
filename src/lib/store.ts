@@ -7,8 +7,15 @@ import type {
   Building, Contract, Equipment, HistoryItem, Invoice, InvoiceStatus, MaterialEntry, Org, Person,
   QuoteStatus, Role, RoleStatus, RoleType, TimeEntry, WorkOrder,
 } from "./types";
-import { applySettings, billing, deriveStatus, DEFAULT_SETTINGS, type CalcSettings } from "./logic";
+import { applySettings, billing, deriveStatus, DEFAULT_SETTINGS, ymd, type CalcSettings } from "./logic";
 import { planMerge } from "./merge";
+/** Append a rate-log entry when rates or markups changed. */
+function logRates(prev: Contract, next: Contract, by: string, note: string): Contract {
+  const k = (c: Contract) => JSON.stringify([c.rates, c.materialMarkup, c.subtradeMarkup, c.installationMarkup, c.quoteMarkup]);
+  if (k(prev) === k(next)) return next;
+  const entry = { at: new Date().toISOString(), by, note, before: { journeyman: prev.rates.journeyman, apprentice: prev.rates.apprentice, travel: prev.rates.travel, materialMarkup: prev.materialMarkup } };
+  return { ...next, rateLog: [entry, ...(prev.rateLog ?? [])].slice(0, 50) };
+}
 import type { Checklist, DayDone, MaintProfile, Notice, PriceItem, Procedure, Task, TimeOff } from "./types";
 
 export type Persona = "dispatcher" | "coordinator" | "tech" | "manager" | "ceo";
@@ -45,6 +52,9 @@ interface State extends Data {
   addNote: (woId: number, text: string, flag?: import("./types").NoteFlag) => void;
   resolveNote: (woId: number, noteId: number) => void;
   saveContract: (c: Contract) => void;
+  toggleWatch: (woId: number) => void;
+  addPendingWork: (equipmentId: number, text: string) => void;
+  donePendingWork: (equipmentId: number, itemId: number, woId?: number) => void;
   /** Copy template rates/markups to every unlocked contract of the same type and service. Returns ids changed. */
   applyRatesTemplate: (templateId: number) => number[];
   /** Raise fixed PM prices by pct (e.g. 0.04) on active invoice-only profiles of unlocked contracts. Returns profile ids. */
@@ -156,6 +166,7 @@ export const useStore = create<State>()(
         setQuoteStatus: (woId, st) => patchWO(woId, (w) => ({
           ...w, quoteStatus: st, pricePending: st === "Draft" || st === "Pricing",
           quoteSentAt: st === "Sent" ? new Date().toISOString() : w.quoteSentAt,
+          validUntil: st === "Sent" ? (w.validUntil && w.validUntil >= ymd(new Date()) ? w.validUntil : ymd(new Date(Date.now() + (get().settings.quoteValidDays ?? 30) * 864e5))) : w.validUntil,
           history: [hist("Status", st === "Sent" ? "Quote sent – posted to Customer Portal" : `Quote → ${st}`), ...w.history],
         })),
         convertQuote: (woId) => {
@@ -174,11 +185,18 @@ export const useStore = create<State>()(
         },
         addNote: (woId, text, flag) => patchWO(woId, (w) => ({ ...w, history: [{ ...hist("Note", text), ...(flag ? { flag } : {}) }, ...w.history] })),
         resolveNote: (woId, noteId) => patchWO(woId, (w) => ({ ...w, history: w.history.map((h) => (h.id === noteId ? { ...h, resolvedAt: new Date().toISOString(), resolvedBy: me() } : h)) })),
-        saveContract: (c) => set((s) => ({ contracts: s.contracts.some((x) => x.id === c.id) ? s.contracts.map((x) => (x.id === c.id ? c : x)) : [...s.contracts, c] })),
+        saveContract: (c) => set((s) => {
+          const prev = s.contracts.find((x) => x.id === c.id);
+          const next = prev ? logRates(prev, c, me(), "Edited") : c;
+          return { contracts: prev ? s.contracts.map((x) => (x.id === c.id ? next : x)) : [...s.contracts, c] };
+        }),
+        toggleWatch: (woId) => { const pid = PERSONAS[get().persona].personId; patchWO(woId, (w) => ({ ...w, watchers: (w.watchers ?? []).includes(pid) ? (w.watchers ?? []).filter((x) => x !== pid) : [...(w.watchers ?? []), pid] })); },
+        addPendingWork: (equipmentId, text) => set((s) => ({ equipment: s.equipment.map((e) => (e.id === equipmentId ? { ...e, pendingWork: [...(e.pendingWork ?? []), { id: Date.now(), text, by: me(), at: new Date().toISOString() }] } : e)) })),
+        donePendingWork: (equipmentId, itemId, woId) => set((s) => ({ equipment: s.equipment.map((e) => (e.id === equipmentId ? { ...e, pendingWork: (e.pendingWork ?? []).map((p) => (p.id === itemId ? { ...p, doneAt: new Date().toISOString(), doneBy: me(), doneWO: woId } : p)) } : e)) })),
         applyRatesTemplate: (templateId) => {
           const t = get().contracts.find((c) => c.id === templateId)!;
           const targets = get().contracts.filter((c) => c.id !== t.id && c.type === t.type && c.serviceType === t.serviceType && !c.lockRates);
-          set((s) => ({ contracts: s.contracts.map((c) => (targets.some((x) => x.id === c.id) ? { ...c, rates: { ...t.rates }, materialMarkup: t.materialMarkup, subtradeMarkup: t.subtradeMarkup, installationMarkup: t.installationMarkup, quoteMarkup: t.quoteMarkup } : c)) }));
+          set((s) => ({ contracts: s.contracts.map((c) => (targets.some((x) => x.id === c.id) ? logRates(c, { ...c, rates: { ...t.rates }, materialMarkup: t.materialMarkup, subtradeMarkup: t.subtradeMarkup, installationMarkup: t.installationMarkup, quoteMarkup: t.quoteMarkup }, me(), `Set from template #${t.id}`) : c)) }));
           return targets.map((c) => c.id);
         },
         raisePmFees: (pct) => {

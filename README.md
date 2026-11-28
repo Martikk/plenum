@@ -69,10 +69,12 @@ Plenum puts the whole chain in one place and gives each role its own view. It wa
 | **Contracts / Buildings** | Editable rates and markups (management), rates templates with "set all rates", new contract from template; sites, access notes, equipment; merge duplicate buildings |
 | **Equipment** | Register with serials, refrigerant charge, filters and belts; service history; duplicate-serial check |
 | **Maintenance** | Recurring PM profiles that generate the month's work orders into the backlog; annual fee increase on fixed-price profiles |
-| **Price book** | Material costs by SKU/vendor, auto-fill on match, stale prices flagged |
-| **Reports** | Revenue, GP%, request-to-scheduled time, quote win rate, tech load, jobs below margin |
+| **Price book** | Material costs by SKU/vendor, auto-fill on match, stale prices flagged; search every material line ever used |
+| **Reports** | Revenue, GP%, request-to-scheduled time, quote win rate, tech load, jobs below margin; per-contract report and payroll hours CSV |
 | **Organizations / People** | Parent/child hierarchy with roll-up, contact cards, printable statements with aging, merge duplicates |
-| **Documents** | Printable PDF quotes, field reports and invoices |
+| **Documents** | Printable PDF quotes, field reports and invoices (optional labour & material detail), statements |
+| **Search** | ⌘K quick search; advanced search over every field with a shareable URL and CSV |
+| **Follow-up** | Watch a record to be notified of changes; pending work on a unit shows on its next work order; note templates; quick date entry (t, +3, fri) |
 | **Notes** | Public (shown on the customer portal), Pending (office queue on Today), Alert (banner on the work order); "updates since you last opened" |
 | **Settings** | Taxes, GP% threshold, labour cost, user admin, activity log, 30-day usage metrics |
 

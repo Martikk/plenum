@@ -11,6 +11,7 @@ import {
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import {
   billing, deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, materialSell, money, money2, pct, typeCode, MARGIN_THRESHOLD, PST,
+  ymd,
 } from "@/lib/logic";
 import {
   Avatar, Empty, Field, InvoiceStatusBadge, MarginMeter, QuoteStatusBadge, RoleStatusBadge, UrgencyTag, WOStatusBadge,
@@ -26,6 +27,7 @@ const ROLE_STATUSES: RoleStatus[] = ["Holding", "Posted", "Assigned", "Declined"
 const MAT_TYPES: MaterialType[] = ["Equipment", "Materials", "Parts", "Supplies", "Tools", "Subtrade", "Quote Fee", "Truck Charge", "Other", "Filters from Stock", "Refrigerant Purchased", "Refrigerant from Stock", "Truck Stock Purchased", "Truck Stock from Stock"];
 const TIME_TYPES: TimeType[] = ["Regular", "OT 1.5", "OT 2.0", "Call Out 1.5", "Call Out 2.0"];
 
+import { NoteTemplateChips, PendingWorkOnWO, WatchButton } from "@/components/wave6";
 import { AlertBanner, FlagChip, PmProposal, WhatsNew, useLastSeen } from "@/components/wo-extra";
 import type { NoteFlag } from "@/lib/types";
 type Tab = "overview" | "roles" | "materials" | "time" | "invoices" | "files" | "history";
@@ -86,6 +88,7 @@ function WODetail() {
           <div className="flex gap-2 flex-wrap">
             <Link className="btn" href={`/print?doc=${isQ ? "quote" : "wo"}&id=${w.id}`}><FileDown size={15} />{isQ ? "Quote PDF" : "Field report"}</Link>
             <button className="btn" title="Copy to a new record (same site and scope, no actuals)" onClick={() => { const id = s.copyWO(w.id); router.push(`/work-orders/view?id=${id}`); }}><Copy size={15} />Copy</button>
+            <WatchButton w={w} />
             <button className="btn" onClick={() => s.toggleHold(w.id)}><PauseCircle size={15} />{w.onHold ? "Release hold" : "Hold"}</button>
             {!isQ && <button className="btn" onClick={() => s.completeAllRoles(w.id)}><CheckCheck size={15} />Complete all</button>}
             {!isQ && <button className="btn btn-primary" onClick={() => { s.createInvoice(w.id); setTab("invoices"); }}><Receipt size={15} />Create invoice</button>}
@@ -150,6 +153,7 @@ function WODetail() {
                 </select>
                 <button className="btn shrink-0" disabled={!note.trim()} onClick={() => { s.addNote(w.id, note.trim(), flag || undefined); setNote(""); setFlag(""); }}><MessageSquarePlus size={15} />Add</button>
               </div>
+              <NoteTemplateChips onPick={(t) => setNote(t)} />
               <ol className="p-2">
                 {w.history.map((h) => (
                   <li key={h.id} className={clsx("flex gap-3 px-2 py-2.5 rounded-md", since && h.at > since && "bg-primary-soft")}>
@@ -254,6 +258,8 @@ function QuoteFlow({ w }: { w: WorkOrder }) {
           <button className="btn" onClick={() => s.setQuoteStatus(w.id, "Approved")}><ThumbsUp size={15} />Record approval (email/phone)</button>
           <button className="btn" onClick={() => s.setQuoteStatus(w.id, "Declined")}><ThumbsDown size={15} />Declined</button>
           <span className="text-[12.5px] text-ink-3">Sent {fmtDateTime(w.quoteSentAt)} · customer can also approve on the portal</span>
+          <label className="text-[12.5px] inline-flex items-center gap-1.5" style={w.validUntil && w.validUntil < ymd(new Date()) ? { color: "var(--danger)" } : undefined}>{w.validUntil && w.validUntil < ymd(new Date()) ? "Expired" : "Valid until"}
+            <input type="date" className="field !w-auto !py-0.5" value={w.validUntil ?? ""} onChange={(ev) => s.updateWO(w.id, { validUntil: ev.target.value || undefined })} /></label>
         </>}
         {cur === "Approved" && !w.closed && (w.pmProposal
           ? <button className="btn btn-primary" onClick={() => s.proposalToProfile(w.id)}><ArrowRightLeft size={15} />Create maintenance profile</button>
@@ -291,6 +297,7 @@ function Overview({ w }: { w: WorkOrder }) {
       {w.invoiceOnly && <div className="card px-4 py-3 text-[13.5px]" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Invoice-only PM visit: billed at the profile's fixed price. Time and materials are not entered on this work order.</div>}
       {w.kind === "QO" && <QuoteFlow w={w} />}
       {w.kind === "QO" && <PmProposal w={w} />}
+      {w.kind === "WO" && <PendingWorkOnWO w={w} />}
       {w.kind === "WO" && <Checklists w={w} />}
       <div className="card p-4 grid md:grid-cols-2 gap-4">
         <Field label="Customer request" className="md:col-span-2"><textarea className="field" value={w.customerRequest} onChange={up("customerRequest")} /></Field>

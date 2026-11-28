@@ -3,7 +3,7 @@ import { Suspense, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { Printer } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
-import { economics, fmtDate, invoiceSubtotal, materialSell, money2, GST, typeCode } from "@/lib/logic";
+import { economics, fmtDate, invoiceSubtotal, materialSell, money2, GST, typeCode, timeRate, timeSell } from "@/lib/logic";
 import { Logo } from "@/components/shell";
 import type { WorkOrder } from "@/lib/types";
 
@@ -64,6 +64,7 @@ function Doc() {
       <>
         <Header title={inv.credit ? "Credit note" : inv.progress ? "Progress invoice" : "Invoice"} no={String(inv.id)} date={fmtDate(inv.date)} />
         {inv.creditFor && <p className="-mt-4 mb-4 text-[13px] text-ink-2">Issued against invoice #{inv.creditFor}</p>}
+        {!w.invoiceOnly && <div className="-mt-3 mb-4 print:hidden"><a className="text-[13px] text-primary underline" href={`/print?doc=invoice&id=${inv.id}${q.get("detail") === "1" ? "" : "&detail=1"}`}>{q.get("detail") === "1" ? "Hide labour & material detail" : "Include labour & material detail"}</a></div>}
         <Parties w={w} />
         <Block label="Work order">#{w.id} {typeCode(L.contract(w.contractId), "WO")}</Block>
         {w.workPerformed && <Block label="Work performed">{w.workPerformed}</Block>}
@@ -72,6 +73,20 @@ function Doc() {
           <tbody>{inv.lines.map((l, i) => <tr key={i} className="border-b border-line"><td className="py-1.5 pr-4">{l.kind}</td><td>{l.description}</td><td className="text-right num">{money2(l.amount)}</td></tr>)}</tbody>
         </table>
         <Totals sub={invoiceSubtotal(inv)} />
+        {q.get("detail") === "1" && !w.invoiceOnly && (() => { const c = L.contract(w.contractId)!; return (
+          <div className="mt-8">
+            <div className="label mb-1">Detail · labour</div>
+            <table className="w-full text-[12.5px] border-collapse mb-4">
+              <thead><tr className="border-b border-ink text-left"><th className="py-1">Date</th><th>Technician</th><th>Type</th><th className="text-right">Hours</th><th className="text-right">Rate</th><th className="text-right">Amount</th></tr></thead>
+              <tbody>{w.time.map((t) => { const p = L.person(t.personId); return <tr key={t.id} className="border-b border-line"><td className="py-1 num">{t.date ? fmtDate(t.date) : ""}</td><td>{p?.name}</td><td>{t.type}</td><td className="text-right num">{t.hours.toFixed(2)}</td><td className="text-right num">{money2(timeRate(t, p, c))}</td><td className="text-right num">{money2(timeSell(t, p, c))}</td></tr>; })}</tbody>
+            </table>
+            {w.materials.length > 0 && <><div className="label mb-1">Detail · materials</div>
+            <table className="w-full text-[12.5px] border-collapse">
+              <thead><tr className="border-b border-ink text-left"><th className="py-1">Item</th><th>Type</th><th className="text-right">Qty</th><th className="text-right">Amount</th></tr></thead>
+              <tbody>{w.materials.map((m) => <tr key={m.id} className="border-b border-line"><td className="py-1">{m.item}</td><td>{m.type}</td><td className="text-right num">{m.qty}</td><td className="text-right num">{money2(materialSell(m, c))}</td></tr>)}</tbody>
+            </table></>}
+            <p className="mt-2 text-[11.5px] text-ink-3">Detail is for reference; the invoice total above is the amount due.</p>
+          </div>); })()}
         <p className="mt-10 text-[12px] text-ink-2">Payment due within 30 days. {COMPANY.gst}. Thank you for your business.</p>
       </>
     );

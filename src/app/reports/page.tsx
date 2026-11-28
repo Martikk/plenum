@@ -6,6 +6,8 @@ import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, money, MARGIN_THRESHOLD } from "@/lib/logic";
 import { Avatar, Chip, PageHeader } from "@/components/ui";
 import { Trend } from "@/components/trend";
+import { ContractReport, PayrollExport } from "@/components/wave6";
+import { ymd } from "@/lib/logic";
 import type { ContractType, QuoteStatus } from "@/lib/types";
 
 type Range = 30 | 90 | 365;
@@ -161,6 +163,8 @@ export default function Reports() {
           )}
         </Panel>
       </div>
+      <ContractReport from={ymd(new Date(Date.now() - range * 864e5))} to={ymd(new Date())} />
+      <PayrollExport from={ymd(new Date(Date.now() - (range === 30 ? 14 : range) * 864e5))} to={ymd(new Date())} />
       {d.callbacks.length > 0 && (
         <Panel title="Callbacks" sub="Return visits for the same problem, marked on the work order">
           <table className="tbl"><thead><tr><th>WO</th><th>Building</th><th>Request</th><th>Techs</th></tr></thead>

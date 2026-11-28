@@ -64,6 +64,8 @@ export interface Equipment {
   filters?: string; belts?: string;                   // e.g. "4 × 20x25x2 MERV 8", "2 × A42"
   notes?: string;
   filtersChangedAt?: string;
+  /** Work to do on the next visit to this unit ("replace belt next PM"). */
+  pendingWork?: { id: number; text: string; by: string; at: string; doneAt?: string; doneBy?: string; doneWO?: number }[];
 }
 
 export interface Person {
@@ -84,6 +86,8 @@ export interface Contract {
   rates: { journeyman: number; apprentice: number; travel: number; travelHoursCap: number };
   installationMarkup: number; subtradeMarkup: number; quoteMarkup: number; materialMarkup: number;
   responseTimeHrs?: number; lockRates: boolean; ratesTemplate: boolean;
+  /** Every change to rates or markups: who, when, what it was before. */
+  rateLog?: { at: string; by: string; note: string; before: { journeyman: number; apprentice: number; travel: number; materialMarkup: number } }[];
   defaultRolePersonIds: number[];
 }
 
@@ -133,6 +137,10 @@ export interface WorkOrder {
   callback?: boolean; copiedFrom?: number;
   invoiceOnly?: boolean; profileId?: number;
   /** PM proposal: an approved quote becomes a maintenance profile instead of a work order. */
+  /** Quote is approvable until this date (portal refuses after it). */
+  validUntil?: string;
+  /** Staff person ids following this record (notified of changes). */
+  watchers?: number[];
   pmProposal?: { months: number[]; hours: number; pricePerVisit: number; procedureId?: number };
   checklists?: Checklist[];
   roles: Role[];

@@ -5,6 +5,7 @@ import { useStore } from "@/lib/store";
 import { fmtDate, money2 } from "@/lib/logic";
 import { Field, PageHeader } from "@/components/ui";
 import type { MaterialType } from "@/lib/types";
+import { MaterialSearch } from "@/components/wave6";
 
 const TYPES: MaterialType[] = ["Equipment", "Materials", "Parts", "Supplies", "Tools", "Subtrade", "Truck Charge", "Other", "Filters from Stock", "Refrigerant Purchased", "Refrigerant from Stock", "Truck Stock Purchased", "Truck Stock from Stock"];
 
@@ -56,6 +57,7 @@ export default function PriceBook() {
           </div>
         )}
       </div>
+      <MaterialSearch />
     </div>
   );
 }

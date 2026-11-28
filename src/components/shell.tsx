@@ -41,6 +41,7 @@ const NAV = [
   { href: "/maintenance", label: "Maintenance", icon: CalendarClock },
   { href: "/procedures", label: "Procedures", icon: ClipboardCheck },
   { href: "/pricebook", label: "Price book", icon: Tags },
+  { href: "/search", label: "Advanced search", icon: Search },
   { href: "/reports", label: "Reports", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
   { href: "/portal", label: "Customer portal", icon: Globe },

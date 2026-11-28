@@ -7,6 +7,7 @@ import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, money, typeCode } from "@/lib/logic";
 import { Empty, MarginMeter, QuoteStatusBadge, WOStatusBadge } from "@/components/ui";
 import { ContractEditor } from "@/components/contract-tools";
+import { RateLog } from "@/components/wave6";
 
 export default function Page() {
   return <Suspense><ContractDetail /></Suspense>;
@@ -41,6 +42,7 @@ function ContractDetail() {
       </div>
 
       <ContractEditor key={JSON.stringify(c)} c={c} />
+      <RateLog c={c} />
       <div className="card p-4 mt-4">
         <div className="label mb-1">Auto-added to every new work order</div>
         {c.defaultRolePersonIds.length ? c.defaultRolePersonIds.map((p) => <div key={p}>{L.person(p)?.name} <span className="text-ink-3">· {L.person(p)?.title}</span></div>) : <span className="text-ink-3">Nobody</span>}

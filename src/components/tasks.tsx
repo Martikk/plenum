@@ -1,4 +1,5 @@
 "use client";
+import { QuickDateInput } from "@/components/wave6";
 import Link from "next/link";
 import { useState } from "react";
 import clsx from "clsx";
@@ -49,7 +50,7 @@ export function Tasks({ woId, mine, title = "Tasks" }: { woId?: number; mine?: b
         <input className="field !py-1 flex-1 min-w-40" placeholder={woId ? "Add a task or reminder…" : "Add a reminder…"} value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })}
           onKeyDown={(e) => { if (e.key === "Enter" && f.text.trim()) { s.saveTask({ text: f.text.trim(), assigneeId: f.assigneeId, due: f.due || undefined, done: false, woId }); setF({ ...f, text: "" }); } }} />
         {!mine && <select className="field !w-auto !py-1" value={f.assigneeId} onChange={(e) => setF({ ...f, assigneeId: Number(e.target.value) })} aria-label="Assignee">{staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
-        <input type="date" className="field !w-auto !py-1" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} aria-label="Due date" />
+        <QuickDateInput label="Due date" value={f.due} onChange={(d) => setF({ ...f, due: d })} />
         <button className="btn btn-sm" disabled={!f.text.trim()} onClick={() => { s.saveTask({ text: f.text.trim(), assigneeId: mine ? me! : f.assigneeId, due: f.due || undefined, done: false, woId }); setF({ ...f, text: "" }); }}><Plus size={13} />Add</button>
       </div>
     </section>

@@ -66,7 +66,7 @@ export async function resetRemote() {
 export interface UserRow { id: number; email: string; role: Role; person_id: number; org_id: number | null }
 export interface PortalData {
   org: { id: number; name: string }; gst: number;
-  quotes: { id: number; status: "Sent" | "Approved" | "Declined"; sentAt?: string; building: string; address: string; request: string; recommended?: string; equipment: string[]; estimate: boolean; lines: { description: string; amount: number }[]; subtotal: number }[];
+  quotes: { id: number; status: "Sent" | "Approved" | "Declined"; sentAt?: string; building: string; address: string; request: string; recommended?: string; equipment: string[]; estimate: boolean; validUntil?: string; expired?: boolean; lines: { description: string; amount: number }[]; subtotal: number }[];
   requests: { id: number; building: string; at: string; request: string; status: string; scheduled?: string; notes?: { at: string; text: string }[] }[];
   buildings: { id: number; name: string; address: string }[];
   reports: { id: number; building: string; address: string; completedAt: string; request: string; workPerformed: string; techs: string[]; equipment: string[]; hours: number; notes?: { at: string; text: string }[]; files?: { id: number; name: string; mime: string }[] }[];

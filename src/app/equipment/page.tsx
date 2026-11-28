@@ -1,4 +1,5 @@
 "use client";
+import { PendingWorkOnUnit } from "@/components/wave6";
 import Link from "next/link";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -46,6 +47,7 @@ function EquipmentView() {
       </div>
 
       <EquipmentSpecs key={`${e.id}-${JSON.stringify(e).length}`} e={e} />
+      <PendingWorkOnUnit e={e} />
 
       <section className="card overflow-hidden">
         <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Service history ({history.length})</div>

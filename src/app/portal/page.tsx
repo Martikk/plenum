@@ -53,7 +53,7 @@ function QuoteCard({ q, gst, canDecide, onDone }: { q: PortalData["quotes"][numb
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2"><span className="num text-ink-3">Quote #{q.id}</span><Pill tone={tone}>{q.status === "Sent" ? "Awaiting your decision" : q.status}</Pill></div>
           <h3 className="text-[17px] font-semibold mt-1">{q.building}</h3>
-          <div className="text-ink-2 text-[13px]">{q.address}{q.sentAt ? ` · sent ${fmtDate(q.sentAt)}` : ""}</div>
+          <div className="text-ink-2 text-[13px]">{q.address}{q.sentAt ? ` · sent ${fmtDate(q.sentAt)}` : ""}{q.validUntil && q.status === "Sent" ? <span style={q.expired ? { color: "var(--danger)" } : undefined}> · {q.expired ? "expired" : "valid until"} {fmtDate(q.validUntil)}</span> : null}</div>
         </div>
         <PrintBtn id={`q${q.id}`} />
       </div>
@@ -73,7 +73,7 @@ function QuoteCard({ q, gst, canDecide, onDone }: { q: PortalData["quotes"][numb
           <label><span className="label">Comment (optional)</span><input className="field mt-1" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="e.g. access via loading dock" /></label>
           <div className="flex gap-2">
             <button className="btn" disabled={busy || name.trim().length < 2} onClick={() => decide("decline")}><ThumbsDown size={15} />Decline</button>
-            <button className="btn btn-primary" disabled={busy || name.trim().length < 2} onClick={() => decide("approve")}><ThumbsUp size={15} />Approve</button>
+            <button className="btn btn-primary" disabled={busy || name.trim().length < 2 || !!q.expired} title={q.expired ? "This quote has expired — contact us for an updated price" : undefined} onClick={() => decide("approve")}><ThumbsUp size={15} />Approve</button>
           </div>
           {err && <p className="sm:col-span-3 text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
           <p className="sm:col-span-3 text-[12px] text-ink-3">Typing your name and pressing Approve authorizes the work at the price above. You can also reply by email or phone.</p>
