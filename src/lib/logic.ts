@@ -15,9 +15,22 @@ export interface CalcSettings {
   noteTemplates?: string[];
   /** Days a sent quote stays approvable. */
   quoteValidDays?: number;
+  /** Business units (e.g. "HVAC Service", "Plumbing", "Projects"); contracts belong to one. */
+  businessUnits?: string[];
+  /** Letterhead and terms printed on quotes, invoices, statements and reports. */
+  company?: CompanyInfo;
+  /** General-ledger account per invoice line kind, exported with invoices. */
+  glCodes?: Record<string, string>;
+  /** Pick-lists for equipment records. */
+  equipmentTypes?: string[]; manufacturers?: string[];
 }
+export interface CompanyInfo { name: string; address: string; phone: string; email?: string; gstNo: string; paymentTerms: string; footer?: string }
+export const DEFAULT_COMPANY: CompanyInfo = { name: "Plenum Demo Mechanical Ltd.", address: "100 – 1234 Example St, Vancouver BC", phone: "604-555-0100", gstNo: "GST # 00000 0000 RT0001", paymentTerms: "Payment due within 30 days.", footer: "Thank you for your business." };
 export const DEFAULT_SETTINGS: CalcSettings = {
   pst: 0.07, gst: 0.05, marginThreshold: 0.2, labourCost: { Journeyman: 58, Apprentice: 34, Office: 40 },
+  businessUnits: ["HVAC Service", "Plumbing", "Projects"], glCodes: { Labour: "4000", Parts: "4100", "Per Agreement": "4200", "Truck Charge": "4300", Progress: "4500", Holdback: "2150" },
+  equipmentTypes: ["Rooftop Unit", "Make-up Air Unit", "Boiler", "Domestic Hot Water Tank", "Heat Pump", "Split System", "Exhaust Fan", "Chiller", "Cooling Tower", "Pump", "Backflow Preventer", "Sump Pump"],
+  manufacturers: ["Trane", "Carrier", "Daikin", "Lennox", "York", "Lochinvar", "Viessmann", "A. O. Smith", "Bell & Gossett", "Greenheck", "Mitsubishi Electric"],
 };
 export let PST = DEFAULT_SETTINGS.pst;
 export let GST = DEFAULT_SETTINGS.gst;

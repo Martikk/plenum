@@ -88,10 +88,10 @@ export function EquipmentList() {
       {adding && (
         <div className="card p-4 grid sm:grid-cols-4 gap-3 items-end">
           <Field label="Building"><select className="field" value={n.buildingId} onChange={(e) => setN({ ...n, buildingId: Number(e.target.value) })}>{s.buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field>
-          <Field label="Type *"><input className="field" list="eq-types" value={n.type} onChange={(e) => setN({ ...n, type: e.target.value })} /><datalist id="eq-types">{types.map((t) => <option key={t} value={t} />)}</datalist></Field>
+          <Field label="Type *"><input className="field" list="eq-types" value={n.type} onChange={(e) => setN({ ...n, type: e.target.value })} /><datalist id="eq-types">{[...new Set([...(s.settings.equipmentTypes ?? []), ...types])].map((t) => <option key={t} value={t} />)}</datalist></Field>
           <Field label="Tag *"><input className="field font-mono" value={n.tag} onChange={(e) => setN({ ...n, tag: e.target.value })} /></Field>
           <Field label="Location"><input className="field" value={n.location} onChange={(e) => setN({ ...n, location: e.target.value })} /></Field>
-          <Field label="Manufacturer"><input className="field" value={n.manufacturer} onChange={(e) => setN({ ...n, manufacturer: e.target.value })} /></Field>
+          <Field label="Manufacturer"><input className="field" list="eq-mfr" value={n.manufacturer} onChange={(e) => setN({ ...n, manufacturer: e.target.value })} /><datalist id="eq-mfr">{[...new Set([...(s.settings.manufacturers ?? []), ...s.equipment.map((x) => x.manufacturer).filter(Boolean) as string[]])].sort().map((t) => <option key={t} value={t} />)}</datalist></Field>
           <Field label="Model"><input className="field" value={n.model} onChange={(e) => setN({ ...n, model: e.target.value })} /></Field>
           <Field label="Serial #"><input className="field font-mono" value={n.serial} onChange={(e) => setN({ ...n, serial: e.target.value })} /></Field>
           <button className="btn btn-primary" disabled={!n.type || !n.tag} onClick={() => {

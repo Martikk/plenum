@@ -54,6 +54,8 @@ export function ContractEditor({ c }: { c: Contract }) {
           {flag("lockRates", "Lock Rates", "Protected from bulk rate updates and fee increases")}
           {flag("ratesTemplate", "Rates Template", "Template for new contracts of the same type & service")}
         </div>
+        {(s.settings.businessUnits ?? []).length > 0 && <div className="mt-3"><Field label="Business unit"><select className="field" disabled={!mgmt} value={d.businessUnit ?? ""} onChange={(e) => setD({ ...d, businessUnit: e.target.value || undefined })}>
+          <option value="">— none —</option>{[...new Set([...(s.settings.businessUnits ?? []), ...(d.businessUnit ? [d.businessUnit] : [])])].map((u) => <option key={u}>{u}</option>)}</select></Field></div>}
         {mgmt && <div className="flex items-center gap-2 mt-4">
           <button className="btn btn-primary" disabled={!dirty} onClick={save}><Save size={15} />Save contract</button>
           {dirty && <button className="btn" onClick={() => setD(c)}>Discard</button>}

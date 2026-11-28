@@ -1,4 +1,5 @@
 "use client";
+import { BulkHandoff } from "@/components/wave7";
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -98,6 +99,7 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
           </div>
         )}
       </div>
+      {p && p.kind === "staff" && <BulkHandoff personId={p.id} />}
       {p && (
         <section className="card overflow-hidden">
           <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Active assignments ({active.length})</div>

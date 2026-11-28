@@ -28,6 +28,7 @@ const MAT_TYPES: MaterialType[] = ["Equipment", "Materials", "Parts", "Supplies"
 const TIME_TYPES: TimeType[] = ["Regular", "OT 1.5", "OT 2.0", "Call Out 1.5", "Call Out 2.0"];
 
 import { NoteTemplateChips, PendingWorkOnWO, WatchButton } from "@/components/wave6";
+import { HandoffRole, Versions } from "@/components/wave7";
 import { AlertBanner, FlagChip, PmProposal, WhatsNew, useLastSeen } from "@/components/wo-extra";
 import type { NoteFlag } from "@/lib/types";
 type Tab = "overview" | "roles" | "materials" | "time" | "invoices" | "files" | "history";
@@ -166,6 +167,7 @@ function WODetail() {
                   </li>
                 ))}
               </ol>
+              <Versions w={w} />
             </div>
           )}
         </div>
@@ -370,7 +372,7 @@ function Roles({ w }: { w: WorkOrder }) {
                     </div>
                   ) : <span className="text-ink-3 text-[12.5px]">Contact</span>}
                 </td>
-                <td className="text-right"><button className="btn btn-ghost btn-sm" onClick={() => s.removeRole(w.id, r.id)} aria-label="Remove role"><Trash2 size={14} /></button></td>
+                <td className="text-right whitespace-nowrap">{r.personId && r.status !== "Complete" && <HandoffRole w={w} roleId={r.id} techOnly={tech} />}<button className="btn btn-ghost btn-sm" onClick={() => s.removeRole(w.id, r.id)} aria-label="Remove role"><Trash2 size={14} /></button></td>
               </tr>
             );
           })}

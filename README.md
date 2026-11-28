@@ -76,7 +76,8 @@ Plenum puts the whole chain in one place and gives each role its own view. It wa
 | **Search** | ⌘K quick search; advanced search over every field with a shareable URL and CSV |
 | **Follow-up** | Watch a record to be notified of changes; pending work on a unit shows on its next work order; note templates; quick date entry (t, +3, fri) |
 | **Notes** | Public (shown on the customer portal), Pending (office queue on Today), Alert (banner on the work order); "updates since you last opened" |
-| **Settings** | Taxes, GP% threshold, labour cost, user admin, activity log, 30-day usage metrics |
+| **Settings** | Taxes, GP% threshold, labour cost, company letterhead and payment terms, business units, GL codes, equipment pick-lists, note templates, user admin, activity log, 30-day usage metrics |
+| **Team** | Hand off one role or all of a person's open work; techs take posted jobs from the pool; saved versions of every work order with restore |
 
 Full list with exact counts: [docs/feature-catalog.md](docs/feature-catalog.md).
 

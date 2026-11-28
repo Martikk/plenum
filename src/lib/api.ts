@@ -1,4 +1,5 @@
 "use client";
+import { DEFAULT_SETTINGS } from "./logic";
 import { create } from "zustand";
 import { useStore, type Persona } from "./store";
 import type { Invoice, MaintProfile, WorkOrder } from "./types";
@@ -53,7 +54,7 @@ export async function pull() {
   const data = await call<Record<string, unknown>>("/api/bootstrap");
   const user = useSync.getState().user ?? storedUser();
   applying = true;
-  useStore.setState({ priceBook: [], profiles: [], notices: [], timeOff: [], tasks: [], procedures: [], dayDone: [], ...(data as object), ...(user && user.role !== "customer" ? { persona: user.role } : {}) });
+  useStore.setState({ priceBook: [], profiles: [], notices: [], timeOff: [], tasks: [], procedures: [], dayDone: [], ...(data as object), settings: { ...DEFAULT_SETTINGS, ...(data.settings as object) }, ...(user && user.role !== "customer" ? { persona: user.role } : {}) });
   applying = false;
   useSync.getState().set({ ready: true, user });
 }
@@ -189,3 +190,5 @@ export const mergeRecords = (kind: "org" | "building", keepId: number, dropId: n
   call<{ ok: true; moved: number }>("/api/merge", { method: "POST", body: JSON.stringify({ kind, keepId, dropId }) });
 export interface Metrics { byUser: { email: string; n: number }[]; byKind: { kind: string; n: number }[]; byDay: { day: string; n: number }[]; logins: { email: string; last: string | null }[] }
 export const metrics = () => call<Metrics>("/api/metrics");
+export interface Version { version: number; at: string; email: string | null; data: unknown }
+export const versions = (kind: "work-orders" | "contracts" | "invoices", id: number) => call<Version[]>(`/api/versions/${kind}/${id}`);

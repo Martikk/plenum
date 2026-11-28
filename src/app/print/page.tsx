@@ -6,15 +6,16 @@ import { useLookups, useStore } from "@/lib/store";
 import { economics, fmtDate, invoiceSubtotal, materialSell, money2, GST, typeCode, timeRate, timeSell } from "@/lib/logic";
 import { Logo } from "@/components/shell";
 import type { WorkOrder } from "@/lib/types";
+import { useCompany } from "@/components/wave7";
 
-const COMPANY = { name: "Plenum Demo Mechanical Ltd.", addr: "100 – 1234 Example St, Vancouver BC", phone: "604-555-0100", gst: "GST # 00000 0000 RT0001" };
 
 function Header({ title, no, date }: { title: string; no: string; date: string }) {
+  const COMPANY = useCompany();
   return (
     <div className="flex justify-between items-start border-b-2 border-ink pb-4 mb-6">
       <div className="flex gap-3 items-center">
         <Logo size={40} />
-        <div><div className="text-[17px] font-semibold">{COMPANY.name}</div><div className="text-[12px] text-ink-2">{COMPANY.addr} · {COMPANY.phone}</div></div>
+        <div><div className="text-[17px] font-semibold">{COMPANY.name}</div><div className="text-[12px] text-ink-2">{COMPANY.address} · {COMPANY.phone}{COMPANY.email ? ` · ${COMPANY.email}` : ""}</div></div>
       </div>
       <div className="text-right">
         <div className="text-[24px] font-semibold tracking-tight uppercase">{title}</div>
@@ -55,6 +56,7 @@ function Doc() {
   const q = useSearchParams();
   const doc = q.get("doc"); const id = Number(q.get("id"));
   const s = useStore(); const L = useLookups();
+  const COMPANY = useCompany();
 
   if (doc === "invoice") {
     const inv = s.invoices.find((i) => i.id === id);
@@ -87,7 +89,7 @@ function Doc() {
             </table></>}
             <p className="mt-2 text-[11.5px] text-ink-3">Detail is for reference; the invoice total above is the amount due.</p>
           </div>); })()}
-        <p className="mt-10 text-[12px] text-ink-2">Payment due within 30 days. {COMPANY.gst}. Thank you for your business.</p>
+        <p className="mt-10 text-[12px] text-ink-2">{COMPANY.paymentTerms} {COMPANY.gstNo}. {COMPANY.footer}</p>
       </>
     );
   }
@@ -116,7 +118,7 @@ function Doc() {
           {buckets.map(([label, lo, hi]) => <div key={label} className="bg-surface p-2"><div className="label">{label}</div><div className="font-semibold mt-0.5">{money2(rows.filter((r) => r.age >= lo && r.age <= hi).reduce((a, r) => a + r.total, 0))}</div></div>)}
           <div className="bg-surface p-2"><div className="label">Balance due</div><div className="font-semibold mt-0.5 text-[15px]">{money2(sum)}</div></div>
         </div>
-        <p className="mt-10 text-[12px] text-ink-2">Please remit within 30 days of invoice date. {COMPANY.gst}. Questions about this statement: {COMPANY.phone}.</p>
+        <p className="mt-10 text-[12px] text-ink-2">Please remit within 30 days of invoice date. {COMPANY.gstNo}. Questions about this statement: {COMPANY.phone}.</p>
       </>
     );
   }

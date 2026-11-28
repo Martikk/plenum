@@ -9,6 +9,7 @@ import { apiEnabled } from "@/lib/api";
 import { Users } from "@/components/users";
 import { AuditLog, MyPassword } from "@/components/account";
 import { OfficeDefaults } from "@/components/wave6";
+import { CompanySettings } from "@/components/wave7";
 import { UsageMetrics } from "@/components/admin-tools";
 
 const pctIn = (v: number) => Math.round(v * 1000) / 10;
@@ -62,6 +63,7 @@ export default function Settings() {
         </div>
       )}
       <OfficeDefaults />
+      <CompanySettings />
       {canEdit && (
         <section className="card p-5 flex items-center gap-4">
           <div className="flex-1"><h2 className="font-semibold">Import data</h2><p className="text-[12.5px] text-ink-3">Organizations, buildings, equipment, contacts and contracts from GamePlanPro CSV exports.</p></div>

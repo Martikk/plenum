@@ -53,6 +53,10 @@ interface State extends Data {
   resolveNote: (woId: number, noteId: number) => void;
   saveContract: (c: Contract) => void;
   toggleWatch: (woId: number) => void;
+  /** Move roles to another person (sick day, reassignment). Keeps schedule; asks for a fresh confirmation. */
+  handoffRoles: (items: { woId: number; roleId: number }[], toPersonId: number, note?: string) => number;
+  /** Tech takes an unassigned Posted role from the pool. */
+  claimRole: (woId: number, roleId: number) => void;
   addPendingWork: (equipmentId: number, text: string) => void;
   donePendingWork: (equipmentId: number, itemId: number, woId?: number) => void;
   /** Copy template rates/markups to every unlocked contract of the same type and service. Returns ids changed. */
@@ -190,6 +194,18 @@ export const useStore = create<State>()(
           const next = prev ? logRates(prev, c, me(), "Edited") : c;
           return { contracts: prev ? s.contracts.map((x) => (x.id === c.id ? next : x)) : [...s.contracts, c] };
         }),
+        handoffRoles: (items, toPersonId, note) => {
+          const to = get().people.find((p) => p.id === toPersonId)!;
+          for (const it of items) patchWO(it.woId, (w) => {
+            const r = w.roles.find((x) => x.id === it.roleId); if (!r) return w;
+            const from = get().people.find((p) => p.id === r.personId)?.name ?? "unassigned";
+            return { ...w, roles: w.roles.map((x) => (x.id === it.roleId ? { ...x, personId: toPersonId, status: x.start ? "Assigned" as RoleStatus : x.status === "Posted" ? "Holding" as RoleStatus : x.status, confirmedAt: undefined, confirmRequestedAt: undefined } : x)),
+              history: [hist("Change", `${r.type} handed off from ${from} to ${to.name}${note ? ` – ${note}` : ""}`), ...w.history] };
+          });
+          return items.length;
+        },
+        claimRole: (woId, roleId) => { const me = PERSONAS[get().persona].personId; const name = get().people.find((p) => p.id === me)?.name;
+          patchWO(woId, (w) => ({ ...w, roles: w.roles.map((r) => (r.id === roleId && !r.personId ? { ...r, personId: me, status: "Holding" as RoleStatus } : r)), history: [hist("Change", `${name} took the posted role from the pool`), ...w.history] })); },
         toggleWatch: (woId) => { const pid = PERSONAS[get().persona].personId; patchWO(woId, (w) => ({ ...w, watchers: (w.watchers ?? []).includes(pid) ? (w.watchers ?? []).filter((x) => x !== pid) : [...(w.watchers ?? []), pid] })); },
         addPendingWork: (equipmentId, text) => set((s) => ({ equipment: s.equipment.map((e) => (e.id === equipmentId ? { ...e, pendingWork: [...(e.pendingWork ?? []), { id: Date.now(), text, by: me(), at: new Date().toISOString() }] } : e)) })),
         donePendingWork: (equipmentId, itemId, woId) => set((s) => ({ equipment: s.equipment.map((e) => (e.id === equipmentId ? { ...e, pendingWork: (e.pendingWork ?? []).map((p) => (p.id === itemId ? { ...p, doneAt: new Date().toISOString(), doneBy: me(), doneWO: woId } : p)) } : e)) })),

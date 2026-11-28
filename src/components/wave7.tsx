@@ -1,0 +1,159 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { ArrowRightLeft, Hand, History, RotateCcw } from "lucide-react";
+import { PERSONAS, useLookups, useStore } from "@/lib/store";
+import { DEFAULT_COMPANY, fmtDateTime, type CompanyInfo } from "@/lib/logic";
+import { apiEnabled, versions, type Version } from "@/lib/api";
+import { Field, UrgencyTag } from "@/components/ui";
+import type { WorkOrder } from "@/lib/types";
+
+export const useCompany = (): CompanyInfo => useStore((s) => s.settings.company) ?? DEFAULT_COMPANY;
+
+const LINE_KINDS = ["Labour", "Parts", "Per Agreement", "Retainer", "Truck Charge", "Work Noted Above", "Progress", "Holdback", "Less previous billing", "Holdback release"];
+const lines = (v: string) => [...new Set(v.split("\n").map((x) => x.trim()).filter(Boolean))];
+
+/** Management: letterhead/terms, business units, GL codes, equipment pick-lists. */
+export function CompanySettings() {
+  const s = useStore();
+  const [c, setC] = useState<CompanyInfo>(s.settings.company ?? DEFAULT_COMPANY);
+  const [bu, setBu] = useState((s.settings.businessUnits ?? []).join("\n"));
+  const [gl, setGl] = useState<Record<string, string>>(s.settings.glCodes ?? {});
+  const [types, setTypes] = useState((s.settings.equipmentTypes ?? []).join("\n"));
+  const [mfr, setMfr] = useState((s.settings.manufacturers ?? []).join("\n"));
+  const [ok, setOk] = useState(false);
+  if (s.persona !== "manager" && s.persona !== "ceo") return null;
+  const save = () => {
+    s.setSettings({ ...s.settings, company: c, businessUnits: lines(bu).slice(0, 20), glCodes: Object.fromEntries(Object.entries(gl).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim().slice(0, 20)])),
+      equipmentTypes: lines(types).slice(0, 200), manufacturers: lines(mfr).slice(0, 200) });
+    setOk(true); setTimeout(() => setOk(false), 2000);
+  };
+  const t = (k: keyof CompanyInfo, label: string, wide = false) => (
+    <Field label={label} className={wide ? "sm:col-span-2" : ""}><input className="field" value={c[k] ?? ""} onChange={(e) => setC({ ...c, [k]: e.target.value })} /></Field>
+  );
+  return (
+    <section className="card p-5 space-y-5">
+      <div>
+        <h2 className="font-semibold mb-1">Company & documents</h2>
+        <p className="text-[12.5px] text-ink-3 mb-3">Printed on quotes, invoices, statements and field reports.</p>
+        <div className="grid sm:grid-cols-2 gap-3">{t("name", "Company name")}{t("phone", "Phone")}{t("address", "Address", true)}{t("email", "Email")}{t("gstNo", "GST registration")}{t("paymentTerms", "Payment terms", true)}{t("footer", "Footer line", true)}</div>
+      </div>
+      <div className="grid sm:grid-cols-3 gap-4">
+        <Field label="Business units (one per line)" hint="Assigned on each contract; filters reports and search"><textarea className="field min-h-28" value={bu} onChange={(e) => setBu(e.target.value)} placeholder={"HVAC Service\nPlumbing\nProjects"} /></Field>
+        <Field label="Equipment types" hint="Offered when adding units"><textarea className="field min-h-28" value={types} onChange={(e) => setTypes(e.target.value)} placeholder={"Rooftop Unit\nBoiler\nMake-up Air Unit"} /></Field>
+        <Field label="Manufacturers"><textarea className="field min-h-28" value={mfr} onChange={(e) => setMfr(e.target.value)} placeholder={"Trane\nCarrier\nLochinvar"} /></Field>
+      </div>
+      <div>
+        <div className="label mb-1">GL account per invoice line</div>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">{LINE_KINDS.map((k) => <Field key={k} label={k}><input className="field font-mono !py-1" value={gl[k] ?? ""} onChange={(e) => setGl({ ...gl, [k]: e.target.value })} placeholder="4000" /></Field>)}</div>
+      </div>
+      <div className="flex items-center gap-3"><button className="btn btn-primary" disabled={!c.name.trim()} onClick={save}>Save</button>{ok && <span style={{ color: "var(--ok)" }}>Saved</span>}</div>
+    </section>
+  );
+}
+
+/** Office: hand a role to someone else, keeping its schedule. */
+export function HandoffRole({ w, roleId, techOnly }: { w: WorkOrder; roleId: number; techOnly: boolean }) {
+  const s = useStore();
+  const [open, setOpen] = useState(false);
+  const [to, setTo] = useState<number | "">("");
+  if (s.persona === "tech" || !techOnly) return null;
+  const r = w.roles.find((x) => x.id === roleId)!;
+  const staff = s.people.filter((p) => p.kind === "staff" && p.group !== "Office" && p.id !== r.personId);
+  if (!open) return <button className="btn btn-ghost btn-sm" title="Hand off to someone else" onClick={() => setOpen(true)}><ArrowRightLeft size={14} /></button>;
+  return (
+    <span className="inline-flex gap-1">
+      <select className="field !w-auto !py-0.5 !text-[12.5px]" value={to} onChange={(e) => setTo(e.target.value ? Number(e.target.value) : "")} aria-label="Hand off to"><option value="">Hand off to…</option>{staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <button className="btn btn-sm" disabled={to === ""} onClick={() => { s.handoffRoles([{ woId: w.id, roleId }], Number(to)); setOpen(false); setTo(""); }}>OK</button>
+    </span>
+  );
+}
+
+/** Person card: move all of someone's open work to a colleague (sick day, leaving). */
+export function BulkHandoff({ personId }: { personId: number }) {
+  const s = useStore(); const L = useLookups();
+  const [to, setTo] = useState<number | "">("");
+  const [from, setFrom] = useState(""); const [note, setNote] = useState("");
+  const [done, setDone] = useState<number | null>(null);
+  if (s.persona === "tech") return null;
+  const items = s.workOrders.filter((w) => !w.closed).flatMap((w) => w.roles.filter((r) => r.personId === personId && !["Complete", "Declined"].includes(r.status) && (!from || !r.start || r.start.slice(0, 10) >= from)).map((r) => ({ woId: w.id, roleId: r.id })));
+  if (!items.length && done == null) return null;
+  const staff = s.people.filter((p) => p.kind === "staff" && p.group !== "Office" && p.id !== personId);
+  return (
+    <section className="card p-4">
+      <h2 className="font-semibold flex items-center gap-1.5 mb-2"><ArrowRightLeft size={15} />Hand off open work</h2>
+      {done != null ? <p className="text-[13px]">Moved {done} assignment{done === 1 ? "" : "s"} to {L.person(Number(to))?.name}. Each now needs a fresh date confirmation.</p> : <>
+        <p className="text-[12.5px] text-ink-3 mb-2">Moves {L.person(personId)?.name}&apos;s open assignments to a colleague. Scheduled times stay; the new person is asked to confirm.</p>
+        <div className="flex flex-wrap gap-2 items-end">
+          <Field label="To"><select className="field" value={to} onChange={(e) => setTo(e.target.value ? Number(e.target.value) : "")}><option value="">Choose…</option>{staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+          <Field label="Only from date"><input type="date" className="field" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+          <Field label="Reason"><input className="field" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. sick" /></Field>
+          <button className="btn btn-primary" disabled={to === "" || !items.length} onClick={() => { if (confirm(`Move ${items.length} assignment(s)?`)) setDone(s.handoffRoles(items, Number(to), note.trim() || undefined)); }}>Move {items.length}</button>
+        </div></>}
+    </section>
+  );
+}
+
+/** Tech: posted roles nobody has taken yet. */
+export function RolePool() {
+  const s = useStore(); const L = useLookups();
+  const me = s.people.find((p) => p.id === PERSONAS[s.persona]?.personId);
+  if (s.persona !== "tech" || !me) return null;
+  const pool = s.workOrders.filter((w) => w.kind === "WO" && !w.closed).flatMap((w) => w.roles.filter((r) => r.status === "Posted" && !r.personId && ["Primary Tech", "Secondary Tech"].includes(r.type)).map((r) => ({ w, r })));
+  if (!pool.length) return null;
+  return (
+    <>
+      <h2 className="label uppercase tracking-wide pt-2">Open jobs you can take ({pool.length})</h2>
+      {pool.map(({ w, r }) => { const fits = !r.skill || (me.skills ?? []).includes(r.skill); return (
+        <div key={r.id} className="card p-4">
+          <div className="flex items-start gap-2">
+            <div className="flex-1 min-w-0"><div className="font-medium">#{w.id} {L.building(w.buildingId)?.name} <UrgencyTag u={w.urgency} /></div>
+              <div className="text-ink-2 text-[13.5px]">{w.customerRequest}</div>
+              <div className="text-[12px] text-ink-3 mt-1">{r.type}{r.skill ? ` · needs ${r.skill}` : ""}{!fits && r.skillRequired ? " · you don't have this skill" : ""}</div></div>
+            <button className="btn btn-primary" disabled={!fits && !!r.skillRequired} onClick={() => s.claimRole(w.id, r.id)}><Hand size={15} />Take it</button>
+          </div>
+        </div>); })}
+    </>
+  );
+}
+
+const LABEL: Record<string, string> = { customerRequest: "Request", workPerformed: "Work performed", workRecommended: "Recommended", internalInstructions: "Internal instructions", po: "PO", urgency: "Urgency", billType: "Billing", onHold: "On hold", quoteStatus: "Quote status", closed: "Closed", due: "Due", validUntil: "Valid until" };
+function diff(a: Record<string, unknown>, b: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    if (k === "history") continue;
+    if (JSON.stringify(a[k]) === JSON.stringify(b[k])) continue;
+    if (Array.isArray(a[k]) || Array.isArray(b[k])) { const n1 = (a[k] as unknown[] | undefined)?.length ?? 0, n2 = (b[k] as unknown[] | undefined)?.length ?? 0; out.push(`${k}: ${n1 === n2 ? "edited" : `${n1} → ${n2}`}`); continue; }
+    const s = (v: unknown) => (v == null || v === "" ? "—" : String(v).length > 60 ? String(v).slice(0, 60) + "…" : String(v));
+    out.push(`${LABEL[k] ?? k}: ${s(a[k])} → ${s(b[k])}`);
+  }
+  return out;
+}
+
+/** Saved versions of a work order, with what changed in each and a management restore. */
+export function Versions({ w }: { w: WorkOrder }) {
+  const s = useStore();
+  const [rows, setRows] = useState<Version[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { if (open && apiEnabled) versions("work-orders", w.id).then(setRows).catch((e) => setErr(e.message)); }, [open, w.id, w]);
+  if (s.persona === "tech" || !apiEnabled) return null;
+  const mgmt = s.persona === "manager" || s.persona === "ceo";
+  return (
+    <div className="border-t border-line">
+      <button className="w-full text-left px-4 py-2.5 text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-sunken" onClick={() => setOpen(!open)}><History size={14} />Saved versions{rows ? ` (${rows.length})` : ""}</button>
+      {open && <div className="px-4 pb-3">
+        {err && <p style={{ color: "var(--danger)" }}>{err}</p>}
+        {rows && !rows.length && <p className="text-ink-3 text-[13px]">No earlier versions yet.</p>}
+        <ol className="space-y-2">{rows?.map((v, i) => { const newer = (i === 0 ? w : rows[i - 1].data) as unknown as Record<string, unknown>; const changes = diff(v.data as unknown as Record<string, unknown>, newer); return (
+          <li key={v.version} className="text-[13px] rounded-md border border-line p-2">
+            <div className="flex items-center gap-2"><span className="num font-medium">v{v.version}</span><span className="text-ink-3">{fmtDateTime(v.at)} · {v.email ?? "system"}</span>
+              {mgmt && <button className="btn btn-sm ml-auto" onClick={() => { if (confirm(`Restore version ${v.version}? Current values are kept as a new version.`)) s.updateWO(w.id, { ...(v.data as WorkOrder), id: w.id, history: w.history }); }}><RotateCcw size={13} />Restore</button>}</div>
+            <div className="text-ink-2 mt-0.5">Changed after this: {changes.length ? changes.join("; ") : "history only"}</div>
+          </li>); })}</ol>
+      </div>}
+    </div>
+  );
+}
+
+export { Link };

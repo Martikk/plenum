@@ -86,6 +86,7 @@ export interface Contract {
   rates: { journeyman: number; apprentice: number; travel: number; travelHoursCap: number };
   installationMarkup: number; subtradeMarkup: number; quoteMarkup: number; materialMarkup: number;
   responseTimeHrs?: number; lockRates: boolean; ratesTemplate: boolean;
+  businessUnit?: string;
   /** Every change to rates or markups: who, when, what it was before. */
   rateLog?: { at: string; by: string; note: string; before: { journeyman: number; apprentice: number; travel: number; materialMarkup: number } }[];
   defaultRolePersonIds: number[];

@@ -8,7 +8,7 @@ import { deriveStatus, economics, fmtDate, money } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { Field, PageHeader, QuoteStatusBadge, UrgencyTag, WOStatusBadge } from "@/components/ui";
 
-const KEYS = ["q", "kind", "status", "type", "org", "building", "tech", "urgency", "from", "to", "po", "bill", "minGm", "maxGm"] as const;
+const KEYS = ["q", "unit", "kind", "status", "type", "org", "building", "tech", "urgency", "from", "to", "po", "bill", "minGm", "maxGm"] as const;
 type Key = (typeof KEYS)[number];
 const STATUSES = ["Unassigned", "Assigned", "Responding", "Incomplete", "Complete", "Closed"];
 
@@ -28,6 +28,7 @@ function Search() {
       if (f.status && (w.kind === "QO" ? w.quoteStatus : deriveStatus(w)) !== f.status) return false;
       const c = L.contract(w.contractId);
       if (f.type && c?.type !== f.type) return false;
+      if (f.unit && c?.businessUnit !== f.unit) return false;
       if (f.org && String(w.orgId) !== f.org) return false;
       if (f.building && String(w.buildingId) !== f.building) return false;
       if (f.tech && !w.roles.some((r) => String(r.personId) === f.tech) && !w.time.some((t) => String(t.personId) === f.tech)) return false;
@@ -64,6 +65,7 @@ function Search() {
         {sel("kind", "Record", [["WO", "Work orders"], ["QO", "Quotes"]])}
         {sel("status", "Status", [...STATUSES, "Draft", "Pricing", "Sent", "Approved", "Declined"].map((x) => [x, x]))}
         {sel("type", "Contract type", [["Service", "Service"], ["Maintenance", "Maintenance"], ["Installation", "Installation"]])}
+        {(s.settings.businessUnits ?? []).length > 0 && sel("unit", "Business unit", (s.settings.businessUnits ?? []).map((u) => [u, u]))}
         {sel("org", "Customer", s.orgs.map((o) => [String(o.id), o.name]))}
         {sel("building", "Building", s.buildings.filter((b) => !f.org || String(b.orgId) === f.org).map((b) => [String(b.id), b.name]))}
         {sel("tech", "Technician", techs.map((p) => [String(p.id), p.name]))}

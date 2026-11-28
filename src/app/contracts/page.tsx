@@ -27,7 +27,7 @@ export default function Contracts() {
               return (
                 <tr key={c.id}>
                   <td><Link href={`/contracts/view?id=${c.id}`} className="num font-semibold text-primary">{c.id}</Link></td>
-                  <td><div className="font-medium">{c.type}-{c.serviceType} <span className="font-mono text-[12px] text-ink-3">{typeCode(c, "WO").replace("-WO", "")}</span></div><div className="text-ink-2">{o.name}</div></td>
+                  <td><div className="font-medium">{c.type}-{c.serviceType} <span className="font-mono text-[12px] text-ink-3">{typeCode(c, "WO").replace("-WO", "")}</span></div><div className="text-ink-2">{o.name}{c.businessUnit ? <span className="text-ink-3"> · {c.businessUnit}</span> : null}</div></td>
                   <td className="text-ink-2">{c.buildingIds.map((id) => L.building(id)?.name).join(", ")}</td>
                   <td className="text-right num">{money(c.rates.journeyman)}</td>
                   <td className="text-right num">{pct(c.type === "Installation" ? c.installationMarkup : c.materialMarkup)}</td>

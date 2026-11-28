@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Bell, BellOff, ClipboardList, Download, History, Plus, Search } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, money, pct, quickDate } from "@/lib/logic";
+import { deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, money, pct, quickDate, ymd } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { Field } from "@/components/ui";
 import type { Contract, Equipment, WorkOrder } from "@/lib/types";
@@ -111,7 +111,7 @@ export function ContractReport({ from, to }: { from: string; to: string }) {
     const open = wos.filter((w) => deriveStatus(w) !== "Closed" && !w.closed).length;
     return { c, n: wos.length, open, hours, sell, cost, gm: sell > 0 ? (sell - cost) / sell : null, invoiced, outstanding };
   }).filter((r) => r.n > 0).sort((a, b) => b.sell - a.sell), [s.contracts, s.workOrders, s.invoices, s.people, from, to]);
-  const name = (c: Contract) => `#${c.id} ${c.type}-${c.serviceType} · ${L.org(c.orgId)?.name}`;
+  const name = (c: Contract) => `#${c.id} ${c.type}-${c.serviceType} · ${L.org(c.orgId)?.name}${c.businessUnit ? ` · ${c.businessUnit}` : ""}`;
   return (
     <section className="card overflow-x-auto">
       <div className="px-4 h-11 flex items-center border-b border-line font-semibold">By contract
@@ -126,15 +126,20 @@ export function ContractReport({ from, to }: { from: string; to: string }) {
 }
 
 /** Time entries for payroll: one row per entry, plus per-person totals by type. */
-export function PayrollExport({ from, to }: { from: string; to: string }) {
+export function PayrollExport({ from: rFrom, to: rTo }: { from: string; to: string }) {
   const s = useStore(); const L = useLookups();
+  const [mode, setMode] = useState<"range" | "day" | "week" | "month">("range");
+  const now = new Date(); const td = ymd(now);
+  const weekStart = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)));
+  const [from, to] = mode === "day" ? [td, td] : mode === "week" ? [weekStart, td] : mode === "month" ? [td.slice(0, 8) + "01", td] : [rFrom, rTo];
   const entries = s.workOrders.flatMap((w) => w.time.filter((t) => t.date && t.date >= from && t.date <= to).map((t) => ({ w, t })));
   const people = [...new Set(entries.map((x) => x.t.personId))].map((id) => ({ id, name: L.person(id)?.name ?? `#${id}`,
     byType: entries.filter((x) => x.t.personId === id).reduce((a, x) => ({ ...a, [x.t.type]: (a[x.t.type] ?? 0) + x.t.hours }), {} as Record<string, number>) })).sort((a, b) => a.name.localeCompare(b.name));
   const types = ["Regular", "OT 1.5", "OT 2.0", "Call Out 1.5", "Call Out 2.0"];
   return (
     <section className="card overflow-x-auto">
-      <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Payroll hours <span className="text-ink-3 font-normal ml-2 text-[13px]">{fmtDate(from)} – {fmtDate(to)}</span>
+      <div className="px-4 min-h-11 py-1.5 flex flex-wrap items-center gap-2 border-b border-line font-semibold">Hours by employee <span className="text-ink-3 font-normal text-[13px]">{fmtDate(from)} – {fmtDate(to)}</span>
+        <span className="flex gap-1 font-normal">{([["day", "Today"], ["week", "This week"], ["month", "This month"], ["range", "Report period"]] as const).map(([k, l]) => <button key={k} className={`text-[12px] px-2 py-0.5 rounded-full border ${mode === k ? "border-primary text-primary bg-primary-soft" : "border-line"}`} onClick={() => setMode(k)}>{l}</button>)}</span>
         <button className="btn btn-sm ml-auto" disabled={!entries.length} onClick={() => downloadCSV(`payroll-${from}-${to}`, ["Employee", "Group", "Date", "Work order", "Site", "Type", "Hours", "Note"],
           entries.sort((a, b) => (L.person(a.t.personId)?.name ?? "").localeCompare(L.person(b.t.personId)?.name ?? "") || a.t.date!.localeCompare(b.t.date!))
             .map(({ w, t }) => [L.person(t.personId)?.name, L.person(t.personId)?.group, t.date, w.id, L.building(w.buildingId)?.name, t.type, t.hours, t.note]))}><Download size={13} />Payroll CSV</button></div>
