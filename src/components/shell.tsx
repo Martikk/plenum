@@ -1,4 +1,5 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -78,6 +79,7 @@ function ThemeToggle() {
 }
 
 function PersonaSwitch() {
+  const can = useCan();
   const { persona, setPersona, people } = useStore();
   const [open, setOpen] = useState(false);
   const p = people.find((x) => x.id === PERSONAS[persona]?.personId);
@@ -106,7 +108,7 @@ function PersonaSwitch() {
               </button>
             ))}
             <div className="border-t border-line mt-1 pt-1">
-              {(!apiEnabled || persona === "manager" || persona === "ceo") && (
+              {(!apiEnabled || can("settings.edit")) && (
                 <button className="w-full text-left px-3 py-2 rounded-md hover:bg-sunken text-ink-2 inline-flex items-center gap-2"
                   onClick={() => { if (apiEnabled) { if (confirm("Reset shared demo data for everyone?")) resetRemote(); } else useStore.getState().reset(); setOpen(false); }}>
                   <RotateCcw size={14} /> Reset demo data

@@ -25,6 +25,12 @@ export interface CalcSettings {
   equipmentTypes?: string[]; manufacturers?: string[];
   /** Alert the office when a tech has been on site (Responding) longer than this without an update. */
   safetyCheckHours?: number;
+  /** Custom access groups; users not in a group get their role's defaults. */
+  accessGroups?: AccessGroup[];
+  /** Remind the office to chase a sent quote after this many days without a decision. */
+  quoteFollowUpDays?: number;
+  /** QuickBooks Online export: date format of the QBO company, tax code for GST lines, product/service per line kind. */
+  qbo?: { dateFormat: "dd/MM/yyyy" | "MM/dd/yyyy" | "yyyy-MM-dd"; taxCode: string; items?: Record<string, string>; termsDays?: number };
 }
 export interface CompanyInfo { name: string; address: string; phone: string; email?: string; gstNo: string; paymentTerms: string; footer?: string }
 export const DEFAULT_COMPANY: CompanyInfo = { name: "Plenum Demo Mechanical Ltd.", address: "100 – 1234 Example St, Vancouver BC", phone: "604-555-0100", gstNo: "GST # 00000 0000 RT0001", paymentTerms: "Payment due within 30 days.", footer: "Thank you for your business." };
@@ -227,4 +233,50 @@ export function cardState(c?: { expires: string }, now = new Date()): "expired" 
   const end = new Date(y, m, 0, 23, 59, 59); // last day of expiry month
   if (end < now) return "expired";
   return end.getTime() - now.getTime() < 30 * 864e5 ? "soon" : null;
+}
+
+/* ---------- Access groups ---------- */
+export const PERMS = [
+  ["invoices.edit", "Create and edit draft invoices"],
+  ["invoices.approve", "Approve, send and close invoices"],
+  ["invoices.credit", "Raise credit notes"],
+  ["quotes.send", "Send quotes to customers"],
+  ["schedule.others", "Schedule and reassign anyone"],
+  ["schedule.self", "Self-schedule onto own row"],
+  ["office.records", "Edit customers, buildings, notices, procedures, knowledge base, maintenance profiles"],
+  ["pricebook.edit", "Edit the price book"],
+  ["contracts.edit", "Edit contracts, rates and budgets"],
+  ["maintenance.fees", "Change fixed maintenance fees"],
+  ["records.merge", "Merge duplicate customers and buildings"],
+  ["audit.view", "See the activity log and usage metrics"],
+  ["users.manage", "Manage user accounts and access groups"],
+  ["settings.edit", "Change settings, taxes and documents"],
+] as const;
+export type Perm = (typeof PERMS)[number][0];
+const ALL = PERMS.map((p) => p[0]) as Perm[];
+const OFFICE_BASE: Perm[] = ["invoices.edit", "quotes.send", "schedule.others", "schedule.self", "office.records", "pricebook.edit"];
+/** What each built-in role can do when the user is not in a custom access group. */
+export const ROLE_PERMS: Record<string, Perm[]> = {
+  dispatcher: OFFICE_BASE, coordinator: [...OFFICE_BASE, "invoices.credit"], manager: ALL, ceo: ALL, tech: [], customer: [],
+};
+export interface AccessGroup { id: string; name: string; perms: Perm[] }
+/** Effective permissions. Management roles always keep users.manage + settings.edit so nobody can lock the company out. */
+export function effectivePerms(role: string, groupId: string | null | undefined, groups: AccessGroup[] | undefined): Perm[] {
+  if (role === "customer") return [];
+  const g = groupId ? groups?.find((x) => x.id === groupId) : undefined;
+  const base = g ? g.perms.filter((p) => ALL.includes(p)) : ROLE_PERMS[role] ?? [];
+  return role === "manager" || role === "ceo" ? [...new Set([...base, "users.manage", "settings.edit"] as Perm[])] : base;
+}
+
+/** Quote follow-up state: "chase" (sent, no decision for N days), "expiring" (≤3 days left), "expired", "stale-draft" (draft/pricing older than 5 days), or null. */
+export function quoteFollowUp(q: { kind: string; quoteStatus?: string; quoteSentAt?: string; validUntil?: string; createdAt: string; closed?: boolean }, days = 7, now = new Date()): "chase" | "expiring" | "expired" | "stale-draft" | null {
+  if (q.kind !== "QO" || q.closed) return null;
+  const today = ymd(now);
+  if (q.quoteStatus === "Sent") {
+    if (q.validUntil && q.validUntil < today) return "expired";
+    if (q.validUntil && (new Date(q.validUntil + "T23:59:59").getTime() - now.getTime()) < 3 * 864e5) return "expiring";
+    if (q.quoteSentAt && now.getTime() - new Date(q.quoteSentAt).getTime() > days * 864e5) return "chase";
+  }
+  if ((q.quoteStatus === "Draft" || q.quoteStatus === "Pricing") && now.getTime() - new Date(q.createdAt).getTime() > 5 * 864e5) return "stale-draft";
+  return null;
 }

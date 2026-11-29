@@ -1,4 +1,5 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Bell, BellOff, ClipboardList, Download, History, Plus, Search } from "lucide-react";
@@ -179,10 +180,12 @@ export function OfficeDefaults() {
   const [tpl, setTpl] = useState((s.settings.noteTemplates ?? []).join("\n"));
   const [days, setDays] = useState(String(s.settings.quoteValidDays ?? 30));
   const [safe, setSafe] = useState(String(s.settings.safetyCheckHours ?? 4));
+  const [fu, setFu] = useState(String(s.settings.quoteFollowUpDays ?? 7));
   const [ok, setOk] = useState(false);
-  if (s.persona !== "manager" && s.persona !== "ceo") return null;
+  const can = useCan();
+  if (!can("settings.edit")) return null;
   const d = Number(days);
-  const save = () => { s.setSettings({ ...s.settings, noteTemplates: tpl.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 30), quoteValidDays: d, safetyCheckHours: Number(safe) }); setOk(true); setTimeout(() => setOk(false), 2000); };
+  const save = () => { s.setSettings({ ...s.settings, noteTemplates: tpl.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 30), quoteValidDays: d, safetyCheckHours: Number(safe), quoteFollowUpDays: Number(fu) }); setOk(true); setTimeout(() => setOk(false), 2000); };
   return (
     <section className="card p-5">
       <h2 className="font-semibold mb-1">Notes & quotes</h2>
@@ -190,9 +193,10 @@ export function OfficeDefaults() {
       <div className="grid sm:grid-cols-[1fr_180px] gap-4">
         <Field label="Note templates (one per line)"><textarea className="field min-h-28" value={tpl} onChange={(e) => setTpl(e.target.value)} placeholder={"Left voicemail for site contact\nParts ordered, ETA to follow\nCustomer declined recommended repair"} /></Field>
         <div className="space-y-3"><Field label="Quote valid for (days)" hint="Portal approval closes after this"><input className="field num" value={days} onChange={(e) => setDays(e.target.value)} /></Field>
+        <Field label="Chase sent quotes after (days)" hint="Reminder to the coordinator, management and the quoting tech"><input className="field num" value={fu} onChange={(e) => setFu(e.target.value)} /></Field>
         <Field label="Safety check after (hours)" hint="Office is alerted if a tech is on site this long with no update"><input className="field num" value={safe} onChange={(e) => setSafe(e.target.value)} /></Field></div>
       </div>
-      <div className="flex items-center gap-3 mt-3"><button className="btn btn-primary" disabled={!(Number.isInteger(d) && d >= 1 && d <= 365) || !(Number(safe) >= 1 && Number(safe) <= 24)} onClick={save}>Save</button>{ok && <span style={{ color: "var(--ok)" }}>Saved</span>}</div>
+      <div className="flex items-center gap-3 mt-3"><button className="btn btn-primary" disabled={!(Number.isInteger(d) && d >= 1 && d <= 365) || !(Number(safe) >= 1 && Number(safe) <= 24) || !(Number.isInteger(Number(fu)) && Number(fu) >= 1 && Number(fu) <= 90)} onClick={save}>Save</button>{ok && <span style={{ color: "var(--ok)" }}>Saved</span>}</div>
     </section>
   );
 }

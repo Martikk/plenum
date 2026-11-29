@@ -1,4 +1,5 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, Percent, Plus, Save } from "lucide-react";
@@ -8,11 +9,12 @@ import { Field } from "@/components/ui";
 import type { Contract, ContractType, ServiceType } from "@/lib/types";
 
 export const isMgmt = (p: string) => p === "manager" || p === "ceo";
+export function CanEditContracts({ children }: { children: React.ReactNode }) { const can = useCan(); return can("contracts.edit") ? <>{children}</> : null; }
 const num = (v: string) => (v.trim() === "" || isNaN(Number(v)) ? null : Number(v));
 
 /** Editable rates/markups/rules for management; read-only for everyone else. */
 export function ContractEditor({ c }: { c: Contract }) {
-  const s = useStore(); const mgmt = isMgmt(s.persona);
+  const s = useStore(); const can = useCan(); const mgmt = can("contracts.edit");
   const [d, setD] = useState<Contract>(c);
   const [msg, setMsg] = useState<string | null>(null);
   const dirty = JSON.stringify(d) !== JSON.stringify(c);
@@ -141,7 +143,8 @@ export function FeeIncrease() {
   const s = useStore(); const L = useLookups();
   const [p, setP] = useState("4");
   const [done, setDone] = useState<number[] | null>(null);
-  if (!isMgmt(s.persona)) return null;
+  const can = useCan();
+  if (!can("maintenance.fees")) return null;
   const pctN = num(p) ?? 0;
   const rows = s.profiles.filter((x) => x.active && x.invoiceOnly && x.price);
   const locked = (cid: number) => !!s.contracts.find((c) => c.id === cid)?.lockRates;

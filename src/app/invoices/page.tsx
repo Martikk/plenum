@@ -1,4 +1,6 @@
 "use client";
+import { QboExport } from "@/components/qbo";
+import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -29,7 +31,8 @@ function Review({ inv }: { inv: Invoice }) {
   const b = L.building(w.buildingId)!;
   const e = economics(w, c, s.people, s.invoices);
   const [note, setNote] = useState("");
-  const canApprove = s.persona === "manager" || s.persona === "ceo";
+  const can = useCan();
+  const canApprove = can("invoices.approve"); const canCredit = can("invoices.credit");
   const sub = invoiceSubtotal(inv);
   const thisMargin = sub > 0 ? (sub - e.actual.totalCostPst) / sub : null;
   const editable = inv.status === "Draft" || inv.status === "Review Reqd" || inv.status === "Changes Reqd";
@@ -116,7 +119,7 @@ function Review({ inv }: { inv: Invoice }) {
             </div>
           )}
           {inv.status === "Sent" && <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Paid")}>{inv.credit ? "Mark applied" : "Mark paid"}</button>}
-          {!inv.credit && (inv.status === "Sent" || inv.status === "Paid") && ["coordinator", "manager", "ceo"].includes(s.persona) && (
+          {!inv.credit && (inv.status === "Sent" || inv.status === "Paid") && canCredit && (
             <button className="btn w-full justify-center" onClick={() => { const id = s.createCredit(inv.id); window.location.href = `/invoices?open=${id}`; }}>Raise credit note</button>
           )}
           {s.invoices.filter((x) => x.creditFor === inv.id).map((c) => <p key={c.id} className="text-[12.5px] text-ink-2">Credit note <a className="text-primary num" href={`/invoices?open=${c.id}`}>{c.id}</a> · {c.status}</p>)}
@@ -143,6 +146,7 @@ function InvoicesInner() {
     <div>
       <PageHeader title="Invoices" sub="Every invoice is reviewed by the Coordination Manager before it is emailed to the customer; contentious ones go to the CEO." actions={<button className="btn" onClick={() => downloadCSV("invoices", ["Invoice", "Status", "Date", "WO", "Building", "Organization", "PO", "Progress", "Subtotal", "GST", "Total"],
         list.map((i) => { const w = L.wo(i.woId); const sub = invoiceSubtotal(i); return [i.id, i.status, i.date, i.woId, L.building(w?.buildingId)?.name, L.org(w?.orgId)?.name, w?.po, i.progress ? "yes" : "", sub.toFixed(2), (sub * GST).toFixed(2), (sub * (1 + GST)).toFixed(2)]; }))}><Download size={15} />CSV</button>} />
+      <QboExport />
       <div className="flex justify-end -mt-2 mb-2"><button className="btn btn-sm" onClick={() => { const gl = s.settings.glCodes ?? {}; downloadCSV("invoice-lines-gl", ["Invoice", "Date", "Status", "Customer account", "Customer", "Line kind", "GL account", "Description", "Amount", "GST"],
         s.invoices.filter((i) => i.status === "Sent" || i.status === "Paid").flatMap((i) => { const w = L.wo(i.woId); const o = L.org(w?.orgId); return i.lines.map((l) => [i.id, i.date, i.status, o?.accountCode, o?.name, l.kind, gl[l.kind] ?? "", l.description, l.amount.toFixed(2), (l.amount * GST).toFixed(2)]); })); }}><Download size={13} />Lines with GL codes (sent & paid)</button></div>
       <div className="flex flex-wrap gap-2 mb-3">

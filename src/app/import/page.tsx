@@ -1,4 +1,5 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import { useMemo, useState } from "react";
 import { Upload, CheckCircle2, AlertTriangle, FileSpreadsheet } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -16,7 +17,8 @@ const KINDS: [ImportKind, string, string][] = [
 
 export default function Import() {
   const s = useStore();
-  const canImport = s.persona === "manager" || s.persona === "ceo";
+  const can = useCan();
+  const canImport = can("settings.edit");
   const [kind, setKind] = useState<ImportKind>("org");
   const [table, setTable] = useState<string[][] | null>(null);
   const [fileName, setFileName] = useState("");

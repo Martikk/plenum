@@ -64,7 +64,7 @@ export async function resetRemote() {
   await pull();
 }
 
-export interface UserRow { id: number; email: string; role: Role; person_id: number; org_id: number | null }
+export interface UserRow { id: number; email: string; role: Role; person_id: number; org_id: number | null; group_id?: string | null }
 export interface PortalData {
   org: { id: number; name: string }; gst: number;
   quotes: { id: number; status: "Sent" | "Approved" | "Declined"; sentAt?: string; building: string; address: string; request: string; recommended?: string; equipment: string[]; estimate: boolean; validUntil?: string; expired?: boolean; lines: { description: string; amount: number }[]; subtotal: number }[];
@@ -84,7 +84,7 @@ export const portal = {
 export const users = {
   list: () => call<UserRow[]>("/api/users"),
   create: (u: { email: string; password: string; personId: number; role: Role; orgId?: number }) => call<UserRow>("/api/users", { method: "POST", body: JSON.stringify(u) }),
-  update: (id: number, patch: { role?: Role; password?: string }) => call<UserRow>(`/api/users/${id}`, { method: "PUT", body: JSON.stringify(patch) }),
+  update: (id: number, patch: { role?: Role; password?: string; groupId?: string | null }) => call<UserRow>(`/api/users/${id}`, { method: "PUT", body: JSON.stringify(patch) }),
   remove: (id: number) => call(`/api/users/${id}`, { method: "DELETE" }),
   changeMine: (current: string, next: string) => call("/api/me/password", { method: "POST", body: JSON.stringify({ current, next }) }),
 };

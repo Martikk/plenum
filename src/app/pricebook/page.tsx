@@ -1,4 +1,5 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import { useState } from "react";
 import { Plus, Trash2, Search } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -11,7 +12,8 @@ const TYPES: MaterialType[] = ["Equipment", "Materials", "Parts", "Supplies", "T
 
 export default function PriceBook() {
   const s = useStore();
-  const canEdit = ["coordinator", "manager", "ceo", "dispatcher"].includes(s.persona);
+  const can = useCan();
+  const canEdit = can("pricebook.edit");
   const [q, setQ] = useState("");
   const [f, setF] = useState({ sku: "", name: "", type: "Parts" as MaterialType, unitCost: "", vendor: "" });
   const qq = q.trim().toLowerCase();

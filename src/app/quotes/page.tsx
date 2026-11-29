@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Plus, Download } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
 import { useLookups, useStore } from "@/lib/store";
-import { economics, fmtDate, money, typeCode, relTime } from "@/lib/logic";
+import { economics, fmtDate, money, typeCode, relTime, quoteFollowUp } from "@/lib/logic";
 import { Avatar, Chip, Empty, MarginMeter, PageHeader, QuoteStatusBadge, UrgencyTag } from "@/components/ui";
 import type { QuoteStatus } from "@/lib/types";
 
@@ -13,9 +13,10 @@ const ORDER: QuoteStatus[] = ["Draft", "Pricing", "Sent", "Approved", "Declined"
 export default function Quotes() {
   const s = useStore();
   const L = useLookups();
-  const [f, setF] = useState<QuoteStatus | "all">(s.persona === "coordinator" ? "Pricing" : "all");
+  const [f, setF] = useState<QuoteStatus | "all" | "follow">(s.persona === "coordinator" ? "Pricing" : "all");
+  const fuDays = s.settings.quoteFollowUpDays ?? 7;
   const qs = s.workOrders.filter((w) => w.kind === "QO");
-  const list = qs.filter((q) => f === "all" || q.quoteStatus === f).sort((a, b) => ORDER.indexOf(a.quoteStatus!) - ORDER.indexOf(b.quoteStatus!) || b.id - a.id);
+  const list = qs.filter((q) => f === "all" || (f === "follow" ? !!quoteFollowUp(q, fuDays) : q.quoteStatus === f)).sort((a, b) => ORDER.indexOf(a.quoteStatus!) - ORDER.indexOf(b.quoteStatus!) || b.id - a.id);
   return (
     <div>
       <PageHeader title="Quotes" sub="Techs initiate · Service Coordinator fills missing costs · sending posts the quote to the customer portal."
@@ -26,6 +27,7 @@ export default function Quotes() {
       <div className="card">
         <div className="p-3 flex flex-wrap gap-2 border-b border-line">
           <Chip active={f === "all"} onClick={() => setF("all")} count={qs.length}>All</Chip>
+          <Chip active={f === "follow"} onClick={() => setF("follow")} count={qs.filter((q) => quoteFollowUp(q, fuDays)).length}>Needs follow-up</Chip>
           {ORDER.map((st) => <Chip key={st} active={f === st} onClick={() => setF(st)} count={qs.filter((q) => q.quoteStatus === st).length}>{st === "Pricing" ? "Needs pricing" : st === "Sent" ? "Awaiting customer" : st}</Chip>)}
         </div>
         <div className="overflow-x-auto">
@@ -45,7 +47,7 @@ export default function Quotes() {
                     <td><UrgencyTag u={q.urgency} /></td>
                     <td className="text-right num">{money(e.quote.sell)}</td>
                     <td><MarginMeter margin={e.quote.margin} uncertain={e.quote.missingCost > 0} /></td>
-                    <td className="text-ink-2 num whitespace-nowrap" title={fmtDate(q.createdAt)}>{relTime(q.createdAt)}</td>
+                    <td className="text-ink-2 num whitespace-nowrap" title={fmtDate(q.createdAt)}>{relTime(q.createdAt)}{(() => { const fu = quoteFollowUp(q, fuDays); return fu ? <div className="text-[11.5px] font-medium" style={{ color: fu === "expired" ? "var(--danger)" : "var(--warn)" }}>{{ chase: "follow up", expiring: "expiring", expired: "expired", "stale-draft": "stuck" }[fu]}</div> : null; })()}</td>
                   </tr>
                 );
               })}

@@ -5,7 +5,7 @@ import { fmtDate, money, pct, typeCode } from "@/lib/logic";
 import { PageHeader } from "@/components/ui";
 import { Lock, Download, Plus } from "lucide-react";
 import { useState } from "react";
-import { NewContract, isMgmt } from "@/components/contract-tools";
+import { CanEditContracts, NewContract } from "@/components/contract-tools";
 import { downloadCSV } from "@/lib/csv";
 
 export default function Contracts() {
@@ -14,7 +14,7 @@ export default function Contracts() {
   const [adding, setAdding] = useState(false);
   return (
     <div>
-      <PageHeader title="Contracts" sub="Contracts carry the business rules: rates, markups, PO policy, default roles and buildings." actions={<div className="flex gap-2">{isMgmt(s.persona) && <button className="btn btn-primary" onClick={() => setAdding(!adding)}><Plus size={15} />New contract</button>}<button className="btn" onClick={() => downloadCSV("contracts", ["ID", "Type", "Service", "Customer", "Buildings", "Journeyman rate", "Apprentice rate", "Material markup", "Subtrade markup", "Installation markup", "Quote markup", "PO required", "All-inclusive", "Rates locked", "Start", "End", "Active"],
+      <PageHeader title="Contracts" sub="Contracts carry the business rules: rates, markups, PO policy, default roles and buildings." actions={<div className="flex gap-2"><CanEditContracts><button className="btn btn-primary" onClick={() => setAdding(!adding)}><Plus size={15} />New contract</button></CanEditContracts><button className="btn" onClick={() => downloadCSV("contracts", ["ID", "Type", "Service", "Customer", "Buildings", "Journeyman rate", "Apprentice rate", "Material markup", "Subtrade markup", "Installation markup", "Quote markup", "PO required", "All-inclusive", "Rates locked", "Start", "End", "Active"],
         s.contracts.map((c) => [c.id, c.type, c.serviceType, L.org(c.orgId)?.name, c.buildingIds.map((b) => L.building(b)?.name).join("; "), c.rates.journeyman, c.rates.apprentice, c.materialMarkup, c.subtradeMarkup, c.installationMarkup, c.quoteMarkup, c.poRequired ? "yes" : "", c.allInclusive ? "yes" : "", c.lockRates ? "yes" : "", c.start, c.end, c.active ? "yes" : "no"]))}><Download size={15} />CSV</button></div>} />
       {adding && <NewContract onClose={() => setAdding(false)} />}
       <div className="card overflow-x-auto">

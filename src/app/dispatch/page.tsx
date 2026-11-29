@@ -1,4 +1,5 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
@@ -35,8 +36,9 @@ export default function Dispatch() {
   const timer = useRef<number | undefined>(undefined);
 
   const me = s.people.find((p) => p.id === PERSONAS[s.persona].personId)!;
-  const selfOnly = s.persona === "tech";
-  const readOnly = s.persona === "manager" || s.persona === "coordinator" || s.persona === "ceo";
+  const can = useCan();
+  const selfOnly = !can("schedule.others");
+  const readOnly = selfOnly && !(me.canSelfSchedule || can("schedule.self"));
 
   const techs = s.people.filter((p) => p.kind === "staff" && (p.group === "Journeyman" || p.group === "Apprentice"));
   const groups: [string, Person[]][] = [["Journeyman", techs.filter((p) => p.group === "Journeyman")], ["Apprentice", techs.filter((p) => p.group === "Apprentice")]];
@@ -62,7 +64,7 @@ export default function Dispatch() {
     return set;
   }, [blocks]);
 
-  const canDropOn = (p: Person) => !readOnly && (!selfOnly || (me.canSelfSchedule && p.id === me.id));
+  const canDropOn = (p: Person) => !readOnly && (!selfOnly || p.id === me.id);
 
   const minFromEvent = (e: React.DragEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();

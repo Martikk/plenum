@@ -1,4 +1,5 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import { useState } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
@@ -9,14 +10,16 @@ import { apiEnabled } from "@/lib/api";
 import { Users } from "@/components/users";
 import { AuditLog, MyPassword } from "@/components/account";
 import { OfficeDefaults } from "@/components/wave6";
-import { CompanySettings } from "@/components/wave7";
+import { AccessGroups, CompanySettings } from "@/components/wave7";
+import { QboSettings } from "@/components/qbo";
 import { UsageMetrics } from "@/components/admin-tools";
 
 const pctIn = (v: number) => Math.round(v * 1000) / 10;
 
 export default function Settings() {
   const s = useStore();
-  const canEdit = s.persona === "manager" || s.persona === "ceo";
+  const can = useCan();
+  const canEdit = can("settings.edit");
   const [f, setF] = useState({
     pst: pctIn(s.settings.pst), gst: pctIn(s.settings.gst), margin: pctIn(s.settings.marginThreshold),
     j: s.settings.labourCost.Journeyman, a: s.settings.labourCost.Apprentice, o: s.settings.labourCost.Office,
@@ -70,10 +73,12 @@ export default function Settings() {
           <Link href="/import" className="btn">Open import</Link>
         </section>
       )}
-      {apiEnabled && canEdit && <Users />}
+      <AccessGroups />
+      <QboSettings />
+      {apiEnabled && can("users.manage") && <Users />}
       <MyPassword />
-      {canEdit && <UsageMetrics />}
-      {canEdit && <AuditLog />}
+      {can("audit.view") && <UsageMetrics />}
+      {can("audit.view") && <AuditLog />}
     </div>
   );
 }

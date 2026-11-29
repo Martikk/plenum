@@ -64,7 +64,7 @@ Plenum puts the whole chain in one place and gives each role its own view. It wa
 | **Today** | Role-specific queue, KPI tiles, margin alerts, company notices, today's schedule |
 | **Dispatch** | Day/week resource timeline, backlog with least-loaded tech suggestion, weekly load bars, colour by status / urgency / contract type / business unit, skill rules, conflict detection |
 | **Work orders** | New work order form (prefilled from equipment / QR), PO rules and card-on-file warnings, recent work at the site to catch duplicates; filter chips, derived status, GP% meter; tabs for roles, materials, time, invoices, history |
-| **Quotes** | Draft → price → send → approve → convert to WO, or to a maintenance profile when the quote is a PM proposal |
+| **Quotes** | Follow-up reminders (no decision after N days, expiring, expired, stuck drafts); draft → price → send → approve → convert to WO, or to a maintenance profile when the quote is a PM proposal |
 | **Invoices** | Review queue, approve and send, request changes, credit notes |
 | **Contracts / Buildings** | Editable rates and markups (management), rates templates with "set all rates", new contract from template; sites, access notes, equipment; merge duplicate buildings |
 | **Equipment** | Register with serials, refrigerant charge, filters and belts; service history; duplicate-serial check |
@@ -79,6 +79,8 @@ Plenum puts the whole chain in one place and gives each role its own view. It wa
 | **Settings** | Taxes, GP% threshold, labour cost, company letterhead and payment terms, business units, GL codes, equipment pick-lists, note templates, user admin, activity log, 30-day usage metrics |
 | **Knowledge base** | Safety procedures, site notes and project pages; office writes, techs read; articles tagged with a building name appear on its work orders |
 | **Today (office)** | Technicians now (on site / next job / hours / open work, safety check-in alert), activity feed, pending notes |
+| **Access** | Custom access groups on top of the six roles (14 permissions, enforced by the API); management can't lock itself out |
+| **QuickBooks Online** | Invoice and customer import files in QBO's CSV format, with your date format, GST tax code and product/service names |
 | **Team** | Hand off one role or all of a person's open work; techs take posted jobs from the pool; saved versions of every work order with restore |
 
 Full list with exact counts: [docs/feature-catalog.md](docs/feature-catalog.md).

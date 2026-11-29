@@ -1,9 +1,10 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRightLeft, Hand, History, RotateCcw } from "lucide-react";
+import { ArrowRightLeft, Hand, History, Plus, RotateCcw, ShieldCheck } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { DEFAULT_COMPANY, fmtDateTime, type CompanyInfo } from "@/lib/logic";
+import { DEFAULT_COMPANY, fmtDateTime, PERMS, ROLE_PERMS, type AccessGroup, type CompanyInfo, type Perm } from "@/lib/logic";
 import { apiEnabled, versions, type Version } from "@/lib/api";
 import { Field, UrgencyTag } from "@/components/ui";
 import { useStaffLabel } from "@/components/wave8";
@@ -23,7 +24,8 @@ export function CompanySettings() {
   const [types, setTypes] = useState((s.settings.equipmentTypes ?? []).join("\n"));
   const [mfr, setMfr] = useState((s.settings.manufacturers ?? []).join("\n"));
   const [ok, setOk] = useState(false);
-  if (s.persona !== "manager" && s.persona !== "ceo") return null;
+  const can = useCan();
+  if (!can("settings.edit")) return null;
   const save = () => {
     s.setSettings({ ...s.settings, company: c, businessUnits: lines(bu).slice(0, 20), glCodes: Object.fromEntries(Object.entries(gl).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim().slice(0, 20)])),
       equipmentTypes: lines(types).slice(0, 200), manufacturers: lines(mfr).slice(0, 200) });
@@ -140,8 +142,8 @@ export function Versions({ w }: { w: WorkOrder }) {
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => { if (open && apiEnabled) versions("work-orders", w.id).then(setRows).catch((e) => setErr(e.message)); }, [open, w.id, w]);
-  if (s.persona === "tech" || !apiEnabled) return null;
-  const mgmt = s.persona === "manager" || s.persona === "ceo";
+  const canV = useCan(); const mgmt = canV("settings.edit");
+  if (!canV("office.records") || !apiEnabled) return null;
   return (
     <div className="border-t border-line">
       <button className="w-full text-left px-4 py-2.5 text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-sunken" onClick={() => setOpen(!open)}><History size={14} />Saved versions{rows ? ` (${rows.length})` : ""}</button>
@@ -160,3 +162,41 @@ export function Versions({ w }: { w: WorkOrder }) {
 }
 
 export { Link };
+
+/** Management: custom access groups. A user in a group gets exactly the group's permissions instead of their role's defaults. */
+export function AccessGroups() {
+  const s = useStore(); const canG = useCan();
+  const [groups, setGroups] = useState<AccessGroup[]>(s.settings.accessGroups ?? []);
+  const [name, setName] = useState(""); const [from, setFrom] = useState("dispatcher");
+  const [ok, setOk] = useState(false);
+  if (!canG("users.manage")) return null;
+  const dirty = JSON.stringify(groups) !== JSON.stringify(s.settings.accessGroups ?? []);
+  const toggle = (gid: string, p: Perm) => setGroups(groups.map((g) => (g.id === gid ? { ...g, perms: g.perms.includes(p) ? g.perms.filter((x) => x !== p) : [...g.perms, p] } : g)));
+  const add = () => { const id = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || `group-${groups.length + 1}`; if (groups.some((g) => g.id === id)) return; setGroups([...groups, { id, name: name.trim(), perms: [...(ROLE_PERMS[from] ?? [])] }]); setName(""); };
+  const roles = ["dispatcher", "coordinator", "tech", "manager"];
+  return (
+    <section className="card p-5">
+      <h2 className="font-semibold mb-1 flex items-center gap-1.5"><ShieldCheck size={16} />Access groups</h2>
+      <p className="text-[12.5px] text-ink-3 mb-3">Built-in roles keep their defaults (left columns, read-only). Create a group, tick what it may do, then assign users to it under Users. Managers and the CEO always keep user and settings administration so the company can&apos;t be locked out.</p>
+      <div className="overflow-x-auto">
+        <table className="tbl text-[13px]">
+          <thead><tr><th>Permission</th>{roles.map((r) => <th key={r} className="text-center text-ink-3 capitalize">{r}</th>)}{groups.map((g) => <th key={g.id} className="text-center">{g.name}<button className="block mx-auto text-[11px] text-ink-3 hover:text-[var(--danger)]" onClick={() => setGroups(groups.filter((x) => x.id !== g.id))}>remove</button></th>)}</tr></thead>
+          <tbody>{PERMS.map(([p, label]) => (
+            <tr key={p}><td>{label}</td>
+              {roles.map((r) => <td key={r} className="text-center text-ink-3">{(ROLE_PERMS[r] ?? []).includes(p) ? "✓" : ""}</td>)}
+              {groups.map((g) => <td key={g.id} className="text-center"><input type="checkbox" aria-label={`${g.name}: ${label}`} checked={g.perms.includes(p)} onChange={() => toggle(g.id, p)} /></td>)}
+            </tr>))}</tbody>
+        </table>
+      </div>
+      <div className="flex flex-wrap items-end gap-2 mt-3">
+        <Field label="New group"><input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Senior dispatcher" /></Field>
+        <Field label="Start from"><select className="field" value={from} onChange={(e) => setFrom(e.target.value)}>{roles.map((r) => <option key={r} value={r}>{r}</option>)}</select></Field>
+        <button className="btn" disabled={!name.trim()} onClick={add}><Plus size={14} />Add group</button>
+        <div className="flex-1" />
+        {dirty && <button className="btn" onClick={() => setGroups(s.settings.accessGroups ?? [])}>Discard</button>}
+        <button className="btn btn-primary" disabled={!dirty} onClick={() => { s.setSettings({ ...s.settings, accessGroups: groups }); setOk(true); setTimeout(() => setOk(false), 2000); }}>Save groups</button>
+        {ok && <span style={{ color: "var(--ok)" }}>Saved</span>}
+      </div>
+    </section>
+  );
+}

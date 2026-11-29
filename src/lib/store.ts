@@ -30,6 +30,8 @@ export const PERSONAS: Record<Persona, { label: string; personId: number; blurb:
 interface Data {
   orgs: Org[]; buildings: Building[]; equipment: Equipment[]; people: Person[]; contracts: Contract[];
   workOrders: WorkOrder[]; invoices: Invoice[]; profiles: MaintProfile[]; settings: CalcSettings; priceBook: PriceItem[]; notices: Notice[]; timeOff: TimeOff[]; tasks: Task[]; procedures: Procedure[]; dayDone: DayDone[]; articles: Article[];
+  /** Effective permissions from the server (API mode). */
+  perms?: string[];
 }
 
 interface State extends Data {

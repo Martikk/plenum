@@ -1,4 +1,5 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import { useEffect, useState } from "react";
 import { Activity, GitMerge } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -13,7 +14,8 @@ export function MergeInto({ kind, keepId, onDone }: { kind: "org" | "building"; 
   const [drop, setDrop] = useState<number | "">("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  if (s.persona !== "manager" && s.persona !== "ceo") return null;
+  const can = useCan();
+  if (!can("records.merge")) return null;
   const keepBld = s.buildings.find((b) => b.id === keepId);
   const options = kind === "org" ? s.orgs.filter((o) => o.id !== keepId) : s.buildings.filter((b) => b.id !== keepId && b.orgId === keepBld?.orgId);
   const label = (id: number) => (kind === "org" ? s.orgs.find((o) => o.id === id)?.name : s.buildings.find((b) => b.id === id)?.name) ?? `#${id}`;
@@ -48,7 +50,7 @@ export function UsageMetrics() {
   const s = useStore();
   const [m, setM] = useState<Metrics | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const mgmt = s.persona === "manager" || s.persona === "ceo";
+  const canM = useCan(); const mgmt = canM("audit.view");
   useEffect(() => { if (apiEnabled && mgmt) metrics().then(setM).catch((e) => setErr(e.message)); }, [mgmt]);
   if (!mgmt) return null;
   if (!apiEnabled) return <section className="card p-4"><h2 className="font-semibold flex items-center gap-1.5"><Activity size={15} />Usage</h2><p className="text-ink-3 mt-1">Usage metrics come from the server audit log; not available in local demo mode.</p></section>;

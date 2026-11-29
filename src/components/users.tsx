@@ -24,7 +24,7 @@ export function Users() {
       <p className="text-[12.5px] text-ink-3 mb-4">Each login is linked to a staff record (for scheduling and history) and a role that sets permissions.</p>
       {err && <p className="mb-3 text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
       <table className="tbl mb-4">
-        <thead><tr><th>Email</th><th>Person</th><th>Role</th><th></th></tr></thead>
+        <thead><tr><th>Email</th><th>Person</th><th>Role</th><th>Access</th><th></th></tr></thead>
         <tbody>{rows.map((u) => (
           <tr key={u.id}>
             <td>{u.email}</td>
@@ -32,6 +32,9 @@ export function Users() {
             <td>{u.role === "customer" ? ROLE_LABEL.customer : (
               <select className="field !w-auto !py-0.5" value={u.role} onChange={(e) => run(users.update(u.id, { role: e.target.value as Role }))}>
                 {ROLES.filter((r) => r !== "customer").map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>)}</td>
+            <td>{u.role === "customer" ? <span className="text-ink-3">Portal only</span> : (
+              <select className="field !w-auto !py-0.5" aria-label={`Access group for ${u.email}`} value={u.group_id ?? ""} onChange={(e) => run(users.update(u.id, { groupId: e.target.value || null }))}>
+                <option value="">Role defaults</option>{(s.settings.accessGroups ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>)}</td>
             <td className="text-right whitespace-nowrap">
               <button className="btn btn-ghost btn-sm" title="Set password" onClick={() => { const pw = prompt(`New password for ${u.email} (min 10 characters)`); if (pw) run(users.update(u.id, { password: pw })); }}><KeyRound size={14} /></button>
               <button className="btn btn-ghost btn-sm" title="Delete" onClick={() => { if (confirm(`Delete ${u.email}?`)) run(users.remove(u.id)); }}><Trash2 size={14} /></button>

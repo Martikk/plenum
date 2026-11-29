@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { Bell, ThumbsUp, ThumbsDown, Calculator, XCircle, Eye, AlertTriangle, CalendarPlus } from "lucide-react";
 import { PERSONAS, useStore } from "@/lib/store";
-import { deriveStatus, economics, relTime, MARGIN_THRESHOLD } from "@/lib/logic";
+import { deriveStatus, economics, relTime, MARGIN_THRESHOLD, quoteFollowUp } from "@/lib/logic";
 
 interface Note { id: string; at: string; icon: React.ReactNode; tone: string; text: string; href: string }
 
@@ -32,6 +32,19 @@ export function Notifications() {
         for (const r of w.roles) if (r.status === "Responding" && r.start && Date.now() - new Date(r.start).getTime() > lim && !w.history.some((h) => Date.now() - new Date(h.at).getTime() < lim)) {
           const nm = s.people.find((p) => p.id === r.personId)?.name ?? "Tech";
           out.push({ id: `sf${r.id}-${Math.floor(Date.now() / lim)}`, at: new Date().toISOString(), icon: <AlertTriangle size={14} />, tone: "declined", text: `Safety check: ${nm} on site at #${w.id} ${bname(w.buildingId)} for over ${s.settings.safetyCheckHours ?? 4} h with no update`, href });
+        }
+      }
+      if (w.kind === "QO") {
+        const fu = quoteFollowUp(w, s.settings.quoteFollowUpDays ?? 7);
+        const mineQ = w.roles.some((r) => r.type === "Primary Tech" && r.personId === me);
+        const forMe = persona === "coordinator" || persona === "manager" || persona === "ceo" || mineQ;
+        if (fu && forMe) {
+          const days = w.quoteSentAt ? Math.floor((Date.now() - new Date(w.quoteSentAt).getTime()) / 864e5) : 0;
+          const text = fu === "chase" ? `Follow up quote #${w.id} · ${bname(w.buildingId)}: sent ${days} days ago, no decision yet`
+            : fu === "expiring" ? `Quote #${w.id} · ${bname(w.buildingId)} expires ${w.validUntil} — chase or extend it`
+            : fu === "expired" ? `Quote #${w.id} · ${bname(w.buildingId)} expired ${w.validUntil} — re-price or close it`
+            : `Quote #${w.id} · ${bname(w.buildingId)} still in ${w.quoteStatus} after 5+ days`;
+          out.push({ id: `qf${w.id}-${fu}-${w.validUntil ?? ""}`, at: w.quoteSentAt ?? w.createdAt, icon: <Calculator size={14} />, tone: fu === "expired" ? "declined" : "responding", text, href });
         }
       }
       if ((w.watchers ?? []).includes(me)) {
