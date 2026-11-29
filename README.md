@@ -70,13 +70,15 @@ Plenum puts the whole chain in one place and gives each role its own view. It wa
 | **Equipment** | Register with serials, refrigerant charge, filters and belts; service history; duplicate-serial check |
 | **Maintenance** | Recurring PM profiles that generate the month's work orders into the backlog; annual fee increase on fixed-price profiles |
 | **Price book** | Material costs by SKU/vendor, auto-fill on match, stale prices flagged; search every material line ever used |
-| **Reports** | Revenue, GP%, request-to-scheduled time, quote win rate, tech load, jobs below margin; per-contract report and payroll hours CSV |
+| **Reports** | Billing pipeline in dollars, maintenance health (PM done on time); revenue, GP%, request-to-scheduled time, quote win rate, tech load, jobs below margin; per-contract report and payroll hours CSV |
 | **Organizations / People** | Parent/child hierarchy with roll-up, contact cards, printable statements with aging, merge duplicates |
 | **Documents** | Printable PDF quotes, field reports and invoices (optional labour & material detail), statements |
 | **Search** | ⌘K quick search; advanced search over every field with a shareable URL and CSV |
 | **Follow-up** | Watch a record to be notified of changes; pending work on a unit shows on its next work order; note templates; quick date entry (t, +3, fri) |
 | **Notes** | Public (shown on the customer portal), Pending (office queue on Today), Alert (banner on the work order); "updates since you last opened" |
 | **Settings** | Taxes, GP% threshold, labour cost, company letterhead and payment terms, business units, GL codes, equipment pick-lists, note templates, user admin, activity log, 30-day usage metrics |
+| **Knowledge base** | Safety procedures, site notes and project pages; office writes, techs read; articles tagged with a building name appear on its work orders |
+| **Today (office)** | Technicians now (on site / next job / hours / open work, safety check-in alert), activity feed, pending notes |
 | **Team** | Hand off one role or all of a person's open work; techs take posted jobs from the pool; saved versions of every work order with restore |
 
 Full list with exact counts: [docs/feature-catalog.md](docs/feature-catalog.md).

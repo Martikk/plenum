@@ -8,6 +8,7 @@ import { deriveStatus, economics, money, typeCode } from "@/lib/logic";
 import { Empty, MarginMeter, QuoteStatusBadge, WOStatusBadge } from "@/components/ui";
 import { ContractEditor } from "@/components/contract-tools";
 import { RateLog } from "@/components/wave6";
+import { BudgetBar } from "@/components/wave8";
 
 export default function Page() {
   return <Suspense><ContractDetail /></Suspense>;
@@ -42,6 +43,7 @@ function ContractDetail() {
       </div>
 
       <ContractEditor key={JSON.stringify(c)} c={c} />
+      <BudgetBar c={c} />
       <RateLog c={c} />
       <div className="card p-4 mt-4">
         <div className="label mb-1">Auto-added to every new work order</div>

@@ -23,6 +23,8 @@ export interface CalcSettings {
   glCodes?: Record<string, string>;
   /** Pick-lists for equipment records. */
   equipmentTypes?: string[]; manufacturers?: string[];
+  /** Alert the office when a tech has been on site (Responding) longer than this without an update. */
+  safetyCheckHours?: number;
 }
 export interface CompanyInfo { name: string; address: string; phone: string; email?: string; gstNo: string; paymentTerms: string; footer?: string }
 export const DEFAULT_COMPANY: CompanyInfo = { name: "Plenum Demo Mechanical Ltd.", address: "100 – 1234 Example St, Vancouver BC", phone: "604-555-0100", gstNo: "GST # 00000 0000 RT0001", paymentTerms: "Payment due within 30 days.", footer: "Thank you for your business." };

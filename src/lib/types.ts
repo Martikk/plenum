@@ -87,6 +87,8 @@ export interface Contract {
   installationMarkup: number; subtradeMarkup: number; quoteMarkup: number; materialMarkup: number;
   responseTimeHrs?: number; lockRates: boolean; ratesTemplate: boolean;
   businessUnit?: string;
+  /** Not-to-exceed budget for the contract (project); revenue is tracked against it. */
+  budget?: number;
   /** Every change to rates or markups: who, when, what it was before. */
   rateLog?: { at: string; by: string; note: string; before: { journeyman: number; apprentice: number; travel: number; materialMarkup: number } }[];
   defaultRolePersonIds: number[];
@@ -186,3 +188,6 @@ export interface Checklist { procedureId: number; name: string; items: { text: s
 
 /** Technician closes the day: time check + safety check-in. */
 export interface DayDone { id: number; personId: number; date: string; at: string; hours: number; note?: string; safe: boolean }
+
+/** Knowledge base / project wiki article. Office writes, everyone reads. */
+export interface Article { id: number; title: string; body: string; tags: string[]; updatedAt: string; updatedBy: string; pinned?: boolean }

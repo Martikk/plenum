@@ -6,6 +6,7 @@ import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { DEFAULT_COMPANY, fmtDateTime, type CompanyInfo } from "@/lib/logic";
 import { apiEnabled, versions, type Version } from "@/lib/api";
 import { Field, UrgencyTag } from "@/components/ui";
+import { useStaffLabel } from "@/components/wave8";
 import type { WorkOrder } from "@/lib/types";
 
 export const useCompany = (): CompanyInfo => useStore((s) => s.settings.company) ?? DEFAULT_COMPANY;
@@ -57,13 +58,14 @@ export function HandoffRole({ w, roleId, techOnly }: { w: WorkOrder; roleId: num
   const s = useStore();
   const [open, setOpen] = useState(false);
   const [to, setTo] = useState<number | "">("");
+  const label = useStaffLabel();
   if (s.persona === "tech" || !techOnly) return null;
   const r = w.roles.find((x) => x.id === roleId)!;
   const staff = s.people.filter((p) => p.kind === "staff" && p.group !== "Office" && p.id !== r.personId);
   if (!open) return <button className="btn btn-ghost btn-sm" title="Hand off to someone else" onClick={() => setOpen(true)}><ArrowRightLeft size={14} /></button>;
   return (
     <span className="inline-flex gap-1">
-      <select className="field !w-auto !py-0.5 !text-[12.5px]" value={to} onChange={(e) => setTo(e.target.value ? Number(e.target.value) : "")} aria-label="Hand off to"><option value="">Hand off to…</option>{staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <select className="field !w-auto !py-0.5 !text-[12.5px]" value={to} onChange={(e) => setTo(e.target.value ? Number(e.target.value) : "")} aria-label="Hand off to"><option value="">Hand off to…</option>{staff.map((p) => <option key={p.id} value={p.id}>{label(p)}</option>)}</select>
       <button className="btn btn-sm" disabled={to === ""} onClick={() => { s.handoffRoles([{ woId: w.id, roleId }], Number(to)); setOpen(false); setTo(""); }}>OK</button>
     </span>
   );
@@ -75,6 +77,7 @@ export function BulkHandoff({ personId }: { personId: number }) {
   const [to, setTo] = useState<number | "">("");
   const [from, setFrom] = useState(""); const [note, setNote] = useState("");
   const [done, setDone] = useState<number | null>(null);
+  const label = useStaffLabel();
   if (s.persona === "tech") return null;
   const items = s.workOrders.filter((w) => !w.closed).flatMap((w) => w.roles.filter((r) => r.personId === personId && !["Complete", "Declined"].includes(r.status) && (!from || !r.start || r.start.slice(0, 10) >= from)).map((r) => ({ woId: w.id, roleId: r.id })));
   if (!items.length && done == null) return null;
@@ -85,7 +88,7 @@ export function BulkHandoff({ personId }: { personId: number }) {
       {done != null ? <p className="text-[13px]">Moved {done} assignment{done === 1 ? "" : "s"} to {L.person(Number(to))?.name}. Each now needs a fresh date confirmation.</p> : <>
         <p className="text-[12.5px] text-ink-3 mb-2">Moves {L.person(personId)?.name}&apos;s open assignments to a colleague. Scheduled times stay; the new person is asked to confirm.</p>
         <div className="flex flex-wrap gap-2 items-end">
-          <Field label="To"><select className="field" value={to} onChange={(e) => setTo(e.target.value ? Number(e.target.value) : "")}><option value="">Choose…</option>{staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+          <Field label="To"><select className="field" value={to} onChange={(e) => setTo(e.target.value ? Number(e.target.value) : "")}><option value="">Choose…</option>{staff.map((p) => <option key={p.id} value={p.id}>{label(p)}</option>)}</select></Field>
           <Field label="Only from date"><input type="date" className="field" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
           <Field label="Reason"><input className="field" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. sick" /></Field>
           <button className="btn btn-primary" disabled={to === "" || !items.length} onClick={() => { if (confirm(`Move ${items.length} assignment(s)?`)) setDone(s.handoffRoles(items, Number(to), note.trim() || undefined)); }}>Move {items.length}</button>

@@ -27,6 +27,13 @@ export function Notifications() {
 
     for (const w of s.workOrders) {
       const href = `/work-orders/view?id=${w.id}`;
+      if (office && w.kind === "WO" && !w.closed) {
+        const lim = (s.settings.safetyCheckHours ?? 4) * 36e5;
+        for (const r of w.roles) if (r.status === "Responding" && r.start && Date.now() - new Date(r.start).getTime() > lim && !w.history.some((h) => Date.now() - new Date(h.at).getTime() < lim)) {
+          const nm = s.people.find((p) => p.id === r.personId)?.name ?? "Tech";
+          out.push({ id: `sf${r.id}-${Math.floor(Date.now() / lim)}`, at: new Date().toISOString(), icon: <AlertTriangle size={14} />, tone: "declined", text: `Safety check: ${nm} on site at #${w.id} ${bname(w.buildingId)} for over ${s.settings.safetyCheckHours ?? 4} h with no update`, href });
+        }
+      }
       if ((w.watchers ?? []).includes(me)) {
         const myName = s.people.find((p) => p.id === me)?.name;
         for (const h of w.history.slice(0, 5)) if (h.by !== myName && new Date(h.at).getTime() > week)
@@ -60,6 +67,10 @@ export function Notifications() {
         const c = s.contracts.find((c) => c.id === w.contractId);
         if (c) { const e = economics(w, c, s.people, s.invoices); if (e.actual.sell > 0 && (e.actual.margin ?? 1) < MARGIN_THRESHOLD) out.push({ id: `m${w.id}`, at: w.createdAt, icon: <AlertTriangle size={14} />, tone: "responding", text: `GP ${((e.actual.margin ?? 0) * 100).toFixed(1)}% on #${w.id} · ${bname(w.buildingId)}`, href }); }
       }
+    }
+    if (persona === "manager" || persona === "ceo") for (const c of s.contracts) if (c.budget) {
+      const used = s.workOrders.filter((w) => w.contractId === c.id && w.kind === "WO").reduce((a, w) => a + economics(w, c, s.people, s.invoices).actual.sell, 0);
+      if (used >= 0.9 * c.budget) out.push({ id: `bg${c.id}-${used >= c.budget ? 100 : 90}`, at: new Date().toISOString(), icon: <AlertTriangle size={14} />, tone: "responding", text: `Contract #${c.id} at ${Math.round((used / c.budget) * 100)}% of budget`, href: `/contracts/view?id=${c.id}` });
     }
     const today = new Date().toISOString().slice(0, 10);
     if (office) for (const d of s.dayDone) if (d.date === today && !d.safe) {

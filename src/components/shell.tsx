@@ -5,11 +5,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import {
   LayoutDashboard, CalendarRange, ClipboardList, FileText, Receipt, ScrollText, Building2, Search, Plus,
-  Sun, Moon, Monitor, RotateCcw, ChevronDown, Smartphone, CalendarClock, Settings as SettingsIcon, Globe, BarChart3, Tags, Wrench, Landmark, Users, ClipboardCheck,
+  Sun, Moon, Monitor, RotateCcw, ChevronDown, Smartphone, CalendarClock, Settings as SettingsIcon, Globe, BarChart3, Tags, Wrench, Landmark, Users, ClipboardCheck, BookOpen,
 } from "lucide-react";
 import { PERSONAS, useHydrated, useStore, type Persona } from "@/lib/store";
 import { deriveStatus } from "@/lib/logic";
 import { Avatar } from "./ui";
+import { Hotkeys } from "@/components/wave8";
 import { Notifications } from "./notifications";
 import { apiEnabled, logout, resetRemote, startSync, useSync } from "@/lib/api";
 import { LogOut, CloudOff, Cloud, X } from "lucide-react";
@@ -42,6 +43,7 @@ const NAV = [
   { href: "/procedures", label: "Procedures", icon: ClipboardCheck },
   { href: "/pricebook", label: "Price book", icon: Tags },
   { href: "/search", label: "Advanced search", icon: Search },
+  { href: "/knowledge", label: "Knowledge base", icon: BookOpen },
   { href: "/reports", label: "Reports", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
   { href: "/portal", label: "Customer portal", icon: Globe },
@@ -256,6 +258,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="flex-1" />
           <Link href="/quotes/new" className="btn btn-primary !px-2.5 sm:!px-3" aria-label="New quote"><Plus size={16} /><span className="hidden sm:inline">New quote</span></Link>
           {hydrated && <Notifications />}
+          <Hotkeys />
           <ThemeToggle />
           {hydrated && <PersonaSwitch />}
         </header>

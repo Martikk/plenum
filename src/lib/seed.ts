@@ -1,4 +1,4 @@
-import type {
+import type { Article,
   Procedure, DayDone, Task, Notice, TimeOff, PriceItem, MaintProfile, Building, Contract, Equipment, Invoice, Org, Person, WorkOrder, Role, MaterialEntry, TimeEntry, HistoryItem,
 } from "./types";
 
@@ -79,7 +79,7 @@ export const contracts: Contract[] = [
   { ...baseContract, id: 1002, businessUnit: "HVAC Service", type: "Maintenance", serviceType: "Hydronics", orgId: 2, buildingIds: [101], start: day(-700), allInclusive: true, defaultRolePersonIds: [40], ratesTemplate: true },
   { ...baseContract, id: 1003, businessUnit: "Plumbing", type: "Service", serviceType: "Plumbing", orgId: 2, buildingIds: [101], start: day(-700), defaultRolePersonIds: [40] },
   { ...baseContract, id: 1004, businessUnit: "Plumbing", type: "Service", serviceType: "Plumbing", orgId: 3, buildingIds: [103, 104, 108], start: day(-200) },
-  { ...baseContract, id: 1005, businessUnit: "Projects", type: "Installation", serviceType: "HVAC", orgId: 4, buildingIds: [105], start: day(-60), poRequired: true, poDefault: "NSSD-24-0391", lockRates: true, rates: { journeyman: 128, apprentice: 90, travel: 0, travelHoursCap: 0 }, defaultRolePersonIds: [42] },
+  { ...baseContract, id: 1005, businessUnit: "Projects", type: "Installation", serviceType: "HVAC", orgId: 4, buildingIds: [105], start: day(-60), poRequired: true, poDefault: "NSSD-24-0391", lockRates: true, budget: 42000, rates: { journeyman: 128, apprentice: 90, travel: 0, travelHoursCap: 0 }, defaultRolePersonIds: [42] },
   { ...baseContract, id: 1006, businessUnit: "HVAC Service", type: "Service", serviceType: "HVAC", orgId: 5, buildingIds: [106], start: day(-300), ratesTemplate: true, rates: { journeyman: 148, apprentice: 102, travel: 98, travelHoursCap: 1 } },
   { ...baseContract, id: 1007, businessUnit: "HVAC Service", type: "Service", serviceType: "Controls", orgId: 3, buildingIds: [108], start: day(-90) },
 ];
@@ -250,3 +250,9 @@ export const procedures: Procedure[] = [
 ];
 
 export const dayDone: DayDone[] = [];
+
+export const articles: Article[] = [
+  { id: 1, title: "Lockout / tagout on rooftop units", body: "1. Notify the site contact before isolating.\n2. Open and lock the unit disconnect; tag with your name and the date.\n3. Verify zero voltage at the load side with a tested meter.\n4. Only the person who applied the lock removes it.", tags: ["safety", "HVAC"], updatedAt: "2026-10-02T16:00:00Z", updatedBy: "Morgan Hale", pinned: true },
+  { id: 2, title: "Refrigerant log: what to record", body: "Every time refrigerant is added or recovered: unit tag, refrigerant type, pounds added or recovered, cylinder number, leak check result. Enter it on the work order as a Refrigerant material line so the equipment record stays current.", tags: ["HVAC", "compliance"], updatedAt: "2026-09-18T19:30:00Z", updatedBy: "Dana Whitfield" },
+  { id: 3, title: "The Larchway – boiler room access", body: "Lockbox at the P1 gate; concierge gives the code. Boiler room key is on the red tag inside the lockbox. Strata asks for 24 h notice for any domestic hot water shutdown — post the notice in the lobby elevator.", tags: ["site", "The Larchway"], updatedAt: "2026-11-01T17:10:00Z", updatedBy: "Dana Whitfield" },
+];

@@ -29,6 +29,7 @@ const TIME_TYPES: TimeType[] = ["Regular", "OT 1.5", "OT 2.0", "Call Out 1.5", "
 
 import { NoteTemplateChips, PendingWorkOnWO, WatchButton } from "@/components/wave6";
 import { HandoffRole, Versions } from "@/components/wave7";
+import { SiteArticles, useStaffLabel } from "@/components/wave8";
 import { AlertBanner, FlagChip, PmProposal, WhatsNew, useLastSeen } from "@/components/wo-extra";
 import type { NoteFlag } from "@/lib/types";
 type Tab = "overview" | "roles" | "materials" | "time" | "invoices" | "files" | "history";
@@ -299,6 +300,7 @@ function Overview({ w }: { w: WorkOrder }) {
       {w.invoiceOnly && <div className="card px-4 py-3 text-[13.5px]" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Invoice-only PM visit: billed at the profile's fixed price. Time and materials are not entered on this work order.</div>}
       {w.kind === "QO" && <QuoteFlow w={w} />}
       {w.kind === "QO" && <PmProposal w={w} />}
+      <SiteArticles w={w} />
       {w.kind === "WO" && <PendingWorkOnWO w={w} />}
       {w.kind === "WO" && <Checklists w={w} />}
       <div className="card p-4 grid md:grid-cols-2 gap-4">
@@ -340,6 +342,7 @@ function Roles({ w }: { w: WorkOrder }) {
     .filter((t) => !(t === "Primary Tech" && hasPrimary));
   const staffish = TECH_ROLES.includes(type);
   const candidates = s.people.filter((p) => (staffish ? p.kind === "staff" : p.kind === "contact"));
+  const staffLabel = useStaffLabel();
   return (
     <div className="card overflow-hidden">
       <table className="tbl">
@@ -381,7 +384,7 @@ function Roles({ w }: { w: WorkOrder }) {
       <div className="p-3 border-t border-line flex flex-wrap gap-2 items-end bg-sunken/40">
         <Field label="Add role"><select className="field" value={type} onChange={(e) => { setType(e.target.value as RoleType); setPid(""); }}>{types.map((t) => <option key={t}>{t}</option>)}</select></Field>
         <Field label="Person"><select className="field" value={pid} onChange={(e) => setPid(e.target.value ? Number(e.target.value) : "")}>
-          <option value="">— Leave unassigned (Holding) —</option>{candidates.map((p) => <option key={p.id} value={p.id}>{p.name}{p.title ? ` · ${p.title}` : ""}</option>)}</select></Field>
+          <option value="">— Leave unassigned (Holding) —</option>{candidates.map((p) => <option key={p.id} value={p.id}>{staffish ? staffLabel(p) : `${p.name}${p.title ? ` · ${p.title}` : ""}`}</option>)}</select></Field>
         <button className="btn" onClick={() => { s.addRole(w.id, type, pid || undefined); setPid(""); }}><Plus size={15} />Add</button>
         {hasPrimary && <span className="text-[12px] text-ink-3 pb-2">One Primary Tech per work order.</span>}
       </div>

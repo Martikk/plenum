@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { KeyRound, Wrench } from "lucide-react";
+import { KeyRound, Search, Wrench } from "lucide-react";
+import { useState } from "react";
 import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, fmtDate } from "@/lib/logic";
 import { PageHeader, WOStatusBadge } from "@/components/ui";
@@ -9,11 +10,19 @@ import { MergeInto } from "@/components/admin-tools";
 export default function Buildings() {
   const s = useStore();
   const L = useLookups();
+  const [q, setQ] = useState(""); const [org, setOrg] = useState("");
+  const qq = q.trim().toLowerCase();
+  const list = s.buildings.filter((b) => (!org || String(b.orgId) === org) && (!qq || `${b.name} ${b.address} ${b.city} ${L.org(b.orgId)?.name ?? ""} ${b.access ?? ""}`.toLowerCase().includes(qq)));
   return (
     <div>
       <PageHeader title="Buildings" sub="Sites, access notes, equipment and recent work." />
+      <div className="card p-3 mb-4 flex flex-wrap gap-2 items-center">
+        <div className="relative flex-1 min-w-56 max-w-md"><Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" /><input className="field !pl-8" placeholder="Name, address, city, customer, access notes" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <select className="field !w-auto" value={org} onChange={(e) => setOrg(e.target.value)} aria-label="Customer"><option value="">All customers</option>{s.orgs.filter((o) => s.buildings.some((b) => b.orgId === o.id)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+        <span className="text-[13px] text-ink-3">{list.length} of {s.buildings.length}</span>
+      </div>
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {s.buildings.map((b) => {
+        {list.map((b) => {
           const eq = s.equipment.filter((e) => e.buildingId === b.id);
           const recent = s.workOrders.filter((w) => w.buildingId === b.id && w.kind === "WO").sort((a, c) => c.id - a.id).slice(0, 3);
           return (
