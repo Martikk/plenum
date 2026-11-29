@@ -11,7 +11,7 @@ import type { BillType, Role, Urgency } from "@/lib/types";
 function NewWO() {
   const s = useStore(); const router = useRouter(); const sp = useSearchParams();
   const eqPre = Number(sp.get("equipment")) || undefined;
-  const bPre = Number(sp.get("building")) || s.equipment.find((e) => e.id === eqPre)?.buildingId || s.buildings[0].id;
+  const bPre = Number(sp.get("building")) || s.equipment.find((e) => e.id === eqPre)?.buildingId || s.buildings[0]?.id || 0;
   const [buildingId, setBuildingId] = useState<number>(bPre);
   const contracts = useMemo(() => s.contracts.filter((c) => c.buildingIds.includes(buildingId) && c.active), [s.contracts, buildingId]);
   const [contractId, setContractId] = useState<number | "">("");
@@ -24,7 +24,7 @@ function NewWO() {
   const [skill, setSkill] = useState("");
   const [callback, setCallback] = useState(false);
   const equip = s.equipment.filter((e) => e.buildingId === buildingId);
-  const b = s.buildings.find((x) => x.id === buildingId)!;
+  const b = s.buildings.find((x) => x.id === buildingId) ?? s.buildings[0];
   const poVal = po.trim() || c?.poDefault || "";
   const poMissing = !!c?.poRequired && !poVal;
   const skills = [...new Set(s.people.flatMap((p) => p.skills ?? []))];
@@ -41,6 +41,7 @@ function NewWO() {
     router.push(`/work-orders/view?id=${id}`);
   };
 
+  if (!s.buildings.length) return <div className="max-w-xl"><PageHeader title="New work order" /><p className="text-ink-2">Add a customer, a building and a contract first (Organizations, Buildings, Contracts — or Settings → Import).</p></div>;
   return (
     <div className="max-w-5xl">
       <PageHeader title="New work order" sub="Log a service call. It lands in the dispatch backlog as a posted Primary Tech role." />

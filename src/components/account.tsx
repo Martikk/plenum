@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
-import { apiEnabled, users, auditLog, type AuditRow } from "@/lib/api";
+import { apiEnabled, auditLog, logout, passwordChanged, type AuditRow, users } from "@/lib/api";
 import { fmtDateTime } from "@/lib/logic";
 import { Field } from "./ui";
 
@@ -51,5 +51,31 @@ export function AuditLog() {
         </table>
       </div>
     </section>
+  );
+}
+
+/** First sign-in with a temporary password: the user must choose their own before using the app. */
+export function ForcePassword() {
+  const [cur, setCur] = useState(""); const [next, setNext] = useState(""); const [rep, setRep] = useState("");
+  const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (next !== rep) return setErr("New passwords don't match");
+    setBusy(true); setErr(null);
+    try { await users.changeMine(cur, next); passwordChanged(); window.location.reload(); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="min-h-screen grid place-items-center p-4">
+      <div className="card p-6 w-full max-w-sm space-y-3">
+        <h1 className="text-[19px] font-semibold">Choose your password</h1>
+        <p className="text-[13px] text-ink-2">You signed in with a temporary password. Pick your own to continue — at least 10 characters.</p>
+        <Field label="Temporary password"><input type="password" className="field" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></Field>
+        <Field label="New password"><input type="password" className="field" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} /></Field>
+        <Field label="Repeat new password"><input type="password" className="field" autoComplete="new-password" value={rep} onChange={(e) => setRep(e.target.value)} /></Field>
+        {err && <p className="text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
+        <button className="btn btn-primary w-full justify-center" disabled={busy || !cur || next.length < 10 || !rep} onClick={save}>{busy ? "Saving…" : "Save and continue"}</button>
+        <button className="btn w-full justify-center" onClick={() => logout()}>Sign out</button>
+      </div>
+    </div>
   );
 }

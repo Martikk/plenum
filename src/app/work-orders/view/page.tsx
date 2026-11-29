@@ -1,4 +1,5 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -48,6 +49,7 @@ function WODetail() {
   const [tab, setTab] = useState<Tab>("overview");
   const [note, setNote] = useState("");
   const [flag, setFlag] = useState<NoteFlag | "">("");
+  const canNote = useCan();
   const since = useLastSeen(Number(id), s.persona);
 
   if (!w) return <Empty>Work order {id} not found. <Link className="text-primary" href="/work-orders">Back to list</Link></Empty>;
@@ -150,10 +152,10 @@ function WODetail() {
           {tab === "history" && (
             <div className="card">
               <div className="p-3 border-b border-line flex gap-2">
-                <input className="field flex-1 min-w-0" placeholder={flag === "Public" ? "Note the customer will see on the portal" : "Add a note (visible to office)"} value={note} onChange={(ev) => setNote(ev.target.value)}
+                <input className="field flex-1 min-w-0" placeholder={flag === "Public" ? "Note the customer will see on the portal" : flag === "Private" ? "Private note — only people with the private-notes permission see it" : "Add a note (visible to office)"} value={note} onChange={(ev) => setNote(ev.target.value)}
                   onKeyDown={(ev) => { if (ev.key === "Enter" && note.trim()) { s.addNote(w.id, note.trim(), flag || undefined); setNote(""); setFlag(""); } }} />
                 <select className="field !w-28 shrink-0" aria-label="Note flag" value={flag} onChange={(ev) => setFlag(ev.target.value as NoteFlag | "")}>
-                  <option value="">Internal</option><option value="Public">Public</option><option value="Pending">Pending</option><option value="Alert">Alert</option>
+                  <option value="">Internal</option><option value="Public">Public</option><option value="Pending">Pending</option><option value="Alert">Alert</option>{canNote("notes.private") && <option value="Private">Private</option>}
                 </select>
                 <button className="btn shrink-0" disabled={!note.trim()} onClick={() => { s.addNote(w.id, note.trim(), flag || undefined); setNote(""); setFlag(""); }}><MessageSquarePlus size={15} />Add</button>
               </div>

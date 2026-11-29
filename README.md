@@ -79,11 +79,18 @@ Plenum puts the whole chain in one place and gives each role its own view. It wa
 | **Settings** | Taxes, GP% threshold, labour cost, company letterhead and payment terms, business units, GL codes, equipment pick-lists, note templates, user admin, activity log, 30-day usage metrics |
 | **Knowledge base** | Safety procedures, site notes and project pages; office writes, techs read; articles tagged with a building name appear on its work orders |
 | **Today (office)** | Technicians now (on site / next job / hours / open work, safety check-in alert), activity feed, pending notes |
+| **Admin** | Staff records, logins with one-time temporary passwords (forced change at first sign-in), disable / reset / delete, last sign-in; one-way "go live" that removes demo data and demo logins |
+| **Private notes** | Management-only notes the server never sends to anyone else, kept intact when others save the work order |
+| **Safe concurrent editing** | Work orders, invoices and contracts carry a version; a stale save is refused with who saved first, instead of silently overwriting |
 | **Access** | Custom access groups on top of the six roles (14 permissions, enforced by the API); management can't lock itself out |
 | **QuickBooks Online** | Invoice and customer import files in QBO's CSV format, with your date format, GST tax code and product/service names |
 | **Team** | Hand off one role or all of a person's open work; techs take posted jobs from the pool; saved versions of every work order with restore |
 
 Full list with exact counts: [docs/feature-catalog.md](docs/feature-catalog.md).
+
+## Testing
+
+`plenum-api`: `npm test` (business rules, portal, merge, permissions, private notes). Browser end-to-end scripts for every production wave: [e2e/README.md](e2e/README.md).
 
 ## Architecture
 

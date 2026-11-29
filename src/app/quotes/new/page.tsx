@@ -13,7 +13,7 @@ export default function NewQuote() {
   const s = useStore();
   const router = useRouter();
   const me = s.people.find((p) => p.id === PERSONAS[s.persona].personId)!;
-  const [buildingId, setBuildingId] = useState<number>(s.buildings[0].id);
+  const [buildingId, setBuildingId] = useState<number>(s.buildings[0]?.id ?? 0);
   const contracts = useMemo(() => s.contracts.filter((c) => c.buildingIds.includes(buildingId) && c.active), [s.contracts, buildingId]);
   const [contractId, setContractId] = useState<number | "">("");
   const cid = contractId || contracts[0]?.id;
@@ -31,7 +31,7 @@ export default function NewQuote() {
   const coordinators = s.people.filter((p) => p.title === "Service Coordinator");
   const equip = s.equipment.filter((e) => e.buildingId === buildingId);
   const missing = lines.filter((l) => l.item && l.cost === "").length + (subtrade.need && subtrade.cost === "" ? 1 : 0);
-  const techId = me.group === "Office" ? 1 : me.id;
+  const techId = !me || me.group === "Office" ? s.people.find((p) => p.kind === "staff" && p.group !== "Office")?.id ?? me?.id ?? 0 : me.id;
 
   const submit = (needsPricing: boolean) => {
     const b = s.buildings.find((b) => b.id === buildingId)!;
@@ -50,6 +50,7 @@ export default function NewQuote() {
     router.push(`/work-orders/view?id=${id}`);
   };
 
+  if (!s.buildings.length) return <div className="max-w-xl"><PageHeader title="New quote" /><p className="text-ink-2">Add a customer, a building and a contract first (Organizations, Buildings, Contracts — or Settings → Import).</p></div>;
   return (
     <div className="max-w-4xl">
       <PageHeader title="New quote" sub="Tech-initiated. Fill what you know; leave unknown costs blank and the Service Coordinator will price them." />

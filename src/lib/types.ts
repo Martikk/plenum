@@ -123,7 +123,7 @@ export interface Invoice {
   credit?: boolean; creditFor?: number; // credit note against invoice `creditFor`
 }
 
-export type NoteFlag = "Public" | "Pending" | "Alert";
+export type NoteFlag = "Public" | "Pending" | "Alert" | "Private";
 export interface HistoryItem { id: number; at: string; by: string; kind: "Note" | "Change" | "Email Sent" | "Alert" | "File" | "Status"; text: string;
   /** Notes only: Public → shown to the customer on the portal; Pending → open item for the office until resolved; Alert → banner on the work order. */
   flag?: NoteFlag; resolvedAt?: string; resolvedBy?: string }

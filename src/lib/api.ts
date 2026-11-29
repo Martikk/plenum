@@ -1,7 +1,7 @@
 "use client";
 import { DEFAULT_SETTINGS } from "./logic";
 import { create } from "zustand";
-import { useStore, type Persona } from "./store";
+import { PERSONAS, useStore, type Persona } from "./store";
 import type { Invoice, MaintProfile, WorkOrder } from "./types";
 
 /** When unset, the app runs in local demo mode (localStorage only). */
@@ -16,7 +16,7 @@ export type Role = Persona | "customer";
 export const storedUser = (): { email: string; role: Role } | null => { try { return JSON.parse(localStorage.getItem("plenum-user") ?? "null"); } catch { return null; } };
 
 interface SyncState {
-  ready: boolean; pending: number; error: string | null; user: { email: string; role: Role } | null;
+  ready: boolean; pending: number; error: string | null; user: { email: string; role: Role; mustChange?: boolean } | null;
   set: (p: Partial<SyncState>) => void;
 }
 export const useSync = create<SyncState>()((set) => ({ ready: !apiEnabled, pending: 0, error: null, user: null, set: (p) => set(p) }));
@@ -34,7 +34,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export async function login(email: string, password: string) {
-  const r = await call<{ token: string; user: { email: string; role: Role } }>("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+  const r = await call<{ token: string; user: { email: string; role: Role; mustChange?: boolean } }>("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
   setToken(r.token);
   try { localStorage.setItem("plenum-user", JSON.stringify(r.user)); } catch {}
   useSync.getState().set({ user: r.user });
@@ -52,6 +52,10 @@ let applying = false;
 
 export async function pull() {
   const data = await call<Record<string, unknown>>("/api/bootstrap");
+  // "Me" is the person linked to this login (not the demo persona's sample person).
+  const meInfo = data.me as { personId: number; role: keyof typeof PERSONAS } | undefined;
+  if (meInfo && PERSONAS[meInfo.role]) PERSONAS[meInfo.role] = { ...PERSONAS[meInfo.role], personId: meInfo.personId };
+  delete data.me;
   const user = useSync.getState().user ?? storedUser();
   applying = true;
   useStore.setState({ priceBook: [], profiles: [], notices: [], timeOff: [], tasks: [], procedures: [], dayDone: [], articles: [], ...(data as object), settings: { ...DEFAULT_SETTINGS, ...(data.settings as object) }, ...(user && user.role !== "customer" ? { persona: user.role } : {}) });
@@ -64,7 +68,7 @@ export async function resetRemote() {
   await pull();
 }
 
-export interface UserRow { id: number; email: string; role: Role; person_id: number; org_id: number | null; group_id?: string | null }
+export interface UserRow { id: number; email: string; role: Role; person_id: number; org_id: number | null; group_id?: string | null; must_change?: boolean; disabled?: boolean; last_login?: string | null }
 export interface PortalData {
   org: { id: number; name: string }; gst: number;
   quotes: { id: number; status: "Sent" | "Approved" | "Declined"; sentAt?: string; building: string; address: string; request: string; recommended?: string; equipment: string[]; estimate: boolean; validUntil?: string; expired?: boolean; lines: { description: string; amount: number }[]; subtotal: number }[];
@@ -84,25 +88,48 @@ export const portal = {
 export const users = {
   list: () => call<UserRow[]>("/api/users"),
   create: (u: { email: string; password: string; personId: number; role: Role; orgId?: number }) => call<UserRow>("/api/users", { method: "POST", body: JSON.stringify(u) }),
-  update: (id: number, patch: { role?: Role; password?: string; groupId?: string | null }) => call<UserRow>(`/api/users/${id}`, { method: "PUT", body: JSON.stringify(patch) }),
+  update: (id: number, patch: { role?: Role; password?: string; groupId?: string | null; disabled?: boolean }) => call<UserRow>(`/api/users/${id}`, { method: "PUT", body: JSON.stringify(patch) }),
   remove: (id: number) => call(`/api/users/${id}`, { method: "DELETE" }),
   changeMine: (current: string, next: string) => call("/api/me/password", { method: "POST", body: JSON.stringify({ current, next }) }),
 };
 
-async function push(kind: "work-orders" | "invoices" | "profiles" | "settings" | "price" | "contracts" | `records/${"org" | "building" | "equipment" | "contact"}` | "simple/notices" | "simple/timeoff" | "simple/tasks" | "simple/procedures" | "simple/daydone" | "simple/articles", item: WorkOrder | Invoice | MaintProfile | object, id?: number) {
+type PushKind = "work-orders" | "invoices" | "profiles" | "settings" | "price" | "contracts" | `records/${"org" | "building" | "equipment" | "contact" | "staff"}` | "simple/notices" | "simple/timeoff" | "simple/tasks" | "simple/procedures" | "simple/daydone" | "simple/articles";
+const VERSIONED: Partial<Record<PushKind, "workOrders" | "invoices" | "contracts">> = { "work-orders": "workOrders", invoices: "invoices", contracts: "contracts" };
+const queues = new Map<string, Promise<void>>();
+const lastSent = new Map<string, string>();
+/** Saves are queued per record so they reach the server in order; each one sends the latest local copy
+ *  with the version it was based on. The server answers 409 if someone else saved in between. */
+function push(kind: PushKind, item: WorkOrder | Invoice | MaintProfile | object, id?: number) {
+  const key = `${kind}:${id ?? ""}`;
+  const coll = VERSIONED[kind];
   const s = useSync.getState();
   s.set({ pending: s.pending + 1 });
-  try {
-    await call(kind === "settings" ? "/api/settings" : `/api/${kind}/${id}`, { method: "PUT", body: JSON.stringify(item) });
-  } catch (e) {
-    const err = e as ApiError;
-    if (err.status === 401) return logout();
-    await pull().catch(() => {}); // server is the source of truth — roll back the optimistic change
-    useSync.getState().set({ error: err.message });
-  } finally {
-    const n = useSync.getState().pending;
-    useSync.getState().set({ pending: Math.max(0, n - 1) });
-  }
+  const run = async () => {
+    try {
+      const latest = coll ? (useStore.getState()[coll] as { id: number }[]).find((x) => x.id === id) ?? item : item;
+      const { _v, ...content } = latest as { _v?: number } & Record<string, unknown>;
+      const sig = JSON.stringify(content);
+      if (lastSent.get(key) === sig) return;
+      const res = await call<{ _v?: number }>(kind === "settings" ? "/api/settings" : `/api/${kind}/${id}`, { method: "PUT", body: JSON.stringify(coll ? { ...content, _v } : content) });
+      lastSent.set(key, sig);
+      if (coll && typeof res?._v === "number") {
+        applying = true;
+        useStore.setState((st) => ({ [coll]: (st[coll] as { id: number }[]).map((x) => (x.id === id ? { ...x, _v: res._v } : x)) }) as never);
+        applying = false;
+      }
+    } catch (e) {
+      const err = e as ApiError;
+      lastSent.delete(key);
+      if (err.status === 401) return logout();
+      await pull().catch(() => {}); // server is the source of truth — roll back the optimistic change
+      useSync.getState().set({ error: err.message });
+    } finally {
+      const n = useSync.getState().pending;
+      useSync.getState().set({ pending: Math.max(0, n - 1) });
+    }
+  };
+  const next = (queues.get(key) ?? Promise.resolve()).then(run);
+  queues.set(key, next);
 }
 
 let started = false;
@@ -125,7 +152,7 @@ export function startSync(onAuthRequired: () => void) {
     for (const o of diff(next.orgs, prev.orgs)) push("records/org", o, o.id);
     for (const b of diff(next.buildings, prev.buildings)) push("records/building", b, b.id);
     for (const e of diff(next.equipment, prev.equipment)) push("records/equipment", e, e.id);
-    for (const p of diff(next.people, prev.people)) if (p.kind === "contact") push("records/contact", p, p.id);
+    for (const p of diff(next.people, prev.people)) push(p.kind === "contact" ? "records/contact" : "records/staff", p, p.id);
     for (const n of diff(next.notices, prev.notices)) push("simple/notices", n, n.id);
     for (const n of prev.notices) if (!next.notices.some((x) => x.id === n.id)) call(`/api/simple/notices/${n.id}`, { method: "DELETE" }).catch((e) => useSync.getState().set({ error: e.message }));
     for (const t of diff(next.timeOff, prev.timeOff)) push("simple/timeoff", t, t.id);
@@ -194,3 +221,16 @@ export interface Metrics { byUser: { email: string; n: number }[]; byKind: { kin
 export const metrics = () => call<Metrics>("/api/metrics");
 export interface Version { version: number; at: string; email: string | null; data: unknown }
 export const versions = (kind: "work-orders" | "contracts" | "invoices", id: number) => call<Version[]>(`/api/versions/${kind}/${id}`);
+
+export interface AdminStatus { production: boolean; demoUsers: number; counts: { kind: string; n: number }[]; actingAsDemo: boolean }
+export const admin = {
+  status: () => call<AdminStatus>("/api/admin/status"),
+  goLive: (confirm: string) => call<{ ok: true }>("/api/admin/go-live", { method: "POST", body: JSON.stringify({ confirm }) }),
+};
+/** Clear the "must change password" flag on the stored user after a successful change. */
+export function passwordChanged() {
+  const u = useSync.getState().user; if (!u) return;
+  const nu = { ...u, mustChange: false };
+  try { localStorage.setItem("plenum-user", JSON.stringify(nu)); } catch {}
+  useSync.getState().set({ user: nu });
+}

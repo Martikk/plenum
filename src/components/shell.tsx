@@ -6,12 +6,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import {
   LayoutDashboard, CalendarRange, ClipboardList, FileText, Receipt, ScrollText, Building2, Search, Plus,
-  Sun, Moon, Monitor, RotateCcw, ChevronDown, Smartphone, CalendarClock, Settings as SettingsIcon, Globe, BarChart3, Tags, Wrench, Landmark, Users, ClipboardCheck, BookOpen,
+  Sun, Moon, Monitor, RotateCcw, ChevronDown, Smartphone, CalendarClock, Settings as SettingsIcon, Globe, BarChart3, Tags, Wrench, Landmark, Users, ClipboardCheck, BookOpen, ShieldCheck,
 } from "lucide-react";
 import { PERSONAS, useHydrated, useStore, type Persona } from "@/lib/store";
 import { deriveStatus } from "@/lib/logic";
 import { Avatar } from "./ui";
 import { Hotkeys } from "@/components/wave8";
+import { ForcePassword } from "@/components/account";
 import { Notifications } from "./notifications";
 import { apiEnabled, logout, resetRemote, startSync, useSync } from "@/lib/api";
 import { LogOut, CloudOff, Cloud, X } from "lucide-react";
@@ -47,6 +48,7 @@ const NAV = [
   { href: "/knowledge", label: "Knowledge base", icon: BookOpen },
   { href: "/reports", label: "Reports", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
+  { href: "/admin", label: "Admin", icon: ShieldCheck, perm: "users.manage" as const },
   { href: "/portal", label: "Customer portal", icon: Globe },
 ];
 
@@ -217,6 +219,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const isQuotePath = !!woId && useStore.getState().workOrders.find((w) => w.id === Number(woId))?.kind === "QO";
   const router = useRouter();
   const sync = useSync();
+  const canNav = useCan();
+  const nav = NAV.filter((n) => !("perm" in n) || !n.perm || canNav(n.perm));
   const isLogin = path === "/login";
   const isPublic = path === "/features";
   useEffect(() => { if (hydrated && !isLogin && !isPublic) startSync(() => router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)); }, [hydrated, isLogin, isPublic, router]);
@@ -224,6 +228,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const isCustomer = sync.user?.role === "customer";
   useEffect(() => { if (isCustomer && path !== "/portal" && path !== "/login" && !isPublic) router.replace("/portal"); }, [isCustomer, path, router, isPublic]);
   if (isPublic) return <>{children}</>;
+  if (sync.user?.mustChange && !isLogin) return <ForcePassword />;
   if (path === "/print" || path === "/labels" || path === "/portal" || isCustomer) return ready ? <>{children}</> : <div className="p-6 text-ink-3">Loading…</div>;
   return (
     <div className="min-h-screen flex">
@@ -233,7 +238,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <span className="text-[17px] font-semibold tracking-tight">Plenum</span>
         </Link>
         <nav className="p-2 flex-1 space-y-0.5 overflow-y-auto">
-          {NAV.map(({ href, label, icon: Icon }) => {
+          {nav.map(({ href, label, icon: Icon }) => {
             const active = href === "/" ? path === "/" : path.startsWith(href) || (href === "/quotes" && isQuotePath) || false;
             const suppress = href === "/work-orders" && isQuotePath;
             const c = hydrated ? counts[href] : undefined;
@@ -265,7 +270,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {hydrated && <PersonaSwitch />}
         </header>
         <nav className="md:hidden flex gap-1 overflow-x-auto px-2 py-1.5 border-b border-line bg-surface">
-          {NAV.map(({ href, label }) => (
+          {nav.map(({ href, label }) => (
             <Link key={href} href={href} className={clsx("px-3 h-8 inline-flex items-center rounded-md whitespace-nowrap text-[13px] font-medium",
               (href === "/" ? path === "/" : path.startsWith(href)) ? "bg-primary-soft text-primary" : "text-ink-2")}>{label}</Link>
           ))}

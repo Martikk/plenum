@@ -11,6 +11,7 @@ export const FLAG_STYLE: Record<NoteFlag, { bg: string; fg: string; label: strin
   Public: { bg: "var(--primary-soft)", fg: "var(--primary)", label: "Public · customer sees it" },
   Pending: { bg: "var(--warn-bg)", fg: "var(--warn)", label: "Pending" },
   Alert: { bg: "var(--danger-bg)", fg: "var(--danger)", label: "Alert" },
+  Private: { bg: "var(--s-posted-bg)", fg: "var(--s-posted)", label: "Private · management only" },
 };
 
 export function FlagChip({ h }: { h: HistoryItem }) {

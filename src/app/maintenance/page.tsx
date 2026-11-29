@@ -19,7 +19,7 @@ export default function Maintenance() {
   const [result, setResult] = useState<number[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
-  const [f, setF] = useState({ name: "", contractId: s.contracts[0].id, buildingId: s.contracts[0].buildingIds[0], months: [] as number[], hours: 2, techId: 0, description: "" });
+  const [f, setF] = useState({ name: "", contractId: s.contracts[0]?.id ?? 0, buildingId: s.contracts[0]?.buildingIds[0] ?? 0, months: [] as number[], hours: 2, techId: 0, description: "" });
 
   const month = Number(ym.slice(5));
   const due = s.profiles.filter((p) => p.active && p.months.includes(month));
@@ -51,7 +51,7 @@ export default function Maintenance() {
           <Field label="Contract"><select className="field" value={f.contractId} onChange={(e) => { const c = L.contract(Number(e.target.value))!; setF({ ...f, contractId: c.id, buildingId: c.buildingIds[0] }); }}>
             {s.contracts.map((c) => <option key={c.id} value={c.id}>{c.type}-{c.serviceType} | {L.org(c.orgId)?.name}</option>)}</select></Field>
           <Field label="Building"><select className="field" value={f.buildingId} onChange={(e) => setF({ ...f, buildingId: Number(e.target.value) })}>
-            {contract.buildingIds.map((b) => <option key={b} value={b}>{L.building(b)?.name}</option>)}</select></Field>
+            {(contract?.buildingIds ?? []).map((b) => <option key={b} value={b}>{L.building(b)?.name}</option>)}</select></Field>
           <Field label="Preferred tech"><select className="field" value={f.techId} onChange={(e) => setF({ ...f, techId: Number(e.target.value) })}>
             <option value={0}>— unassigned —</option>{techs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
           <Field label="Months" className="md:col-span-3">

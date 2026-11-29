@@ -1,4 +1,7 @@
 "use client";
+import type { Contract } from "@/lib/types";
+const FALLBACK_TEMPLATE: Contract = { id: 0, type: "Service", serviceType: "HVAC", orgId: 0, buildingIds: [], start: "", active: true, allInclusive: false, poRequired: false,
+  rates: { journeyman: 0, apprentice: 0, travel: 0, travelHoursCap: 1 }, installationMarkup: 0.25, subtradeMarkup: 0.15, quoteMarkup: 0.1, materialMarkup: 0.3, lockRates: false, ratesTemplate: false, defaultRolePersonIds: [] };
 import { useCan } from "@/lib/perms";
 import { useMemo, useState } from "react";
 import { Upload, CheckCircle2, AlertTriangle, FileSpreadsheet } from "lucide-react";
@@ -29,7 +32,7 @@ export default function Import() {
 
   const headers = table?.[0] ?? [];
   const body = useMemo(() => table?.slice(1) ?? [], [table]);
-  const result = useMemo(() => table ? build(kind, body, map, { orgs: s.orgs, buildings: s.buildings, template: s.contracts[0] }) : null, [table, kind, body, map, s.orgs, s.buildings, s.contracts]);
+  const result = useMemo(() => table ? build(kind, body, map, { orgs: s.orgs, buildings: s.buildings, template: s.contracts[0] ?? FALLBACK_TEMPLATE }) : null, [table, kind, body, map, s.orgs, s.buildings, s.contracts]);
   const existing = (kind === "org" ? s.orgs : kind === "building" ? s.buildings : kind === "equipment" ? s.equipment : kind === "contact" ? s.people : s.contracts).map((x) => x.id);
   const updates = result?.items.filter((i) => existing.includes(i.id)).length ?? 0;
 

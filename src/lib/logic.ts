@@ -251,6 +251,7 @@ export const PERMS = [
   ["audit.view", "See the activity log and usage metrics"],
   ["users.manage", "Manage user accounts and access groups"],
   ["settings.edit", "Change settings, taxes and documents"],
+  ["notes.private", "Read and write private (management-only) notes"],
 ] as const;
 export type Perm = (typeof PERMS)[number][0];
 const ALL = PERMS.map((p) => p[0]) as Perm[];
