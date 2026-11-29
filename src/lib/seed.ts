@@ -77,7 +77,7 @@ const baseContract = {
 export const contracts: Contract[] = [
   { ...baseContract, id: 1001, businessUnit: "HVAC Service", type: "Service", serviceType: "HVAC", orgId: 1, buildingIds: [102, 107], start: day(-400), poRequired: true, poNote: "PO from Harbourline portal, format HPM-#####", defaultRolePersonIds: [41] },
   { ...baseContract, id: 1002, businessUnit: "HVAC Service", type: "Maintenance", serviceType: "Hydronics", orgId: 2, buildingIds: [101], start: day(-700), allInclusive: true, defaultRolePersonIds: [40], ratesTemplate: true },
-  { ...baseContract, id: 1003, businessUnit: "Plumbing", type: "Service", serviceType: "Plumbing", orgId: 2, buildingIds: [101], start: day(-700), defaultRolePersonIds: [40] },
+  { ...baseContract, id: 1003, businessUnit: "Plumbing", cardOnFile: { brand: "Visa", last4: "4417", expires: "2026-11" }, type: "Service", serviceType: "Plumbing", orgId: 2, buildingIds: [101], start: day(-700), defaultRolePersonIds: [40] },
   { ...baseContract, id: 1004, businessUnit: "Plumbing", type: "Service", serviceType: "Plumbing", orgId: 3, buildingIds: [103, 104, 108], start: day(-200) },
   { ...baseContract, id: 1005, businessUnit: "Projects", type: "Installation", serviceType: "HVAC", orgId: 4, buildingIds: [105], start: day(-60), poRequired: true, poDefault: "NSSD-24-0391", lockRates: true, budget: 42000, rates: { journeyman: 128, apprentice: 90, travel: 0, travelHoursCap: 0 }, defaultRolePersonIds: [42] },
   { ...baseContract, id: 1006, businessUnit: "HVAC Service", type: "Service", serviceType: "HVAC", orgId: 5, buildingIds: [106], start: day(-300), ratesTemplate: true, rates: { journeyman: 148, apprentice: 102, travel: 98, travelHoursCap: 1 } },

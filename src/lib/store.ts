@@ -49,6 +49,7 @@ interface State extends Data {
   setQuoteStatus: (woId: number, s: QuoteStatus) => void;
   convertQuote: (woId: number) => number;
   createQuote: (wo: Omit<WorkOrder, "id" | "name" | "history" | "createdAt">) => number;
+  createWorkOrder: (wo: Omit<WorkOrder, "id" | "name" | "history" | "createdAt">) => number;
   addNote: (woId: number, text: string, flag?: import("./types").NoteFlag) => void;
   resolveNote: (woId: number, noteId: number) => void;
   saveContract: (c: Contract) => void;
@@ -187,6 +188,12 @@ export const useStore = create<State>()(
           const id = Math.max(...get().workOrders.map((w) => w.id)) + 1;
           const b = get().buildings.find((b) => b.id === input.buildingId)!;
           set((s) => ({ workOrders: [{ ...input, id, name: `${b.name}-${id}-QO`, createdAt: new Date().toISOString(), history: [hist("Change", "Quote created")] }, ...s.workOrders] }));
+          return id;
+        },
+        createWorkOrder: (input) => {
+          const id = Math.max(...get().workOrders.map((w) => w.id)) + 1;
+          const b = get().buildings.find((b) => b.id === input.buildingId)!;
+          set((s) => ({ workOrders: [{ ...input, id, name: `${b.name}-${id}-WO`, createdAt: new Date().toISOString(), history: [hist("Change", "Work order created")] }, ...s.workOrders] }));
           return id;
         },
         addNote: (woId, text, flag) => patchWO(woId, (w) => ({ ...w, history: [{ ...hist("Note", text), ...(flag ? { flag } : {}) }, ...w.history] })),

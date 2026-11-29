@@ -9,6 +9,7 @@ import { Empty, MarginMeter, QuoteStatusBadge, WOStatusBadge } from "@/component
 import { ContractEditor } from "@/components/contract-tools";
 import { RateLog } from "@/components/wave6";
 import { BudgetBar } from "@/components/wave8";
+import { CardWarning } from "@/components/wave9";
 
 export default function Page() {
   return <Suspense><ContractDetail /></Suspense>;
@@ -35,6 +36,7 @@ function ContractDetail() {
         <div className="font-mono text-[12px] text-ink-3">{typeCode(c, "WO").replace("-WO", "")} · #{c.id}</div>
         <h1 className="text-[22px] font-semibold tracking-tight">{c.type}-{c.serviceType} | {o.name}</h1>
         <p className="text-ink-2">{c.buildingIds.map((b) => L.building(b)?.name).join(" · ")}</p>
+        <CardWarning c={c} />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-line rounded-lg overflow-hidden mt-4 border border-line">
           {[["Revenue to date", money(totals.sell)], ["Cost incl. PST", money(totals.cost)], ["Hours", totals.hours.toFixed(1)]].map(([k, v]) => (
             <div key={k} className="bg-surface p-3"><div className="label">{k}</div><div className="num text-[17px] font-semibold mt-1">{v}</div></div>))}

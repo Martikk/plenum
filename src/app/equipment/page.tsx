@@ -36,7 +36,7 @@ function EquipmentView() {
             <h1 className="text-[22px] font-semibold tracking-tight">{e.type}</h1>
             <p className="text-ink-2">{[e.manufacturer, e.model].filter(Boolean).join(" ") || "Make/model not recorded"}{e.location ? ` · ${e.location}` : ""} · {b.name}, {b.city}</p>
           </div>
-          <Link className="btn btn-primary" href="/quotes/new"><Plus size={15} />Quote for this unit</Link>
+          <div className="flex gap-2 flex-wrap">{s.persona !== "tech" && <Link className="btn btn-primary" href={`/work-orders/new?equipment=${e.id}`}><Plus size={15} />Work order for this unit</Link>}<Link className="btn" href="/quotes/new"><Plus size={15} />Quote</Link></div>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-line rounded-lg overflow-hidden border border-line mt-4">
           {[["Last inspected", e.lastInspected ? fmtDate(e.lastInspected) : "—"], ["Last service", lastService ? `#${lastService.id} · ${fmtDate(lastService.createdAt)}` : "—"],

@@ -30,6 +30,7 @@ const TIME_TYPES: TimeType[] = ["Regular", "OT 1.5", "OT 2.0", "Call Out 1.5", "
 import { NoteTemplateChips, PendingWorkOnWO, WatchButton } from "@/components/wave6";
 import { HandoffRole, Versions } from "@/components/wave7";
 import { SiteArticles, useStaffLabel } from "@/components/wave8";
+import { CardWarning, PastWork } from "@/components/wave9";
 import { AlertBanner, FlagChip, PmProposal, WhatsNew, useLastSeen } from "@/components/wo-extra";
 import type { NoteFlag } from "@/lib/types";
 type Tab = "overview" | "roles" | "materials" | "time" | "invoices" | "files" | "history";
@@ -85,6 +86,7 @@ function WODetail() {
               {w.copiedFrom && <Link href={`/work-orders/view?id=${w.copiedFrom}`} className="text-[12px] text-ink-3 hover:text-primary">copy of #{w.copiedFrom}</Link>}
             </div>
             <h1 className="text-[22px] font-semibold tracking-tight mt-1.5"><span className="num text-ink-3 mr-2">#{w.id}</span>{b.name}</h1>
+            {!isQ && <div className="mt-1"><CardWarning c={c} compact /></div>}
             <p className="text-ink-2">{b.address}, {b.city} · {o.name}{w.po ? <> · PO <span className="font-mono">{w.po}</span></> : c.poRequired ? <span style={{ color: "var(--danger)" }}> · PO required</span> : null}</p>
           </div>
           <div className="flex gap-2 flex-wrap">
@@ -301,6 +303,7 @@ function Overview({ w }: { w: WorkOrder }) {
       {w.kind === "QO" && <QuoteFlow w={w} />}
       {w.kind === "QO" && <PmProposal w={w} />}
       <SiteArticles w={w} />
+      <PastWork buildingId={w.buildingId} equipmentIds={w.equipmentIds} exclude={w.id} />
       {w.kind === "WO" && <PendingWorkOnWO w={w} />}
       {w.kind === "WO" && <Checklists w={w} />}
       <div className="card p-4 grid md:grid-cols-2 gap-4">

@@ -54,11 +54,17 @@ export function ContractEditor({ c }: { c: Contract }) {
           {flag("lockRates", "Lock Rates", "Protected from bulk rate updates and fee increases")}
           {flag("ratesTemplate", "Rates Template", "Template for new contracts of the same type & service")}
         </div>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <Field label="Card on file"><input className="field" disabled={!mgmt} placeholder="Visa" value={d.cardOnFile?.brand ?? ""} onChange={(e) => setD({ ...d, cardOnFile: e.target.value || d.cardOnFile?.last4 ? { brand: e.target.value, last4: d.cardOnFile?.last4 ?? "", expires: d.cardOnFile?.expires ?? "" } : undefined })} /></Field>
+          <Field label="Last 4"><input className="field font-mono" disabled={!mgmt} maxLength={4} value={d.cardOnFile?.last4 ?? ""} onChange={(e) => setD({ ...d, cardOnFile: { brand: d.cardOnFile?.brand ?? "", last4: e.target.value.replace(/\D/g, ""), expires: d.cardOnFile?.expires ?? "" } })} /></Field>
+          <Field label="Expires"><input type="month" className="field" disabled={!mgmt} value={d.cardOnFile?.expires ?? ""} onChange={(e) => setD({ ...d, cardOnFile: { brand: d.cardOnFile?.brand ?? "", last4: d.cardOnFile?.last4 ?? "", expires: e.target.value } })} /></Field>
+        </div>
+        {d.cardOnFile && !(d.cardOnFile.brand && /^\d{4}$/.test(d.cardOnFile.last4) && /^\d{4}-\d{2}$/.test(d.cardOnFile.expires)) && <p className="text-[12px] mt-1" style={{ color: "var(--warn)" }}>Fill brand, last 4 digits and expiry — or clear all three. Never enter the full card number here.</p>}
         <div className="mt-3"><Field label="Budget (not to exceed, before tax)" hint="Leave empty for no budget"><input className="field num" disabled={!mgmt} defaultValue={d.budget ?? ""} onChange={(e) => { const n = num(e.target.value); setD({ ...d, budget: n != null && n > 0 ? n : undefined }); }} /></Field></div>
         {(s.settings.businessUnits ?? []).length > 0 && <div className="mt-3"><Field label="Business unit"><select className="field" disabled={!mgmt} value={d.businessUnit ?? ""} onChange={(e) => setD({ ...d, businessUnit: e.target.value || undefined })}>
           <option value="">— none —</option>{[...new Set([...(s.settings.businessUnits ?? []), ...(d.businessUnit ? [d.businessUnit] : [])])].map((u) => <option key={u}>{u}</option>)}</select></Field></div>}
         {mgmt && <div className="flex items-center gap-2 mt-4">
-          <button className="btn btn-primary" disabled={!dirty} onClick={save}><Save size={15} />Save contract</button>
+          <button className="btn btn-primary" disabled={!dirty || (!!d.cardOnFile && !(d.cardOnFile.brand && /^\d{4}$/.test(d.cardOnFile.last4) && /^\d{4}-\d{2}$/.test(d.cardOnFile.expires)) && !!(d.cardOnFile.brand || d.cardOnFile.last4 || d.cardOnFile.expires))} onClick={() => { if (d.cardOnFile && !d.cardOnFile.brand && !d.cardOnFile.last4 && !d.cardOnFile.expires) { s.saveContract({ ...d, cardOnFile: undefined }); setMsg("Saved"); setTimeout(() => setMsg(null), 2000); } else save(); }}><Save size={15} />Save contract</button>
           {dirty && <button className="btn" onClick={() => setD(c)}>Discard</button>}
           {msg && <span className="text-[13px] text-ink-2">{msg}</span>}
         </div>}

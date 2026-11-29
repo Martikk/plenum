@@ -219,3 +219,12 @@ export function quickDate(input: string, now = new Date()): string | null {
   if (/^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v).getTime())) return v;
   return null;
 }
+
+/** Card-on-file state: "expired", "soon" (within 30 days of month end), or null. */
+export function cardState(c?: { expires: string }, now = new Date()): "expired" | "soon" | null {
+  if (!c?.expires || !/^\d{4}-\d{2}$/.test(c.expires)) return null;
+  const [y, m] = c.expires.split("-").map(Number);
+  const end = new Date(y, m, 0, 23, 59, 59); // last day of expiry month
+  if (end < now) return "expired";
+  return end.getTime() - now.getTime() < 30 * 864e5 ? "soon" : null;
+}

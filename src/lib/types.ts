@@ -89,6 +89,8 @@ export interface Contract {
   businessUnit?: string;
   /** Not-to-exceed budget for the contract (project); revenue is tracked against it. */
   budget?: number;
+  /** Card on file for this account (no card number is stored, only what's needed to warn before it lapses). */
+  cardOnFile?: { brand: string; last4: string; expires: string /* YYYY-MM */ };
   /** Every change to rates or markups: who, when, what it was before. */
   rateLog?: { at: string; by: string; note: string; before: { journeyman: number; apprentice: number; travel: number; materialMarkup: number } }[];
   defaultRolePersonIds: number[];

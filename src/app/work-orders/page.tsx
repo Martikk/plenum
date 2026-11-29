@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Search, Download, Bookmark, Link2 } from "lucide-react";
+import { Search, Download, Bookmark, Link2, Plus } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
 import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, fmtDate, money, typeCode, MARGIN_THRESHOLD } from "@/lib/logic";
@@ -58,7 +58,7 @@ export default function WorkOrders() {
 
   return (
     <div>
-      <PageHeader title="Work orders" sub="Status is derived from the roles on each work order." />
+      <PageHeader title="Work orders" sub="Status is derived from the roles on each work order." actions={s.persona !== "tech" ? <Link className="btn btn-primary" href="/work-orders/new"><Plus size={15} />New work order</Link> : undefined} />
       <div className="card">
         <div className="p-3 flex flex-wrap gap-2 items-center border-b border-line">
           <Chip active={f === "open"} onClick={() => setF("open")} count={count("open")}>Open</Chip>

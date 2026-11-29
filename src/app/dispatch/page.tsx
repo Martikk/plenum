@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight, GripVertical, Lock, AlertTriangle, Info, Palmtree, CheckCircle2 } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
@@ -9,6 +9,7 @@ import { offOn, ymd } from "@/lib/logic";
 import { TimeOffPanel } from "@/components/timeoff";
 import { Avatar, RoleStatusBadge, UrgencyTag, PageHeader } from "@/components/ui";
 import type { Person, Role, WorkOrder } from "@/lib/types";
+import { blockTone, ColorLegend, useBalance, type ColorMode } from "@/components/wave9";
 
 const START_H = 6, END_H = 20, SPAN = END_H - START_H;
 const ROW_H = 56;
@@ -27,6 +28,10 @@ export default function Dispatch() {
   const [view, setView] = useState<"day" | "week" | "month" | "list">("day");
   const [resize, setResize] = useState<{ woId: number; roleId: number; pid: number; startMs: number; endMs: number; laneLeft: number; laneW: number } | null>(null);
   const [showOff, setShowOff] = useState(false);
+  const [colorMode, setColorMode] = useState<ColorMode>("status");
+  useEffect(() => { try { const v = localStorage.getItem("plenum-dispatch-color") as ColorMode | null; if (v) setColorMode(v); } catch {} }, []);
+  const units = s.settings.businessUnits ?? [];
+  const bal = useBalance();
   const timer = useRef<number | undefined>(undefined);
 
   const me = s.people.find((p) => p.id === PERSONAS[s.persona].personId)!;
@@ -132,6 +137,7 @@ export default function Dispatch() {
           <div className="font-medium truncate mt-0.5">{b?.name}</div>
           <div className="text-[12.5px] text-ink-2 line-clamp-2">{w.customerRequest}</div>
           <div className="text-[11.5px] text-ink-3 mt-1">{r.type}{r.skill ? ` · ${r.skill}${r.skillRequired ? " (req.)" : ""}` : ""}{r.status === "Declined" && r.personId ? ` · declined by ${L.person(r.personId)?.initials}` : ""}</div>
+          {!readOnly && (() => { const sug = bal.suggest(r.skill, r.skillRequired); return sug ? <div className="text-[11.5px] mt-0.5" style={{ color: "var(--primary)" }}>Suggest: {sug.name} · {(bal.load.get(sug.id) ?? 0).toFixed(0)}h this week</div> : null; })()}
         </div>
       </div>
     );
@@ -149,10 +155,13 @@ export default function Dispatch() {
           <div className="ml-3 inline-flex rounded-md border border-line-strong overflow-hidden">
             {(["day", "week", "month", "list"] as const).map((v) => <button key={v} className={clsx("px-3 h-8 text-[13px] font-medium capitalize", view === v ? "bg-primary-soft text-primary" : "bg-raised text-ink-2")} onClick={() => setView(v)}>{v}</button>)}
           </div>
+          <select className="field !w-auto ml-2 !h-8 !py-0 !text-[13px]" aria-label="Colour blocks by" value={colorMode} onChange={(e) => { const v = e.target.value as ColorMode; setColorMode(v); try { localStorage.setItem("plenum-dispatch-color", v); } catch {} }}>
+            <option value="status">Colour: status</option><option value="urgency">Colour: urgency</option><option value="type">Colour: contract type</option>{units.length > 0 && <option value="unit">Colour: business unit</option>}</select>
           {s.persona !== "tech" && <button className={clsx("btn ml-2", showOff && "!bg-primary-soft")} onClick={() => setShowOff(!showOff)}><Palmtree size={15} />Time off</button>}
         </div>} />
       {holiday && view === "day" && <div className="card px-4 py-2 mb-3 text-[13.5px]" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Stat holiday: {holiday.note ?? "company closed"}. Nobody can be scheduled.</div>}
       {showOff && <TimeOffPanel />}
+      {(view === "day" || view === "week") && <div className="mb-2"><ColorLegend mode={colorMode} units={units} /></div>}
 
       <div className="grid xl:grid-cols-[320px_1fr] gap-4 items-start">
         <aside className="card overflow-hidden xl:sticky xl:top-20">
@@ -179,7 +188,8 @@ export default function Dispatch() {
                 const allowed = canDropOn(p);
                 return (
                   <tr key={p.id}>
-                    <td className="px-3 py-2 border-b border-line"><span className="inline-flex items-center gap-2"><Avatar initials={p.initials} size={24} /><span className="font-medium">{p.name}</span></span></td>
+                    <td className="px-3 py-2 border-b border-line"><span className="inline-flex items-center gap-2"><Avatar initials={p.initials} size={24} /><span className="font-medium">{p.name}</span></span>
+                      {(() => { const h = bal.load.get(p.id) ?? 0; const f = h / bal.capacity; return <div className="mt-1" title={`${h.toFixed(1)} of ${bal.capacity} h this week`}><div className="h-1.5 rounded-full bg-sunken overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.min(100, f * 100)}%`, background: f > 1 ? "var(--danger)" : f > 0.9 ? "var(--warn)" : f < 0.5 ? "var(--s-posted)" : "var(--primary)" }} /></div><div className="text-[11px] text-ink-3 num">{h.toFixed(0)} / {bal.capacity} h{f < 0.5 ? " · has room" : f > 1 ? " · overbooked" : ""}</div></div>; })()}</td>
                     {weekDays.map((d) => {
                       const off = offOn(s.timeOff, p.id, ymd(d));
                       const items = s.workOrders.filter((w) => w.kind === "WO" && !w.closed).flatMap((w) => w.roles.filter((r) => r.personId === p.id && r.start && sameDay(new Date(r.start), d)).map((r) => ({ w, r })))
@@ -192,7 +202,7 @@ export default function Dispatch() {
                           onDrop={(e) => { e.preventDefault(); dropOnDay(p, d); setDrag(null); }}>
                           {off && <div className="text-[11px] font-medium mb-1 flex items-center gap-1" style={{ color: items.length ? "var(--danger)" : "var(--text-2)" }}>{items.length > 0 && <AlertTriangle size={11} />}{off.kind}{items.length > 0 ? " · booked while off" : ""}</div>}
                           {items.map(({ w, r }) => {
-                            const st = r.status === "Complete" ? "complete" : r.status === "Responding" ? "responding" : r.status === "Incomplete" ? "incomplete" : "assigned";
+                            const st = blockTone(colorMode, w, r.status, L.contract(w.contractId), units);
                             return (
                               <Link key={r.id} href={`/work-orders/view?id=${w.id}`} draggable={!readOnly && (!selfOnly || p.id === me.id)}
                                 onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag({ woId: w.id, roleId: r.id, durMin: r.end ? (new Date(r.end).getTime() - new Date(r.start!).getTime()) / 60000 : 120 }); }}
@@ -257,7 +267,7 @@ export default function Dispatch() {
                             style={{ left: `${(hover.min / (SPAN * 60)) * 100}%`, width: `${(drag.durMin / (SPAN * 60)) * 100}%`, borderColor: allowed ? "var(--primary)" : "var(--danger)" }} />
                         )}
                         {mine.map(({ w, r }) => {
-                          const st = r.status === "Complete" ? "complete" : r.status === "Responding" ? "responding" : r.status === "Incomplete" ? "incomplete" : "assigned";
+                          const st = blockTone(colorMode, w, r.status, L.contract(w.contractId), units);
                           const live = resize && resize.roleId === r.id ? new Date(resize.endMs).toISOString() : r.end!;
                           const l = pct(r.start!), wd = pct(live) - l;
                           const b = L.building(w.buildingId);

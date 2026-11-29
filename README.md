@@ -62,15 +62,15 @@ Plenum puts the whole chain in one place and gives each role its own view. It wa
 | Area | What it does |
 |---|---|
 | **Today** | Role-specific queue, KPI tiles, margin alerts, company notices, today's schedule |
-| **Dispatch** | Day/week resource timeline, backlog, skill rules, conflict detection |
-| **Work orders** | Filter chips, derived status, GP% meter; tabs for roles, materials, time, invoices, history |
+| **Dispatch** | Day/week resource timeline, backlog with least-loaded tech suggestion, weekly load bars, colour by status / urgency / contract type / business unit, skill rules, conflict detection |
+| **Work orders** | New work order form (prefilled from equipment / QR), PO rules and card-on-file warnings, recent work at the site to catch duplicates; filter chips, derived status, GP% meter; tabs for roles, materials, time, invoices, history |
 | **Quotes** | Draft → price → send → approve → convert to WO, or to a maintenance profile when the quote is a PM proposal |
 | **Invoices** | Review queue, approve and send, request changes, credit notes |
 | **Contracts / Buildings** | Editable rates and markups (management), rates templates with "set all rates", new contract from template; sites, access notes, equipment; merge duplicate buildings |
 | **Equipment** | Register with serials, refrigerant charge, filters and belts; service history; duplicate-serial check |
 | **Maintenance** | Recurring PM profiles that generate the month's work orders into the backlog; annual fee increase on fixed-price profiles |
 | **Price book** | Material costs by SKU/vendor, auto-fill on match, stale prices flagged; search every material line ever used |
-| **Reports** | Billing pipeline in dollars, maintenance health (PM done on time); revenue, GP%, request-to-scheduled time, quote win rate, tech load, jobs below margin; per-contract report and payroll hours CSV |
+| **Reports** | KPIs vs previous period, hours structure, technician performance, billing pipeline in dollars, maintenance health (PM done on time); revenue, GP%, request-to-scheduled time, quote win rate, tech load, jobs below margin; per-contract report and payroll hours CSV |
 | **Organizations / People** | Parent/child hierarchy with roll-up, contact cards, printable statements with aging, merge duplicates |
 | **Documents** | Printable PDF quotes, field reports and invoices (optional labour & material detail), statements |
 | **Search** | ⌘K quick search; advanced search over every field with a shareable URL and CSV |

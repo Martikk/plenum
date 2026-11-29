@@ -8,6 +8,7 @@ import { Avatar, Chip, PageHeader } from "@/components/ui";
 import { Trend } from "@/components/trend";
 import { ContractReport, PayrollExport } from "@/components/wave6";
 import { BillingPipeline, PmHealth } from "@/components/wave8";
+import { HoursStructure, KpiCompare, TechPerformance } from "@/components/wave9";
 import { ymd } from "@/lib/logic";
 import type { ContractType, QuoteStatus } from "@/lib/types";
 
@@ -115,6 +116,7 @@ export default function Reports() {
         <Tile label="Quote win rate" value={d.conv == null ? "—" : `${(d.conv * 100).toFixed(0)}%`} sub="approved ÷ decided" />
       </div>
 
+      <KpiCompare days={range} />
       <Trend />
 
       <div className="grid lg:grid-cols-2 gap-4">
@@ -165,6 +167,8 @@ export default function Reports() {
         </Panel>
       </div>
       <div className="grid lg:grid-cols-2 gap-4 items-start"><BillingPipeline /><PmHealth /></div>
+      <HoursStructure since={Date.now() - range * 864e5} />
+      <TechPerformance since={Date.now() - range * 864e5} />
       <ContractReport from={ymd(new Date(Date.now() - range * 864e5))} to={ymd(new Date())} />
       <PayrollExport from={ymd(new Date(Date.now() - (range === 30 ? 14 : range) * 864e5))} to={ymd(new Date())} />
       {d.callbacks.length > 0 && (
