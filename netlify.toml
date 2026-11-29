@@ -4,3 +4,13 @@
 
 [build.environment]
   NEXT_PUBLIC_API_URL = "https://plenum-api-045a77e0c8f2.herokuapp.com"
+
+# The service worker and its file list must always be fresh so new deploys reach devices.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/precache.json"
+  [headers.values]
+    Cache-Control = "no-cache"

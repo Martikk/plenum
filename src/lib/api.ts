@@ -1,5 +1,5 @@
 "use client";
-import { DEFAULT_SETTINGS } from "./logic";
+import { DEFAULT_SETTINGS, rebaseWorkOrder } from "./logic";
 import { create } from "zustand";
 import { PERSONAS, useStore, type Persona } from "./store";
 import type { Invoice, MaintProfile, WorkOrder } from "./types";
@@ -17,17 +17,24 @@ export const storedUser = (): { email: string; role: Role } | null => { try { re
 
 interface SyncState {
   ready: boolean; pending: number; error: string | null; user: { email: string; role: Role; mustChange?: boolean } | null;
+  /** No connection right now; changes are kept on this device. */
+  offline: boolean; queued: number; notice: string | null;
   set: (p: Partial<SyncState>) => void;
 }
-export const useSync = create<SyncState>()((set) => ({ ready: !apiEnabled, pending: 0, error: null, user: null, set: (p) => set(p) }));
+export const useSync = create<SyncState>()((set) => ({ ready: !apiEnabled, pending: 0, error: null, user: null, offline: false, queued: 0, notice: null, set: (p) => set(p) }));
 
 class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(API_URL + path, {
-    ...init,
-    headers: { "content-type": "application/json", ...(getToken() ? { authorization: `Bearer ${getToken()}` } : {}), ...init.headers },
-  });
+  let res: Response;
+  try {
+    res = await fetch(API_URL + path, {
+      ...init,
+      headers: { "content-type": "application/json", ...(getToken() ? { authorization: `Bearer ${getToken()}` } : {}), ...init.headers },
+    });
+  } catch {
+    throw new ApiError(0, "No connection — your changes are kept on this device and will sync when you're back online");
+  }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, body.error ?? `HTTP ${res.status}`);
   return body as T;
@@ -51,7 +58,28 @@ export function logout() {
 let applying = false;
 
 export async function pull() {
-  const data = await call<Record<string, unknown>>("/api/bootstrap");
+  let data: Record<string, unknown>;
+  try { data = await call<Record<string, unknown>>("/api/bootstrap"); }
+  catch (e) {
+    // Offline at start: work from what this device already has.
+    if ((e as ApiError).status === 0 && useStore.getState().workOrders.length) {
+      // The device copy is the last state synced from the server (edits already queued keep their own base).
+      const st = useStore.getState(); const ob = readOutbox();
+      for (const [kind, coll] of Object.entries(VERSIONED)) for (const x of st[coll!] as { id: number }[]) if (!ob[`${kind}:${x.id}`]) serverCopies.set(`${kind}:${x.id}`, x);
+      useSync.getState().set({ ready: true, offline: true, user: useSync.getState().user ?? storedUser(), queued: Object.keys(ob).length }); return;
+    }
+    throw e;
+  }
+  useSync.getState().set({ offline: false });
+  rememberServerCopies(data);
+  // Changes still waiting in the outbox win over the server copy until they are sent.
+  const ob = readOutbox();
+  for (const [key, entry] of Object.entries(ob)) {
+    const coll = VERSIONED[entry.kind]; if (!coll || !Array.isArray(data[coll])) continue;
+    const local = (useStore.getState()[coll] as { id: number }[]).find((x) => x.id === entry.id);
+    if (local) data[coll] = (data[coll] as { id: number }[]).map((x) => (x.id === entry.id ? { ...local, _v: entry.baseV ?? (local as { _v?: number })._v } : x));
+    void key;
+  }
   // "Me" is the person linked to this login (not the demo persona's sample person).
   const meInfo = data.me as { personId: number; role: keyof typeof PERSONAS } | undefined;
   if (meInfo && PERSONAS[meInfo.role]) PERSONAS[meInfo.role] = { ...PERSONAS[meInfo.role], personId: meInfo.personId };
@@ -95,8 +123,25 @@ export const users = {
 
 type PushKind = "work-orders" | "invoices" | "profiles" | "settings" | "price" | "contracts" | `records/${"org" | "building" | "equipment" | "contact" | "staff"}` | "simple/notices" | "simple/timeoff" | "simple/tasks" | "simple/procedures" | "simple/daydone" | "simple/articles";
 const VERSIONED: Partial<Record<PushKind, "workOrders" | "invoices" | "contracts">> = { "work-orders": "workOrders", invoices: "invoices", contracts: "contracts" };
+const COLL_OF: Partial<Record<PushKind, keyof Data>> = { ...VERSIONED, profiles: "profiles", price: "priceBook", "records/org": "orgs", "records/building": "buildings", "records/equipment": "equipment", "records/contact": "people", "records/staff": "people", "simple/notices": "notices", "simple/timeoff": "timeOff", "simple/tasks": "tasks", "simple/procedures": "procedures", "simple/daydone": "dayDone", "simple/articles": "articles" };
+type Data = Omit<ReturnType<typeof useStore.getState>, never>;
 const queues = new Map<string, Promise<void>>();
 const lastSent = new Map<string, string>();
+
+/* ---------- Offline outbox ----------
+ * A save that fails for lack of connection is recorded here (survives closing the app) together with the
+ * server copy it was based on. On reconnect the latest local copy is sent; if the office changed the same
+ * work order meanwhile, the device's edits are rebased onto the server copy instead of being lost. */
+interface OutboxEntry { kind: PushKind; id?: number; base?: object; baseV?: number; at: string }
+const OUTBOX_KEY = "plenum-outbox";
+const serverCopies = new Map<string, object>();
+function readOutbox(): Record<string, OutboxEntry> { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY) ?? "{}"); } catch { return {}; } }
+function writeOutbox(o: Record<string, OutboxEntry>) { try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(o)); } catch {} useSync.getState().set({ queued: Object.keys(o).length }); }
+function rememberServerCopies(data: Record<string, unknown>) {
+  for (const [kind, coll] of Object.entries(VERSIONED)) for (const x of (data[coll!] as { id: number }[] | undefined) ?? []) serverCopies.set(`${kind}:${x.id}`, x);
+}
+export const outboxSize = () => Object.keys(readOutbox()).length;
+
 /** Saves are queued per record so they reach the server in order; each one sends the latest local copy
  *  with the version it was based on. The server answers 409 if someone else saved in between. */
 function push(kind: PushKind, item: WorkOrder | Invoice | MaintProfile | object, id?: number) {
@@ -104,25 +149,58 @@ function push(kind: PushKind, item: WorkOrder | Invoice | MaintProfile | object,
   const coll = VERSIONED[kind];
   const s = useSync.getState();
   s.set({ pending: s.pending + 1 });
+  const latestOf = () => {
+    const c = COLL_OF[kind];
+    return c ? (useStore.getState()[c] as { id: number }[]).find((x) => x.id === id) ?? item : kind === "settings" ? useStore.getState().settings : item;
+  };
+  const send = async (obj: object) => {
+    const { _v, ...content } = obj as { _v?: number } & Record<string, unknown>;
+    const sig = JSON.stringify(content);
+    if (lastSent.get(key) === sig && !readOutbox()[key]) return;
+    const res = await call<{ _v?: number } & Record<string, unknown>>(kind === "settings" ? "/api/settings" : `/api/${kind}/${id}`, { method: "PUT", body: JSON.stringify(coll ? { ...content, _v } : content) });
+    lastSent.set(key, sig);
+    if (coll && typeof res?._v === "number") {
+      serverCopies.set(key, { ...content, _v: res._v });
+      applying = true;
+      useStore.setState((st) => ({ [coll]: (st[coll] as { id: number }[]).map((x) => (x.id === id ? { ...x, _v: res._v } : x)) }) as never);
+      applying = false;
+    }
+    const ob = readOutbox(); if (ob[key]) { delete ob[key]; writeOutbox(ob); }
+  };
   const run = async () => {
     try {
-      const latest = coll ? (useStore.getState()[coll] as { id: number }[]).find((x) => x.id === id) ?? item : item;
-      const { _v, ...content } = latest as { _v?: number } & Record<string, unknown>;
-      const sig = JSON.stringify(content);
-      if (lastSent.get(key) === sig) return;
-      const res = await call<{ _v?: number }>(kind === "settings" ? "/api/settings" : `/api/${kind}/${id}`, { method: "PUT", body: JSON.stringify(coll ? { ...content, _v } : content) });
-      lastSent.set(key, sig);
-      if (coll && typeof res?._v === "number") {
-        applying = true;
-        useStore.setState((st) => ({ [coll]: (st[coll] as { id: number }[]).map((x) => (x.id === id ? { ...x, _v: res._v } : x)) }) as never);
-        applying = false;
-      }
+      await send(latestOf());
     } catch (e) {
       const err = e as ApiError;
+      if (err.status === 0) {
+        // Offline: keep the change on this device.
+        const ob = readOutbox();
+        if (!ob[key]) { const base = serverCopies.get(key); ob[key] = { kind, id, base, baseV: (base as { _v?: number } | undefined)?._v, at: new Date().toISOString() }; writeOutbox(ob); }
+        useSync.getState().set({ offline: true });
+        return;
+      }
+      const entry = readOutbox()[key];
+      if (err.status === 409 && kind === "work-orders" && entry?.base) {
+        // The office saved this work order while we were offline: rebase our edits onto their copy.
+        try {
+          const theirs = await call<WorkOrder & { _v: number }>(`/api/work-orders/${id}`);
+          const merged = rebaseWorkOrder(entry.base as WorkOrder, latestOf() as WorkOrder, theirs);
+          (merged as { _v?: number })._v = theirs._v;
+          applying = true;
+          useStore.setState((st) => ({ workOrders: st.workOrders.map((x) => (x.id === id ? merged : x)) }));
+          applying = false;
+          const ob = readOutbox(); if (ob[key]) { ob[key] = { ...ob[key], base: theirs, baseV: theirs._v }; writeOutbox(ob); }
+          await send(merged);
+          useSync.getState().set({ notice: `Work order #${id} was also changed in the office while you were offline — both sets of changes were kept.` });
+          return;
+        } catch (e2) { e = e2; }
+      }
+      const ob = readOutbox(); if (ob[key]) { delete ob[key]; writeOutbox(ob); }
       lastSent.delete(key);
-      if (err.status === 401) return logout();
+      const err2 = e as ApiError;
+      if (err2.status === 401) return logout();
       await pull().catch(() => {}); // server is the source of truth — roll back the optimistic change
-      useSync.getState().set({ error: err.message });
+      useSync.getState().set({ error: entry ? `A change made offline could not be saved: ${err2.message}` : err2.message });
     } finally {
       const n = useSync.getState().pending;
       useSync.getState().set({ pending: Math.max(0, n - 1) });
@@ -130,6 +208,18 @@ function push(kind: PushKind, item: WorkOrder | Invoice | MaintProfile | object,
   };
   const next = (queues.get(key) ?? Promise.resolve()).then(run);
   queues.set(key, next);
+  return next;
+}
+
+/** Send everything waiting in the outbox (on reconnect), then refresh from the server. */
+export async function flushOutbox() {
+  const ob = readOutbox();
+  const keys = Object.keys(ob);
+  if (!keys.length) return;
+  useSync.getState().set({ offline: false });
+  await Promise.all(keys.map((k) => { const e = ob[k]; const c = COLL_OF[e.kind]; const item = c ? (useStore.getState()[c] as { id: number }[]).find((x) => x.id === e.id) : e.kind === "settings" ? useStore.getState().settings : undefined; return item ? push(e.kind, item, e.id) : Promise.resolve(); }));
+  const left = outboxSize();
+  if (!left) { useSync.getState().set({ notice: useSync.getState().notice ?? `Changes made offline to ${keys.length} record${keys.length === 1 ? "" : "s"} are saved.` }); await pull().catch(() => {}); }
 }
 
 let started = false;
@@ -139,7 +229,7 @@ export function startSync(onAuthRequired: () => void) {
   if (!getToken()) { onAuthRequired(); return; }
   if (storedUser()?.role === "customer") { useSync.getState().set({ ready: true, user: storedUser() }); return; }
   started = true;
-  pull().catch((e: ApiError) => { started = false; if (e.status === 401) logout(); else useSync.getState().set({ error: e.message }); });
+  pull().then(() => (outboxSize() && navigator.onLine ? flushOutbox() : undefined)).catch((e: ApiError) => { started = false; if (e.status === 401) logout(); else useSync.getState().set({ error: e.message }); });
 
   useStore.subscribe((next, prev) => {
     if (applying || !useSync.getState().ready) return;
@@ -168,8 +258,12 @@ export function startSync(onAuthRequired: () => void) {
     for (const p of prev.priceBook) if (!next.priceBook.some((x) => x.id === p.id)) call(`/api/price/${p.id}`, { method: "DELETE" }).catch((e) => useSync.getState().set({ error: e.message }));
   });
 
+  useSync.getState().set({ queued: outboxSize() });
+  window.addEventListener("online", () => { flushOutbox().catch(() => {}); });
+  window.addEventListener("offline", () => useSync.getState().set({ offline: true }));
   setInterval(() => {
-    if (document.visibilityState === "visible" && useSync.getState().pending === 0) pull().catch(() => {});
+    if (document.visibilityState !== "visible" || useSync.getState().pending !== 0) return;
+    if (outboxSize()) flushOutbox().catch(() => {}); else pull().catch(() => {});
   }, 30000);
 }
 

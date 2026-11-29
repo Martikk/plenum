@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Camera, Upload, Trash2, Globe, Lock, FileText, Loader2 } from "lucide-react";
-import { apiEnabled, files, type FileRow } from "@/lib/api";
+import { apiEnabled, files, useSync, type FileRow } from "@/lib/api";
 
 export function Thumb({ id, mime, name, portal, className }: { id: number; mime: string; name: string; portal?: boolean; className?: string }) {
   const [src, setSrc] = useState<string | null>(null);
@@ -23,10 +23,12 @@ export function WOFiles({ woId, compact }: { woId: number; compact?: boolean }) 
   const [pub, setPub] = useState(true);
   const cam = useRef<HTMLInputElement>(null);
   const pick = useRef<HTMLInputElement>(null);
+  const offline = useSync((x) => x.offline);
   const load = useCallback(() => { files.list(woId).then(setRows).catch((e) => setErr(e.message)); }, [woId]);
   useEffect(() => { if (apiEnabled) load(); }, [load]);
 
   if (!apiEnabled) return <p className="text-ink-3 text-[13px]">Photo and file upload needs the API backend.</p>;
+  if (offline) return <p className="text-[13px]" style={{ color: "var(--warn)" }}>Photos and files need a connection — take them now with your camera app and add them here when you&apos;re back online.</p>;
 
   const upload = async (list: FileList | null) => {
     if (!list?.length) return;

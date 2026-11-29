@@ -281,3 +281,38 @@ export function quoteFollowUp(q: { kind: string; quoteStatus?: string; quoteSent
   if ((q.quoteStatus === "Draft" || q.quoteStatus === "Pricing") && now.getTime() - new Date(q.createdAt).getTime() > 5 * 864e5) return "stale-draft";
   return null;
 }
+
+/* ---------- Offline: three-way merge of a work order ---------- */
+type Rec = Record<string, unknown>;
+const J = (x: unknown) => JSON.stringify(x ?? null);
+const BY_ID = ["time", "materials", "history", "quotedTime", "quotedMaterials", "roles"] as const;
+/** Apply list edits made between base→mine onto theirs, matched by item id: additions, edits and removals. */
+function mergeList(base: { id: number }[] = [], mine: { id: number }[] = [], theirs: { id: number }[] = []) {
+  const b = new Map(base.map((x) => [x.id, x])); const m = new Map(mine.map((x) => [x.id, x]));
+  let out = theirs.filter((x) => !(b.has(x.id) && !m.has(x.id)));                         // I deleted it
+  out = out.map((x) => (m.has(x.id) && b.has(x.id) && J(m.get(x.id)) !== J(b.get(x.id)) ? m.get(x.id)! : x)); // I edited it
+  for (const x of mine) if (!b.has(x.id) && !out.some((y) => y.id === x.id)) out.push(x);  // I added it
+  return out;
+}
+/**
+ * Rebase offline edits onto the server's newer copy. base = what the device last got from the server,
+ * mine = the device's edited copy, theirs = the server's current copy. Lists merge item-by-item;
+ * other fields take my value only where I changed it; checklist ticks are kept from both sides.
+ */
+export function rebaseWorkOrder<T extends object>(baseIn: T, mineIn: T, theirsIn: T): T {
+  const base = baseIn as unknown as Rec, mine = mineIn as unknown as Rec, theirs = theirsIn as unknown as Rec;
+  const out: Rec = structuredClone(theirs);
+  for (const k of BY_ID) if (J(mine[k]) !== J(base[k])) out[k] = mergeList(base[k] as { id: number }[], mine[k] as { id: number }[], theirs[k] as { id: number }[]);
+  if (Array.isArray(out.history)) (out.history as { at: string }[]).sort((a, c) => c.at.localeCompare(a.at));
+  if (J(mine.checklists) !== J(base.checklists)) {
+    type CL = { procedureId: number; items: { text: string; done: boolean }[] };
+    const t = (theirs.checklists as CL[] | undefined) ?? []; const m = (mine.checklists as CL[] | undefined) ?? [];
+    out.checklists = [...t.map((c) => { const mc = m.find((x) => x.procedureId === c.procedureId); return mc ? { ...c, items: c.items.map((it, i) => ({ ...it, done: it.done || !!mc.items[i]?.done })) } : c; }),
+      ...m.filter((c) => !t.some((x) => x.procedureId === c.procedureId))];
+  }
+  for (const k of Object.keys({ ...base, ...mine })) {
+    if ((BY_ID as readonly string[]).includes(k) || k === "checklists" || k === "_v") continue;
+    if (J(mine[k]) !== J(base[k])) out[k] = mine[k];
+  }
+  return out as unknown as T;
+}

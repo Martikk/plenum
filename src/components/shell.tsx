@@ -223,6 +223,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const nav = NAV.filter((n) => !("perm" in n) || !n.perm || canNav(n.perm));
   const isLogin = path === "/login";
   const isPublic = path === "/features";
+  // Offline support: cache the app shell (production builds talking to the API only).
+  useEffect(() => { if (apiEnabled && process.env.NODE_ENV === "production" && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {}); }, []);
   useEffect(() => { if (hydrated && !isLogin && !isPublic) startSync(() => router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)); }, [hydrated, isLogin, isPublic, router]);
   const ready = hydrated && (isLogin || isPublic || sync.ready);
   const isCustomer = sync.user?.role === "customer";
@@ -255,7 +257,7 @@ export function Shell({ children }: { children: ReactNode }) {
           })}
         </nav>
         <div className="p-3 text-[11.5px] text-ink-3 border-t border-line inline-flex items-center gap-1.5">
-          {apiEnabled ? <><Cloud size={13} />{sync.pending ? "Saving…" : "Synced"} · fictional data</> : <><CloudOff size={13} />Local demo · fictional data</>}
+          {apiEnabled ? (sync.offline || sync.queued ? <><CloudOff size={13} />{sync.offline ? "Offline" : "Syncing"}{sync.queued ? ` · ${sync.queued} waiting` : ""}</> : <><Cloud size={13} />{sync.pending ? "Saving…" : "Synced"}</>) : <><CloudOff size={13} />Local demo · fictional data</>}
         </div>
       </aside>
       <div className="flex-1 min-w-0 flex flex-col">
@@ -275,7 +277,18 @@ export function Shell({ children }: { children: ReactNode }) {
               (href === "/" ? path === "/" : path.startsWith(href)) ? "bg-primary-soft text-primary" : "text-ink-2")}>{label}</Link>
           ))}
         </nav>
+        {apiEnabled && (sync.offline || sync.queued > 0) && (
+          <div role="status" className="px-4 py-1.5 text-[13px] font-medium flex items-center gap-2 border-b" style={{ background: "var(--warn-bg)", color: "var(--warn)", borderColor: "var(--warn)" }}>
+            <CloudOff size={14} />{sync.offline ? "No connection." : "Back online — sending changes…"}{sync.queued > 0 ? ` Changes to ${sync.queued} record${sync.queued === 1 ? "" : "s"} saved on this device${sync.offline ? " — they'll sync automatically when you're back online." : "."}` : " You can keep working; changes will sync when you're back online."}
+          </div>
+        )}
         <main className="flex-1 p-4 md:p-6 max-w-[1600px] w-full mx-auto">{ready ? children : <div className="text-ink-3">Loading…</div>}</main>
+        {sync.notice && !sync.error && (
+          <div className="fixed bottom-5 right-5 z-50 card shadow-pop px-4 py-3 flex items-start gap-2 max-w-md" role="status" style={{ background: "var(--ok-bg)", color: "var(--ok)", borderColor: "var(--ok)" }}>
+            <span className="font-medium flex-1">{sync.notice}</span>
+            <button aria-label="Dismiss" onClick={() => sync.set({ notice: null })}><X size={15} /></button>
+          </div>
+        )}
         {sync.error && (
           <div className="fixed bottom-5 right-5 z-50 card shadow-pop px-4 py-3 flex items-start gap-2 max-w-md" style={{ background: "var(--danger-bg)", color: "var(--danger)", borderColor: "var(--danger)" }}>
             <span className="font-medium flex-1">{sync.error}</span>
