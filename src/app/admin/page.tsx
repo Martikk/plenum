@@ -26,6 +26,7 @@ export default function AdminPage() {
     <div className="space-y-5 max-w-5xl">
       <PageHeader title="Admin" sub="People, logins and going live. Access groups and company settings are under Settings." />
       <Subscription />
+      <SecurityPolicy />
       <GoLive />
       <Staff />
       <Logins />
@@ -67,13 +68,14 @@ function Logins() {
       {shown && <div className="mb-3"><Shown {...shown} onClose={() => setShown(null)} /></div>}
       <div className="overflow-x-auto">
         <table className="tbl text-[13px] mb-4">
-          <thead><tr><th>Email</th><th>Person</th><th>Role</th><th>Access</th><th>Last sign-in</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Email</th><th>Person</th><th>Role</th><th>Access</th><th>2-step</th><th>Last sign-in</th><th>Status</th><th></th></tr></thead>
           <tbody>{rows.map((u) => (
             <tr key={u.id} className={u.disabled ? "opacity-60" : ""}>
               <td>{u.email}</td>
               <td>{s.people.find((p) => p.id === u.person_id)?.name ?? <span className="text-ink-3">#{u.person_id}</span>}{u.org_id ? <div className="text-[12px] text-ink-3">{s.orgs.find((o) => o.id === u.org_id)?.name}</div> : null}</td>
               <td>{u.role === "customer" ? ROLE_LABEL.customer : <select className="field !w-auto !py-0.5" value={u.role} onChange={(e) => run(users.update(u.id, { role: e.target.value as Role }))}>{STAFF_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>}</td>
               <td>{u.role === "customer" ? <span className="text-ink-3">Portal</span> : <select className="field !w-auto !py-0.5" aria-label={`Access group for ${u.email}`} value={u.group_id ?? ""} onChange={(e) => run(users.update(u.id, { groupId: e.target.value || null }))}><option value="">Role defaults</option>{(s.settings.accessGroups ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>}</td>
+              <td className="whitespace-nowrap">{u.totp_enabled ? <span style={{ color: "var(--ok)" }}>On</span> : <span className="text-ink-3">Off</span>}{u.totp_enabled && <button className="ml-1 text-[12px] text-primary" onClick={() => { if (confirm(`Reset two-step sign-in for ${u.email}? Use this when they lost their phone. They will set it up again at next sign-in.`)) run(users.update(u.id, { reset2fa: true })); }}>reset</button>}</td>
               <td className="text-ink-2 whitespace-nowrap">{u.last_login ? fmtDateTime(u.last_login) : "never"}</td>
               <td className="whitespace-nowrap">{u.disabled ? <span style={{ color: "var(--danger)" }}>Disabled</span> : u.must_change ? <span style={{ color: "var(--warn)" }}>Temp password</span> : <span style={{ color: "var(--ok)" }}>Active</span>}</td>
               <td className="text-right whitespace-nowrap">
@@ -160,6 +162,24 @@ function GoLive() {
         <Field label="Confirmation"><input className="field font-mono" value={txt} onChange={(e) => setTxt(e.target.value)} placeholder="DELETE DEMO DATA" disabled={st.actingAsDemo} /></Field>
         <button className="btn" style={{ background: "var(--danger)", color: "white", borderColor: "var(--danger)" }} disabled={txt !== "DELETE DEMO DATA" || st.actingAsDemo || busy} onClick={go}>{busy ? "Working…" : "Delete demo data and go live"}</button>
         {err && <span className="text-[13px]" style={{ color: "var(--danger)" }}>{err}</span>}
+      </div>
+    </section>
+  );
+}
+
+function SecurityPolicy() {
+  const s = useStore();
+  const [v, setV] = useState(s.settings.require2fa ?? "none");
+  const [ok, setOk] = useState(false);
+  return (
+    <section className="card p-5">
+      <h2 className="font-semibold mb-1 flex items-center gap-1.5"><ShieldCheck size={16} />Security policy</h2>
+      <p className="text-[12.5px] text-ink-3 mb-3">Require two-step sign-in (password + code from a phone app). People affected set it up at their next sign-in; until then they can&apos;t use the app.</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Require two-step sign-in for"><select className="field" value={v} onChange={(e) => setV(e.target.value as typeof v)}>
+          <option value="none">Nobody (optional for everyone)</option><option value="management">Managers and CEO</option><option value="office">All office staff</option><option value="all">Everyone, including techs and customers</option></select></Field>
+        <button className="btn btn-primary" disabled={v === (s.settings.require2fa ?? "none")} onClick={() => { s.setSettings({ ...s.settings, require2fa: v }); setOk(true); setTimeout(() => setOk(false), 2000); }}>Save</button>
+        {ok && <span style={{ color: "var(--ok)" }}>Saved</span>}
       </div>
     </section>
   );

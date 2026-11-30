@@ -12,7 +12,7 @@ import { PERSONAS, useHydrated, useStore, type Persona } from "@/lib/store";
 import { deriveStatus } from "@/lib/logic";
 import { Avatar } from "./ui";
 import { Hotkeys } from "@/components/wave8";
-import { ForcePassword } from "@/components/account";
+import { Force2FA, ForcePassword } from "@/components/account";
 import { TenantBanner } from "@/components/tenancy";
 import { Notifications } from "./notifications";
 import { apiEnabled, logout, outboxSize, resetRemote, startSync, useSync } from "@/lib/api";
@@ -233,6 +233,7 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => { if (isCustomer && path !== "/portal" && path !== "/login" && !isPublic) router.replace("/portal"); }, [isCustomer, path, router, isPublic]);
   if (isPublic) return <>{children}</>;
   if (sync.user?.mustChange && !isLogin) return <ForcePassword />;
+  if (sync.must2fa && !isLogin) return <Force2FA />;
   if (path === "/print" || path === "/labels" || path === "/portal" || isCustomer) return ready ? <>{children}</> : <div className="p-6 text-ink-3">Loading…</div>;
   return (
     <div className="min-h-screen flex">

@@ -23,9 +23,11 @@ interface SyncState {
   archive: { activeDays: number; loaded: number; total: number } | null;
   /** The signed-in company. */
   tenant: TenantInfo | null; platformAdmin: boolean;
+  /** Company policy requires two-factor sign-in for this user and it isn't set up yet. */
+  must2fa: boolean;
   set: (p: Partial<SyncState>) => void;
 }
-export const useSync = create<SyncState>()((set) => ({ ready: !apiEnabled, pending: 0, error: null, user: null, offline: false, queued: 0, notice: null, archive: null, tenant: null, platformAdmin: false, set: (p) => set(p) }));
+export const useSync = create<SyncState>()((set) => ({ ready: !apiEnabled, pending: 0, error: null, user: null, offline: false, queued: 0, notice: null, archive: null, tenant: null, platformAdmin: false, must2fa: false, set: (p) => set(p) }));
 
 class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 
@@ -44,13 +46,29 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
-export async function login(email: string, password: string) {
-  const r = await call<{ token: string; user: { email: string; role: Role; mustChange?: boolean } }>("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+type SessionUser = { email: string; role: Role; mustChange?: boolean };
+function startSession(r: { token: string; user: SessionUser }) {
   setToken(r.token);
   try { localStorage.setItem("plenum-user", JSON.stringify(r.user)); } catch {}
   useSync.getState().set({ user: r.user });
   return r.user;
 }
+/** Password step. Returns the user, or { twoFactor, ticket } when a code from the authenticator app is needed next. */
+export async function login(email: string, password: string): Promise<SessionUser | { twoFactor: true; ticket: string }> {
+  const r = await call<{ token: string; user: SessionUser } | { twoFactor: true; ticket: string }>("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+  return "twoFactor" in r ? r : startSession(r);
+}
+export async function login2fa(ticket: string, code: string) {
+  return startSession(await call<{ token: string; user: SessionUser }>("/api/auth/2fa", { method: "POST", body: JSON.stringify({ ticket, code }) }));
+}
+/** After a security change the server signs other sessions out and hands this one a fresh token. */
+const refreshed = <T extends { token?: string }>(r: T) => { if (r.token) setToken(r.token); return r; };
+export const twoFactor = {
+  status: () => call<{ enabled: boolean; recoveryCodesLeft: number; required: boolean }>("/api/me/2fa"),
+  setup: () => call<{ secret: string; url: string }>("/api/me/2fa/setup", { method: "POST" }),
+  enable: (code: string) => call<{ recoveryCodes: string[]; token: string }>("/api/me/2fa/enable", { method: "POST", body: JSON.stringify({ code }) }).then(refreshed),
+  disable: (password: string) => call<{ ok: true; token: string }>("/api/me/2fa/disable", { method: "POST", body: JSON.stringify({ password }) }).then(refreshed),
+};
 
 export function logout() {
   setToken(null);
@@ -93,8 +111,8 @@ export async function pull() {
     void key;
   }
   // "Me" is the person linked to this login (not the demo persona's sample person).
-  const meInfo = data.me as { personId: number; role: keyof typeof PERSONAS; platformAdmin?: boolean } | undefined;
-  useSync.getState().set({ tenant: (data.tenant as TenantInfo) ?? null, platformAdmin: !!meInfo?.platformAdmin });
+  const meInfo = data.me as { personId: number; role: keyof typeof PERSONAS; platformAdmin?: boolean; must2fa?: boolean } | undefined;
+  useSync.getState().set({ tenant: (data.tenant as TenantInfo) ?? null, platformAdmin: !!meInfo?.platformAdmin, must2fa: !!meInfo?.must2fa });
   delete data.tenant;
   if (meInfo && PERSONAS[meInfo.role]) PERSONAS[meInfo.role] = { ...PERSONAS[meInfo.role], personId: meInfo.personId };
   delete data.me;
@@ -110,7 +128,7 @@ export async function resetRemote() {
   await pull();
 }
 
-export interface UserRow { id: number; email: string; role: Role; person_id: number; org_id: number | null; group_id?: string | null; must_change?: boolean; disabled?: boolean; last_login?: string | null }
+export interface UserRow { id: number; email: string; role: Role; person_id: number; org_id: number | null; group_id?: string | null; must_change?: boolean; disabled?: boolean; last_login?: string | null; totp_enabled?: boolean }
 export interface PortalData {
   org: { id: number; name: string }; gst: number;
   quotes: { id: number; status: "Sent" | "Approved" | "Declined"; sentAt?: string; building: string; address: string; request: string; recommended?: string; equipment: string[]; estimate: boolean; validUntil?: string; expired?: boolean; lines: { description: string; amount: number }[]; subtotal: number }[];
@@ -130,9 +148,9 @@ export const portal = {
 export const users = {
   list: () => call<UserRow[]>("/api/users"),
   create: (u: { email: string; password: string; personId: number; role: Role; orgId?: number }) => call<UserRow>("/api/users", { method: "POST", body: JSON.stringify(u) }),
-  update: (id: number, patch: { role?: Role; password?: string; groupId?: string | null; disabled?: boolean }) => call<UserRow>(`/api/users/${id}`, { method: "PUT", body: JSON.stringify(patch) }),
+  update: (id: number, patch: { role?: Role; password?: string; groupId?: string | null; disabled?: boolean; reset2fa?: boolean }) => call<UserRow>(`/api/users/${id}`, { method: "PUT", body: JSON.stringify(patch) }),
   remove: (id: number) => call(`/api/users/${id}`, { method: "DELETE" }),
-  changeMine: (current: string, next: string) => call("/api/me/password", { method: "POST", body: JSON.stringify({ current, next }) }),
+  changeMine: (current: string, next: string) => call<{ ok: true; token?: string }>("/api/me/password", { method: "POST", body: JSON.stringify({ current, next }) }).then(refreshed),
 };
 
 type PushKind = "work-orders" | "invoices" | "profiles" | "settings" | "price" | "contracts" | `records/${"org" | "building" | "equipment" | "contact" | "staff"}` | "simple/notices" | "simple/timeoff" | "simple/tasks" | "simple/procedures" | "simple/daydone" | "simple/articles";

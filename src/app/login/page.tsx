@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Logo } from "@/components/shell";
 import { Field } from "@/components/ui";
-import { apiEnabled, login, storedUser, tenantBySlug } from "@/lib/api";
+import { apiEnabled, login, login2fa, storedUser, tenantBySlug } from "@/lib/api";
 
 const DEMO = [
   ["dispatch@plenum.demo", "Dispatch"],
@@ -21,6 +21,8 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
 
   const [company, setCompany] = useState<string | null>(null);
+  const [ticket, setTicket] = useState<string | null>(null);
+  const [code, setCode] = useState("");
   // Company sub-domain (acme.plenum…): show whose sign-in page this is.
   useEffect(() => { const parts = window.location.hostname.split("."); if (parts.length > 2 && !["www", "app", "plenum-fsm", "localhost"].includes(parts[0])) tenantBySlug(parts[0]).then((t) => setCompany(t.name)).catch(() => {}); }, []);
   if (!apiEnabled) return <p className="text-ink-2">Running in local demo mode: no sign-in needed.</p>;
@@ -30,10 +32,31 @@ export default function Login() {
     try {
       // A different account on this device: drop the previous company's cached data first.
       const prev = storedUser(); if (prev && prev.email !== email.toLowerCase()) { try { localStorage.removeItem("plenum-demo-v1"); localStorage.removeItem("plenum-outbox"); } catch {} }
-      const u = await login(email, password); const next = new URLSearchParams(window.location.search).get("next"); window.location.href = u.role === "customer" ? "/portal" : next && next.startsWith("/") && !next.startsWith("//") ? next : "/"; }
+      const r = await login(email, password);
+      if ("twoFactor" in r) { setTicket(r.ticket); return; }
+      const u = r; const next = new URLSearchParams(window.location.search).get("next"); window.location.href = u.role === "customer" ? "/portal" : next && next.startsWith("/") && !next.startsWith("//") ? next : "/"; }
     catch (x) { setErr((x as Error).message); }
     finally { setBusy(false); }
   };
+
+  const submitCode = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr(null);
+    try { const u = await login2fa(ticket!, code); const next = new URLSearchParams(window.location.search).get("next"); window.location.href = u.role === "customer" ? "/portal" : next && next.startsWith("/") && !next.startsWith("//") ? next : "/"; }
+    catch (x) { setErr((x as Error).message); if (/timed out/.test((x as Error).message)) setTicket(null); }
+    finally { setBusy(false); }
+  };
+  if (ticket) return (
+    <div className="min-h-[70vh] grid place-items-center">
+      <form onSubmit={submitCode} className="card p-6 w-full max-w-sm space-y-4">
+        <div className="flex items-center gap-2.5"><Logo size={30} /><span className="text-[19px] font-semibold tracking-tight">Two-step sign-in</span></div>
+        <p className="text-[13px] text-ink-2">Enter the 6-digit code from your authenticator app. Lost your phone? Use one of your recovery codes.</p>
+        <Field label="Code"><input className="field font-mono text-[18px] tracking-widest" inputMode="numeric" autoComplete="one-time-code" autoFocus value={code} onChange={(e) => setCode(e.target.value)} placeholder="123 456" /></Field>
+        {err && <p className="text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
+        <button className="btn btn-primary w-full justify-center" disabled={busy || code.trim().length < 6}>{busy ? "Checking…" : "Sign in"}</button>
+        <button type="button" className="btn w-full justify-center" onClick={() => { setTicket(null); setCode(""); setErr(null); }}>Back</button>
+      </form>
+    </div>
+  );
 
   return (
     <div className="min-h-[70vh] grid place-items-center">

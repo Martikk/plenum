@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
-import { apiEnabled, auditLog, logout, passwordChanged, type AuditRow, users } from "@/lib/api";
+import { Check, ShieldCheck } from "lucide-react";
+import { apiEnabled, auditLog, logout, passwordChanged, twoFactor, type AuditRow, users } from "@/lib/api";
 import { fmtDateTime } from "@/lib/logic";
 import { Field } from "./ui";
 
@@ -75,6 +75,69 @@ export function ForcePassword() {
         {err && <p className="text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
         <button className="btn btn-primary w-full justify-center" disabled={busy || !cur || next.length < 10 || !rep} onClick={save}>{busy ? "Saving…" : "Save and continue"}</button>
         <button className="btn w-full justify-center" onClick={() => logout()}>Sign out</button>
+      </div>
+    </div>
+  );
+}
+
+/** Two-step sign-in: set up with an authenticator app (QR), recovery codes shown once, turn off with password. */
+export function TwoFactorCard({ forced }: { forced?: boolean }) {
+  const [st, setSt] = useState<{ enabled: boolean; recoveryCodesLeft: number; required: boolean } | null>(null);
+  const [setup, setSetup] = useState<{ secret: string; url: string; svg: string } | null>(null);
+  const [code, setCode] = useState(""); const [pw, setPw] = useState("");
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const load = () => twoFactor.status().then(setSt).catch((e) => setErr(e.message));
+  useEffect(() => { if (apiEnabled) load(); }, []);
+  if (!apiEnabled || !st) return null;
+  const start = async () => {
+    setErr(null); setBusy(true);
+    try { const r = await twoFactor.setup(); const QR = (await import("qrcode")).default; setSetup({ ...r, svg: await QR.toString(r.url, { type: "svg", margin: 1, errorCorrectionLevel: "M" }) }); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  const enable = async () => { setErr(null); setBusy(true); try { const r = await twoFactor.enable(code); setCodes(r.recoveryCodes); setSetup(null); setCode(""); load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+  const disable = async () => { setErr(null); setBusy(true); try { await twoFactor.disable(pw); setPw(""); load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+  return (
+    <section className="card p-5">
+      <h2 className="font-semibold mb-1 inline-flex items-center gap-1.5"><ShieldCheck size={16} />Two-step sign-in</h2>
+      <p className="text-[12.5px] text-ink-3 mb-3">After your password, enter a 6-digit code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password…). A stolen password alone is then not enough to get in.</p>
+      {codes && (
+        <div className="rounded-lg border p-3 mb-3" style={{ borderColor: "var(--warn)", background: "var(--warn-bg)" }} role="status">
+          <div className="font-medium" style={{ color: "var(--warn)" }}>Save your recovery codes now — they are shown only once.</div>
+          <p className="text-[12.5px] text-ink-2 mb-2">Each code works once if you lose your phone. Keep them somewhere safe (a password manager or printed).</p>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1 font-mono text-[13px]">{codes.map((c) => <span key={c} className="px-2 py-1 rounded bg-surface">{c}</span>)}</div>
+          <div className="flex gap-2 mt-2"><button className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(codes.join("\n"))}>Copy all</button><button className="btn btn-sm" onClick={() => { setCodes(null); if (forced) window.location.reload(); }}>I&apos;ve saved them</button></div>
+        </div>
+      )}
+      {st.enabled ? (
+        <div className="space-y-2 text-[13px]">
+          <p style={{ color: "var(--ok)" }} className="font-medium">On · {st.recoveryCodesLeft} recovery code{st.recoveryCodesLeft === 1 ? "" : "s"} left</p>
+          {st.required ? <p className="text-ink-3">Your company requires two-step sign-in for your role. To move to a new phone, ask an administrator to reset it.</p> : (
+            <div className="flex flex-wrap items-end gap-2"><Field label="Password to turn it off"><input type="password" className="field" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" /></Field><button className="btn" disabled={!pw || busy} onClick={disable}>Turn off</button></div>)}
+        </div>
+      ) : setup ? (
+        <div className="grid sm:grid-cols-[200px_1fr] gap-4 items-start">
+          <div className="rounded-lg border border-line p-2 bg-white" aria-label="QR code for your authenticator app" dangerouslySetInnerHTML={{ __html: setup.svg }} />
+          <div className="space-y-2 text-[13px]">
+            <ol className="list-decimal pl-5 space-y-1"><li>Open your authenticator app and add an account by scanning this code.</li><li>Can&apos;t scan? Enter this key: <code className="font-mono break-all">{setup.secret.match(/.{1,4}/g)?.join(" ")}</code></li><li>Type the 6-digit code it shows:</li></ol>
+            <div className="flex gap-2 items-end"><input className="field !w-36 font-mono text-[17px] tracking-widest" inputMode="numeric" autoComplete="one-time-code" aria-label="Code from the app" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" /><button className="btn btn-primary" disabled={code.replace(/\s/g, "").length !== 6 || busy} onClick={enable}>Turn on</button></div>
+          </div>
+        </div>
+      ) : <button className="btn btn-primary" disabled={busy} onClick={start}>Set up two-step sign-in</button>}
+      {err && <p className="text-[13px] mt-2" style={{ color: "var(--danger)" }}>{err}</p>}
+    </section>
+  );
+}
+
+/** Company requires 2FA for this role and the user hasn't set it up: nothing else until they do. */
+export function Force2FA() {
+  return (
+    <div className="min-h-screen grid place-items-center p-4">
+      <div className="w-full max-w-2xl space-y-3">
+        <h1 className="text-[20px] font-semibold">Set up two-step sign-in</h1>
+        <p className="text-[13.5px] text-ink-2">Your company requires it for your role. It takes about a minute with an authenticator app on your phone.</p>
+        <TwoFactorCard forced />
+        <button className="btn" onClick={() => logout()}>Sign out</button>
       </div>
     </div>
   );

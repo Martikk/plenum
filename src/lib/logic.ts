@@ -25,6 +25,8 @@ export interface CalcSettings {
   equipmentTypes?: string[]; manufacturers?: string[];
   /** Alert the office when a tech has been on site (Responding) longer than this without an update. */
   safetyCheckHours?: number;
+  /** Which roles must use two-factor sign-in. */
+  require2fa?: "none" | "management" | "office" | "all";
   /** Custom access groups; users not in a group get their role's defaults. */
   accessGroups?: AccessGroup[];
   /** Remind the office to chase a sent quote after this many days without a decision. */

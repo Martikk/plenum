@@ -47,3 +47,13 @@ FROM generate_series(1, 6000) g;
 SQL
 ```
 "Reset demo data" removes them again.
+
+## wave15-2fa.js
+
+Two-step sign-in (setup, code login, replay guard, recovery codes), company 2FA policy, admin reset, session revocation
+on password change, and the production Content-Security-Policy (read from `netlify.toml`, injected locally).
+The test restores the policy and the coordinator password when it finishes. If it is interrupted, clean up with:
+
+```bash
+PGPASSWORD=plenum_app psql -h localhost -U plenum_app plenum_app -c "SET app.bypass='on'; UPDATE entities SET data = data - 'require2fa' WHERE kind='settings'; UPDATE users SET totp_enabled=false, totp_secret=NULL, recovery_codes=NULL;"
+```
