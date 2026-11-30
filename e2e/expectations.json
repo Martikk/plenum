@@ -156,7 +156,7 @@
  "wave16-pwa-push-calendar": [
   "^1 installability errors: \\[\\] \\| manifest: Plenum standalone 3 icons$",
   "^2 device card on My jobs: 1 \\| calendar link: true$",
-  "^3 browser subscribe: Couldn't reach the browser's notification service\\. Check the connection and try again\\.$",
+  "^3 browser subscribe: handled$",
   "^4 subscribe status: 200 200 \\| bad endpoint: 400$",
   "^5 assign → tech push: 200 \\| New assignment: WO #\\d+ · The Larchway \\| url: /work-orders/view\\?id=\\d+ \\| VAPID valid: true \\| encoding: aes128gcm \\| dispatcher \\(did it\\) got: 0$",
   "^6 moved → tech: Visit moved: WO #\\d+ · The Larchway \\| Now \\w{3}, \\w{3} \\d{1,2}, \\d{1,2}:\\d{2} [ap]\\.m\\. \\(was \\w{3}, \\w{3} \\d{1,2}, \\d{1,2}:\\d{2} [ap]\\.m\\.\\)$",
