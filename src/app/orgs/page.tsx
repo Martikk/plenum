@@ -1,4 +1,5 @@
 "use client";
+import { whenSaved } from "@/lib/api";
 import { useArchive } from "@/lib/archive";
 import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
@@ -37,7 +38,7 @@ function OrgList() {
           <Field label="Name *" className="flex-1 min-w-56"><input className="field" value={n.name} onChange={(e) => setN({ ...n, name: e.target.value })} /></Field>
           <Field label="Category"><select className="field" value={n.category} onChange={(e) => setN({ ...n, category: e.target.value })}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
           <Field label="Account code"><input className="field !w-32" value={n.accountCode} onChange={(e) => setN({ ...n, accountCode: e.target.value })} /></Field>
-          <button className="btn btn-primary" disabled={!n.name.trim()} onClick={() => { const id = s.saveRecord("org", { name: n.name.trim(), category: n.category, accountCode: n.accountCode || undefined }); window.location.href = `/orgs?id=${id}`; }}>Save</button>
+          <button className="btn btn-primary" disabled={!n.name.trim()} onClick={() => { const id = s.saveRecord("org", { name: n.name.trim(), category: n.category, accountCode: n.accountCode || undefined }); whenSaved(() => { window.location.href = `/orgs?id=${id}`; }); }}>Save</button>
         </div>
       )}
       <div className="card">

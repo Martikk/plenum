@@ -1,4 +1,5 @@
 "use client";
+import { whenSaved } from "@/lib/api";
 import { BulkHandoff } from "@/components/wave7";
 import Link from "next/link";
 import { Suspense, useState } from "react";
@@ -62,7 +63,7 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
   const save = () => {
     const nid = s.saveRecord("contact", { ...f, id: isNew ? undefined : f.id, initials: initialsOf(f.name), kind: "contact" } as unknown as Record<string, unknown>);
     setEdit(false);
-    if (isNew) window.location.href = `/people?id=${nid}`;
+    if (isNew) whenSaved(() => { window.location.href = `/people?id=${nid}`; });
   };
 
   return (

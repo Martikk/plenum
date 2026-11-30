@@ -316,3 +316,13 @@ export function rebaseWorkOrder<T extends object>(baseIn: T, mineIn: T, theirsIn
   }
   return out as unknown as T;
 }
+
+/* ---------- Plans (multi-company) ---------- */
+/** Seat limits per plan; prices are set when a payment provider is connected. null = unlimited. */
+export const PLANS: Record<string, { label: string; seats: number | null; blurb: string }> = {
+  trial: { label: "Free trial", seats: 5, blurb: "14 days, up to 5 staff logins" },
+  starter: { label: "Starter", seats: 5, blurb: "Up to 5 staff logins" },
+  team: { label: "Team", seats: 15, blurb: "Up to 15 staff logins" },
+  business: { label: "Business", seats: null, blurb: "Unlimited staff logins" },
+  demo: { label: "Demo", seats: null, blurb: "Demonstration company" },
+};

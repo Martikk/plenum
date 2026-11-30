@@ -6,6 +6,7 @@ import { admin, apiEnabled, users, type AdminStatus, type Role, type UserRow } f
 import { useCan } from "@/lib/perms";
 import { fmtDateTime } from "@/lib/logic";
 import { Empty, Field, PageHeader } from "@/components/ui";
+import { Subscription } from "@/components/tenancy";
 import type { Person, Skill } from "@/lib/types";
 
 const ROLE_LABEL: Record<string, string> = { ...Object.fromEntries(Object.entries(PERSONAS).map(([k, v]) => [k, v.label])), customer: "Customer (portal)" };
@@ -24,6 +25,7 @@ export default function AdminPage() {
   return (
     <div className="space-y-5 max-w-5xl">
       <PageHeader title="Admin" sub="People, logins and going live. Access groups and company settings are under Settings." />
+      <Subscription />
       <GoLive />
       <Staff />
       <Logins />

@@ -1,4 +1,5 @@
 "use client";
+import { whenSaved } from "@/lib/api";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Download, Plus, Search, AlertTriangle, Pencil, Check, QrCode } from "lucide-react";
@@ -96,7 +97,7 @@ export function EquipmentList() {
           <Field label="Serial #"><input className="field font-mono" value={n.serial} onChange={(e) => setN({ ...n, serial: e.target.value })} /></Field>
           <button className="btn btn-primary" disabled={!n.type || !n.tag} onClick={() => {
             const id = s.saveRecord("equipment", { ...n, manufacturer: n.manufacturer || undefined, model: n.model || undefined, serial: n.serial || undefined, location: n.location || undefined });
-            setAdding(false); window.location.href = `/equipment?id=${id}`;
+            setAdding(false); whenSaved(() => { window.location.href = `/equipment?id=${id}`; });
           }}>Save unit</button>
         </div>
       )}

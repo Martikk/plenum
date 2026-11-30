@@ -21,9 +21,11 @@ interface SyncState {
   offline: boolean; queued: number; notice: string | null;
   /** Work orders older than activeDays (and closed) are not loaded at sign-in. */
   archive: { activeDays: number; loaded: number; total: number } | null;
+  /** The signed-in company. */
+  tenant: TenantInfo | null; platformAdmin: boolean;
   set: (p: Partial<SyncState>) => void;
 }
-export const useSync = create<SyncState>()((set) => ({ ready: !apiEnabled, pending: 0, error: null, user: null, offline: false, queued: 0, notice: null, archive: null, set: (p) => set(p) }));
+export const useSync = create<SyncState>()((set) => ({ ready: !apiEnabled, pending: 0, error: null, user: null, offline: false, queued: 0, notice: null, archive: null, tenant: null, platformAdmin: false, set: (p) => set(p) }));
 
 class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 
@@ -91,7 +93,9 @@ export async function pull() {
     void key;
   }
   // "Me" is the person linked to this login (not the demo persona's sample person).
-  const meInfo = data.me as { personId: number; role: keyof typeof PERSONAS } | undefined;
+  const meInfo = data.me as { personId: number; role: keyof typeof PERSONAS; platformAdmin?: boolean } | undefined;
+  useSync.getState().set({ tenant: (data.tenant as TenantInfo) ?? null, platformAdmin: !!meInfo?.platformAdmin });
+  delete data.tenant;
   if (meInfo && PERSONAS[meInfo.role]) PERSONAS[meInfo.role] = { ...PERSONAS[meInfo.role], personId: meInfo.personId };
   delete data.me;
   const user = useSync.getState().user ?? storedUser();
@@ -364,4 +368,28 @@ export function ensureArchive(q: ArchiveQuery): Promise<{ added: number; truncat
   }).catch((e) => { archiveDone.delete(key); throw e; });
   archiveDone.set(key, p);
   return p;
+}
+
+/* ---------- Companies (multi-tenant) ---------- */
+export interface TenantInfo { id: number; name: string; slug: string; plan: string; status: string; trialEnds: string | null; seats: number | null; readOnly: boolean }
+export async function signup(f: { company: string; name: string; email: string; password: string }) {
+  const r = await call<{ token: string; user: { email: string; role: Role; mustChange?: boolean } }>("/api/signup", { method: "POST", body: JSON.stringify(f) });
+  setToken(r.token);
+  try { localStorage.setItem("plenum-user", JSON.stringify(r.user)); localStorage.removeItem("plenum-demo-v1"); } catch {}
+  useSync.getState().set({ user: r.user });
+  return r.user;
+}
+export const tenantBySlug = (slug: string) => call<{ name: string }>(`/api/tenant/${encodeURIComponent(slug)}`);
+export interface Billing { tenant: TenantInfo; seatsUsed: number; plans: Record<string, { label: string; seats: number | null; blurb: string }>; paymentProvider: string | null }
+export const billing = () => call<Billing>("/api/billing");
+export interface PlatformTenant { id: number; name: string; slug: string; plan: string; status: string; trial_ends: string | null; seats: number | null; production: boolean; created_at: string; staff: number; work_orders: number; last_activity: string | null }
+export const platform = {
+  tenants: () => call<PlatformTenant[]>("/api/platform/tenants"),
+  update: (id: number, patch: { plan?: string; status?: string; trialEnds?: string | null; seats?: number | null }) => call<PlatformTenant>(`/api/platform/tenants/${id}`, { method: "PUT", body: JSON.stringify(patch) }),
+};
+
+/** Run cb once every pending save has reached the server (or the offline outbox). Use before a full-page navigation. */
+export function whenSaved(cb: () => void) {
+  const tick = () => (useSync.getState().pending === 0 ? cb() : setTimeout(tick, 50));
+  setTimeout(tick, 0);
 }

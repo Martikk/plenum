@@ -8,6 +8,7 @@ import { Notices } from "@/components/notices";
 import { Tasks } from "@/components/tasks";
 import { PendingNotes } from "@/components/wo-extra";
 import { ActivityFeed, TechStatus } from "@/components/wave8";
+import { GettingStarted } from "@/components/tenancy";
 import { Avatar, InvoiceStatusBadge, MarginMeter, RoleStatusBadge, UrgencyTag, WOStatusBadge } from "@/components/ui";
 import type { WorkOrder } from "@/lib/types";
 
@@ -126,6 +127,7 @@ export default function Today() {
         </div>
       </div>
 
+      <GettingStarted />
       <Notices />
       <PendingNotes />
 

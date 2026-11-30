@@ -1,4 +1,5 @@
 "use client";
+import { whenSaved } from "@/lib/api";
 import { QboExport } from "@/components/qbo";
 import { useCan } from "@/lib/perms";
 import Link from "next/link";
@@ -120,7 +121,7 @@ function Review({ inv }: { inv: Invoice }) {
           )}
           {inv.status === "Sent" && <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Paid")}>{inv.credit ? "Mark applied" : "Mark paid"}</button>}
           {!inv.credit && (inv.status === "Sent" || inv.status === "Paid") && canCredit && (
-            <button className="btn w-full justify-center" onClick={() => { const id = s.createCredit(inv.id); window.location.href = `/invoices?open=${id}`; }}>Raise credit note</button>
+            <button className="btn w-full justify-center" onClick={() => { const id = s.createCredit(inv.id); whenSaved(() => { window.location.href = `/invoices?open=${id}`; }); }}>Raise credit note</button>
           )}
           {s.invoices.filter((x) => x.creditFor === inv.id).map((c) => <p key={c.id} className="text-[12.5px] text-ink-2">Credit note <a className="text-primary num" href={`/invoices?open=${c.id}`}>{c.id}</a> · {c.status}</p>)}
           {inv.status === "PO Requested" && <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Review Reqd")}>PO received → back to review</button>}

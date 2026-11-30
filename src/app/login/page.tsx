@@ -1,8 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Logo } from "@/components/shell";
 import { Field } from "@/components/ui";
-import { apiEnabled, login } from "@/lib/api";
+import { apiEnabled, login, storedUser, tenantBySlug } from "@/lib/api";
 
 const DEMO = [
   ["dispatch@plenum.demo", "Dispatch"],
@@ -19,11 +20,17 @@ export default function Login() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [company, setCompany] = useState<string | null>(null);
+  // Company sub-domain (acme.plenum…): show whose sign-in page this is.
+  useEffect(() => { const parts = window.location.hostname.split("."); if (parts.length > 2 && !["www", "app", "plenum-fsm", "localhost"].includes(parts[0])) tenantBySlug(parts[0]).then((t) => setCompany(t.name)).catch(() => {}); }, []);
   if (!apiEnabled) return <p className="text-ink-2">Running in local demo mode: no sign-in needed.</p>;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
-    try { const u = await login(email, password); const next = new URLSearchParams(window.location.search).get("next"); window.location.href = u.role === "customer" ? "/portal" : next && next.startsWith("/") && !next.startsWith("//") ? next : "/"; }
+    try {
+      // A different account on this device: drop the previous company's cached data first.
+      const prev = storedUser(); if (prev && prev.email !== email.toLowerCase()) { try { localStorage.removeItem("plenum-demo-v1"); localStorage.removeItem("plenum-outbox"); } catch {} }
+      const u = await login(email, password); const next = new URLSearchParams(window.location.search).get("next"); window.location.href = u.role === "customer" ? "/portal" : next && next.startsWith("/") && !next.startsWith("//") ? next : "/"; }
     catch (x) { setErr((x as Error).message); }
     finally { setBusy(false); }
   };
@@ -31,7 +38,7 @@ export default function Login() {
   return (
     <div className="min-h-[70vh] grid place-items-center">
       <form onSubmit={submit} className="card p-6 w-full max-w-sm space-y-4">
-        <div className="flex items-center gap-2.5"><Logo size={30} /><span className="text-[19px] font-semibold tracking-tight">Plenum</span></div>
+        <div className="flex items-center gap-2.5"><Logo size={30} /><span className="text-[19px] font-semibold tracking-tight">{company ?? "Plenum"}</span></div>
         <Field label="Email">
           <input className="field" type="email" list="demo-accounts" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
           <datalist id="demo-accounts">{DEMO.map(([e, l]) => <option key={e} value={e}>{l}</option>)}</datalist>
@@ -39,6 +46,7 @@ export default function Login() {
         <Field label="Password"><input type="password" className="field" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus autoComplete="current-password" /></Field>
         {err && <p className="text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
         <button className="btn btn-primary w-full justify-center" disabled={busy || !password}>{busy ? "Signing in…" : "Sign in"}</button>
+        <p className="text-[13px] text-ink-2 text-center">New to Plenum? <Link className="text-primary font-medium" href="/signup">Start a free 14-day trial</Link></p>
       </form>
     </div>
   );

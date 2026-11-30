@@ -13,6 +13,7 @@ import { deriveStatus } from "@/lib/logic";
 import { Avatar } from "./ui";
 import { Hotkeys } from "@/components/wave8";
 import { ForcePassword } from "@/components/account";
+import { TenantBanner } from "@/components/tenancy";
 import { Notifications } from "./notifications";
 import { apiEnabled, logout, outboxSize, resetRemote, startSync, useSync } from "@/lib/api";
 import { LogOut, CloudOff, Cloud, X } from "lucide-react";
@@ -49,6 +50,7 @@ const NAV = [
   { href: "/reports", label: "Reports", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
   { href: "/admin", label: "Admin", icon: ShieldCheck, perm: "users.manage" as const },
+  { href: "/platform", label: "Platform", icon: Globe, platform: true },
   { href: "/portal", label: "Customer portal", icon: Globe },
 ];
 
@@ -220,9 +222,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const sync = useSync();
   const canNav = useCan();
-  const nav = NAV.filter((n) => !("perm" in n) || !n.perm || canNav(n.perm));
+  const nav = NAV.filter((n) => (!("perm" in n) || !n.perm || canNav(n.perm)) && (!("platform" in n) || sync.platformAdmin));
   const isLogin = path === "/login";
-  const isPublic = path === "/features";
+  const isPublic = path === "/features" || path === "/signup" || path.startsWith("/legal");
   // Offline support: cache the app shell (production builds talking to the API only).
   useEffect(() => { if (apiEnabled && process.env.NODE_ENV === "production" && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {}); }, []);
   useEffect(() => { if (hydrated && !isLogin && !isPublic) startSync(() => router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)); }, [hydrated, isLogin, isPublic, router]);
@@ -237,7 +239,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <aside className="hidden md:flex w-[220px] shrink-0 flex-col border-r border-line bg-surface sticky top-0 h-screen">
         <Link href="/" className="flex items-center gap-2.5 px-4 h-14 border-b border-line">
           <Logo />
-          <span className="text-[17px] font-semibold tracking-tight">Plenum</span>
+          <span className="min-w-0"><span className="block text-[17px] font-semibold tracking-tight leading-tight">Plenum</span>{sync.tenant && sync.tenant.plan !== "demo" && <span className="block text-[11.5px] text-ink-3 truncate leading-tight">{sync.tenant.name}</span>}</span>
         </Link>
         <nav className="p-2 flex-1 space-y-0.5 overflow-y-auto">
           {nav.map(({ href, label, icon: Icon }) => {
@@ -277,6 +279,7 @@ export function Shell({ children }: { children: ReactNode }) {
               (href === "/" ? path === "/" : path.startsWith(href)) ? "bg-primary-soft text-primary" : "text-ink-2")}>{label}</Link>
           ))}
         </nav>
+        <TenantBanner />
         {apiEnabled && (sync.offline || sync.queued > 0) && (
           <div role="status" className="px-4 py-1.5 text-[13px] font-medium flex items-center gap-2 border-b" style={{ background: "var(--warn-bg)", color: "var(--warn)", borderColor: "var(--warn)" }}>
             <CloudOff size={14} />{sync.offline ? "No connection." : "Back online — sending changes…"}{sync.queued > 0 ? ` Changes to ${sync.queued} record${sync.queued === 1 ? "" : "s"} saved on this device${sync.offline ? " — they'll sync automatically when you're back online." : "."}` : " You can keep working; changes will sync when you're back online."}
