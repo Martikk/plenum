@@ -8,6 +8,15 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-11-30", title: "Advanced search for every register", for: ["office", "management"],
+    items: [
+      "Search work orders, roles, time entries, material entries, invoices, equipment, buildings, organizations, people, contracts and notes — over 40 filters for work orders alone.",
+      "Report by: group the results (e.g. hours by worker, materials by vendor, invoices by status) with counts and totals.",
+      "Tick rows to show only those, copy their IDs or export them; sort by any column; save a search or share its link.",
+      "Include all history brings archived work into the search; add a date filter to reach further back.",
+    ],
+  },
+  {
     date: "2026-11-30", title: "Tasks and readings for every piece of equipment",
     items: [
       "Each unit on a work order now has a Tasks button with the standard PM tasks for its type — tick them off and enter readings (pressures, amps, temperatures) right there, on the phone or in the office.",

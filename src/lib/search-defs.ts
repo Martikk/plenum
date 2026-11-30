@@ -1,0 +1,467 @@
+/**
+ * Advanced search: every register is described here as filters + columns (no UI). The search page renders any of them
+ * with the same features: filters kept in the URL, sorting, group-by totals ("report"), selection, CSV, saved searches.
+ */
+import { deriveStatus, economics, invoiceSubtotal, quoteFollowUp, unitDone } from "./logic";
+import { TECH_ROLES } from "./types";
+import type { Building, Contract, Equipment, HistoryItem, Invoice, MaterialEntry, Org, Person, Role, TimeEntry, WorkOrder } from "./types";
+
+export interface Ctx {
+  workOrders: WorkOrder[]; invoices: Invoice[]; contracts: Contract[]; people: Person[]; buildings: Building[]; orgs: Org[]; equipment: Equipment[];
+  settings: { businessUnits?: string[]; quoteFollowUpDays?: number };
+}
+type V = string | number | boolean | null | undefined;
+export type FieldType = "text" | "ids" | "select" | "date" | "num" | "bool";
+export interface Field<R> { key: string; label: string; type: FieldType; group?: string; options?: (c: Ctx) => [string, string][]; get: (r: R, c: H) => V | V[] }
+export interface Column<R> { key: string; label: string; get: (r: R, c: H) => V; kind?: "num" | "money" | "pct" | "date"; sum?: boolean; href?: (r: R) => string; group?: boolean }
+export interface Entity<R> { key: string; label: string; rows: (c: H) => R[]; id: (r: R) => number | string; fields: Field<R>[]; columns: Column<R>[]; sort: string; desc?: boolean; history?: boolean }
+
+/** Context with lookups and cached economics, built once per search. */
+export interface H extends Ctx {
+  org: (id?: number) => Org | undefined; building: (id?: number) => Building | undefined; person: (id?: number) => Person | undefined;
+  contract: (id?: number) => Contract | undefined; equip: (id?: number) => Equipment | undefined; econ: (w: WorkOrder) => ReturnType<typeof economics> | null;
+  invoicedFor: (woId: number) => number; wo: (id: number) => WorkOrder | undefined;
+}
+export function helpers(c: Ctx): H {
+  const m = <T extends { id: number }>(a: T[]) => { const x = new Map(a.map((i) => [i.id, i])); return (id?: number) => (id == null ? undefined : x.get(id)); };
+  const cache = new Map<number, ReturnType<typeof economics> | null>();
+  const contract = m(c.contracts); const wo = m(c.workOrders);
+  const inv = new Map<number, number>(); for (const i of c.invoices) if (i.status !== "Cancelled") inv.set(i.woId, (inv.get(i.woId) ?? 0) + invoiceSubtotal(i));
+  return { ...c, org: m(c.orgs), building: m(c.buildings), person: m(c.people), contract, equip: m(c.equipment), wo: (id) => wo(id),
+    econ: (w) => { if (!cache.has(w.id)) { const k = contract(w.contractId); cache.set(w.id, k ? economics(w, k, c.people, c.invoices) : null); } return cache.get(w.id)!; },
+    invoicedFor: (id) => inv.get(id) ?? 0 };
+}
+
+const opt = (xs: string[]): [string, string][] => xs.map((x) => [x, x]);
+const uniq = (xs: V[]) => [...new Set(xs.filter((x) => x != null && x !== "").map(String))].sort();
+const yes: [string, string][] = [["yes", "Yes"], ["no", "No"]];
+const orgOpts = (c: Ctx) => c.orgs.map((o) => [String(o.id), o.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1]));
+const staffOpts = (c: Ctx) => c.people.filter((p) => p.kind === "staff").map((p) => [String(p.id), p.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1]));
+const cityOpts = (c: Ctx) => opt(uniq(c.buildings.map((b) => b.city)));
+const STATUSES = ["Unassigned", "Assigned", "Responding", "Incomplete", "Complete", "Closed"];
+const QSTAT = ["Draft", "Pricing", "Sent", "Approved", "Declined"];
+const status = (w: WorkOrder) => (w.kind === "QO" ? w.quoteStatus ?? "Draft" : deriveStatus(w));
+const techIds = (w: WorkOrder) => w.roles.filter((r) => TECH_ROLES.includes(r.type) && r.personId).map((r) => r.personId!);
+
+/* ---------------- Work orders & quotes ---------------- */
+const wo: Entity<WorkOrder> = {
+  key: "wo", label: "Work orders & quotes", history: true, sort: "created", desc: true,
+  rows: (c) => c.workOrders, id: (w) => w.id,
+  fields: [
+    { key: "ids", label: "ID(s)", type: "ids", get: (w) => w.id },
+    { key: "q", label: "Text (request, work, notes, materials, PO, site)", type: "text", get: (w, c) => [w.name, w.customerRequest, w.workPerformed, w.workRecommended, w.internalInstructions, w.po, w.caller, c.building(w.buildingId)?.name, c.building(w.buildingId)?.address, c.org(w.orgId)?.name, ...w.materials.map((m) => m.item), ...w.history.filter((h) => h.kind === "Note").map((h) => h.text)].join(" ") },
+    { key: "kind", label: "WO / Quote", type: "select", options: () => [["WO", "Work order"], ["QO", "Quote"]], get: (w) => w.kind },
+    { key: "status", label: "Status", type: "select", options: () => opt([...STATUSES, ...QSTAT]), get: status },
+    { key: "unit", label: "Business unit", type: "select", options: (c) => opt(c.settings.businessUnits ?? uniq(c.contracts.map((k) => k.businessUnit))), get: (w, c) => c.contract(w.contractId)?.businessUnit },
+    { key: "ctype", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (w, c) => c.contract(w.contractId)?.type },
+    { key: "service", label: "Service type", type: "select", options: (c) => opt(uniq(c.contracts.map((k) => k.serviceType))), get: (w, c) => c.contract(w.contractId)?.serviceType },
+    { key: "bill", label: "Bill type", type: "select", options: () => opt(["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"]), get: (w) => w.billType },
+    { key: "urgency", label: "Urgency", type: "select", options: () => opt(["High", "Medium", "Low"]), get: (w) => w.urgency },
+    { key: "estimate", label: "Estimate type", type: "select", options: () => opt(["Firm Price", "Estimate"]), get: (w) => w.estimate },
+    { key: "org", label: "Customer", type: "select", group: "Where", options: orgOpts, get: (w) => String(w.orgId) },
+    { key: "building", label: "Building", type: "select", group: "Where", options: (c) => c.buildings.map((b) => [String(b.id), b.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1])), get: (w) => String(w.buildingId) },
+    { key: "bldg", label: "Building / address", type: "text", group: "Where", get: (w, c) => `${c.building(w.buildingId)?.name ?? ""} ${c.building(w.buildingId)?.address ?? ""}` },
+    { key: "city", label: "City", type: "select", group: "Where", options: cityOpts, get: (w, c) => c.building(w.buildingId)?.city },
+    { key: "tag", label: "Equipment tag", type: "text", group: "Where", get: (w, c) => w.equipmentIds.map((id) => c.equip(id)?.tag ?? "").join(" ") },
+    { key: "etype", label: "Equipment type", type: "select", group: "Where", options: (c) => opt(uniq(c.equipment.map((e) => e.type))), get: (w, c) => w.equipmentIds.map((id) => c.equip(id)?.type) },
+    { key: "po", label: "PO #", type: "text", group: "Where", get: (w) => w.po },
+    { key: "tech", label: "Technician (assigned)", type: "select", group: "People", options: staffOpts, get: (w) => techIds(w).map(String) },
+    { key: "worked", label: "Logged time", type: "select", group: "People", options: staffOpts, get: (w) => w.time.map((t) => String(t.personId)) },
+    { key: "leader", label: "Team leader", type: "select", group: "People", options: staffOpts, get: (w) => w.roles.filter((r) => r.type === "Team Leader").map((r) => String(r.personId)) },
+    { key: "unassigned", label: "Has unassigned tech role", type: "bool", group: "People", get: (w) => w.roles.some((r) => TECH_ROLES.includes(r.type) && !r.personId) },
+    { key: "caller", label: "Caller", type: "text", group: "People", get: (w) => w.caller },
+    { key: "callback", label: "Callback", type: "bool", group: "Flags", get: (w) => !!w.callback },
+    { key: "hold", label: "On hold", type: "bool", group: "Flags", get: (w) => !!w.onHold },
+    { key: "pricePending", label: "Price pending", type: "bool", group: "Flags", get: (w) => !!w.pricePending },
+    { key: "online", label: "Requested online", type: "bool", group: "Flags", get: (w) => !!w.requestedOnline },
+    { key: "invoiceOnly", label: "Invoice-only PM", type: "bool", group: "Flags", get: (w) => !!w.invoiceOnly },
+    { key: "pm", label: "From a maintenance profile", type: "bool", group: "Flags", get: (w) => w.profileId != null },
+    { key: "alert", label: "Has open alert note", type: "bool", group: "Flags", get: (w) => w.history.some((h) => h.flag === "Alert" && !h.resolvedAt) },
+    { key: "pending", label: "Has pending note", type: "bool", group: "Flags", get: (w) => w.history.some((h) => h.flag === "Pending" && !h.resolvedAt) },
+    { key: "outOfSpec", label: "Reading out of spec", type: "bool", group: "Flags", get: (w) => Object.values(w.unitChecks ?? {}).some((u) => u.items.some((i) => i.out)) },
+    { key: "unitsDone", label: "All unit tasks done", type: "bool", group: "Flags", get: (w) => { const u = Object.values(w.unitChecks ?? {}); return u.length > 0 && u.every(unitDone); } },
+    { key: "hasLabour", label: "Has labour", type: "bool", group: "Money", get: (w) => w.time.length > 0 },
+    { key: "hasMaterial", label: "Has material", type: "bool", group: "Money", get: (w) => w.materials.length > 0 },
+    { key: "missingCost", label: "Material without cost", type: "bool", group: "Money", get: (w) => [...w.materials, ...w.quotedMaterials].some((m) => m.unitCost == null || m.unitCost === 0) },
+    { key: "notInvoiced", label: "Complete but not invoiced", type: "bool", group: "Money", get: (w, c) => w.kind === "WO" && w.billType === "Billable" && ["Complete", "Closed"].includes(deriveStatus(w)) && c.invoicedFor(w.id) === 0 },
+    { key: "gm", label: "GP %", type: "num", group: "Money", get: (w, c) => { const e = c.econ(w); const m = w.kind === "QO" ? e?.quote.margin : e?.actual.margin; return m == null ? null : Math.round(m * 1000) / 10; } },
+    { key: "quoted", label: "Quoted amount $", type: "num", group: "Money", get: (w, c) => c.econ(w)?.quote.sell ?? null },
+    { key: "sell", label: "Actual sell $", type: "num", group: "Money", get: (w, c) => c.econ(w)?.actual.sell ?? null },
+    { key: "invoiced", label: "Invoiced $", type: "num", group: "Money", get: (w, c) => c.invoicedFor(w.id) },
+    { key: "followup", label: "Quote follow-up", type: "select", group: "Quote", options: () => [["chase", "Needs chasing"], ["expiring", "Expiring"], ["expired", "Expired"], ["stale-draft", "Stuck in draft"]], get: (w, c) => quoteFollowUp(w, c.settings.quoteFollowUpDays ?? 7) },
+    { key: "quoteSent", label: "Quote sent", type: "date", group: "Dates", get: (w) => w.quoteSentAt?.slice(0, 10) },
+    { key: "created", label: "Created", type: "date", group: "Dates", get: (w) => w.createdAt.slice(0, 10) },
+    { key: "due", label: "Due", type: "date", group: "Dates", get: (w) => w.due?.slice(0, 10) },
+    { key: "visit", label: "Visit scheduled", type: "date", group: "Dates", get: (w) => w.roles.map((r) => r.start?.slice(0, 10)) },
+  ],
+  columns: [
+    { key: "id", label: "ID", get: (w) => w.id, href: (w) => `/work-orders/view?id=${w.id}` },
+    { key: "kind", label: "Kind", get: (w) => w.kind, group: true },
+    { key: "created", label: "Created", get: (w) => w.createdAt.slice(0, 10), kind: "date" },
+    { key: "customer", label: "Customer", get: (w, c) => c.org(w.orgId)?.name, group: true },
+    { key: "building", label: "Building", get: (w, c) => c.building(w.buildingId)?.name, group: true },
+    { key: "city", label: "City", get: (w, c) => c.building(w.buildingId)?.city, group: true },
+    { key: "ctype", label: "Contract type", get: (w, c) => c.contract(w.contractId)?.type, group: true },
+    { key: "unit", label: "Business unit", get: (w, c) => c.contract(w.contractId)?.businessUnit, group: true },
+    { key: "request", label: "Request", get: (w) => w.customerRequest },
+    { key: "urgency", label: "Urgency", get: (w) => w.urgency, group: true },
+    { key: "status", label: "Status", get: status, group: true },
+    { key: "techs", label: "Techs", get: (w, c) => techIds(w).map((id) => c.person(id)?.initials).join(", ") },
+    { key: "quoted", label: "Quoted", get: (w, c) => c.econ(w)?.quote.sell ?? null, kind: "money", sum: true },
+    { key: "sell", label: "Sell", get: (w, c) => c.econ(w)?.actual.sell ?? null, kind: "money", sum: true },
+    { key: "invoiced", label: "Invoiced", get: (w, c) => c.invoicedFor(w.id), kind: "money", sum: true },
+    { key: "gm", label: "GP %", get: (w, c) => { const e = c.econ(w); return (w.kind === "QO" ? e?.quote.margin : e?.actual.margin) ?? null; }, kind: "pct" },
+    { key: "po", label: "PO", get: (w) => w.po },
+  ],
+};
+
+/* ---------------- Roles assigned ---------------- */
+type RoleRow = { w: WorkOrder; r: Role };
+const roles: Entity<RoleRow> = {
+  key: "role", label: "Roles assigned", history: true, sort: "start", desc: true,
+  rows: (c) => c.workOrders.flatMap((w) => w.roles.map((r) => ({ w, r }))), id: (x) => `${x.w.id}-${x.r.id}`,
+  fields: [
+    { key: "person", label: "Person", type: "select", options: (c) => c.people.map((p) => [String(p.id), p.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1])), get: (x) => String(x.r.personId ?? "") },
+    { key: "type", label: "Role", type: "select", options: () => opt(["Primary Tech", "Secondary Tech", "Team Leader", "Internal", "Service Coordinator", "Invoice Contact", "Key Contact", "Property Contact", "PO# Contact", "Quote Contact", "Copy To"]), get: (x) => x.r.type },
+    { key: "status", label: "Role status", type: "select", options: () => opt(["Holding", "Posted", "Assigned", "Declined", "Responding", "Incomplete", "Complete"]), get: (x) => x.r.status },
+    { key: "assigned", label: "Assigned to someone", type: "bool", get: (x) => !!x.r.personId },
+    { key: "scheduled", label: "Scheduled", type: "bool", get: (x) => !!x.r.start },
+    { key: "start", label: "Scheduled start", type: "date", get: (x) => x.r.start?.slice(0, 10) },
+    { key: "confirm", label: "Date confirmation", type: "select", options: () => [["requested", "Requested, not confirmed"], ["confirmed", "Confirmed"]], get: (x) => (x.r.confirmedAt ? "confirmed" : x.r.confirmRequestedAt ? "requested" : null) },
+    { key: "skill", label: "Skill required", type: "select", options: (c) => opt(uniq(c.workOrders.flatMap((w) => w.roles.map((r) => r.skill)))), get: (x) => x.r.skill },
+    { key: "instr", label: "Instructions", type: "text", get: (x) => x.r.instruction },
+    { key: "woIds", label: "WO ID(s)", type: "ids", get: (x) => x.w.id },
+    { key: "kind", label: "WO / Quote", type: "select", options: () => [["WO", "Work order"], ["QO", "Quote"]], get: (x) => x.w.kind },
+    { key: "ctype", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (x, c) => c.contract(x.w.contractId)?.type },
+    { key: "org", label: "Customer", type: "select", options: orgOpts, get: (x) => String(x.w.orgId) },
+    { key: "city", label: "City", type: "select", options: cityOpts, get: (x, c) => c.building(x.w.buildingId)?.city },
+    { key: "wostatus", label: "WO status", type: "select", options: () => opt([...STATUSES, ...QSTAT]), get: (x) => status(x.w) },
+  ],
+  columns: [
+    { key: "wo", label: "WO", get: (x) => x.w.id, href: (x) => `/work-orders/view?id=${x.w.id}` },
+    { key: "person", label: "Person", get: (x, c) => c.person(x.r.personId)?.name ?? "— unassigned —", group: true },
+    { key: "type", label: "Role", get: (x) => x.r.type, group: true },
+    { key: "status", label: "Status", get: (x) => x.r.status, group: true },
+    { key: "start", label: "Start", get: (x) => x.r.start?.slice(0, 16).replace("T", " "), kind: "date" },
+    { key: "end", label: "End", get: (x) => x.r.end?.slice(0, 16).replace("T", " "), kind: "date" },
+    { key: "hours", label: "Hours", get: (x) => (x.r.start && x.r.end ? Math.round((Date.parse(x.r.end) - Date.parse(x.r.start)) / 36e5 * 10) / 10 : null), kind: "num", sum: true },
+    { key: "customer", label: "Customer", get: (x, c) => c.org(x.w.orgId)?.name, group: true },
+    { key: "building", label: "Building", get: (x, c) => c.building(x.w.buildingId)?.name },
+    { key: "confirm", label: "Confirmed", get: (x) => (x.r.confirmedAt ? "yes" : x.r.confirmRequestedAt ? "asked" : "") },
+  ],
+};
+
+/* ---------------- Time entries ---------------- */
+type TimeRow = { w: WorkOrder; t: TimeEntry; est: boolean };
+const time: Entity<TimeRow> = {
+  key: "time", label: "Time entries", history: true, sort: "date", desc: true,
+  rows: (c) => c.workOrders.flatMap((w) => [...w.time.map((t) => ({ w, t, est: false })), ...w.quotedTime.map((t) => ({ w, t, est: true }))]), id: (x) => `${x.w.id}-${x.est ? "q" : "a"}-${x.t.id}`,
+  fields: [
+    { key: "est", label: "Actual / estimated", type: "select", options: () => [["actual", "Actual"], ["est", "Estimated (quote)"]], get: (x) => (x.est ? "est" : "actual") },
+    { key: "worker", label: "Worker", type: "select", options: staffOpts, get: (x) => String(x.t.personId) },
+    { key: "type", label: "Entry type", type: "select", options: () => opt(["Regular", "OT 1.5", "OT 2.0", "Call Out 1.5", "Call Out 2.0"]), get: (x) => x.t.type },
+    { key: "date", label: "Work date", type: "date", get: (x) => x.t.date },
+    { key: "note", label: "Note", type: "text", get: (x) => x.t.note },
+    { key: "hours", label: "Hours", type: "num", get: (x) => x.t.hours },
+    { key: "bill", label: "Bill type", type: "select", options: () => opt(["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"]), get: (x) => x.w.billType },
+    { key: "woIds", label: "WO ID(s)", type: "ids", get: (x) => x.w.id },
+    { key: "ctype", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (x, c) => c.contract(x.w.contractId)?.type },
+    { key: "unit", label: "Business unit", type: "select", options: (c) => opt(c.settings.businessUnits ?? uniq(c.contracts.map((k) => k.businessUnit))), get: (x, c) => c.contract(x.w.contractId)?.businessUnit },
+    { key: "org", label: "Customer", type: "select", options: orgOpts, get: (x) => String(x.w.orgId) },
+    { key: "wostatus", label: "WO status", type: "select", options: () => opt(STATUSES), get: (x) => status(x.w) },
+  ],
+  columns: [
+    { key: "date", label: "Date", get: (x) => x.t.date ?? "", kind: "date" },
+    { key: "worker", label: "Worker", get: (x, c) => c.person(x.t.personId)?.name, group: true },
+    { key: "type", label: "Type", get: (x) => x.t.type, group: true },
+    { key: "est", label: "Act/Est", get: (x) => (x.est ? "Estimated" : "Actual"), group: true },
+    { key: "hours", label: "Hours", get: (x) => x.t.hours, kind: "num", sum: true },
+    { key: "wo", label: "WO", get: (x) => x.w.id, href: (x) => `/work-orders/view?id=${x.w.id}`, group: true },
+    { key: "customer", label: "Customer", get: (x, c) => c.org(x.w.orgId)?.name, group: true },
+    { key: "ctype", label: "Contract type", get: (x, c) => c.contract(x.w.contractId)?.type, group: true },
+    { key: "bill", label: "Bill type", get: (x) => x.w.billType, group: true },
+    { key: "note", label: "Note", get: (x) => x.t.note },
+  ],
+};
+
+/* ---------------- Material entries ---------------- */
+type MatRow = { w: WorkOrder; m: MaterialEntry; est: boolean };
+const ext = (m: MaterialEntry) => (m.unitCost == null ? null : Math.round(m.unitCost * m.qty * 100) / 100);
+const material: Entity<MatRow> = {
+  key: "material", label: "Material entries", history: true, sort: "wo", desc: true,
+  rows: (c) => c.workOrders.flatMap((w) => [...w.materials.map((m) => ({ w, m, est: false })), ...w.quotedMaterials.map((m) => ({ w, m, est: true }))]), id: (x) => `${x.w.id}-${x.est ? "q" : "a"}-${x.m.id}`,
+  fields: [
+    { key: "item", label: "Part / material", type: "text", get: (x) => x.m.item },
+    { key: "est", label: "Actual / estimated", type: "select", options: () => [["actual", "Actual"], ["est", "Estimated (quote)"]], get: (x) => (x.est ? "est" : "actual") },
+    { key: "type", label: "Type", type: "select", options: (c) => opt(uniq(c.workOrders.flatMap((w) => w.materials.map((m) => m.type)))), get: (x) => x.m.type },
+    { key: "vendor", label: "Vendor", type: "text", get: (x) => x.m.vendor },
+    { key: "worker", label: "Worker", type: "select", options: staffOpts, get: (x) => String(x.m.personId ?? "") },
+    { key: "received", label: "Received", type: "bool", get: (x) => !!x.m.received },
+    { key: "receivedOn", label: "Received date", type: "date", get: (x) => x.m.received?.slice(0, 10) },
+    { key: "noCost", label: "Missing cost", type: "bool", get: (x) => x.m.unitCost == null || x.m.unitCost === 0 },
+    { key: "pstExempt", label: "PST exempt", type: "bool", get: (x) => !!x.m.pstExempt },
+    { key: "extCost", label: "Extended cost $", type: "num", get: (x) => ext(x.m) },
+    { key: "woIds", label: "WO ID(s)", type: "ids", get: (x) => x.w.id },
+    { key: "ctype", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (x, c) => c.contract(x.w.contractId)?.type },
+    { key: "org", label: "Customer", type: "select", options: orgOpts, get: (x) => String(x.w.orgId) },
+  ],
+  columns: [
+    { key: "wo", label: "WO", get: (x) => x.w.id, href: (x) => `/work-orders/view?id=${x.w.id}`, group: true },
+    { key: "item", label: "Material", get: (x) => x.m.item, group: true },
+    { key: "type", label: "Type", get: (x) => x.m.type, group: true },
+    { key: "est", label: "Act/Est", get: (x) => (x.est ? "Estimated" : "Actual"), group: true },
+    { key: "qty", label: "Qty", get: (x) => x.m.qty, kind: "num", sum: true },
+    { key: "unitCost", label: "Unit cost", get: (x) => x.m.unitCost, kind: "money" },
+    { key: "extCost", label: "Ext cost", get: (x) => ext(x.m), kind: "money", sum: true },
+    { key: "vendor", label: "Vendor", get: (x) => x.m.vendor, group: true },
+    { key: "worker", label: "Worker", get: (x, c) => c.person(x.m.personId)?.name, group: true },
+    { key: "received", label: "Received", get: (x) => x.m.received?.slice(0, 10) ?? "", kind: "date" },
+    { key: "customer", label: "Customer", get: (x, c) => c.org(x.w.orgId)?.name, group: true },
+  ],
+};
+
+/* ---------------- Invoices ---------------- */
+const invoice: Entity<Invoice> = {
+  key: "invoice", label: "Invoices & credits", sort: "date", desc: true,
+  rows: (c) => c.invoices, id: (i) => i.id,
+  fields: [
+    { key: "ids", label: "Invoice #(s)", type: "ids", get: (i) => i.id },
+    { key: "credit", label: "Invoice / credit", type: "select", options: () => [["inv", "Invoice"], ["cr", "Credit"]], get: (i) => (i.credit ? "cr" : "inv") },
+    { key: "status", label: "Status", type: "select", options: (c) => opt(uniq(c.invoices.map((i) => i.status))), get: (i) => i.status },
+    { key: "progress", label: "Progress billed", type: "bool", get: (i) => !!i.progress },
+    { key: "date", label: "Invoice date", type: "date", get: (i) => i.date },
+    { key: "amount", label: "Amount $ (before tax)", type: "num", get: (i) => invoiceSubtotal(i) },
+    { key: "woIds", label: "WO ID(s)", type: "ids", get: (i) => i.woId },
+    { key: "org", label: "Customer", type: "select", options: orgOpts, get: (i, c) => String(c.wo(i.woId)?.orgId ?? "") },
+    { key: "po", label: "PO #", type: "text", get: (i, c) => c.wo(i.woId)?.po },
+    { key: "ctype", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (i, c) => c.contract(c.wo(i.woId)?.contractId)?.type },
+    { key: "unit", label: "Business unit", type: "select", options: (c) => opt(c.settings.businessUnits ?? uniq(c.contracts.map((k) => k.businessUnit))), get: (i, c) => c.contract(c.wo(i.woId)?.contractId)?.businessUnit },
+  ],
+  columns: [
+    { key: "id", label: "Invoice #", get: (i) => i.id, href: (i) => `/print?doc=invoice&id=${i.id}` },
+    { key: "date", label: "Date", get: (i) => i.date, kind: "date" },
+    { key: "status", label: "Status", get: (i) => i.status, group: true },
+    { key: "kind", label: "Kind", get: (i) => (i.credit ? "Credit" : i.progress ? "Progress" : "Invoice"), group: true },
+    { key: "customer", label: "Customer", get: (i, c) => c.org(c.wo(i.woId)?.orgId)?.name, group: true },
+    { key: "wo", label: "WO", get: (i) => i.woId, href: (i) => `/work-orders/view?id=${i.woId}` },
+    { key: "ctype", label: "Contract type", get: (i, c) => c.contract(c.wo(i.woId)?.contractId)?.type, group: true },
+    { key: "amount", label: "Subtotal", get: (i) => invoiceSubtotal(i), kind: "money", sum: true },
+  ],
+};
+
+/* ---------------- Equipment ---------------- */
+const equipment: Entity<Equipment> = {
+  key: "equipment", label: "Equipment", sort: "tag",
+  rows: (c) => c.equipment, id: (e) => e.id,
+  fields: [
+    { key: "ids", label: "ID(s)", type: "ids", get: (e) => e.id },
+    { key: "tag", label: "Tag", type: "text", get: (e) => e.tag },
+    { key: "type", label: "Equipment type", type: "select", options: (c) => opt(uniq(c.equipment.map((e) => e.type))), get: (e) => e.type },
+    { key: "mfr", label: "Manufacturer", type: "select", options: (c) => opt(uniq(c.equipment.map((e) => e.manufacturer))), get: (e) => e.manufacturer },
+    { key: "model", label: "Model", type: "text", get: (e) => e.model },
+    { key: "serial", label: "Serial #", type: "text", get: (e) => e.serial },
+    { key: "dupSerial", label: "Duplicate serial", type: "bool", get: (e, c) => !!e.serial && c.equipment.filter((x) => x.serial && x.serial.trim().toLowerCase() === e.serial!.trim().toLowerCase()).length > 1 },
+    { key: "location", label: "Location / area", type: "text", get: (e) => `${e.location ?? ""} ${e.areaServed ?? ""}` },
+    { key: "refrigerant", label: "Refrigerant", type: "select", options: (c) => opt(uniq(c.equipment.map((e) => e.refrigerant))), get: (e) => e.refrigerant },
+    { key: "filters", label: "Filters", type: "text", get: (e) => e.filters },
+    { key: "belts", label: "Belts", type: "text", get: (e) => e.belts },
+    { key: "year", label: "Year installed", type: "num", get: (e) => e.installedYear },
+    { key: "pending", label: "Has work for next visit", type: "bool", get: (e) => (e.pendingWork ?? []).some((p) => !p.doneAt) },
+    { key: "bldg", label: "Building", type: "text", get: (e, c) => `${c.building(e.buildingId)?.name ?? ""} ${c.building(e.buildingId)?.address ?? ""}` },
+    { key: "org", label: "Customer", type: "select", options: orgOpts, get: (e, c) => String(c.building(e.buildingId)?.orgId ?? "") },
+    { key: "inspected", label: "Last inspected", type: "date", get: (e) => e.lastInspected },
+  ],
+  columns: [
+    { key: "tag", label: "Tag", get: (e) => e.tag, href: (e) => `/equipment?id=${e.id}` },
+    { key: "type", label: "Type", get: (e) => e.type, group: true },
+    { key: "mfr", label: "Manufacturer", get: (e) => e.manufacturer, group: true },
+    { key: "model", label: "Model", get: (e) => e.model },
+    { key: "serial", label: "Serial", get: (e) => e.serial },
+    { key: "location", label: "Location", get: (e) => e.location },
+    { key: "building", label: "Building", get: (e, c) => c.building(e.buildingId)?.name, group: true },
+    { key: "customer", label: "Customer", get: (e, c) => c.org(c.building(e.buildingId)?.orgId)?.name, group: true },
+    { key: "refrigerant", label: "Refrigerant", get: (e) => e.refrigerant, group: true },
+    { key: "filters", label: "Filters", get: (e) => e.filters },
+    { key: "belts", label: "Belts", get: (e) => e.belts },
+  ],
+};
+
+/* ---------------- Buildings, organizations, people, contracts ---------------- */
+const building: Entity<Building> = {
+  key: "building", label: "Buildings", sort: "name",
+  rows: (c) => c.buildings, id: (b) => b.id,
+  fields: [
+    { key: "ids", label: "ID(s)", type: "ids", get: (b) => b.id },
+    { key: "name", label: "Name / address", type: "text", get: (b) => `${b.name} ${b.address}` },
+    { key: "city", label: "City", type: "select", options: cityOpts, get: (b) => b.city },
+    { key: "org", label: "Customer", type: "select", options: orgOpts, get: (b) => String(b.orgId) },
+    { key: "ctype", label: "Has contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (b, c) => c.contracts.filter((k) => k.active && k.buildingIds.includes(b.id)).map((k) => k.type) },
+    { key: "noContract", label: "No active contract", type: "bool", get: (b, c) => !c.contracts.some((k) => k.active && k.buildingIds.includes(b.id)) },
+    { key: "keys", label: "Keys required", type: "bool", get: (b) => !!b.keysRequired },
+  ],
+  columns: [
+    { key: "name", label: "Building", get: (b) => b.name, href: (b) => `/buildings#b${b.id}` },
+    { key: "address", label: "Address", get: (b) => b.address },
+    { key: "city", label: "City", get: (b) => b.city, group: true },
+    { key: "customer", label: "Customer", get: (b, c) => c.org(b.orgId)?.name, group: true },
+    { key: "units", label: "Units", get: (b, c) => c.equipment.filter((e) => e.buildingId === b.id).length, kind: "num", sum: true },
+    { key: "wos", label: "Work orders", get: (b, c) => c.workOrders.filter((w) => w.buildingId === b.id && w.kind === "WO").length, kind: "num", sum: true },
+  ],
+};
+const org: Entity<Org> = {
+  key: "org", label: "Organizations", sort: "name",
+  rows: (c) => c.orgs, id: (o) => o.id,
+  fields: [
+    { key: "ids", label: "ID(s)", type: "ids", get: (o) => o.id },
+    { key: "name", label: "Name", type: "text", get: (o) => o.name },
+    { key: "code", label: "Accounting code", type: "text", get: (o) => o.accountCode },
+    { key: "category", label: "Type", type: "select", options: (c) => opt(uniq(c.orgs.map((o) => o.category))), get: (o) => o.category },
+    { key: "parent", label: "Parent", type: "select", options: orgOpts, get: (o) => String(o.parentId ?? "") },
+    { key: "ctype", label: "Has contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (o, c) => c.contracts.filter((k) => k.active && k.orgId === o.id).map((k) => k.type) },
+    { key: "city", label: "City", type: "select", options: cityOpts, get: (o, c) => c.buildings.filter((b) => b.orgId === o.id).map((b) => b.city) },
+  ],
+  columns: [
+    { key: "name", label: "Organization", get: (o) => o.name, href: (o) => `/orgs?id=${o.id}` },
+    { key: "category", label: "Type", get: (o) => o.category, group: true },
+    { key: "code", label: "Account code", get: (o) => o.accountCode },
+    { key: "parent", label: "Parent", get: (o, c) => c.org(o.parentId)?.name, group: true },
+    { key: "buildings", label: "Buildings", get: (o, c) => c.buildings.filter((b) => b.orgId === o.id).length, kind: "num", sum: true },
+    { key: "wos", label: "Work orders", get: (o, c) => c.workOrders.filter((w) => w.orgId === o.id && w.kind === "WO").length, kind: "num", sum: true },
+  ],
+};
+const person: Entity<Person> = {
+  key: "person", label: "People", sort: "name",
+  rows: (c) => c.people, id: (p) => p.id,
+  fields: [
+    { key: "ids", label: "ID(s)", type: "ids", get: (p) => p.id },
+    { key: "name", label: "Name", type: "text", get: (p) => p.name },
+    { key: "kind", label: "Category", type: "select", options: () => [["staff", "Staff"], ["contact", "Customer contact"]], get: (p) => p.kind },
+    { key: "group", label: "Group", type: "select", options: () => opt(["Journeyman", "Apprentice", "Office"]), get: (p) => p.group },
+    { key: "skill", label: "Skill", type: "select", options: (c) => opt(uniq(c.people.flatMap((p) => p.skills ?? []))), get: (p) => p.skills ?? [] },
+    { key: "org", label: "Organization", type: "select", options: orgOpts, get: (p) => String(p.orgId ?? "") },
+    { key: "phone", label: "Phone", type: "text", get: (p) => p.phone },
+    { key: "email", label: "Email", type: "text", get: (p) => p.email },
+    { key: "hasRole", label: "Has a role on any WO", type: "bool", get: (p, c) => c.workOrders.some((w) => w.roles.some((r) => r.personId === p.id)) },
+  ],
+  columns: [
+    { key: "name", label: "Person", get: (p) => p.name, href: (p) => `/people?id=${p.id}` },
+    { key: "kind", label: "Category", get: (p) => (p.kind === "staff" ? "Staff" : "Contact"), group: true },
+    { key: "title", label: "Title", get: (p) => p.title, group: true },
+    { key: "group", label: "Group", get: (p) => p.group, group: true },
+    { key: "org", label: "Organization", get: (p, c) => c.org(p.orgId)?.name, group: true },
+    { key: "email", label: "Email", get: (p) => p.email },
+    { key: "phone", label: "Phone", get: (p) => p.phone },
+    { key: "wos", label: "WOs", get: (p, c) => c.workOrders.filter((w) => w.roles.some((r) => r.personId === p.id)).length, kind: "num", sum: true },
+  ],
+};
+const contract: Entity<Contract> = {
+  key: "contract", label: "Contracts", sort: "id",
+  rows: (c) => c.contracts, id: (k) => k.id,
+  fields: [
+    { key: "ids", label: "Contract ID(s)", type: "ids", get: (k) => k.id },
+    { key: "unit", label: "Business unit", type: "select", options: (c) => opt(c.settings.businessUnits ?? uniq(c.contracts.map((k) => k.businessUnit))), get: (k) => k.businessUnit },
+    { key: "type", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (k) => k.type },
+    { key: "service", label: "Service type", type: "select", options: (c) => opt(uniq(c.contracts.map((k) => k.serviceType))), get: (k) => k.serviceType },
+    { key: "org", label: "Customer", type: "select", options: orgOpts, get: (k) => String(k.orgId) },
+    { key: "bldg", label: "Building", type: "text", get: (k, c) => k.buildingIds.map((id) => c.building(id)?.name ?? "").join(" ") },
+    { key: "active", label: "Active", type: "bool", get: (k) => k.active },
+    { key: "locked", label: "Locked rates", type: "bool", get: (k) => k.lockRates },
+    { key: "template", label: "Rate template", type: "bool", get: (k) => k.ratesTemplate },
+    { key: "poRequired", label: "PO required", type: "bool", get: (k) => k.poRequired },
+    { key: "allIncl", label: "All-inclusive", type: "bool", get: (k) => k.allInclusive },
+    { key: "card", label: "Card on file", type: "bool", get: (k) => !!k.cardOnFile },
+    { key: "start", label: "Start date", type: "date", get: (k) => k.start },
+    { key: "end", label: "End date", type: "date", get: (k) => k.end },
+  ],
+  columns: [
+    { key: "id", label: "Contract", get: (k) => k.id, href: (k) => `/contracts/view?id=${k.id}` },
+    { key: "type", label: "Type", get: (k) => k.type, group: true },
+    { key: "service", label: "Service", get: (k) => k.serviceType, group: true },
+    { key: "unit", label: "Business unit", get: (k) => k.businessUnit, group: true },
+    { key: "customer", label: "Customer", get: (k, c) => c.org(k.orgId)?.name, group: true },
+    { key: "buildings", label: "Buildings", get: (k) => k.buildingIds.length, kind: "num", sum: true },
+    { key: "start", label: "Start", get: (k) => k.start, kind: "date" },
+    { key: "end", label: "End", get: (k) => k.end ?? "", kind: "date" },
+    { key: "active", label: "Status", get: (k) => (k.active ? "Active" : "Inactive"), group: true },
+    { key: "journeyman", label: "Journeyman $/h", get: (k) => k.rates.journeyman, kind: "money" },
+  ],
+};
+
+/* ---------------- History (notes and changes on work orders) ---------------- */
+type NoteRow = { w: WorkOrder; h: HistoryItem };
+const note: Entity<NoteRow> = {
+  key: "history", label: "History & notes", history: true, sort: "at", desc: true,
+  rows: (c) => c.workOrders.flatMap((w) => w.history.map((h) => ({ w, h }))), id: (x) => `${x.w.id}-${x.h.id}`,
+  fields: [
+    { key: "text", label: "Text", type: "text", get: (x) => x.h.text },
+    { key: "kind", label: "Type", type: "select", options: () => opt(["Note", "Change", "Status", "Alert", "File", "Email Sent"]), get: (x) => x.h.kind },
+    { key: "flag", label: "Flag", type: "select", options: () => opt(["Public", "Pending", "Alert", "Private"]), get: (x) => x.h.flag },
+    { key: "open", label: "Unresolved (pending / alert)", type: "bool", get: (x) => (x.h.flag === "Pending" || x.h.flag === "Alert") && !x.h.resolvedAt },
+    { key: "by", label: "By", type: "text", get: (x) => x.h.by },
+    { key: "at", label: "Date", type: "date", get: (x) => x.h.at.slice(0, 10) },
+    { key: "woIds", label: "WO ID(s)", type: "ids", get: (x) => x.w.id },
+    { key: "org", label: "Customer", type: "select", options: orgOpts, get: (x) => String(x.w.orgId) },
+  ],
+  columns: [
+    { key: "at", label: "Date", get: (x) => x.h.at.slice(0, 16).replace("T", " "), kind: "date" },
+    { key: "wo", label: "WO", get: (x) => x.w.id, href: (x) => `/work-orders/view?id=${x.w.id}`, group: true },
+    { key: "kind", label: "Type", get: (x) => x.h.kind, group: true },
+    { key: "flag", label: "Flag", get: (x) => x.h.flag ?? "", group: true },
+    { key: "by", label: "By", get: (x) => x.h.by, group: true },
+    { key: "text", label: "Text", get: (x) => x.h.text },
+    { key: "customer", label: "Customer", get: (x, c) => c.org(x.w.orgId)?.name, group: true },
+  ],
+};
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const ENTITIES: Entity<any>[] = [wo, roles, time, material, invoice, equipment, building, org, person, contract, note];
+
+/* ---------------- Matching ---------------- */
+export type Filters = Record<string, string>;   // key → value; ranges use key.from / key.to
+/** "43012, 43018-43020" → set of numbers. */
+export function parseIds(s: string): Set<number> {
+  const out = new Set<number>();
+  for (const part of s.split(/[\s,;]+/).filter(Boolean)) {
+    const m = part.match(/^(\d+)-(\d+)$/);
+    if (m) { const a = Number(m[1]), b = Number(m[2]); if (b >= a && b - a <= 10000) for (let i = a; i <= b; i++) out.add(i); }
+    else if (/^\d+$/.test(part)) out.add(Number(part));
+  }
+  return out;
+}
+const asList = (v: V | V[]) => (Array.isArray(v) ? v : [v]);
+export function matches<R>(e: Entity<R>, r: R, f: Filters, h: H): boolean {
+  for (const fd of e.fields) {
+    const v = f[fd.key], from = f[`${fd.key}.from`], to = f[`${fd.key}.to`];
+    if (!v && !from && !to) continue;
+    const got = fd.get(r, h);
+    switch (fd.type) {
+      case "text": { const hay = asList(got).filter((x) => x != null).join(" ").toLowerCase(); if (!v.toLowerCase().split(/\s+/).filter(Boolean).every((t) => hay.includes(t))) return false; break; }
+      case "ids": { const ids = parseIds(v); if (ids.size && !asList(got).some((x) => ids.has(Number(x)))) return false; break; }
+      case "select": if (!asList(got).some((x) => String(x ?? "") === v)) return false; break;
+      case "bool": if ((v === "yes") !== !!got) return false; break;
+      case "date": { const ds = asList(got).filter((x): x is string => typeof x === "string" && !!x); if (!ds.some((d) => (!from || d >= from) && (!to || d <= to))) return false; break; }
+      case "num": { const n = typeof got === "number" ? got : null; if (n == null) return false; if (from !== undefined && from !== "" && n < Number(from)) return false; if (to !== undefined && to !== "" && n > Number(to)) return false; break; }
+    }
+  }
+  return true;
+}
+export function runSearch<R>(e: Entity<R>, f: Filters, h: H, sort?: { key: string; desc: boolean }): R[] {
+  const rows = e.rows(h).filter((r) => matches(e, r, f, h));
+  const col = e.columns.find((c) => c.key === (sort?.key ?? e.sort)) ?? e.columns[0];
+  const desc = sort ? sort.desc : !!e.desc;
+  const val = (r: R) => col.get(r, h);
+  return rows.sort((a, b) => { const x = val(a), y = val(b); const c = x == null || x === "" ? 1 : y == null || y === "" ? -1 : typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true }); return desc ? -c : c; });
+}
+/** Report mode: rows grouped by a column, with count and totals of the summable columns. */
+export function groupRows<R>(e: Entity<R>, rows: R[], by: string, h: H) {
+  const col = e.columns.find((c) => c.key === by)!;
+  const sums = e.columns.filter((c) => c.sum);
+  const g = new Map<string, { key: string; n: number; sums: Record<string, number> }>();
+  for (const r of rows) {
+    const k = String(col.get(r, h) ?? "—") || "—";
+    const x = g.get(k) ?? { key: k, n: 0, sums: Object.fromEntries(sums.map((s) => [s.key, 0])) };
+    x.n++; for (const s of sums) { const v = s.get(r, h); if (typeof v === "number") x.sums[s.key] += v; }
+    g.set(k, x);
+  }
+  return [...g.values()].sort((a, b) => b.n - a.n);
+}

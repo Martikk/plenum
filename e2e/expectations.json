@@ -191,5 +191,22 @@
   "^9 new-procedure form prefilled: Chiller \\| standard library button: 0 \\| PRV card: 1$",
   "^10 new company library button: Add standard PM tasks \\(17 types\\)$",
   "^11 saved procedures: 17 \\| PRV alias saved: true$"
+ ],
+ "wave19-search": [
+  "^1 registers: 11 \\| Work orders & quotes, Roles assigned, Time entries, Material entries, Invoices & credits, Equipment, Buildings, Organizations, People, Contracts, History & notes \\| WO filters: true$",
+  "^2 legacy link: 752 results$",
+  "^3 service\\+high: 5 results$",
+  "^4 text thermostat: 1,999 results$",
+  "^5 PM with unit tasks not all done: 2 results$",
+  "^6 hours by worker groups: 7 \\| total row: Total 10 82 \\| sum of groups matches: true$",
+  "^7 materials missing cost: 4 results$",
+  "^8 unassigned primary tech roles: 3 results$",
+  "^9 selection: 14 results → 2 results \\| ids filter in URL: true$",
+  "^10 saved search: 18 results → 2 results$",
+  "^11 equipment CSV rows: 15 \\| header: Tag,Type,Manufacturer,Model,Serial,Location,Building,Custome$",
+  "^12 PRV units: 1 result$",
+  "^13 open alerts: 0 results$",
+  "^14 sorted by subtotal ascending: true \\| rows: 5$",
+  "^15 time entries active → with history: 10 results → 4,992 results$"
  ]
 }

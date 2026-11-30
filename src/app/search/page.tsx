@@ -2,105 +2,190 @@
 import { apiEnabled } from "@/lib/api";
 import { useArchive } from "@/lib/archive";
 import Link from "next/link";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Download, RotateCcw } from "lucide-react";
-import { useLookups, useStore } from "@/lib/store";
-import { deriveStatus, economics, fmtDate, money } from "@/lib/logic";
+import { Bookmark, ChevronDown, Copy, Download, Filter, Link2, ListChecks, RotateCcw, Sigma } from "lucide-react";
+import clsx from "clsx";
+import { useStore } from "@/lib/store";
+import { money } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
-import { Field, PageHeader, QuoteStatusBadge, UrgencyTag, WOStatusBadge } from "@/components/ui";
+import { Field, PageHeader } from "@/components/ui";
+import { ENTITIES, groupRows, helpers, runSearch, type Column, type Entity, type Field as FDef, type Filters } from "@/lib/search-defs";
 
-const KEYS = ["q", "unit", "kind", "status", "type", "org", "building", "tech", "urgency", "from", "to", "po", "bill", "minGm", "maxGm"] as const;
-type Key = (typeof KEYS)[number];
-const STATUSES = ["Unassigned", "Assigned", "Responding", "Incomplete", "Complete", "Closed"];
+type Saved = { name: string; qs: string };
+const SAVED = "plenum-saved-searches";
+const PAGE = 100, MAX = 2000;
+const CHIP = "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border text-[13px] font-medium transition-colors";
+// Links from before this page covered every register (bookmarks, other pages): old work-order parameters keep working.
+const LEGACY: Record<string, string> = { q: "q", kind: "kind", status: "status", type: "ctype", unit: "unit", org: "org", building: "building", tech: "tech", urgency: "urgency", bill: "bill", po: "po", from: "created.from", to: "created.to", minGm: "gm.from", maxGm: "gm.to" };
 
-/** Advanced search: every field as a filter, state kept in the URL so a search can be bookmarked or shared. */
+function fmt(c: Column<unknown>, v: unknown) {
+  if (v == null || v === "") return "";
+  if (c.kind === "money" && typeof v === "number") return money(v);
+  if (c.kind === "pct" && typeof v === "number") return `${(v * 100).toFixed(1)}%`;
+  if (c.kind === "num" && typeof v === "number") return v.toLocaleString("en-CA", { maximumFractionDigits: 2 });
+  return String(v);
+}
+
+function Control({ fd, f, set }: { fd: FDef<unknown>; f: Filters; set: (k: string, v: string) => void; }) {
+  const s = useStore();
+  const ctx = { workOrders: s.workOrders, invoices: s.invoices, contracts: s.contracts, people: s.people, buildings: s.buildings, orgs: s.orgs, equipment: s.equipment, settings: s.settings };
+  const v = f[fd.key] ?? "";
+  if (fd.type === "select") return <Field label={fd.label}><select className="field" value={v} onChange={(e) => set(fd.key, e.target.value)}><option value="">Any</option>{fd.options!(ctx).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>;
+  if (fd.type === "bool") return <Field label={fd.label}><select className="field" value={v} onChange={(e) => set(fd.key, e.target.value)}><option value="">Any</option><option value="yes">Yes</option><option value="no">No</option></select></Field>;
+  if (fd.type === "date" || fd.type === "num") {
+    const t = fd.type === "date" ? "date" : "text";
+    return <Field label={fd.label}><div className="flex gap-1.5">
+      <input type={t} inputMode={fd.type === "num" ? "decimal" : undefined} className="field num min-w-0 flex-1 !px-2" aria-label={`${fd.label} from`} placeholder={fd.type === "num" ? "min" : undefined} value={f[`${fd.key}.from`] ?? ""} onChange={(e) => set(`${fd.key}.from`, e.target.value)} />
+      <input type={t} inputMode={fd.type === "num" ? "decimal" : undefined} className="field num min-w-0 flex-1 !px-2" aria-label={`${fd.label} to`} placeholder={fd.type === "num" ? "max" : undefined} value={f[`${fd.key}.to`] ?? ""} onChange={(e) => set(`${fd.key}.to`, e.target.value)} /></div></Field>;
+  }
+  return <Field label={fd.label}><input className={clsx("field", fd.type === "ids" && "font-mono")} value={v} placeholder={fd.type === "ids" ? "e.g. 43012, 43018-43020" : undefined} onChange={(e) => set(fd.key, e.target.value)} /></Field>;
+}
+
+/** Advanced search over every register, GamePlanPro-style: many filters, report mode, selection, saved searches. */
 function Search() {
-  const s = useStore(); const L = useLookups();
-  const sp = useSearchParams(); const router = useRouter();
-  const init = Object.fromEntries(KEYS.map((k) => [k, sp.get(k) ?? ""])) as Record<Key, string>;
-  const [f, setF] = useState(init);
-  const set = (k: Key, v: string) => { const n = { ...f, [k]: v }; setF(n); const p = new URLSearchParams(); for (const key of KEYS) if (n[key]) p.set(key, n[key]); router.replace(`/search${p.toString() ? `?${p}` : ""}`); };
-  const techs = s.people.filter((p) => p.kind === "staff" && p.group !== "Office");
-
-  // Older work orders are searched on the server and merged in.
+  const s = useStore(); const sp = useSearchParams(); const router = useRouter();
+  const ek = sp.get("e") ?? "wo";
+  const ent = (ENTITIES.find((x) => x.key === ek) ?? ENTITIES[0]) as Entity<unknown>;
+  const fromUrl = (): Filters => {
+    const out: Filters = {};
+    sp.forEach((v, k) => { if (k.startsWith("f.")) out[k.slice(2)] = v; else if (ent.key === "wo" && LEGACY[k]) out[LEGACY[k]] = v; });
+    return out;
+  };
+  const [f, setF] = useState<Filters>(fromUrl);
+  const [sort, setSort] = useState<{ key: string; desc: boolean } | undefined>(sp.get("sort") ? { key: sp.get("sort")!, desc: sp.get("desc") === "1" } : undefined);
+  const [groupBy, setGroupBy] = useState(sp.get("g") ?? "");
+  const [more, setMore] = useState(false);
+  const [limit, setLimit] = useState(PAGE);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [saved, setSaved] = useState<Saved[]>([]);
+  const [msg, setMsg] = useState<string | null>(null);
   const [all, setAll] = useState(false);
-  const archQ = f.q.trim().length >= 3 ? f.q.trim() : undefined;
-  const arch = useArchive(all ? { from: "2000-01-01", limit: 5000 } : archQ || f.from || f.building || f.org ? { q: archQ, from: f.from || undefined, to: f.to || undefined, buildingId: f.building ? Number(f.building) : undefined, orgId: f.org ? Number(f.org) : undefined, limit: 2000 } : null);
-  const rows = useMemo(() => {
-    const qq = f.q.trim().toLowerCase();
-    return s.workOrders.filter((w) => {
-      if (f.kind && w.kind !== f.kind) return false;
-      if (f.status && (w.kind === "QO" ? w.quoteStatus : deriveStatus(w)) !== f.status) return false;
-      const c = L.contract(w.contractId);
-      if (f.type && c?.type !== f.type) return false;
-      if (f.unit && c?.businessUnit !== f.unit) return false;
-      if (f.org && String(w.orgId) !== f.org) return false;
-      if (f.building && String(w.buildingId) !== f.building) return false;
-      if (f.tech && !w.roles.some((r) => String(r.personId) === f.tech) && !w.time.some((t) => String(t.personId) === f.tech)) return false;
-      if (f.urgency && w.urgency !== f.urgency) return false;
-      if (f.bill && w.billType !== f.bill) return false;
-      const d = w.createdAt.slice(0, 10);
-      if (f.from && d < f.from) return false;
-      if (f.to && d > f.to) return false;
-      if (f.po && !(w.po ?? "").toLowerCase().includes(f.po.toLowerCase())) return false;
-      if ((f.minGm || f.maxGm) && c) {
-        const e = economics(w, c, s.people, s.invoices); const m = w.kind === "QO" ? e.quote.margin : e.actual.margin;
-        if (m == null) return false;
-        if (f.minGm && m * 100 < Number(f.minGm)) return false;
-        if (f.maxGm && m * 100 > Number(f.maxGm)) return false;
-      }
-      if (qq) {
-        const hay = [w.id, w.name, w.customerRequest, w.workPerformed, w.workRecommended, w.internalInstructions, w.po, L.building(w.buildingId)?.name, L.building(w.buildingId)?.address, L.org(w.orgId)?.name,
-          ...w.materials.map((m) => m.item), ...w.history.filter((h) => h.kind === "Note").map((h) => h.text)].join(" ").toLowerCase();
-        if (!qq.split(/\s+/).every((t) => hay.includes(t))) return false;
-      }
-      return true;
-    }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [f, s.workOrders, s.people, s.invoices, L]);
+  useEffect(() => { try { setSaved((JSON.parse(localStorage.getItem(SAVED) ?? "{}") as Record<string, Saved[]>)[ent.key] ?? []); } catch {} setSel(new Set()); setLimit(PAGE); }, [ek]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Follow the address bar (saved searches, back/forward, links from other pages).
+  const urlKey = sp.toString();
+  useEffect(() => { setF(fromUrl()); setGroupBy(sp.get("g") ?? ""); }, [urlKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const active = KEYS.filter((k) => f[k]).length;
-  const sel = (k: Key, label: string, opts: [string, string][]) => (
-    <Field label={label}><select className="field" value={f[k]} onChange={(e) => set(k, e.target.value)}><option value="">Any</option>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
-  );
+  const qs = (n: Filters, extra: Record<string, string | undefined> = {}) => {
+    const p = new URLSearchParams(); p.set("e", ent.key);
+    for (const [k, v] of Object.entries(n)) if (v) p.set(`f.${k}`, v);
+    for (const [k, v] of Object.entries({ sort: sort?.key, desc: sort?.desc ? "1" : undefined, g: groupBy || undefined, ...extra })) if (v) p.set(k, v);
+    return p.toString();
+  };
+  const set = (k: string, v: string) => { const n = { ...f, [k]: v }; if (!v) delete n[k]; setF(n); setSel(new Set()); router.replace(`/search?${qs(n)}`); };
+  const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(null), 2500); };
+
+  // Registers built from work orders can include all archived history (loaded from the server on request).
+  // A date filter narrows what is fetched (any "… from" / "… to" date on this register), so long histories fit the 5,000 limit.
+  const dateFrom = ent.fields.filter((x) => x.type === "date").map((x) => f[`${x.key}.from`]).filter(Boolean).sort()[0];
+  const dateTo = ent.fields.filter((x) => x.type === "date").map((x) => f[`${x.key}.to`]).filter(Boolean).sort().reverse()[0];
+  // Without "all history", text / customer / building filters still look in the archive on the server.
+  const txt = (f.q ?? f.text ?? "").trim();
+  const auto = ent.history && (txt.length >= 3 || f.org || f.building)
+    ? { q: txt.length >= 3 ? txt : undefined, orgId: f.org ? Number(f.org) : undefined, buildingId: f.building ? Number(f.building) : undefined, from: dateFrom, limit: 2000 } : null;
+  const arch = useArchive(all && ent.history ? { from: dateFrom ?? "2000-01-01", ...(dateTo && ent.key === "wo" ? { to: dateTo } : {}), limit: 5000 } : auto);
+  const h = useMemo(() => helpers({ workOrders: s.workOrders, invoices: s.invoices, contracts: s.contracts, people: s.people, buildings: s.buildings, orgs: s.orgs, equipment: s.equipment, settings: s.settings }),
+    [s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.orgs, s.equipment, s.settings]);
+  const rows = useMemo(() => runSearch(ent, f, h, sort), [ent, f, h, sort]);
+  const groups = useMemo(() => (groupBy && ent.columns.some((c) => c.key === groupBy) ? groupRows(ent, rows, groupBy, h) : null), [ent, rows, groupBy, h]);
+  const sums = ent.columns.filter((c) => c.sum);
+  const active = Object.keys(f).filter((k) => f[k]).length;
+  const idField = ent.fields.find((x) => x.type === "ids");
+  const groupsOf = [...new Set(ent.fields.map((x) => x.group ?? "Main"))];
+  const shown = more ? ent.fields : ent.fields.filter((x) => (x.group ?? "Main") === "Main" || f[x.key] || f[`${x.key}.from`] || f[`${x.key}.to`]);
+
+  const persist = (list: Saved[]) => { setSaved(list); try { const all = JSON.parse(localStorage.getItem(SAVED) ?? "{}"); all[ent.key] = list; localStorage.setItem(SAVED, JSON.stringify(all)); } catch {} };
+  const csv = (rs: unknown[]) => downloadCSV(`plenum-${ent.key}`, ent.columns.map((c) => c.label), rs.map((r) => ent.columns.map((c) => { const v = c.get(r, h); return c.kind === "pct" && typeof v === "number" ? (v * 100).toFixed(1) : (v as string | number | null | undefined); })));
+  const toggleSort = (k: string) => setSort((x) => ({ key: k, desc: x?.key === k ? !x.desc : false }));
+
   return (
     <div className="space-y-4">
-      <PageHeader title="Advanced search" sub="Combine any fields. Text matches request, work performed, notes, materials, PO, site and customer. The URL keeps the search, so you can bookmark or share it." />
-      <div className="card p-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <Field label="Text" className="sm:col-span-2"><input className="field" value={f.q} onChange={(e) => set("q", e.target.value)} placeholder="e.g. compressor larch" /></Field>
-        {sel("kind", "Record", [["WO", "Work orders"], ["QO", "Quotes"]])}
-        {sel("status", "Status", [...STATUSES, "Draft", "Pricing", "Sent", "Approved", "Declined"].map((x) => [x, x]))}
-        {sel("type", "Contract type", [["Service", "Service"], ["Maintenance", "Maintenance"], ["Installation", "Installation"]])}
-        {(s.settings.businessUnits ?? []).length > 0 && sel("unit", "Business unit", (s.settings.businessUnits ?? []).map((u) => [u, u]))}
-        {sel("org", "Customer", s.orgs.map((o) => [String(o.id), o.name]))}
-        {sel("building", "Building", s.buildings.filter((b) => !f.org || String(b.orgId) === f.org).map((b) => [String(b.id), b.name]))}
-        {sel("tech", "Technician", techs.map((p) => [String(p.id), p.name]))}
-        {sel("urgency", "Urgency", [["High", "High"], ["Medium", "Medium"], ["Low", "Low"]])}
-        {sel("bill", "Billing", ["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"].map((x) => [x, x]))}
-        <Field label="Created from"><input type="date" className="field" value={f.from} onChange={(e) => set("from", e.target.value)} /></Field>
-        <Field label="Created to"><input type="date" className="field" value={f.to} onChange={(e) => set("to", e.target.value)} /></Field>
-        <Field label="PO contains"><input className="field font-mono" value={f.po} onChange={(e) => set("po", e.target.value)} /></Field>
-        <Field label="GM % between"><div className="flex gap-1.5"><input className="field num" placeholder="min" value={f.minGm} onChange={(e) => set("minGm", e.target.value)} /><input className="field num" placeholder="max" value={f.maxGm} onChange={(e) => set("maxGm", e.target.value)} /></div></Field>
-      </div>
-      <div className="card overflow-x-auto">
-        <div className="px-4 h-11 flex items-center gap-2 border-b border-line">
-          <span className="font-semibold">{rows.length} result{rows.length === 1 ? "" : "s"}</span>
-          {arch.loading && <span className="text-[13px] text-ink-3">· searching older records…</span>}
-          {apiEnabled && !all && <button className="btn btn-sm" onClick={() => setAll(true)} title="Load every older work order into this search">Include all history</button>}{active > 0 && <span className="text-ink-3 text-[13px]">· {active} filter{active === 1 ? "" : "s"}</span>}
-          <div className="flex-1" />
-          {active > 0 && <button className="btn btn-sm" onClick={() => { setF(Object.fromEntries(KEYS.map((k) => [k, ""])) as Record<Key, string>); router.replace("/search"); }}><RotateCcw size={13} />Clear</button>}
-          <button className="btn btn-sm" disabled={!rows.length} onClick={() => downloadCSV("search", ["ID", "Kind", "Status", "Created", "Customer", "Building", "Request", "PO", "Urgency"],
-            rows.map((w) => [w.id, w.kind, w.kind === "QO" ? w.quoteStatus : deriveStatus(w), w.createdAt.slice(0, 10), L.org(w.orgId)?.name, L.building(w.buildingId)?.name, w.customerRequest, w.po, w.urgency]))}><Download size={13} />CSV</button>
+      <PageHeader title="Advanced search" sub="Every register, every field. Combine filters, group the results into a report, select rows, export. The address bar keeps the search — bookmark it, share it or save it." />
+      <nav className="flex gap-1.5 overflow-x-auto pb-1" aria-label="What to search">
+        {ENTITIES.map((x) => <Link key={x.key} href={`/search?e=${x.key}`} className={clsx(CHIP, "whitespace-nowrap", x.key === ent.key ? "bg-primary-soft border-primary text-primary" : "border-line-strong text-ink-2 hover:bg-sunken")} aria-current={x.key === ent.key ? "page" : undefined}>{x.label}</Link>)}
+      </nav>
+
+      {(saved.length > 0 || active > 0) && (
+        <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
+          {saved.map((v) => (
+            <span key={v.name} className={clsx(CHIP, "border-line-strong text-ink-2")}><Link href={`/search?${v.qs}`}>{v.name}</Link>
+              <button className="text-ink-3 hover:text-ink px-0.5" aria-label={`Remove saved search ${v.name}`} onClick={() => persist(saved.filter((x) => x.name !== v.name))}>×</button></span>))}
+          {active > 0 && <button className="btn btn-ghost btn-sm" onClick={() => { const name = prompt("Name this search"); if (name?.trim()) { persist([...saved.filter((x) => x.name !== name.trim()), { name: name.trim(), qs: qs(f) }]); flash("Saved."); } }}><Bookmark size={12} />Save search</button>}
+          {active > 0 && <button className="btn btn-ghost btn-sm" onClick={() => navigator.clipboard?.writeText(window.location.href).then(() => flash("Link copied."))}><Link2 size={12} />Copy link</button>}
         </div>
-        <table className="tbl"><thead><tr><th>ID</th><th>Created</th><th>Site · request</th><th>Status</th><th className="text-right">Sell</th></tr></thead>
-          <tbody>{rows.slice(0, 200).map((w) => { const c = L.contract(w.contractId); const e = c ? economics(w, c, s.people, s.invoices) : null; return (
-            <tr key={w.id}><td><Link className="num font-semibold text-primary" href={`/work-orders/view?id=${w.id}`}>{w.id}</Link> <span className="text-[11.5px] text-ink-3">{w.kind}</span></td>
-              <td className="num text-ink-2">{fmtDate(w.createdAt)}</td>
-              <td><div className="font-medium">{L.building(w.buildingId)?.name} <UrgencyTag u={w.urgency} /></div><div className="text-ink-2 truncate max-w-[520px]">{w.customerRequest}</div></td>
-              <td>{w.kind === "QO" ? w.quoteStatus && <QuoteStatusBadge s={w.quoteStatus} size="sm" /> : <WOStatusBadge s={deriveStatus(w)} size="sm" />}</td>
-              <td className="text-right num">{e ? money(w.kind === "QO" ? e.quote.sell : e.actual.sell) : ""}</td></tr>); })}
-            {!rows.length && <tr><td colSpan={5} className="text-ink-3">Nothing matches.</td></tr>}</tbody></table>
-      </div>
+      )}
+
+      <section className="card p-4" aria-label="Filters">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {groupsOf.map((g) => {
+            const fs = shown.filter((x) => (x.group ?? "Main") === g);
+            if (!fs.length) return null;
+            return [g !== "Main" && <div key={`h-${g}`} className="sm:col-span-2 lg:col-span-4 label pt-1">{g}</div>,
+              ...fs.map((fd) => <div key={fd.key} className={clsx(fd.type === "text" && fd.key === "q" && "sm:col-span-2")}><Control fd={fd} f={f} set={set} /></div>)];
+          })}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 mt-3">
+          {ent.fields.length > shown.length || more ? <button className="btn btn-sm" aria-expanded={more} onClick={() => setMore(!more)}><Filter size={13} />{more ? "Fewer filters" : `All ${ent.fields.length} filters`}<ChevronDown size={13} className={clsx(more && "rotate-180")} /></button> : null}
+          {active > 0 && <button className="btn btn-sm" onClick={() => { setF({}); setSel(new Set()); router.replace(`/search?e=${ent.key}`); }}><RotateCcw size={13} />Clear {active} filter{active === 1 ? "" : "s"}</button>}
+          {msg && <span role="status" className="text-[13px]" style={{ color: "var(--ok)" }}>{msg}</span>}
+        </div>
+      </section>
+
+      <section className="card overflow-x-auto">
+        <div className="px-4 py-2 flex flex-wrap items-center gap-2 border-b border-line">
+          <span className="font-semibold">{rows.length.toLocaleString()} result{rows.length === 1 ? "" : "s"}</span>
+          {arch.loading && <span className="text-[13px] text-ink-3">· loading history…</span>}
+          {all && arch.truncated && <span className="text-[13px]" style={{ color: "var(--warn)" }} role="status">· only the newest 5,000 older work orders were loaded — add a date filter to reach further back</span>}
+          {apiEnabled && ent.history && !all && <button className="btn btn-sm" onClick={() => setAll(true)} title="Load older (archived) work orders into this search">Include all history</button>}
+          <span className="inline-flex items-center gap-1 text-[13px] ml-2"><Sigma size={13} aria-hidden /><label htmlFor="groupby">Report by</label>
+            <select id="groupby" className="field !h-8 !w-auto !py-0" value={groupBy} onChange={(e) => { setGroupBy(e.target.value); router.replace(`/search?${qs(f, { g: e.target.value || undefined })}`); }}>
+              <option value="">— no grouping —</option>{ent.columns.filter((c) => c.group).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select></span>
+          <div className="flex-1" />
+          {sel.size > 0 && <>
+            <span className="text-[13px]"><ListChecks size={13} className="inline -mt-0.5 mr-1" aria-hidden />{sel.size} selected</span>
+            {idField && <button className="btn btn-sm" onClick={() => { set(idField.key, [...sel].map((k) => k.split("-")[0]).filter((x, i, a) => a.indexOf(x) === i).join(", ")); }}>Show only these</button>}
+            <button className="btn btn-sm" onClick={() => navigator.clipboard?.writeText([...sel].map((k) => k.split("-")[0]).filter((x, i, a) => a.indexOf(x) === i).join(", ")).then(() => flash("IDs copied."))}><Copy size={13} />Copy IDs</button>
+            <button className="btn btn-sm" onClick={() => csv(rows.filter((r) => sel.has(String(ent.id(r)))))}><Download size={13} />Selected CSV</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => setSel(new Set())}>Clear</button>
+          </>}
+          <button className="btn btn-sm" disabled={!rows.length} onClick={() => csv(rows)}><Download size={13} />CSV</button>
+        </div>
+
+        {groups ? (
+          <table className="tbl text-[13px]">
+            <thead><tr><th>{ent.columns.find((c) => c.key === groupBy)?.label}</th><th className="text-right">Count</th>{sums.map((c) => <th key={c.key} className="text-right">{c.label}</th>)}</tr></thead>
+            <tbody>{groups.map((g) => <tr key={g.key}><td>{g.key}</td><td className="text-right num">{g.n}</td>{sums.map((c) => <td key={c.key} className="text-right num">{fmt(c, g.sums[c.key])}</td>)}</tr>)}</tbody>
+            <tfoot><tr className="font-semibold"><td>Total</td><td className="text-right num">{rows.length}</td>{sums.map((c) => <td key={c.key} className="text-right num">{fmt(c, groups.reduce((a, g) => a + g.sums[c.key], 0))}</td>)}</tr></tfoot>
+          </table>
+        ) : (
+          <table className="tbl text-[13px]">
+            <thead><tr>
+              <th className="w-8"><input type="checkbox" aria-label="Select all shown" checked={rows.length > 0 && rows.slice(0, limit).every((r) => sel.has(String(ent.id(r))))}
+                onChange={(e) => setSel(e.target.checked ? new Set([...sel, ...rows.slice(0, limit).map((r) => String(ent.id(r)))]) : new Set())} /></th>
+              {ent.columns.map((c) => (
+                <th key={c.key} className={clsx(["num", "money", "pct"].includes(c.kind ?? "") && "text-right")} aria-sort={(sort?.key ?? ent.sort) === c.key ? ((sort ? sort.desc : ent.desc) ? "descending" : "ascending") : undefined}>
+                  <button className="hover:text-ink" onClick={() => toggleSort(c.key)}>{c.label}{(sort?.key ?? ent.sort) === c.key ? ((sort ? sort.desc : ent.desc) ? " ↓" : " ↑") : ""}</button></th>))}
+            </tr></thead>
+            <tbody>{rows.slice(0, limit).map((r) => { const id = String(ent.id(r)); return (
+              <tr key={id} className={clsx(sel.has(id) && "bg-primary-soft/40")}>
+                <td><input type="checkbox" aria-label={`Select ${id}`} checked={sel.has(id)} onChange={(e) => { const n = new Set(sel); if (e.target.checked) n.add(id); else n.delete(id); setSel(n); }} /></td>
+                {ent.columns.map((c) => { const v = fmt(c, c.get(r, h)); return (
+                  <td key={c.key} className={clsx("whitespace-nowrap", ["num", "money", "pct"].includes(c.kind ?? "") && "text-right num", c.kind === "date" && "num", (c.key === "request" || c.key === "text") ? "max-w-[360px] truncate" : "max-w-[220px] truncate")} title={v.length > 28 ? v : undefined}>
+                    {c.href && v ? <Link className="text-primary font-medium" href={c.href(r)}>{v}</Link> : v}</td>); })}
+              </tr>); })}
+              {!rows.length && <tr><td colSpan={ent.columns.length + 1} className="text-ink-3">Nothing matches.</td></tr>}
+            </tbody>
+            {sums.length > 0 && rows.length > 0 && <tfoot><tr className="font-semibold"><td /><td className="whitespace-nowrap">Total ({rows.length})</td>{ent.columns.slice(1).map((c) => <td key={c.key} className="text-right num">{c.sum ? fmt(c, rows.reduce((a: number, r) => { const v = c.get(r, h); return a + (typeof v === "number" ? v : 0); }, 0)) : ""}</td>)}</tr></tfoot>}
+          </table>
+        )}
+        {!groups && rows.length > limit && (
+          <div className="px-4 py-2 flex items-center gap-2 border-t border-line text-[13px]">
+            <span className="text-ink-3">Showing {limit} of {rows.length.toLocaleString()}.</span>
+            <button className="btn btn-sm" onClick={() => setLimit(Math.min(rows.length, limit + PAGE))}>Show more</button>
+            <button className="btn btn-sm" onClick={() => setLimit(MAX)}>Show max ({Math.min(MAX, rows.length)})</button>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

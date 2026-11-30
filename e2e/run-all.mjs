@@ -16,7 +16,7 @@ const API = process.env.API ?? "http://localhost:4000";
 const PGURL = process.env.PGURL ?? "postgres://plenum_app:plenum_app@localhost:5432/plenum_app";
 const SHOTS = process.env.SHOTS ?? "/tmp/plenum-e2e";
 const EXPECT = join(HERE, "expectations.json");
-const ARCHIVE_WAVES = new Set(["wave13-archive", "wave17-reports-monitoring"]);
+const ARCHIVE_WAVES = new Set(["wave13-archive", "wave17-reports-monitoring", "wave19-search"]);
 const args = process.argv.slice(2); const update = args.includes("--update");
 const only = args.filter((a) => !a.startsWith("--"));
 
