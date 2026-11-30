@@ -8,6 +8,15 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-11-30", title: "Purchasing: parts from order to supplier invoice",
+    items: [
+      "New Purchasing page: parts to order, on order with ETA (late ones flagged), waiting for pickup, supplier invoices to match, and bills ready for QuickBooks — select lines and act on them together.",
+      "Techs mark each part as from the truck, “I'll order it” or “office to order”, see when it's ordered and its ETA, and tap Picked up. Notifications: part ordered, part ready for pickup; the office hears when a part is needed.",
+      "Each material line on a work order shows its status, ETA and the supplier's invoice; reconcile the cost against the invoice in one click.",
+      "QuickBooks bill export (same columns as GPP), with expense accounts and tax codes under Settings → QuickBooks.",
+    ],
+  },
+  {
     date: "2026-11-30", title: "Advanced search for every register", for: ["office", "management"],
     items: [
       "Search work orders, roles, time entries, material entries, invoices, equipment, buildings, organizations, people, contracts and notes — over 40 filters for work orders alone.",

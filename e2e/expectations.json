@@ -208,5 +208,19 @@
   "^13 open alerts: 0 results$",
   "^14 sorted by subtotal ascending: true \\| rows: 5$",
   "^15 time entries active → with history: 10 results → 4,992 results$"
+ ],
+ "wave20-purchasing": [
+  "^1 queues: To order 1 \\| On order 2 1 late \\| For pickup 2 \\| Needs supplier invoice 2 \\| Ready for QuickBooks 2 \\| Exported 0 \\| nav badge: Purchasing 2$",
+  "^2 after ordering: To order 0 \\| On order 3 1 late \\| For pickup 2 \\| Needs supplier invoice 2 \\| Ready for QuickBooks 2 \\| Exported 0$",
+  "^3 on order, first row \\(soonest ETA\\):  \\d+ Lynn Creek Elementary Curb adapter \\(custom\\) Materials · order PSM-7731 1 Ordered-Of \\| late flagged: 1$",
+  "^4 after receiving: To order 0 \\| On order 2 \\| For pickup 3 \\| Needs supplier invoice 3 \\| Ready for QuickBooks 2 \\| Exported 0$",
+  "^5 reconcile disabled without invoice #: true \\| To order 0 \\| On order 2 \\| For pickup 3 \\| Needs supplier invoice 0 \\| Ready for QuickBooks 5 \\| Exported 0$",
+  "^6 bill CSV: qbo-bills-DATE\\.csv \\| lines: 5 \\| header: BillNo,Supplier,BillDate,DueDate,Terms,Location,Memo,Account,LineDescription,LineAmount,LineTaxCode \\| bills: AS-\\d+ MIX-7781 TS-\\d+$",
+  "^7 after export: To order 0 \\| On order 2 \\| For pickup 3 \\| Needs supplier invoice 0 \\| Ready for QuickBooks 0 \\| Exported 5$",
+  "^8 tech sees: 1 × Curb adapter \\(custom\\) Office Received Picked up$",
+  "^9 tech list now: 1 × Curb adapter \\(custom\\) Tech Received / 1 × Economizer actuator Tech to Order$",
+  "^10 office queues after tech: To order 1 \\| On order 2 \\| For pickup 2 \\| Needs supplier invoice 0 \\| Ready for QuickBooks 0 \\| Exported 5$",
+  "^11 search on order: 2 results$",
+  "^12 WO purchasing column: Ordered-Tech \\| ETA field: true$"
  ]
 }

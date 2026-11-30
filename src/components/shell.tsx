@@ -6,10 +6,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import {
   LayoutDashboard, CalendarRange, ClipboardList, FileText, Receipt, ScrollText, Building2, Search, Plus,
-  Sun, Moon, Monitor, RotateCcw, ChevronDown, Smartphone, CalendarClock, Settings as SettingsIcon, Globe, BarChart3, Tags, Wrench, Landmark, Users, ClipboardCheck, BookOpen, ShieldCheck,
+  ShoppingCart, Sun, Moon, Monitor, RotateCcw, ChevronDown, Smartphone, CalendarClock, Settings as SettingsIcon, Globe, BarChart3, Tags, Wrench, Landmark, Users, ClipboardCheck, BookOpen, ShieldCheck,
 } from "lucide-react";
 import { PERSONAS, useHydrated, useStore, type Persona } from "@/lib/store";
-import { deriveStatus } from "@/lib/logic";
+import { deriveStatus, etaLate, materialStage } from "@/lib/logic";
 import { Avatar } from "./ui";
 import { Hotkeys } from "@/components/wave8";
 import { Force2FA, ForcePassword } from "@/components/account";
@@ -40,6 +40,7 @@ const NAV = [
   { href: "/work-orders", label: "Work orders", icon: ClipboardList },
   { href: "/quotes", label: "Quotes", icon: FileText },
   { href: "/invoices", label: "Invoices", icon: Receipt },
+  { href: "/purchasing", label: "Purchasing", icon: ShoppingCart, perm: "office.records" as const },
   { href: "/contracts", label: "Contracts", icon: ScrollText },
   { href: "/orgs", label: "Organizations", icon: Landmark },
   { href: "/people", label: "People", icon: Users },
@@ -63,6 +64,7 @@ function useCounts() {
     "/dispatch": workOrders.filter((w) => w.kind === "WO" && deriveStatus(w) === "Unassigned").length,
     "/quotes": workOrders.filter((w) => w.kind === "QO" && w.quoteStatus === "Pricing").length,
     "/invoices": invoices.filter((i) => i.status === "Review Reqd").length,
+    "/purchasing": workOrders.flatMap((w) => w.materials).filter((m) => materialStage(m) === "to-order" || etaLate(m)).length,
   } as Record<string, number>), [workOrders, invoices]);
 }
 

@@ -7,7 +7,7 @@ import type {
   Building, Contract, Equipment, HistoryItem, Invoice, InvoiceStatus, MaterialEntry, Org, Person,
   QuoteStatus, Role, RoleStatus, RoleType, TimeEntry, WorkOrder,
 } from "./types";
-import { applySettings, billing, deriveStatus, DEFAULT_SETTINGS, newUnitCheck, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
+import { applySettings, billing, deriveStatus, DEFAULT_SETTINGS, newUnitCheck, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
 import { planMerge } from "./merge";
 /** Append a rate-log entry when rates or markups changed. */
 function logRates(prev: Contract, next: Contract, by: string, note: string): Contract {
@@ -46,6 +46,8 @@ interface State extends Data {
   addTime: (woId: number, e: Omit<TimeEntry, "id">, quoted: boolean) => void;
   addMaterial: (woId: number, e: Omit<MaterialEntry, "id">, quoted: boolean) => void;
   setMaterialCost: (woId: number, matId: number, cost: number, quoted: boolean) => void;
+  /** Purchasing fields on actual material lines (status stamps order/receipt dates; reconciledAt stamps who). */
+  updateMaterials: (refs: { woId: number; matId: number }[], patch: Partial<MaterialEntry>) => void;
   removeEntry: (woId: number, id: number, list: "time" | "quotedTime" | "materials" | "quotedMaterials") => void;
   updateWO: (woId: number, patch: Partial<WorkOrder>) => void;
   setQuoteStatus: (woId: number, s: QuoteStatus) => void;
@@ -172,6 +174,17 @@ export const useStore = create<State>()(
           const k = quoted ? "quotedMaterials" : "materials";
           return { ...w, [k]: w[k].map((m) => (m.id === matId ? { ...m, unitCost: cost } : m)) };
         }),
+        updateMaterials: (refs, patch) => {
+          const byWo = new Map<number, Set<number>>();
+          for (const r of refs) byWo.set(r.woId, (byWo.get(r.woId) ?? new Set()).add(r.matId));
+          for (const [woId, ids] of byWo) patchWO(woId, (w) => ({ ...w, materials: w.materials.map((m) => {
+            if (!ids.has(m.id)) return m;
+            let n: MaterialEntry = { ...m, ...patch };
+            if (patch.status) n = withStatus({ ...m, ...patch }, patch.status);
+            if (patch.reconciledAt) n.reconciledBy = me();
+            return n;
+          }) }));
+        },
         removeEntry: (woId, id, list) => patchWO(woId, (w) => ({ ...w, [list]: (w[list] as { id: number }[]).filter((x) => x.id !== id) })),
         updateWO: (woId, patch) => patchWO(woId, (w) => ({ ...w, ...patch })),
         setQuoteStatus: (woId, st) => patchWO(woId, (w) => ({

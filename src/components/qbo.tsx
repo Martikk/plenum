@@ -44,6 +44,7 @@ export function QboExport() {
 }
 
 /** Settings: how the QBO company is set up. */
+const MAT_KINDS = ["Equipment", "Materials", "Parts", "Supplies", "Tools", "Subtrade", "Refrigerant Purchased", "Other"];
 export function QboSettings() {
   const s = useStore(); const can = useCan();
   const [q, setQ] = useState<Qbo>({ ...DEFAULT_QBO, ...(s.settings.qbo ?? {}) });
@@ -60,7 +61,15 @@ export function QboSettings() {
       </div>
       <div className="label mt-3 mb-1">Product/Service per invoice line type</div>
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">{LINE_KINDS.map((k) => <Field key={k} label={k}><input className="field !py-1" placeholder={k} value={q.items?.[k] ?? ""} onChange={(e) => setQ({ ...q, items: { ...(q.items ?? {}), [k]: e.target.value } })} /></Field>)}</div>
-      <div className="flex items-center gap-3 mt-3"><button className="btn btn-primary" disabled={!q.taxCode.trim()} onClick={() => { s.setSettings({ ...s.settings, qbo: { ...q, items: Object.fromEntries(Object.entries(q.items ?? {}).filter(([, v]) => v.trim())) } }); setOk(true); setTimeout(() => setOk(false), 2000); }}>Save</button>{ok && <span style={{ color: "var(--ok)" }}>Saved</span>}</div>
+      <div className="label mt-4 mb-1">Supplier bills (Purchasing → Ready for QuickBooks)</div>
+      <div className="grid sm:grid-cols-3 gap-3">
+        <Field label="Bill terms (days)"><input className="field num" value={q.billTermsDays ?? 30} onChange={(e) => setQ({ ...q, billTermsDays: Number(e.target.value) || 30 })} /></Field>
+        <Field label="Tax code (GST + PST)"><input className="field" value={q.billTaxCode ?? "GST/PST BC"} onChange={(e) => setQ({ ...q, billTaxCode: e.target.value })} /></Field>
+        <Field label="Tax code (PST-exempt lines)"><input className="field" value={q.billTaxCodeExempt ?? "GST"} onChange={(e) => setQ({ ...q, billTaxCodeExempt: e.target.value })} /></Field>
+      </div>
+      <div className="label mt-3 mb-1">Expense account per material type (blank = &quot;Job Materials&quot;)</div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{MAT_KINDS.map((k) => <Field key={k} label={k}><input className="field !py-1" placeholder="Job Materials" value={q.billAccounts?.[k] ?? ""} onChange={(e) => setQ({ ...q, billAccounts: { ...(q.billAccounts ?? {}), [k]: e.target.value } })} /></Field>)}</div>
+      <div className="flex items-center gap-3 mt-3"><button className="btn btn-primary" disabled={!q.taxCode.trim()} onClick={() => { s.setSettings({ ...s.settings, qbo: { ...q, items: Object.fromEntries(Object.entries(q.items ?? {}).filter(([, v]) => v.trim())), billAccounts: Object.fromEntries(Object.entries(q.billAccounts ?? {}).filter(([, v]) => v.trim())) } }); setOk(true); setTimeout(() => setOk(false), 2000); }}>Save</button>{ok && <span style={{ color: "var(--ok)" }}>Saved</span>}</div>
     </section>
   );
 }

@@ -7,7 +7,7 @@ import { useState } from "react";
 import clsx from "clsx";
 import { MapPin, KeyRound, Truck, CheckCircle2, RotateCcw, Clock, Package, ChevronDown, Phone, FileText } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { fmtDateTime } from "@/lib/logic";
+import { fmtDate, fmtDateTime, materialStage, withStatus } from "@/lib/logic";
 import { RoleStatusBadge, UrgencyTag } from "@/components/ui";
 import { WOFiles } from "@/components/files";
 import { findPrice } from "@/lib/price";
@@ -19,6 +19,7 @@ function JobCard({ w, r }: { w: WorkOrder; r: Role }) {
   const [open, setOpen] = useState(r.status === "Responding");
   const [notes, setNotes] = useState(w.workPerformed ?? "");
   const [mat, setMat] = useState({ item: "", qty: 1 });
+  const [src, setSrc] = useState<"Taken from Truck" | "Tech to Order" | "Office to Order">("Taken from Truck");
   const [custom, setCustom] = useState("");
   const b = L.building(w.buildingId)!;
   const me = r.personId!;
@@ -94,11 +95,20 @@ function JobCard({ w, r }: { w: WorkOrder; r: Role }) {
 
           <div>
             <div className="label flex items-center gap-1 mb-1.5"><Package size={13} />Materials used ({w.materials.length})</div>
-            {w.materials.length > 0 && <ul className="text-[13.5px] mb-2 space-y-0.5">{w.materials.map((m) => <li key={m.id} className="num">{m.qty} × {m.item}</li>)}</ul>}
-            <div className="flex gap-2">
-              <input className="field !h-10 flex-1" list="pricebook-my" placeholder="Part / material" value={mat.item} onChange={(e) => setMat({ ...mat, item: e.target.value })} />
-              <input type="number" inputMode="numeric" className="field !h-10 !w-16 num" value={mat.qty} onChange={(e) => setMat({ ...mat, qty: Number(e.target.value) })} />
-              <button className="btn !h-10" disabled={!mat.item} onClick={() => { const hit = findPrice(s.priceBook, mat.item); s.addMaterial(w.id, { type: hit?.type ?? "Parts", item: hit?.name ?? mat.item, qty: mat.qty, unitCost: hit?.unitCost ?? null, vendor: hit?.vendor, personId: me }, false); setMat({ item: "", qty: 1 }); }}>Add</button>
+            {w.materials.length > 0 && <ul className="text-[13.5px] mb-2 space-y-1">{w.materials.map((m) => { const st = materialStage(m); return (
+              <li key={m.id} className="flex flex-wrap items-center gap-x-2">
+                <span className="num">{m.qty} × {m.item}</span>
+                {m.status && <span className="text-[11.5px] px-1.5 rounded" style={st === "to-order" || st === "pickup" ? { background: "var(--warn-bg)", color: "var(--warn)" } : st === "ordered" ? { background: "var(--primary-soft)", color: "var(--primary)" } : { color: "var(--text-3)" }}>
+                  {m.status}{st === "ordered" && m.eta ? ` · ETA ${fmtDate(m.eta + "T12:00:00")}` : ""}</span>}
+                {(m.status === "Tech to Pickup" || m.status === "Office Received") && <button className="btn btn-sm !h-8" onClick={() => s.updateMaterials([{ woId: w.id, matId: m.id }], { status: "Tech Received" })}>Picked up</button>}
+                {m.status === "Ordered-Tech" && <button className="btn btn-sm !h-8" onClick={() => s.updateMaterials([{ woId: w.id, matId: m.id }], { status: "Tech Received" })}>Received</button>}
+              </li>); })}</ul>}
+            <div className="flex flex-wrap gap-2">
+              <input className="field !h-10 flex-1 min-w-40" list="pricebook-my" placeholder="Part / material" value={mat.item} onChange={(e) => setMat({ ...mat, item: e.target.value })} />
+              <input type="number" inputMode="numeric" className="field !h-10 !w-16 num" aria-label="Quantity" value={mat.qty} onChange={(e) => setMat({ ...mat, qty: Number(e.target.value) })} />
+              <select className="field !h-10 !w-auto" aria-label="Where it comes from" value={src} onChange={(e) => setSrc(e.target.value as typeof src)}>
+                <option value="Taken from Truck">From my truck</option><option value="Tech to Order">I&apos;ll order it</option><option value="Office to Order">Office to order</option></select>
+              <button className="btn !h-10" disabled={!mat.item} onClick={() => { const hit = findPrice(s.priceBook, mat.item); s.addMaterial(w.id, withStatus({ id: 0, type: hit?.type ?? "Parts", item: hit?.name ?? mat.item, qty: mat.qty, unitCost: hit?.unitCost ?? null, vendor: hit?.vendor, personId: me }, src), false); setMat({ item: "", qty: 1 }); }}>Add</button>
             </div>
             <datalist id="pricebook-my">{s.priceBook.map((p) => <option key={p.id} value={p.name} />)}</datalist>
             <p className="text-[12px] text-ink-3 mt-1">Pick from the list to use the price book cost; anything else the office prices from the supplier invoice.</p>

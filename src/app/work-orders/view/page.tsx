@@ -1,5 +1,6 @@
 "use client";
 import { useArchive } from "@/lib/archive";
+import { PurchasingCell } from "@/components/purchasing-cell";
 import { UnitTasks } from "@/components/unit-tasks";
 import { useCan } from "@/lib/perms";
 import Link from "next/link";
@@ -419,14 +420,15 @@ function Materials({ w }: { w: WorkOrder }) {
           <div key={key} className="card overflow-hidden">
             <div className="px-4 h-11 flex items-center border-b border-line font-semibold">{title}</div>
             <table className="tbl">
-              <thead><tr><th>Type</th><th>Item</th><th className="text-right">Qty</th><th className="text-right">Unit cost</th><th className="text-right">Cost +PST</th><th className="text-right">Sell</th><th></th></tr></thead>
+              <thead><tr><th>Type</th><th>Item</th>{!quoted && <th>Purchasing</th>}<th className="text-right">Qty</th><th className="text-right">Unit cost</th><th className="text-right">Cost +PST</th><th className="text-right">Sell</th><th></th></tr></thead>
               <tbody>
                 {rows.map((m) => {
                   const missing = m.unitCost == null || m.unitCost === 0;
                   return (
                     <tr key={m.id} style={missing ? { background: "var(--warn-bg)" } : undefined}>
                       <td className="text-ink-2 whitespace-nowrap">{m.type}</td>
-                      <td>{m.item}{m.vendor && <div className="text-[12px] text-ink-3">{m.vendor}</div>}</td>
+                      <td>{m.item}{m.vendor && <div className="text-[12px] text-ink-3">{m.vendor}{m.orderRef ? ` · order ${m.orderRef}` : ""}</div>}</td>
+                      {!quoted && <td><PurchasingCell woId={w.id} m={m} /></td>}
                       <td className="text-right num">{m.qty}</td>
                       <td className="text-right">
                         {ro ? <span className="num">{m.unitCost == null ? "—" : money2(m.unitCost)}</span> : (
@@ -445,7 +447,7 @@ function Materials({ w }: { w: WorkOrder }) {
                     </tr>
                   );
                 })}
-                {rows.length === 0 && <tr><td colSpan={7} className="text-center text-ink-3 py-6">No entries.</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={quoted ? 7 : 8} className="text-center text-ink-3 py-6">No entries.</td></tr>}
               </tbody>
             </table>
             {!ro && !w.invoiceOnly && (

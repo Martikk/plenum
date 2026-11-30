@@ -108,11 +108,22 @@ export interface TimeEntry {
   id: number; personId: number; date?: string; hours: number; type: TimeType; note?: string;
 }
 
+/** Where a part is in purchasing (GPP's material status list). */
+export const MATERIAL_STATUSES = ["Taken from Truck", "Tech to Order", "Office to Order", "Ordered-Tech", "Ordered-Office", "Tech to Pickup", "Tech Received", "Office Received"] as const;
+export type MaterialStatus = (typeof MATERIAL_STATUSES)[number];
 export interface MaterialEntry {
   id: number; type: MaterialType; item: string; qty: number;
   unitCost: number | null; // purchase cost pre-tax; null = missing
   sellPrice?: number;      // manual sell price per unit; otherwise derived
   vendor?: string; pstExempt?: boolean; personId?: number; received?: string;
+  /** Purchasing: status, supplier order and its expected date. */
+  status?: MaterialStatus; orderRef?: string; orderedAt?: string; eta?: string;
+  /** Supplier's invoice (bill) matched to this line; reconciled = cost checked against it. */
+  vendorInvoice?: string; vendorInvoiceDate?: string; reconciledAt?: string; reconciledBy?: string;
+  /** Paid on the company credit card (no bill to enter in accounting). */
+  paidByCard?: boolean;
+  /** When this line went out in a QuickBooks bill export. */
+  billExportedAt?: string;
 }
 
 export interface InvoiceLine { kind: "Labour" | "Parts" | "Per Agreement" | "Retainer" | "Truck Charge" | "Work Noted Above" | "Progress" | "Holdback" | "Less previous billing" | "Holdback release"; description: string; amount: number; }

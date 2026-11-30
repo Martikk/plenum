@@ -2,7 +2,8 @@
  * Advanced search: every register is described here as filters + columns (no UI). The search page renders any of them
  * with the same features: filters kept in the URL, sorting, group-by totals ("report"), selection, CSV, saved searches.
  */
-import { deriveStatus, economics, invoiceSubtotal, quoteFollowUp, unitDone } from "./logic";
+import { deriveStatus, economics, etaLate, invoiceSubtotal, materialStage, needsBill, quoteFollowUp, unitDone } from "./logic";
+import { MATERIAL_STATUSES } from "./types";
 import { TECH_ROLES } from "./types";
 import type { Building, Contract, Equipment, HistoryItem, Invoice, MaterialEntry, Org, Person, Role, TimeEntry, WorkOrder } from "./types";
 
@@ -196,6 +197,17 @@ const material: Entity<MatRow> = {
     { key: "type", label: "Type", type: "select", options: (c) => opt(uniq(c.workOrders.flatMap((w) => w.materials.map((m) => m.type)))), get: (x) => x.m.type },
     { key: "vendor", label: "Vendor", type: "text", get: (x) => x.m.vendor },
     { key: "worker", label: "Worker", type: "select", options: staffOpts, get: (x) => String(x.m.personId ?? "") },
+    { key: "status", label: "Status", type: "select", options: () => opt([...MATERIAL_STATUSES]), get: (x) => x.m.status },
+    { key: "stage", label: "Purchasing stage", type: "select", options: () => [["to-order", "To order"], ["ordered", "On order"], ["pickup", "For pickup"], ["received", "Received"], ["untracked", "No status"]], get: (x) => materialStage(x.m) },
+    { key: "late", label: "ETA overdue", type: "bool", get: (x) => etaLate(x.m) },
+    { key: "eta", label: "ETA", type: "date", get: (x) => x.m.eta },
+    { key: "orderRef", label: "Order / PO #", type: "text", get: (x) => x.m.orderRef },
+    { key: "vinv", label: "Supplier invoice #", type: "text", get: (x) => x.m.vendorInvoice },
+    { key: "vinvDate", label: "Supplier invoice date", type: "date", get: (x) => x.m.vendorInvoiceDate },
+    { key: "reconciled", label: "Reconciled", type: "bool", get: (x) => !!x.m.reconciledAt },
+    { key: "needsBill", label: "Needs supplier invoice", type: "bool", get: (x) => needsBill(x.m) && !x.m.reconciledAt },
+    { key: "card", label: "Paid by company card", type: "bool", get: (x) => !!x.m.paidByCard },
+    { key: "exported", label: "Exported to QuickBooks", type: "bool", get: (x) => !!x.m.billExportedAt },
     { key: "received", label: "Received", type: "bool", get: (x) => !!x.m.received },
     { key: "receivedOn", label: "Received date", type: "date", get: (x) => x.m.received?.slice(0, 10) },
     { key: "noCost", label: "Missing cost", type: "bool", get: (x) => x.m.unitCost == null || x.m.unitCost === 0 },
@@ -215,6 +227,9 @@ const material: Entity<MatRow> = {
     { key: "extCost", label: "Ext cost", get: (x) => ext(x.m), kind: "money", sum: true },
     { key: "vendor", label: "Vendor", get: (x) => x.m.vendor, group: true },
     { key: "worker", label: "Worker", get: (x, c) => c.person(x.m.personId)?.name, group: true },
+    { key: "status", label: "Status", get: (x) => x.m.status ?? "", group: true },
+    { key: "eta", label: "ETA", get: (x) => x.m.eta ?? "", kind: "date" },
+    { key: "vinv", label: "Supplier inv.", get: (x) => x.m.vendorInvoice, group: true },
     { key: "received", label: "Received", get: (x) => x.m.received?.slice(0, 10) ?? "", kind: "date" },
     { key: "customer", label: "Customer", get: (x, c) => c.org(x.w.orgId)?.name, group: true },
   ],
