@@ -46,11 +46,11 @@ function vapidOk(h, serverKey) {
   console.log('2 device card on My jobs:', await p.getByRole('heading', { name: 'This device' }).count(), '| calendar link:', /\/api\/calendar\/.+\.ics$/.test(await p.getByLabel('Calendar link').inputValue()));
   // 3 real browser subscription: Chromium registers with Google's push service (android.clients.google.com), blocked in the sandbox
   await p.getByRole('button', { name: 'Turn on notifications' }).click({ timeout: 4000 }).catch(() => {}); await p.waitForTimeout(23000);
-  // Result depends on whether the browser vendor's push service is reachable (sandbox: no; GitHub Actions: yes).
+  // Result depends on the environment (vendor push service reachable? permission prompt answered?); any clear outcome counts.
   const card = p.locator('section[aria-labelledby=device-h]');
   const sub = await card.getByText('On for this device').count() ? 'on' : await card.locator('[role=status]').count() ? (await card.locator('[role=status]').innerText()).slice(0, 90)
     : 'state: ' + (await card.innerText()).split('\n').filter((l) => /notification|Turn on|Blocked|support/i.test(l)).join(' / ').slice(0, 160);
-  console.log('3 browser subscribe:', /^on$|^Done|Couldn't reach/.test(sub) ? 'handled' : sub);
+  console.log('3 browser subscribe:', /^on$|^Done|Couldn't reach|weren't allowed/.test(sub) ? 'handled' : sub);
   await p.screenshot({ path: D + '/device-card.png', fullPage: true });
 
   // 4 server → push service: a dispatcher assigns the tech; the tech's device gets an encrypted, signed push

@@ -57,7 +57,7 @@ export function DeviceCard() {
     setBusy(true);
     try {
       const p = await Notification.requestPermission();
-      if (p !== "granted") { setPush(p === "denied" ? "denied" : "off"); return; }
+      if (p !== "granted") { setPush(p === "denied" ? "denied" : "off"); if (p !== "denied") say("Notifications weren't allowed. Tap Turn on again and choose Allow when the browser asks."); return; }
       await subscribeThisDevice(); setPush("on"); await device.testPush(); say("Done — a test notification is on its way.");
     } catch (e) { say((e as Error).message); } finally { setBusy(false); }
   };
