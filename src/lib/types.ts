@@ -87,6 +87,8 @@ export interface Contract {
   installationMarkup: number; subtradeMarkup: number; quoteMarkup: number; materialMarkup: number;
   responseTimeHrs?: number; lockRates: boolean; ratesTemplate: boolean;
   businessUnit?: string;
+  /** Salesperson credited with this account (staff person id) — Sales report. */
+  salesRepId?: number;
   /** Not-to-exceed budget for the contract (project); revenue is tracked against it. */
   budget?: number;
   /** Card on file for this account (no card number is stored, only what's needed to warn before it lapses). */

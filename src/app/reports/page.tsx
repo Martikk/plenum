@@ -1,6 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { MaintenanceReports } from "@/components/maint-reports";
+import { KpiHistory, SalesReport } from "@/components/sales-kpi";
 import { AlertTriangle, Download, Server } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { money } from "@/lib/logic";
@@ -68,7 +71,7 @@ function useReport(from: string, to: string) {
   return { data: server?.key === key ? server.data ?? null : null, loading: !server || server.key !== key || (!server.data && !server.error), error: server?.key === key ? server.error ?? null : null };
 }
 
-export default function Reports() {
+function Overview() {
   const s = useStore();
   const [range, setRange] = useState<Range>(90);
   const [custom, setCustom] = useState(reportDefaults(90));
@@ -203,3 +206,22 @@ export default function Reports() {
     </div>
   );
 }
+
+const TABS = [["overview", "Overview"], ["maintenance", "Maintenance"], ["sales", "Sales"], ["kpi", "KPI history"]] as const;
+type T = (typeof TABS)[number][0];
+function ReportsTabs() {
+  const sp = useSearchParams(); const router = useRouter();
+  const tab = (TABS.some(([k]) => k === sp.get("tab")) ? sp.get("tab") : "overview") as T;
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Reports">
+        {TABS.map(([k, l]) => <Chip key={k} active={tab === k} onClick={() => router.replace(k === "overview" ? "/reports" : `/reports?tab=${k}`)}>{l}</Chip>)}
+      </div>
+      {tab === "overview" ? <Overview /> : <>
+        <PageHeader title={TABS.find(([k]) => k === tab)![1]} sub={tab === "maintenance" ? "Premiums, planned hours and monthly tracking of maintenance profiles." : tab === "sales" ? "Customers, work and revenue credited to each salesperson." : "Key indicators recorded every day, so you can see the trend."} />
+        {tab === "maintenance" && <MaintenanceReports />}{tab === "sales" && <SalesReport />}{tab === "kpi" && <KpiHistory />}
+      </>}
+    </div>
+  );
+}
+export default function Reports() { return <Suspense><ReportsTabs /></Suspense>; }

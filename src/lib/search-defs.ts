@@ -67,6 +67,7 @@ const wo: Entity<WorkOrder> = {
     { key: "etype", label: "Equipment type", type: "select", group: "Where", options: (c) => opt(uniq(c.equipment.map((e) => e.type))), get: (w, c) => w.equipmentIds.map((id) => c.equip(id)?.type) },
     { key: "po", label: "PO #", type: "text", group: "Where", get: (w) => w.po },
     { key: "tech", label: "Technician (assigned)", type: "select", group: "People", options: staffOpts, get: (w) => techIds(w).map(String) },
+    { key: "rep", label: "Sales rep (contract)", type: "select", group: "People", options: staffOpts, get: (w, c) => String(c.contract(w.contractId)?.salesRepId ?? "") },
     { key: "worked", label: "Logged time", type: "select", group: "People", options: staffOpts, get: (w) => w.time.map((t) => String(t.personId)) },
     { key: "leader", label: "Team leader", type: "select", group: "People", options: staffOpts, get: (w) => w.roles.filter((r) => r.type === "Team Leader").map((r) => String(r.personId)) },
     { key: "unassigned", label: "Has unassigned tech role", type: "bool", group: "People", get: (w) => w.roles.some((r) => TECH_ROLES.includes(r.type) && !r.personId) },
@@ -379,6 +380,7 @@ const contract: Entity<Contract> = {
     { key: "service", label: "Service type", type: "select", options: (c) => opt(uniq(c.contracts.map((k) => k.serviceType))), get: (k) => k.serviceType },
     { key: "org", label: "Customer", type: "select", options: orgOpts, get: (k) => String(k.orgId) },
     { key: "bldg", label: "Building", type: "text", get: (k, c) => k.buildingIds.map((id) => c.building(id)?.name ?? "").join(" ") },
+    { key: "rep", label: "Sales rep", type: "select", options: staffOpts, get: (k) => String(k.salesRepId ?? "") },
     { key: "active", label: "Active", type: "bool", get: (k) => k.active },
     { key: "locked", label: "Locked rates", type: "bool", get: (k) => k.lockRates },
     { key: "template", label: "Rate template", type: "bool", get: (k) => k.ratesTemplate },
@@ -398,6 +400,7 @@ const contract: Entity<Contract> = {
     { key: "start", label: "Start", get: (k) => k.start, kind: "date" },
     { key: "end", label: "End", get: (k) => k.end ?? "", kind: "date" },
     { key: "active", label: "Status", get: (k) => (k.active ? "Active" : "Inactive"), group: true },
+    { key: "rep", label: "Sales rep", get: (k, c) => c.person(k.salesRepId)?.name ?? "", group: true },
     { key: "journeyman", label: "Journeyman $/h", get: (k) => k.rates.journeyman, kind: "money" },
   ],
 };

@@ -82,13 +82,13 @@ const baseContract = {
 };
 
 export const contracts: Contract[] = [
-  { ...baseContract, id: 1001, businessUnit: "HVAC Service", type: "Service", serviceType: "HVAC", orgId: 1, buildingIds: [102, 107], start: day(-400), poRequired: true, poNote: "PO from Harbourline portal, format HPM-#####", defaultRolePersonIds: [41] },
-  { ...baseContract, id: 1002, businessUnit: "HVAC Service", type: "Maintenance", serviceType: "Hydronics", orgId: 2, buildingIds: [101], start: day(-700), allInclusive: true, defaultRolePersonIds: [40], ratesTemplate: true },
-  { ...baseContract, id: 1003, businessUnit: "Plumbing", cardOnFile: { brand: "Visa", last4: "4417", expires: "2026-11" }, type: "Service", serviceType: "Plumbing", orgId: 2, buildingIds: [101], start: day(-700), defaultRolePersonIds: [40] },
-  { ...baseContract, id: 1004, businessUnit: "Plumbing", type: "Service", serviceType: "Plumbing", orgId: 3, buildingIds: [103, 104, 108], start: day(-200) },
-  { ...baseContract, id: 1005, businessUnit: "Projects", type: "Installation", serviceType: "HVAC", orgId: 4, buildingIds: [105], start: day(-60), poRequired: true, poDefault: "NSSD-24-0391", lockRates: true, budget: 42000, rates: { journeyman: 128, apprentice: 90, travel: 0, travelHoursCap: 0 }, defaultRolePersonIds: [42] },
-  { ...baseContract, id: 1006, businessUnit: "HVAC Service", type: "Service", serviceType: "HVAC", orgId: 5, buildingIds: [106], start: day(-300), ratesTemplate: true, rates: { journeyman: 148, apprentice: 102, travel: 98, travelHoursCap: 1 } },
-  { ...baseContract, id: 1007, businessUnit: "HVAC Service", type: "Service", serviceType: "Controls", orgId: 3, buildingIds: [108], start: day(-90) },
+  { ...baseContract, id: 1001, salesRepId: 22, businessUnit: "HVAC Service", type: "Service", serviceType: "HVAC", orgId: 1, buildingIds: [102, 107], start: day(-400), poRequired: true, poNote: "PO from Harbourline portal, format HPM-#####", defaultRolePersonIds: [41] },
+  { ...baseContract, id: 1002, salesRepId: 20, businessUnit: "HVAC Service", type: "Maintenance", serviceType: "Hydronics", orgId: 2, buildingIds: [101], start: day(-700), allInclusive: true, defaultRolePersonIds: [40], ratesTemplate: true },
+  { ...baseContract, id: 1003, salesRepId: 20, businessUnit: "Plumbing", cardOnFile: { brand: "Visa", last4: "4417", expires: "2026-11" }, type: "Service", serviceType: "Plumbing", orgId: 2, buildingIds: [101], start: day(-700), defaultRolePersonIds: [40] },
+  { ...baseContract, id: 1004, salesRepId: 22, businessUnit: "Plumbing", type: "Service", serviceType: "Plumbing", orgId: 3, buildingIds: [103, 104, 108], start: day(-200) },
+  { ...baseContract, id: 1005, salesRepId: 23, businessUnit: "Projects", type: "Installation", serviceType: "HVAC", orgId: 4, buildingIds: [105], start: day(-60), poRequired: true, poDefault: "NSSD-24-0391", lockRates: true, budget: 42000, rates: { journeyman: 128, apprentice: 90, travel: 0, travelHoursCap: 0 }, defaultRolePersonIds: [42] },
+  { ...baseContract, id: 1006, salesRepId: 22, businessUnit: "HVAC Service", type: "Service", serviceType: "HVAC", orgId: 5, buildingIds: [106], start: day(-300), ratesTemplate: true, rates: { journeyman: 148, apprentice: 102, travel: 98, travelHoursCap: 1 } },
+  { ...baseContract, id: 1007, salesRepId: 20, businessUnit: "HVAC Service", type: "Service", serviceType: "Controls", orgId: 3, buildingIds: [108], start: day(-90) },
 ];
 
 let rid = 9000, tid = 7000, mid = 8000, hid = 6000;
@@ -203,10 +203,10 @@ export const invoices: Invoice[] = [
 const ym = (o: number) => { const d = new Date(); d.setMonth(d.getMonth() + o); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 
 export const profiles: MaintProfile[] = [
-  { id: 701, name: "Quarterly boiler PM – The Larchway", contractId: 1002, buildingId: 101, months: [2, 5, 8, 11], hours: 4, techIds: [3, 7], equipmentIds: [501, 502, 511, 512, 513, 514, 515], description: "Combustion analysis B-1/B-2, expansion tank pre-charge, glycol check.", active: true, generated: [ym(-3)], procedureId: 1 },
-  { id: 702, name: "DHW flush & anode – The Larchway", contractId: 1002, buildingId: 101, months: [5, 11], hours: 3, techIds: [3], equipmentIds: [503], description: "Flush DHW-1, inspect anode, test T&P.", active: true, generated: [] },
-  { id: 703, name: "Annual backflow test – Cedarpoint A", contractId: 1004, buildingId: 103, months: [4], hours: 1.5, techIds: [2], equipmentIds: [508], description: "Test BF-2, submit report to municipality.", active: true, generated: [] },
-  { id: 704, name: "Semi-annual RTU PM – Lynn Creek", contractId: 1005, buildingId: 105, months: [4, 10, 11], hours: 3, techIds: [6], equipmentIds: [506], description: "Filters, belts, coil clean, economizer check.", active: true, generated: [], procedureId: 2 },
+  { id: 701, price: 650, name: "Quarterly boiler PM – The Larchway", contractId: 1002, buildingId: 101, months: [2, 5, 8, 11], hours: 4, techIds: [3, 7], equipmentIds: [501, 502, 511, 512, 513, 514, 515], description: "Combustion analysis B-1/B-2, expansion tank pre-charge, glycol check.", active: true, generated: [ym(-3)], procedureId: 1 },
+  { id: 702, price: 380, name: "DHW flush & anode – The Larchway", contractId: 1002, buildingId: 101, months: [5, 11], hours: 3, techIds: [3], equipmentIds: [503], description: "Flush DHW-1, inspect anode, test T&P.", active: true, generated: [] },
+  { id: 703, price: 240, name: "Annual backflow test – Cedarpoint A", contractId: 1004, buildingId: 103, months: [4], hours: 1.5, techIds: [2], equipmentIds: [508], description: "Test BF-2, submit report to municipality.", active: true, generated: [] },
+  { id: 704, price: 520, name: "Semi-annual RTU PM – Lynn Creek", contractId: 1005, buildingId: 105, months: [4, 10, 11], hours: 3, techIds: [6], equipmentIds: [506], description: "Filters, belts, coil clean, economizer check.", active: true, generated: [], procedureId: 2 },
   { id: 705, name: "Monthly sump check – Harbour View", contractId: 1001, buildingId: 102, months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], hours: 1, techIds: [4], equipmentIds: [505], description: "Test float and alarm, clean pit screen.", active: true, generated: [ym(-1)], invoiceOnly: true, price: 185 },
 ];
 

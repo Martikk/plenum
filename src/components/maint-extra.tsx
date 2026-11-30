@@ -25,7 +25,7 @@ export function ProfileEditor({ p, onClose }: { p: MaintProfile; onClose: () => 
       <Field label="Procedure"><select className="field" value={f.procedureId ?? ""} onChange={(e) => setF({ ...f, procedureId: e.target.value ? Number(e.target.value) : undefined })}>
         <option value="">— none —</option>{s.procedures.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
       <label className="flex items-center gap-2 text-[13.5px] pb-2"><input type="checkbox" checked={!!f.invoiceOnly} onChange={(e) => setF({ ...f, invoiceOnly: e.target.checked })} />Invoice-only (fixed price)</label>
-      {f.invoiceOnly && <Field label="Price per visit (CAD)"><input type="number" step="0.01" className="field num" value={f.price ?? ""} onChange={(e) => setF({ ...f, price: e.target.value === "" ? undefined : Number(e.target.value) })} /></Field>}
+      <Field label="Price per visit (CAD)" hint={f.invoiceOnly ? "Billed at this price" : "Maintenance fee per visit (Reports → Maintenance premiums)"}><input type="number" step="0.01" className="field num" value={f.price ?? ""} onChange={(e) => setF({ ...f, price: e.target.value === "" ? undefined : Number(e.target.value) })} /></Field>
       <Field label="Months" className="sm:col-span-4">
         <div className="flex flex-wrap gap-1.5">{M.map((m, i) => {
           const on = f.months.includes(i + 1);

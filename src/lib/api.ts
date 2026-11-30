@@ -71,6 +71,8 @@ export const monitoring = {
 };
 export const reports = {
   get: (from: string, to: string) => call<import("./reports").ReportData & { workOrdersScanned: number }>(`/api/reports?from=${from}&to=${to}`),
+  sales: (asOf: string) => call<{ asOf: string; rows: import("./reports").SalesRow[] }>(`/api/reports/sales?asOf=${asOf}`),
+  kpis: (days = 120) => call<{ day: string; kpi: string; value: number | null }[]>(`/api/kpis?days=${days}`),
 };
 export const device = {
   pushKey: () => call<{ publicKey: string }>("/api/push/key"),

@@ -8,6 +8,15 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-11-30", title: "Maintenance, sales and KPI reports", for: ["office", "management"],
+    items: [
+      "Reports → Maintenance: premiums by contract and month, planned hours by profile and by technician, and monthly tracking (due, generated, done; estimated vs actual hours).",
+      "Reports → Sales: customers, work orders, open quotes and revenue year-to-date vs last year for each salesperson. Set the sales rep on each contract.",
+      "Reports → KPI history: margin, quote accuracy and closing ratio, follow-up, callbacks, work not invoiced and more — recorded every day so you can see the trend.",
+      "Maintenance profiles: a price per visit can now be set on any profile (used for the premiums report).",
+    ],
+  },
+  {
     date: "2026-11-30", title: "Purchasing: parts from order to supplier invoice",
     items: [
       "New Purchasing page: parts to order, on order with ETA (late ones flagged), waiting for pickup, supplier invoices to match, and bills ready for QuickBooks — select lines and act on them together.",

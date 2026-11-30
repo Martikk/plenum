@@ -119,3 +119,102 @@ export function computeReport(src: ReportInput, from: string, to: string, source
 }
 
 export const reportDefaults = (days: number, now = Date.now()) => ({ from: ymd(now - (days - 1) * DAY), to: ymd(now) });
+
+/* ---------- Sales report (per salesperson, credited through the contract's sales rep) ---------- */
+export interface SalesRow { repId: number | null; rep: string; orgs: number; orgNames: string[]; woService: number; woMaint: number; woInstall: number; openQuotes: number; openQuoteValue: number; ytd: number; ytdPrior: number; revenue12m: number }
+/** Year-to-date as of `asOf` (YYYY-MM-DD) vs the same span of the previous year; revenue = invoiced (credits netted), by invoice date. */
+export function computeSales(src: ReportInput, asOf: string): SalesRow[] {
+  const year = Number(asOf.slice(0, 4)); const md = asOf.slice(5);
+  const ytdFrom = `${year}-01-01`, priorFrom = `${year - 1}-01-01`, priorTo = `${year - 1}-${md}`;
+  const from12 = new Date(Date.parse(asOf + "T00:00:00Z") - 365 * DAY).toISOString().slice(0, 10);
+  const contract = new Map(src.contracts.map((c) => [c.id, c]));
+  const wo = new Map(src.workOrders.map((w) => [w.id, w]));
+  const person = new Map(src.people.map((p) => [p.id, p]));
+  const org = new Map(src.orgs.map((o) => [o.id, o]));
+  const rows = new Map<number | null, SalesRow>();
+  const row = (id: number | null) => { let r = rows.get(id); if (!r) { r = { repId: id, rep: id == null ? "— no sales rep —" : person.get(id)?.name ?? `#${id}`, orgs: 0, orgNames: [], woService: 0, woMaint: 0, woInstall: 0, openQuotes: 0, openQuoteValue: 0, ytd: 0, ytdPrior: 0, revenue12m: 0 }; rows.set(id, r); } return r; };
+  const repOf = (contractId: number) => contract.get(contractId)?.salesRepId ?? null;
+  const orgSets = new Map<number | null, Set<number>>();
+  for (const c of src.contracts) if (c.active) { const k = c.salesRepId ?? null; orgSets.set(k, (orgSets.get(k) ?? new Set()).add(c.orgId)); row(k); }
+  for (const w of src.workOrders) {
+    const r = row(repOf(w.contractId)); const type = contract.get(w.contractId)?.type;
+    if (w.kind === "WO" && w.createdAt.slice(0, 10) >= ytdFrom && w.createdAt.slice(0, 10) <= asOf) { if (type === "Service") r.woService++; else if (type === "Maintenance") r.woMaint++; else if (type === "Installation") r.woInstall++; }
+    if (w.kind === "QO" && !w.closed && ["Draft", "Pricing", "Sent"].includes(w.quoteStatus ?? "Draft")) {
+      r.openQuotes++; const c = contract.get(w.contractId); if (c) r.openQuoteValue += economics(w, c, src.people, src.invoices).quote.sell;
+    }
+  }
+  for (const i of src.invoices) {
+    if (i.status === "Cancelled" || i.status === "Draft") continue;
+    const w = wo.get(i.woId); if (!w) continue;
+    const r = row(repOf(w.contractId)); const amt = invoiceSubtotal(i);
+    if (i.date >= ytdFrom && i.date <= asOf) r.ytd += amt;
+    if (i.date >= priorFrom && i.date <= priorTo) r.ytdPrior += amt;
+    if (i.date > from12 && i.date <= asOf) r.revenue12m += amt;
+  }
+  for (const [k, set] of orgSets) { const r = row(k); r.orgs = set.size; r.orgNames = [...set].map((id) => org.get(id)?.name ?? `#${id}`).sort(); }
+  return [...rows.values()].filter((r) => r.orgs || r.ytd || r.ytdPrior || r.openQuotes || r.woService + r.woMaint + r.woInstall).sort((a, b) => b.ytd - a.ytd || a.rep.localeCompare(b.rep));
+}
+
+/* ---------- KPIs (daily snapshots on the server; window KPIs can be recomputed for past days) ---------- */
+export const KPIS = [
+  { key: "margin30", label: "30-day gross margin", unit: "pct", good: "up", window: true, help: "Billable work orders created in the last 30 days: (sell − cost) ÷ sell." },
+  { key: "serviceQuoteAccuracy30", label: "30-day service quote accuracy", unit: "ratio", good: "one", window: true, help: "Quoted service jobs finished in the last 30 days: actual cost ÷ quoted cost. 1.00 = spot on; above 1 = under-quoted." },
+  { key: "maintQuoteAccuracy30", label: "30-day maintenance quote accuracy", unit: "ratio", good: "one", window: true, help: "Same for maintenance work." },
+  { key: "quoteClosing30", label: "30-day quote closing ratio", unit: "pct", good: "up", window: true, help: "Quotes sent in the last 30 days: approved ÷ (approved + declined)." },
+  { key: "quoteFollowUp30", label: "30-day quote follow-up ratio", unit: "pct", good: "up", window: true, help: "Quotes sent 7–37 days ago that were decided or followed up (a note after sending)." },
+  { key: "callbacks90", label: "90-day callbacks", unit: "count", good: "down", window: true, help: "Return visits for the same problem, created in the last 90 days." },
+  { key: "notInvoiced", label: "Complete service WOs not invoiced", unit: "count", good: "down", window: false, help: "Billable work orders that are complete with no invoice yet." },
+  { key: "incompleteService", label: "Incomplete service WOs", unit: "count", good: "down", window: false, help: "Service work orders waiting for a return visit." },
+  { key: "unassigned", label: "Unassigned work orders", unit: "count", good: "down", window: false, help: "Work orders with nobody assigned." },
+  { key: "openQuotes", label: "Open quotes", unit: "count", good: "none", window: false, help: "Quotes in draft, pricing or sent." },
+  { key: "maintBuildings", label: "Active maintenance contract buildings", unit: "count", good: "up", window: false, help: "Buildings under an active maintenance contract." },
+] as const;
+export type KpiKey = (typeof KPIS)[number]["key"];
+
+/** Economics per work order object (objects are immutable: a change makes a new one), so day-by-day backfills don't recompute. */
+const econMemo = new WeakMap<WorkOrder, ReturnType<typeof economics>>();
+const econOf = (w: WorkOrder, c: Contract, src: ReportInput) => { let e = econMemo.get(w); if (!e) { e = economics(w, c, src.people, src.invoices); econMemo.set(w, e); } return e; };
+/** KPI values as of a date. `windowOnly` skips the current-state KPIs (they can't be recomputed for the past). */
+export function computeKpis(src: ReportInput, asOf: string, windowOnly = false): Partial<Record<KpiKey, number | null>> {
+  const end = Date.parse(asOf + "T00:00:00Z") + DAY;
+  const since = (d: number) => end - d * DAY;
+  const contract = new Map(src.contracts.map((c) => [c.id, c]));
+  const inv = new Set(src.invoices.filter((i) => i.status !== "Cancelled").map((i) => i.woId));
+  const created = (w: WorkOrder) => Date.parse(w.createdAt);
+  const out: Partial<Record<KpiKey, number | null>> = {};
+  // margin
+  let sell = 0, cost = 0;
+  for (const w of src.workOrders) if (w.kind === "WO" && w.billType === "Billable" && created(w) >= since(30) && created(w) < end) {
+    const c = contract.get(w.contractId); if (!c) continue; const a = econOf(w, c, src).actual; sell += a.sell; cost += a.totalCostPst;
+  }
+  out.margin30 = sell > 0 ? (sell - cost) / sell : null;
+  // quote accuracy: finished in the window (latest role end), had a quote
+  const finished = (w: WorkOrder) => { const ends = w.roles.filter((r) => r.status === "Complete" && r.end).map((r) => Date.parse(r.end!)); return ends.length ? Math.max(...ends) : null; };
+  const acc = (type: string) => {
+    let q = 0, a = 0;
+    for (const w of src.workOrders) {
+      const c = contract.get(w.contractId); if (w.kind !== "WO" || c?.type !== type || (!w.quotedTime.length && !w.quotedMaterials.length)) continue;
+      const f = finished(w); if (f == null || f < since(30) || f >= end) continue;
+      const e = econOf(w, c, src); if (e.quote.totalCostPst > 0) { q += e.quote.totalCostPst; a += e.actual.totalCostPst; }
+    }
+    return q > 0 ? a / q : null;
+  };
+  out.serviceQuoteAccuracy30 = acc("Service"); out.maintQuoteAccuracy30 = acc("Maintenance");
+  // quotes
+  const sent = src.workOrders.filter((w) => w.quoteSentAt);
+  const inWin = sent.filter((w) => Date.parse(w.quoteSentAt!) >= since(30) && Date.parse(w.quoteSentAt!) < end);
+  const decision = (w: WorkOrder) => (w.kind === "WO" ? "Approved" : w.quoteStatus);
+  const ap = inWin.filter((w) => decision(w) === "Approved").length, de = inWin.filter((w) => decision(w) === "Declined").length;
+  out.quoteClosing30 = ap + de ? ap / (ap + de) : null;
+  const due = sent.filter((w) => Date.parse(w.quoteSentAt!) >= since(37) && Date.parse(w.quoteSentAt!) < since(7));
+  const followed = due.filter((w) => decision(w) === "Approved" || decision(w) === "Declined" || w.history.some((h) => h.kind === "Note" && h.at > w.quoteSentAt!));
+  out.quoteFollowUp30 = due.length ? followed.length / due.length : null;
+  out.callbacks90 = src.workOrders.filter((w) => w.callback && created(w) >= since(90) && created(w) < end).length;
+  if (windowOnly) return out;
+  out.notInvoiced = src.workOrders.filter((w) => w.kind === "WO" && w.billType === "Billable" && contract.get(w.contractId)?.type === "Service" && ["Complete", "Closed"].includes(deriveStatus(w)) && !inv.has(w.id)).length;
+  out.incompleteService = src.workOrders.filter((w) => w.kind === "WO" && contract.get(w.contractId)?.type === "Service" && deriveStatus(w) === "Incomplete").length;
+  out.unassigned = src.workOrders.filter((w) => w.kind === "WO" && !w.closed && deriveStatus(w) === "Unassigned").length;
+  out.openQuotes = src.workOrders.filter((w) => w.kind === "QO" && !w.closed && ["Draft", "Pricing", "Sent"].includes(w.quoteStatus ?? "Draft")).length;
+  out.maintBuildings = new Set(src.contracts.filter((c) => c.active && c.type === "Maintenance").flatMap((c) => c.buildingIds)).size;
+  return out;
+}
