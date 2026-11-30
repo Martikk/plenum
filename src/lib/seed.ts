@@ -146,7 +146,7 @@ export const workOrders: WorkOrder[] = [
     roles: [role("Primary Tech", "Complete", 2), role("Service Coordinator", "Assigned", 20, undefined, undefined, { instruction: "Source 100 gal commercial tank + mixing valve pricing" })],
     quotedTime: [t(2, 7), t(8, 7)], quotedMaterials: [m("Equipment", "100 gal commercial gas DHW tank", 1, null), m("Parts", "Thermostatic mixing valve 1-1/4\"", 1, null), m("Parts", "Expansion tank 14 gal", 1, 310)],
     history: [h(at(-2, 13), "Priya Nair", "Note", "Tank is 14 yrs old, base corroded. Photos attached."), h(at(-2, 14), "Priya Nair", "Status", "Requested pricing from Service Coordinator")] }),
-  wo({ id: 42994, kind: "QO", contractId: 1006, buildingId: 106, orgId: 5, createdAt: at(-5, 9), urgency: "Medium", quoteStatus: "Sent", quoteSentAt: at(-3, 10),
+  wo({ id: 42994, kind: "QO", contractId: 1006, buildingId: 106, orgId: 5, createdAt: at(-5, 9), urgency: "Medium", quoteStatus: "Sent", quoteSentAt: at(-3, 10), validUntil: day(27),
     customerRequest: "Chiller CH-1 condenser coil cleaning and refrigerant leak search.", workRecommended: "Chemical coil clean, electronic leak search, repair minor leaks if found.", equipmentIds: [507],
     roles: [role("Primary Tech", "Complete", 6), role("Quote Contact", "Assigned", 42)],
     quotedTime: [t(6, 6), t(7, 6)], quotedMaterials: [m("Supplies", "Coil cleaner (4 gal)", 1, 180), m("Refrigerant Purchased", "R-410A 25 lb", 1, 520)] }),

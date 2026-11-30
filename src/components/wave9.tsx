@@ -1,12 +1,13 @@
 "use client";
 import { useArchive } from "@/lib/archive";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
 import { AlertTriangle, CreditCard, History, TrendingDown, TrendingUp } from "lucide-react";
-import { useLookups, useStore } from "@/lib/store";
-import { cardState, deriveStatus, economics, fmtDate, money, pct } from "@/lib/logic";
+import { useStore } from "@/lib/store";
+import { cardState, deriveStatus, fmtDate, money, pct } from "@/lib/logic";
 import { WOStatusBadge } from "@/components/ui";
 import type { Contract, WorkOrder } from "@/lib/types";
+import type { ReportData, ReportSummary } from "@/lib/reports";
 
 /** Warning chip when the card on file is expired or about to expire. */
 export function CardWarning({ c, compact }: { c?: Contract; compact?: boolean }) {
@@ -75,71 +76,43 @@ export function useBalance() {
   }, [s.workOrders, s.people, s.timeOff]);
 }
 
-/** Reports: where the hours go — time type, billable vs not, contract type. */
-export function HoursStructure({ since }: { since: number }) {
-  const s = useStore(); const L = useLookups();
-  const entries = s.workOrders.flatMap((w) => w.time.filter((t) => t.date && new Date(t.date).getTime() >= since).map((t) => ({ w, t })));
-  const total = entries.reduce((a, x) => a + x.t.hours, 0) || 1;
-  const group = (key: (x: (typeof entries)[number]) => string) => { const m = new Map<string, number>(); for (const x of entries) m.set(key(x), (m.get(key(x)) ?? 0) + x.t.hours); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
-  const blocks: [string, [string, number][]][] = [
-    ["Time type", group((x) => x.t.type)],
-    ["Billing", group((x) => (x.w.billType === "Billable" ? "Billable" : "Non-billable"))],
-    ["Contract type", group((x) => L.contract(x.w.contractId)?.type ?? "—")],
-  ];
+/** Reports: where the hours go — time type, billable vs not, contract type (time logged in the period). */
+export function HoursStructure({ h }: { h: ReportData["hours"] }) {
+  const blocks: [string, [string, number][]][] = [["Time type", h.byTimeType], ["Billing", h.byBilling], ["Contract type", h.byContractType]];
+  const total = h.total || 1;
   return (
     <section className="card p-4">
-      <h2 className="font-semibold mb-3">Hours structure <span className="text-ink-3 font-normal text-[13px]">· {(total === 1 && !entries.length ? 0 : total).toFixed(1)} h logged</span></h2>
-      {!entries.length ? <p className="text-ink-3">No dated time in this period.</p> : <div className="grid sm:grid-cols-3 gap-4">{blocks.map(([title, rows]) => (
-        <div key={title}><div className="label mb-1">{title}</div>{rows.map(([k, h]) => (
-          <div key={k} className="text-[13px] py-0.5"><div className="flex justify-between"><span>{k}</span><span className="num">{h.toFixed(1)} h · {Math.round((h / total) * 100)}%</span></div>
-            <div className="h-1.5 rounded-full bg-sunken overflow-hidden"><div className="h-full" style={{ width: `${(h / total) * 100}%`, background: "var(--primary)" }} /></div></div>))}</div>))}</div>}
+      <h2 className="font-semibold mb-3">Hours structure <span className="text-ink-3 font-normal text-[13px]">· {h.total.toFixed(1)} h logged</span></h2>
+      {!h.total ? <p className="text-ink-3">No dated time in this period.</p> : <div className="grid sm:grid-cols-3 gap-4">{blocks.map(([title, rows]) => (
+        <div key={title}><div className="label mb-1">{title}</div>{rows.map(([k, v]) => (
+          <div key={k} className="text-[13px] py-0.5"><div className="flex justify-between"><span>{k}</span><span className="num">{v.toFixed(1)} h · {Math.round((v / total) * 100)}%</span></div>
+            <div className="h-1.5 rounded-full bg-sunken overflow-hidden"><div className="h-full" style={{ width: `${(v / total) * 100}%`, background: "var(--primary)" }} /></div></div>))}</div>))}</div>}
     </section>
   );
 }
 
-/** Reports: per-technician output for work orders in the period. */
-export function TechPerformance({ since }: { since: number }) {
-  const s = useStore(); const L = useLookups();
-  const techs = s.people.filter((p) => p.kind === "staff" && p.group !== "Office");
-  const rows = techs.map((p) => {
-    let hours = 0, billable = 0, revenue = 0;
-    for (const w of s.workOrders) for (const t of w.time) if (t.personId === p.id && t.date && new Date(t.date).getTime() >= since) {
-      hours += t.hours; if (w.billType === "Billable") { billable += t.hours; const c = L.contract(w.contractId); const e = c ? economics(w, c, s.people, s.invoices).actual : null; const wh = w.time.reduce((a, x) => a + x.hours, 0); if (e && wh) revenue += e.sell * (t.hours / wh); }
-    }
-    const jobs = s.workOrders.filter((w) => w.kind === "WO" && new Date(w.createdAt).getTime() >= since && w.roles.some((r) => r.personId === p.id && r.status === "Complete"));
-    const callbacks = jobs.filter((w) => s.workOrders.some((x) => x.callback && x.buildingId === w.buildingId && x.createdAt > w.createdAt)).length;
-    return { p, hours, billPct: hours ? billable / hours : null, revenue, perHour: billable ? revenue / billable : null, jobs: jobs.length, callbacks };
-  }).sort((a, b) => b.revenue - a.revenue);
+/** Reports: per-technician output for the period. */
+export function TechPerformance({ rows }: { rows: ReportData["techs"] }) {
   return (
     <section className="card overflow-x-auto">
       <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Technician performance</div>
       <table className="tbl text-[13px]"><thead><tr><th>Tech</th><th className="text-right">Jobs done</th><th className="text-right">Hours</th><th className="text-right">Billable</th><th className="text-right">Revenue</th><th className="text-right">$ / billable h</th><th className="text-right">Callbacks after</th></tr></thead>
-        <tbody>{rows.map((r) => <tr key={r.p.id}><td>{r.p.name}</td><td className="text-right num">{r.jobs}</td><td className="text-right num">{r.hours.toFixed(1)}</td><td className="text-right num">{r.billPct == null ? "—" : pct(r.billPct)}</td>
-          <td className="text-right num">{money(r.revenue)}</td><td className="text-right num">{r.perHour == null ? "—" : money(r.perHour)}</td><td className="text-right num" style={r.callbacks ? { color: "var(--warn)" } : undefined}>{r.callbacks}</td></tr>)}</tbody></table>
+        <tbody>{rows.map((r) => <tr key={r.personId}><td>{r.name}</td><td className="text-right num">{r.jobs}</td><td className="text-right num">{r.hours.toFixed(1)}</td><td className="text-right num">{r.billPct == null ? "—" : pct(r.billPct)}</td>
+          <td className="text-right num">{money(r.revenue)}</td><td className="text-right num">{r.perHour == null ? "—" : money(r.perHour)}</td><td className="text-right num" style={r.callbacksAfter ? { color: "var(--warn)" } : undefined}>{r.callbacksAfter}</td></tr>)}</tbody></table>
       <p className="px-4 py-2 text-[12px] text-ink-3">Revenue is each work order&apos;s billable value shared by hours logged. Callbacks after = later callback work orders at a site where this tech completed a job.</p>
     </section>
   );
 }
 
 /** Reports: headline KPIs against the previous period of the same length. */
-export function KpiCompare({ days }: { days: number }) {
-  const s = useStore(); const L = useLookups();
-  const calc = (from: number, to: number) => {
-    const wos = s.workOrders.filter((w) => w.kind === "WO" && new Date(w.createdAt).getTime() >= from && new Date(w.createdAt).getTime() < to);
-    let sell = 0, cost = 0;
-    for (const w of wos) if (w.billType === "Billable") { const c = L.contract(w.contractId); if (c) { const e = economics(w, c, s.people, s.invoices).actual; sell += e.sell; cost += e.totalCostPst; } }
-    const quotes = s.workOrders.filter((w) => w.kind === "QO" && new Date(w.createdAt).getTime() >= from && new Date(w.createdAt).getTime() < to);
-    const decided = quotes.filter((q) => q.quoteStatus === "Approved" || q.quoteStatus === "Declined");
-    return { n: wos.length, revenue: sell, gm: sell ? (sell - cost) / sell : null, callbacks: wos.filter((w) => w.callback).length, win: decided.length ? decided.filter((q) => q.quoteStatus === "Approved").length / decided.length : null };
-  };
-  const now = Date.now(); const cur = calc(now - days * 864e5, now + 864e5); const prev = calc(now - 2 * days * 864e5, now - days * 864e5);
+export function KpiCompare({ cur, prev, days }: { cur: ReportSummary; prev: ReportSummary; days: number }) {
   const tile = (label: string, a: number | null, b: number | null, fmt: (n: number) => string, goodUp = true) => {
     const delta = a != null && b != null && b !== 0 ? (a - b) / Math.abs(b) : null;
     const good = delta == null ? null : goodUp ? delta >= 0 : delta <= 0;
     return (
       <div className="bg-surface p-3"><div className="label">{label}</div><div className="num text-[18px] font-semibold mt-0.5">{a == null ? "—" : fmt(a)}</div>
         <div className="text-[12px] flex items-center gap-1" style={{ color: good == null ? "var(--text-3)" : good ? "var(--ok)" : "var(--danger)" }}>
-          {delta == null ? "no prior data" : <>{delta >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}{(delta * 100).toFixed(0)}% vs previous {days} days</>}</div></div>
+          {delta == null ? "no prior data" : <>{delta >= 0 ? <TrendingUp size={12} aria-hidden /> : <TrendingDown size={12} aria-hidden />}{delta >= 0 ? "+" : ""}{(delta * 100).toFixed(0)}% vs previous {days} days</>}</div></div>
     );
   };
   return (

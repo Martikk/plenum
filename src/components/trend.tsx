@@ -1,33 +1,12 @@
 "use client";
-import { useMemo } from "react";
-import { useStore } from "@/lib/store";
-import { economics, invoiceSubtotal, money, MARGIN_THRESHOLD } from "@/lib/logic";
+import { money, MARGIN_THRESHOLD } from "@/lib/logic";
+import type { ReportData } from "@/lib/reports";
 
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** 12-month revenue (invoiced, credits netted) and GP% (billable WOs by creation month). Two charts, one axis each. */
-export function Trend() {
-  const s = useStore();
-  const months = useMemo(() => {
-    const now = new Date();
-    return Array.from({ length: 12 }, (_, i) => {
-      const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1);
-      return { key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, label: MON[d.getMonth()], year: d.getFullYear() };
-    });
-  }, []);
-  const data = useMemo(() => months.map((m) => {
-    const revenue = s.invoices.filter((i) => i.status !== "Cancelled" && i.status !== "Draft" && i.date.slice(0, 7) === m.key).reduce((a, i) => a + invoiceSubtotal(i), 0);
-    let sell = 0, cost = 0;
-    for (const w of s.workOrders) {
-      if (w.kind !== "WO" || w.billType !== "Billable" || w.createdAt.slice(0, 7) !== m.key) continue;
-      const c = s.contracts.find((x) => x.id === w.contractId);
-      if (!c) continue;
-      const e = economics(w, c, s.people, s.invoices);
-      sell += e.actual.sell; cost += e.actual.totalCostPst;
-    }
-    return { ...m, revenue, gm: sell > 0 ? (sell - cost) / sell : null };
-  }), [months, s.invoices, s.workOrders, s.contracts, s.people]);
-
+export function Trend({ monthly }: { monthly: ReportData["monthly"] }) {
+  const data = monthly.map((m) => { const [y, mo] = m.key.split("-").map(Number); return { key: m.key, label: MON[mo - 1], year: y, revenue: m.invoiced, gm: m.gm }; });
   const W = 560, H = 160, P = { l: 44, r: 8, t: 10, b: 22 };
   const iw = W - P.l - P.r, ih = H - P.t - P.b, bw = iw / 12;
   const maxRev = Math.max(1, ...data.map((d) => d.revenue));
@@ -44,7 +23,7 @@ export function Trend() {
   return (
     <div className="grid lg:grid-cols-2 gap-4">
       <section className="card p-4">
-        <h2 className="font-semibold">Invoiced revenue, last 12 months</h2>
+        <h2 className="font-semibold">Invoiced revenue, 12 months to {data[data.length - 1]?.label} {data[data.length - 1]?.year}</h2>
         <p className="text-[12.5px] text-ink-3 mb-2">Sent and paid invoices by invoice date, credits netted. CAD, before GST.</p>
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="Monthly invoiced revenue">
           {[0, 0.5, 1].map((f) => (

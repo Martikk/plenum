@@ -7,6 +7,7 @@ import { useCan } from "@/lib/perms";
 import { fmtDateTime } from "@/lib/logic";
 import { Empty, Field, PageHeader } from "@/components/ui";
 import { Subscription } from "@/components/tenancy";
+import { ErrorsPanel } from "@/components/monitor-ui";
 import type { Person, Skill } from "@/lib/types";
 
 const ROLE_LABEL: Record<string, string> = { ...Object.fromEntries(Object.entries(PERSONAS).map(([k, v]) => [k, v.label])), customer: "Customer (portal)" };
@@ -30,6 +31,7 @@ export default function AdminPage() {
       <GoLive />
       <Staff />
       <Logins />
+      {can("audit.view") && <ErrorsPanel />}
     </div>
   );
 }

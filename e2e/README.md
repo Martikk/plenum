@@ -66,3 +66,11 @@ outside production): the test verifies the VAPID signature and decrypts the RFC 
 into the real service worker over CDP. Needs the full headless Chromium (`channel: 'chromium'`) with a persistent
 profile; in a sandbox without access to Google's push service the in-browser "Turn on notifications" step reports
 that the service can't be reached, which is the expected message.
+
+## wave17-reports-monitoring.js
+
+Server-side reports and error monitoring. Load the "Large history" rows first so the 4-year report has archive work to
+scan (check 4 prints how many work orders it scanned and the server's compute time). Checks: numbers match the loaded
+data, custom period, CSV export, tech blocked, browser errors grouped and scrubbed (emails, query strings), the
+React #418 hydration notice ignored, resolve/reopen, company isolation, anonymous errors visible only to the platform
+owner, and the per-IP flood limit.

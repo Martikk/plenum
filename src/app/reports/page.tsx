@@ -1,19 +1,20 @@
 "use client";
-import { useArchive, useArchiveCutoff } from "@/lib/archive";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { AlertTriangle } from "lucide-react";
-import { useLookups, useStore } from "@/lib/store";
-import { deriveStatus, economics, money, MARGIN_THRESHOLD } from "@/lib/logic";
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Download, Server } from "lucide-react";
+import { useStore } from "@/lib/store";
+import { money } from "@/lib/logic";
+import { apiEnabled, reports } from "@/lib/api";
+import { computeReport, reportDefaults, type ReportData } from "@/lib/reports";
+import { downloadCSV } from "@/lib/csv";
 import { Avatar, Chip, PageHeader } from "@/components/ui";
 import { Trend } from "@/components/trend";
 import { ContractReport, PayrollExport } from "@/components/wave6";
 import { BillingPipeline, PmHealth } from "@/components/wave8";
 import { HoursStructure, KpiCompare, TechPerformance } from "@/components/wave9";
 import { ymd } from "@/lib/logic";
-import type { ContractType, QuoteStatus } from "@/lib/types";
 
-type Range = 30 | 90 | 365;
+type Range = 30 | 90 | 365 | "custom";
 
 function Tile({ label, value, sub }: { label: string; value: string; sub?: React.ReactNode }) {
   return (
@@ -51,98 +52,112 @@ function Panel({ title, sub, children }: { title: string; sub?: string; children
   );
 }
 
+/** API mode: the server computes over all history (incl. archive). Demo mode: same function in the browser. */
+function useReport(from: string, to: string) {
+  const s = useStore();
+  const [server, setServer] = useState<{ key: string; data?: ReportData & { workOrdersScanned?: number }; error?: string } | null>(null);
+  const key = `${from}|${to}`;
+  useEffect(() => {
+    if (!apiEnabled || from > to) return;
+    let live = true; setServer({ key });
+    reports.get(from, to).then((data) => live && setServer({ key, data })).catch((e) => live && setServer({ key, error: (e as Error).message }));
+    return () => { live = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const local = useMemo(() => (apiEnabled || from > to ? null : computeReport(s, from, to, "browser")), [s, from, to]);
+  if (!apiEnabled) return { data: local, loading: false, error: null };
+  return { data: server?.key === key ? server.data ?? null : null, loading: !server || server.key !== key || (!server.data && !server.error), error: server?.key === key ? server.error ?? null : null };
+}
+
 export default function Reports() {
-  const s = useStore(); const L = useLookups();
+  const s = useStore();
   const [range, setRange] = useState<Range>(90);
-  const cutoff = useArchiveCutoff();
-  const rangeFrom = new Date(Date.now() - range * 864e5).toISOString().slice(0, 10);
-  const arch = useArchive(cutoff && rangeFrom < cutoff ? { from: rangeFrom, limit: 5000 } : null);
+  const [custom, setCustom] = useState(reportDefaults(90));
+  const { from, to } = range === "custom" ? custom : reportDefaults(range);
+  const { data: d, loading, error } = useReport(from, to);
 
-  const d = useMemo(() => {
-    const since = Date.now() - range * 864e5;
-    const wos = s.workOrders.filter((w) => w.kind === "WO" && new Date(w.createdAt).getTime() >= since);
-    const rows = wos.map((w) => {
-      const c = L.contract(w.contractId)!;
-      return { w, c, e: economics(w, c, s.people, s.invoices), st: deriveStatus(w) };
-    });
-    const billable = rows.filter((r) => r.w.billType === "Billable" && r.e.actual.sell > 0);
-    const revenue = billable.reduce((a, r) => a + r.e.actual.sell, 0);
-    const cost = billable.reduce((a, r) => a + r.e.actual.totalCostPst, 0);
-
-    const byType = (["Service", "Maintenance", "Installation"] as ContractType[]).map((t) => {
-      const rs = billable.filter((r) => r.c.type === t);
-      const sell = rs.reduce((a, r) => a + r.e.actual.sell, 0), cst = rs.reduce((a, r) => a + r.e.actual.totalCostPst, 0);
-      return { t, sell, gm: sell > 0 ? (sell - cst) / sell : null, n: rs.length };
-    });
-
-    // Time from request to first scheduled visit (proxy for response time).
-    const resp = rows.map((r) => {
-      const starts = r.w.roles.map((x) => x.start).filter(Boolean).map((x) => new Date(x!).getTime());
-      return starts.length ? (Math.min(...starts) - new Date(r.w.createdAt).getTime()) / 36e5 : null;
-    }).filter((x): x is number => x != null && x >= 0);
-    const median = (a: number[]) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y); const m = Math.floor(b.length / 2); return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
-
-    const qos = s.workOrders.filter((w) => w.kind === "QO" || w.quoteSentAt).filter((w) => new Date(w.createdAt).getTime() >= since);
-    const qs = (st: QuoteStatus) => qos.filter((q) => (q.kind === "WO" ? "Approved" : q.quoteStatus) === st).length;
-    const funnel: [string, number][] = [["Drafted", qos.length], ["Priced & sent", qs("Sent") + qs("Approved") + qs("Declined")], ["Approved", qs("Approved")], ["Declined", qs("Declined")]];
-    const decided = qs("Approved") + qs("Declined");
-
-    // Utilisation: booked hours this week vs 40 h
+  // This week's load is about the current schedule, not the period: computed from what's loaded.
+  const techLoad = useMemo(() => {
     const now = new Date(); const monday = new Date(now); monday.setDate(now.getDate() - ((now.getDay() + 6) % 7)); monday.setHours(0, 0, 0, 0);
     const sunday = new Date(monday.getTime() + 7 * 864e5);
-    const techs = s.people.filter((p) => p.kind === "staff" && p.group !== "Office").map((p) => {
+    return s.people.filter((p) => p.kind === "staff" && p.group !== "Office").map((p) => {
       const booked = s.workOrders.flatMap((w) => w.roles).filter((r) => r.personId === p.id && r.start && r.end && new Date(r.start) >= monday && new Date(r.start) < sunday)
         .reduce((a, r) => a + (new Date(r.end!).getTime() - new Date(r.start!).getTime()) / 36e5, 0);
       const logged = s.workOrders.flatMap((w) => w.time).filter((t) => t.personId === p.id && t.date && new Date(t.date) >= monday && new Date(t.date) < sunday).reduce((a, t) => a + t.hours, 0);
       return { p, booked, logged };
     });
+  }, [s.workOrders, s.people]);
 
-    const lowJobs = billable.filter((r) => (r.e.actual.margin ?? 1) < MARGIN_THRESHOLD).sort((a, b) => (a.e.actual.margin ?? 0) - (b.e.actual.margin ?? 0));
-    const open = rows.filter((r) => r.st !== "Closed" && r.st !== "Complete").length;
-    const callbacks = rows.filter((r) => r.w.callback);
-    return { revenue, cost, gm: revenue > 0 ? (revenue - cost) / revenue : null, byType, respMedian: median(resp), respN: resp.length, funnel, conv: decided ? qs("Approved") / decided : null, techs, lowJobs, open, n: rows.length, callbacks, cbRate: rows.length ? callbacks.length / rows.length : null };
-  }, [s.workOrders, s.invoices, s.people, range, L]);
-
-  const maxType = Math.max(...d.byType.map((x) => x.gm ?? 0), MARGIN_THRESHOLD * 1.5, 0.01);
-  const maxFunnel = Math.max(...d.funnel.map((x) => x[1]), 1);
+  const period = range === "custom" ? `${from} – ${to}` : range === 365 ? "12 months" : `${range} days`;
+  const header = (
+    <PageHeader title="Reports" sub="Work orders created in the selected period. Revenue = invoiced (finished jobs) or time-and-materials forecast (jobs in progress)."
+      actions={<div className="flex flex-wrap items-center gap-1.5">
+        {([30, 90, 365, "custom"] as Range[]).map((r) => <Chip key={r} active={range === r} onClick={() => setRange(r)}>{r === 365 ? "12 months" : r === "custom" ? "Custom" : `${r} days`}</Chip>)}
+        {range === "custom" && <span className="inline-flex items-center gap-1 text-[13px]">
+          <input type="date" className="field !h-8 !w-auto" aria-label="From" value={custom.from} max={custom.to} onChange={(e) => e.target.value && setCustom({ ...custom, from: e.target.value })} />–
+          <input type="date" className="field !h-8 !w-auto" aria-label="To" value={custom.to} min={custom.from} onChange={(e) => e.target.value && setCustom({ ...custom, to: e.target.value })} /></span>}
+      </div>} />
+  );
+  if (error) return <div className="space-y-4">{header}<p role="alert" style={{ color: "var(--danger)" }}>{error}</p></div>;
+  if (!d) return <div className="space-y-4">{header}<p className="text-ink-3" role="status">{loading ? "Calculating…" : "Pick a period."}</p></div>;
+  const sm = d.summary;
+  const maxType = Math.max(...d.byType.map((x) => x.gm ?? 0), d.marginThreshold * 1.5, 0.01);
+  const funnel: [string, number][] = [["Drafted", sm.quotes], ["Priced & sent", sm.sent], ["Approved", sm.approved], ["Declined", sm.declined]];
+  const maxFunnel = Math.max(...funnel.map((x) => x[1]), 1);
+  const exportCsv = () => downloadCSV(`plenum-report-${d.from}-to-${d.to}`, ["Section", "Name", "Work orders", "Revenue", "GP%", "Hours", "Jobs done", "$/billable h"], [
+    ["Summary", period, sm.n, sm.revenue.toFixed(2), sm.gm == null ? "" : (sm.gm * 100).toFixed(1), d.hours.total.toFixed(1), "", ""],
+    ...d.byType.map((x) => ["Contract type", x.type, x.n, x.sell.toFixed(2), x.gm == null ? "" : (x.gm * 100).toFixed(1), "", "", ""]),
+    ...d.byCustomer.map((x) => ["Customer", x.name, x.n, x.revenue.toFixed(2), x.gm == null ? "" : (x.gm * 100).toFixed(1), "", "", ""]),
+    ...d.techs.map((x) => ["Technician", x.name, "", x.revenue.toFixed(2), "", x.hours.toFixed(1), x.jobs, x.perHour == null ? "" : x.perHour.toFixed(2)]),
+    ...d.monthly.map((x) => ["Month", x.key, x.n, x.invoiced.toFixed(2), x.gm == null ? "" : (x.gm * 100).toFixed(1), "", "", ""]),
+  ], false);
 
   return (
-    <div className="space-y-4">
-      <PageHeader title="Reports" sub="Work orders created in the selected period. Revenue = invoiced (finished jobs) or time-and-materials forecast (jobs in progress)."
-        actions={<div className="flex gap-1.5">{([30, 90, 365] as Range[]).map((r) => <Chip key={r} active={range === r} onClick={() => setRange(r)}>{r === 365 ? "12 months" : `${r} days`}</Chip>)}</div>} />
-
-      {arch.loading && <p className="text-[13px] text-ink-3 -mt-2">Loading older work orders for this period…</p>}
-      {arch.truncated && <p className="text-[13px] -mt-2" style={{ color: "var(--warn)" }}>Very large period: only the newest 5,000 older work orders are included.</p>}
+    <div className="space-y-4" aria-busy={loading}>
+      {header}
+      <div className="flex flex-wrap items-center gap-3 -mt-2 text-[12.5px] text-ink-3">
+        {d.source === "server" && <span className="inline-flex items-center gap-1"><Server size={13} aria-hidden />Calculated on the server from all history, including archived work{(d as { workOrdersScanned?: number }).workOrdersScanned != null ? ` (${(d as { workOrdersScanned?: number }).workOrdersScanned} work orders scanned)` : ""}.</span>}
+        {loading && <span role="status">Updating…</span>}
+        <button className="btn btn-sm ml-auto" onClick={exportCsv}><Download size={13} />Export CSV</button>
+      </div>
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
-        <Tile label="Billable revenue" value={money(d.revenue)} sub={`${d.n} work orders`} />
-        <Tile label="Gross margin" value={d.gm == null ? "—" : `${(d.gm * 100).toFixed(1)}%`} sub={`Target ≥ ${(MARGIN_THRESHOLD * 100).toFixed(0)}%`} />
-        <Tile label="Open work orders" value={String(d.open)} />
-        <Tile label="Request → scheduled" value={d.respMedian == null ? "—" : d.respMedian < 48 ? `${d.respMedian.toFixed(1)} h` : `${(d.respMedian / 24).toFixed(1)} d`} sub={`median of ${d.respN}`} />
-        <Tile label="Callbacks" value={String(d.callbacks.length)} sub={d.cbRate == null ? "—" : `${(d.cbRate * 100).toFixed(1)}% of work orders`} />
-        <Tile label="Quote win rate" value={d.conv == null ? "—" : `${(d.conv * 100).toFixed(0)}%`} sub="approved ÷ decided" />
+        <Tile label="Billable revenue" value={money(sm.revenue)} sub={`${sm.n} work orders`} />
+        <Tile label="Gross margin" value={sm.gm == null ? "—" : `${(sm.gm * 100).toFixed(1)}%`} sub={`Target ≥ ${(d.marginThreshold * 100).toFixed(0)}%`} />
+        <Tile label="Open work orders" value={String(sm.open)} />
+        <Tile label="Request → scheduled" value={sm.respMedianH == null ? "—" : sm.respMedianH < 48 ? `${sm.respMedianH.toFixed(1)} h` : `${(sm.respMedianH / 24).toFixed(1)} d`} sub={`median of ${sm.respN}`} />
+        <Tile label="Callbacks" value={String(sm.callbacks)} sub={sm.cbRate == null ? "—" : `${(sm.cbRate * 100).toFixed(1)}% of work orders`} />
+        <Tile label="Quote win rate" value={sm.win == null ? "—" : `${(sm.win * 100).toFixed(0)}%`} sub="approved ÷ decided" />
       </div>
 
-      <KpiCompare days={range} />
-      <Trend />
+      <KpiCompare cur={sm} prev={d.prev} days={d.days} />
+      <Trend monthly={d.monthly} />
 
       <div className="grid lg:grid-cols-2 gap-4">
-        <Panel title="Gross margin by contract type" sub={`Line marks the ${(MARGIN_THRESHOLD * 100).toFixed(0)}% threshold`}>
+        <Panel title="Gross margin by contract type" sub={`Line marks the ${(d.marginThreshold * 100).toFixed(0)}% threshold`}>
           {d.byType.map((x) => (
-            <Bar key={x.t} label={`${x.t} (${x.n})`} value={x.gm ?? 0} max={maxType} threshold={MARGIN_THRESHOLD}
-              display={x.gm == null ? "—" : `${(x.gm * 100).toFixed(1)}%`} warn={x.gm != null && x.gm < MARGIN_THRESHOLD}
-              title={`${x.t}: ${money(x.sell)} revenue, GP ${x.gm == null ? "n/a" : (x.gm * 100).toFixed(1) + "%"}`} />
+            <Bar key={x.type} label={`${x.type} (${x.n})`} value={x.gm ?? 0} max={maxType} threshold={d.marginThreshold}
+              display={x.gm == null ? "—" : `${(x.gm * 100).toFixed(1)}%`} warn={x.gm != null && x.gm < d.marginThreshold}
+              title={`${x.type}: ${money(x.sell)} revenue, GP ${x.gm == null ? "n/a" : (x.gm * 100).toFixed(1) + "%"}`} />
           ))}
         </Panel>
         <Panel title="Quote pipeline" sub="Quotes created in the period">
-          {d.funnel.map(([k, v]) => <Bar key={k} label={k} value={v} max={maxFunnel} display={String(v)} title={`${k}: ${v}`} />)}
+          {funnel.map(([k, v]) => <Bar key={k} label={k} value={v} max={maxFunnel} display={String(v)} title={`${k}: ${v}`} />)}
         </Panel>
       </div>
+
+      <section className="card overflow-x-auto">
+        <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Customers <span className="ml-2 text-ink-3 font-normal text-[13px]">· by billable revenue in the period</span></div>
+        {!d.byCustomer.length ? <p className="p-4 text-ink-3">No work orders in this period.</p> : (
+          <table className="tbl text-[13px]"><thead><tr><th>Customer</th><th className="text-right">Work orders</th><th className="text-right">Revenue</th><th className="text-right">GP%</th></tr></thead>
+            <tbody>{d.byCustomer.map((c) => (
+              <tr key={c.orgId}><td><Link className="text-primary" href={`/orgs?id=${c.orgId}`}>{c.name}</Link></td><td className="text-right num">{c.n}</td><td className="text-right num">{money(c.revenue)}</td>
+                <td className="text-right num" style={c.gm != null && c.gm < d.marginThreshold ? { color: "var(--warn)" } : undefined}>{c.gm == null ? "—" : `${(c.gm * 100).toFixed(1)}%`}</td></tr>))}</tbody></table>)}
+      </section>
 
       <div className="grid lg:grid-cols-2 gap-4">
         <Panel title="Technician load — this week" sub="Scheduled hours vs 40 h; logged hours from time entries">
           <table className="tbl">
             <thead><tr><th>Technician</th><th>Scheduled</th><th className="text-right">Logged</th></tr></thead>
-            <tbody>{d.techs.map(({ p, booked, logged }) => (
+            <tbody>{techLoad.map(({ p, booked, logged }) => (
               <tr key={p.id}>
                 <td><span className="inline-flex items-center gap-2"><Avatar initials={p.initials} />{p.name}</span></td>
                 <td>
@@ -161,28 +176,28 @@ export default function Reports() {
         <Panel title="Jobs below margin threshold" sub="Worst first">
           {d.lowJobs.length === 0 ? <p className="text-ink-3">None. Every billable job is at or above target.</p> : (
             <table className="tbl"><thead><tr><th>WO</th><th>Building</th><th className="text-right">Revenue</th><th className="text-right">GP%</th></tr></thead>
-              <tbody>{d.lowJobs.slice(0, 8).map(({ w, e }) => (
-                <tr key={w.id}>
-                  <td><Link className="num text-primary font-medium" href={`/work-orders/view?id=${w.id}`}>{w.id}</Link></td>
-                  <td className="truncate max-w-48">{L.building(w.buildingId)?.name}</td>
-                  <td className="text-right num">{money(e.actual.sell)}</td>
-                  <td className="text-right num font-medium" style={{ color: "var(--warn)" }}>{((e.actual.margin ?? 0) * 100).toFixed(1)}%</td>
+              <tbody>{d.lowJobs.slice(0, 10).map((j) => (
+                <tr key={j.id}>
+                  <td><Link className="num text-primary font-medium" href={`/work-orders/view?id=${j.id}`}>{j.id}</Link></td>
+                  <td className="truncate max-w-48">{j.building}</td>
+                  <td className="text-right num">{money(j.sell)}</td>
+                  <td className="text-right num font-medium" style={{ color: "var(--warn)" }}>{(j.margin * 100).toFixed(1)}%</td>
                 </tr>))}
               </tbody></table>
           )}
         </Panel>
       </div>
       <div className="grid lg:grid-cols-2 gap-4 items-start"><BillingPipeline /><PmHealth /></div>
-      <HoursStructure since={Date.now() - range * 864e5} />
-      <TechPerformance since={Date.now() - range * 864e5} />
-      <ContractReport from={ymd(new Date(Date.now() - range * 864e5))} to={ymd(new Date())} />
-      <PayrollExport from={ymd(new Date(Date.now() - (range === 30 ? 14 : range) * 864e5))} to={ymd(new Date())} />
+      <HoursStructure h={d.hours} />
+      <TechPerformance rows={d.techs} />
+      <ContractReport from={from} to={to} />
+      <PayrollExport from={range === 30 ? ymd(new Date(Date.now() - 14 * 864e5)) : from} to={to} />
       {d.callbacks.length > 0 && (
         <Panel title="Callbacks" sub="Return visits for the same problem, marked on the work order">
           <table className="tbl"><thead><tr><th>WO</th><th>Building</th><th>Request</th><th>Techs</th></tr></thead>
-            <tbody>{d.callbacks.map(({ w }) => (
-              <tr key={w.id}><td><Link className="num text-primary font-medium" href={`/work-orders/view?id=${w.id}`}>{w.id}</Link></td><td>{L.building(w.buildingId)?.name}</td>
-                <td className="truncate max-w-80">{w.customerRequest}</td><td className="text-ink-2">{w.roles.filter((r) => r.personId && ["Primary Tech", "Secondary Tech"].includes(r.type)).map((r) => L.person(r.personId)?.initials).join(", ")}</td></tr>))}</tbody></table>
+            <tbody>{d.callbacks.map((c) => (
+              <tr key={c.id}><td><Link className="num text-primary font-medium" href={`/work-orders/view?id=${c.id}`}>{c.id}</Link></td><td>{c.building}</td>
+                <td className="truncate max-w-80">{c.request}</td><td className="text-ink-2">{c.techs}</td></tr>))}</tbody></table>
         </Panel>
       )}
     </div>

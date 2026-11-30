@@ -7,11 +7,12 @@ export function toCSV(headers: string[], rows: (string | number | null | undefin
   return "﻿" + [headers, ...rows].map((r) => r.map(esc).join(",")).join("\r\n");
 }
 
-export function downloadCSV(name: string, headers: string[], rows: (string | number | null | undefined)[][]) {
+/** `dated`: append today's date to the file name (off when the name already carries a period). */
+export function downloadCSV(name: string, headers: string[], rows: (string | number | null | undefined)[][], dated = true) {
   const blob = new Blob([toCSV(headers, rows)], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `${name}-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = dated ? `${name}-${new Date().toISOString().slice(0, 10)}.csv` : `${name}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

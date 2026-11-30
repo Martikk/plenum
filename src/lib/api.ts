@@ -63,6 +63,15 @@ export async function login2fa(ticket: string, code: string) {
 }
 /** After a security change the server signs other sessions out and hands this one a fresh token. */
 const refreshed = <T extends { token?: string }>(r: T) => { if (r.token) setToken(r.token); return r; };
+export interface ErrorGroup { id: number; source: "client" | "server"; message: string; stack: string | null; url: string | null; release: string | null; count: number; users: number; last_agent?: string | null; first_seen: string; last_seen: string; resolved_at: string | null; company?: string | null; tenant_id?: number | null }
+export const monitoring = {
+  list: (status: "open" | "resolved" = "open") => call<ErrorGroup[]>(`/api/errors?status=${status}`),
+  resolve: (id: number, resolved = true) => call<{ ok: boolean }>(`/api/errors/${id}`, { method: "PUT", body: JSON.stringify({ resolved }) }),
+  platform: () => call<ErrorGroup[]>("/api/platform/errors"),
+};
+export const reports = {
+  get: (from: string, to: string) => call<import("./reports").ReportData & { workOrdersScanned: number }>(`/api/reports?from=${from}&to=${to}`),
+};
 export const device = {
   pushKey: () => call<{ publicKey: string }>("/api/push/key"),
   subscribe: (sub: PushSubscriptionJSON) => call<{ ok: true }>("/api/me/push", { method: "POST", body: JSON.stringify(sub) }),

@@ -13,7 +13,7 @@ const go = async (p, u) => { await p.goto(B + u); await p.waitForTimeout(2200); 
   const m = await signin(b, 'manager@plenum.demo');
   // settings: note templates + validity
   await go(m, '/settings');
-  await m.fill('textarea', 'Left voicemail for site contact\nParts ordered, ETA to follow'); await m.locator('section:has-text("Notes & quotes") input').fill('14');
+  await m.fill('textarea', 'Left voicemail for site contact\nParts ordered, ETA to follow'); await m.getByRole('textbox', { name: /Quote valid for/ }).fill('14');
   await m.locator('section:has-text("Notes & quotes") button:has-text("Save")').click(); await m.waitForTimeout(1500);
   // rate log
   await go(m, '/contracts/view?id=1006'); await m.click('button:has-text("Apply to")'); await m.waitForTimeout(1500);
