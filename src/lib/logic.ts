@@ -1,5 +1,5 @@
 import type {
-  Contract, MaterialEntry, Person, RoleStatus, TimeEntry, TimeType, WOStatus, WorkOrder, Invoice,
+  Contract, MaterialEntry, Person, RoleStatus, TimeEntry, TimeType, WOStatus, WorkOrder, Invoice, Procedure, UnitCheck,
 } from "./types";
 import { TECH_ROLES } from "./types";
 
@@ -39,7 +39,9 @@ export const DEFAULT_COMPANY: CompanyInfo = { name: "Plenum Demo Mechanical Ltd.
 export const DEFAULT_SETTINGS: CalcSettings = {
   pst: 0.07, gst: 0.05, marginThreshold: 0.2, labourCost: { Journeyman: 58, Apprentice: 34, Office: 40 },
   businessUnits: ["HVAC Service", "Plumbing", "Projects"], glCodes: { Labour: "4000", Parts: "4100", "Per Agreement": "4200", "Truck Charge": "4300", Progress: "4500", Holdback: "2150" },
-  equipmentTypes: ["Rooftop Unit", "Make-up Air Unit", "Boiler", "Domestic Hot Water Tank", "Heat Pump", "Split System", "Exhaust Fan", "Chiller", "Cooling Tower", "Pump", "Backflow Preventer", "Sump Pump"],
+  equipmentTypes: ["Rooftop Unit", "Make-up Air Unit", "Boiler", "Domestic Hot Water Tank", "Heat Pump", "Split System", "Exhaust Fan", "Chiller", "Cooling Tower", "Pump", "Backflow Preventer", "Sump Pump",
+    "Air Conditioning Unit", "Air Separator", "Backflow", "Boiler Pump", "Circulation Pump", "Duplex Sump Pump Station", "Electric Water Heater", "Expansion Tank", "Fan Coil", "HRV",
+    "Pool Expansion Tank", "Pressure Reducing Valve", "Pressurization Fan", "Recirc Pump", "Supply Fan"],
   manufacturers: ["Trane", "Carrier", "Daikin", "Lennox", "York", "Lochinvar", "Viessmann", "A. O. Smith", "Bell & Gossett", "Greenheck", "Mitsubishi Electric"],
 };
 export let PST = DEFAULT_SETTINGS.pst;
@@ -312,8 +314,20 @@ export function rebaseWorkOrder<T extends object>(baseIn: T, mineIn: T, theirsIn
     out.checklists = [...t.map((c) => { const mc = m.find((x) => x.procedureId === c.procedureId); return mc ? { ...c, items: c.items.map((it, i) => ({ ...it, done: it.done || !!mc.items[i]?.done })) } : c; }),
       ...m.filter((c) => !t.some((x) => x.procedureId === c.procedureId))];
   }
+  // Per-unit tasks: units I changed offline win; within a unit, items I changed win (two techs on different units both keep theirs).
+  if (J(mine.unitChecks) !== J(base.unitChecks)) {
+    type UC = Record<string, UnitCheck>;
+    const b = (base.unitChecks as UC | undefined) ?? {}, m = (mine.unitChecks as UC | undefined) ?? {}, t = (theirs.unitChecks as UC | undefined) ?? {};
+    const merged: UC = { ...t };
+    for (const [k, mu] of Object.entries(m)) {
+      if (J(mu) === J(b[k])) continue;
+      const tu = t[k];
+      merged[k] = !tu || J(tu) === J(b[k]) ? mu : { ...tu, items: tu.items.map((it, i) => (J(mu.items[i]) !== J(b[k]?.items[i]) && mu.items[i] ? mu.items[i] : it)) };
+    }
+    out.unitChecks = merged;
+  }
   for (const k of Object.keys({ ...base, ...mine })) {
-    if ((BY_ID as readonly string[]).includes(k) || k === "checklists" || k === "_v") continue;
+    if ((BY_ID as readonly string[]).includes(k) || k === "checklists" || k === "unitChecks" || k === "_v") continue;
     if (J(mine[k]) !== J(base[k])) out[k] = mine[k];
   }
   return out as unknown as T;
@@ -328,3 +342,59 @@ export const PLANS: Record<string, { label: string; seats: number | null; blurb:
   business: { label: "Business", seats: null, blurb: "Unlimited staff logins" },
   demo: { label: "Demo", seats: null, blurb: "Demonstration company" },
 };
+
+/* ---------- Tasks per piece of equipment ---------- */
+/** "Measure pre-charge pressure [psi 12–15]" → a reading in psi, expected 12–15. "[A ≤ 8]", "[°F ≥ 120]", "[psi]" also work. */
+export function parseStep(step: string): { text: string; unit?: string; min?: number; max?: number } {
+  const m = step.match(/^(.*?)\s*\[([^\]]+)\]\s*$/);
+  if (!m) return { text: step };
+  const inner = m[2].trim();
+  const r = inner.match(/^(.*?)\s*(-?\d+(?:\.\d+)?)\s*[–-]\s*(-?\d+(?:\.\d+)?)$/);
+  if (r) return { text: m[1], unit: r[1].trim() || undefined, min: Number(r[2]), max: Number(r[3]) };
+  const lt = inner.match(/^(.*?)\s*(?:≤|<=|<)\s*(-?\d+(?:\.\d+)?)$/); if (lt) return { text: m[1], unit: lt[1].trim() || undefined, max: Number(lt[2]) };
+  const gt = inner.match(/^(.*?)\s*(?:≥|>=|>)\s*(-?\d+(?:\.\d+)?)$/); if (gt) return { text: m[1], unit: gt[1].trim() || undefined, min: Number(gt[2]) };
+  return { text: m[1], unit: inner };
+}
+export const outOfRange = (v: number | null | undefined, min?: number, max?: number) => v != null && ((min != null && v < min) || (max != null && v > max));
+export const specText = (min?: number, max?: number, unit?: string) =>
+  min != null && max != null ? `${min}–${max}${unit ? " " + unit : ""}` : max != null ? `≤ ${max}${unit ? " " + unit : ""}` : min != null ? `≥ ${min}${unit ? " " + unit : ""}` : "";
+
+const norm = (t: string) => t.trim().toLowerCase().replace(/\s+/g, " ");
+/** The procedure for a type of equipment (by name or alias). */
+export function procedureForType(procs: Procedure[], type: string | undefined): Procedure | undefined {
+  if (!type) return undefined;
+  const t = norm(type);
+  return procs.find((p) => p.equipmentType && norm(p.equipmentType) === t) ?? procs.find((p) => p.aliases?.some((a) => norm(a) === t));
+}
+/** A fresh task list for one unit, from its procedure. */
+export function newUnitCheck(p: Procedure): UnitCheck {
+  return { procedureId: p.id, name: p.name, items: p.steps.map((st) => { const x = parseStep(st); return { text: x.text, done: false, ...(x.unit !== undefined || x.min != null || x.max != null ? { unit: x.unit, min: x.min, max: x.max, value: null } : {}) }; }) };
+}
+export const unitDone = (c?: UnitCheck) => !!c && c.items.length > 0 && c.items.every((i) => i.done);
+/** Visit progress: units whose tasks are all done / units that have tasks. */
+export function unitProgress(w: WorkOrder, typeOf: (eqId: number) => string | undefined, procs: Procedure[]) {
+  const withTasks = w.equipmentIds.filter((id) => procedureForType(procs, typeOf(id)));
+  return { done: withTasks.filter((id) => unitDone(w.unitChecks?.[id])).length, total: withTasks.length,
+    out: Object.values(w.unitChecks ?? {}).reduce((a, c) => a + c.items.filter((i) => i.out).length, 0) };
+}
+
+/** Starting PM tasks per equipment type (Allied's list for technician training, May 2025). Readings carry units. */
+export const PM_LIBRARY: Omit<Procedure, "id">[] = [
+  { name: "Air conditioning unit PM", equipmentType: "Air Conditioning Unit", steps: ["Check and record refrigerant levels [psi]", "Clean condenser and evaporator coils", "Replace air filters"] },
+  { name: "Air separator PM", equipmentType: "Air Separator", steps: ["Inspect for trapped air or corrosion", "Check automatic air vent operation", "Flush debris if isolation valves are present"] },
+  { name: "Backflow test", equipmentType: "Backflow", steps: ["Perform certified backflow testing", "Record pressure differential reading [psi]", "Flush system after testing"] },
+  { name: "Boiler PM", equipmentType: "Boiler", aliases: ["Heating Boiler"], steps: ["Clean heat exchanger and burner", "Test flame sensor and ignitor", "Verify operation of all safety controls", "System pressure [psi]", "Temperature setting [°F]", "Record combustion efficiency [%]"] },
+  { name: "Boiler pump PM", equipmentType: "Boiler Pump", steps: ["Inspect for leaks at shaft seal", "Test for abnormal vibration or noise"] },
+  { name: "Circulation pump PM", equipmentType: "Circulation Pump", steps: ["Check amperage draw [A]", "Inspect gaskets and flanges for leaks", "Confirm correct flow direction"] },
+  { name: "Duplex sump pump station PM", equipmentType: "Duplex Sump Pump Station", steps: ["Test alternator control", "Check float switch operation", "Flush out sump pit and test both pumps"] },
+  { name: "Electric water heater PM", equipmentType: "Electric Water Heater", steps: ["Test upper and lower heating elements", "Inspect anode rod (if accessible)", "Drain and flush to remove sediment"] },
+  { name: "Exhaust fan PM", equipmentType: "Exhaust Fan", steps: ["Inspect and clean blades", "Check belt tension and wear", "Lubricate motor (if applicable)"] },
+  { name: "Expansion tank PM", equipmentType: "Expansion Tank", steps: ["Measure pre-charge pressure [psi]", "Inspect tank for corrosion", "Verify proper installation and isolation valve operation"] },
+  { name: "Fan coil PM", equipmentType: "Fan Coil", steps: ["Clean or replace filters", "Test for proper heating/cooling output", "Inspect condensate line and pan"] },
+  { name: "HRV PM", equipmentType: "HRV", aliases: ["Heat Recovery Ventilator"], steps: ["Clean or replace core and filters", "Verify balanced airflow", "Inspect duct connections and seals"] },
+  { name: "Pool expansion tank PM", equipmentType: "Pool Expansion Tank", steps: ["Confirm pre-charge pressure [psi]", "Test diaphragm integrity", "Check for corrosion and leaks"] },
+  { name: "Pressure reducing valve PM", equipmentType: "Pressure Reducing Valve", aliases: ["PRV"], steps: ["Inlet pressure [psi]", "Outlet pressure [psi]", "Inspect for weeping or leaks", "Confirm setting against spec"] },
+  { name: "Pressurization fan PM", equipmentType: "Pressurization Fan", steps: ["Measure system pressure differential [in. w.c.]", "Inspect motor and housing", "Check fan speed and direction"] },
+  { name: "Recirc pump PM", equipmentType: "Recirc Pump", steps: ["Test for proper operation via thermostat", "Check timer or controller setting", "Listen for noise indicating wear"] },
+  { name: "Supply fan PM", equipmentType: "Supply Fan", steps: ["Check VFD or contactor operation", "Inspect shaft alignment", "Clean filters and confirm airflow direction"] },
+];

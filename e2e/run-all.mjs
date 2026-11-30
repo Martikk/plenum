@@ -39,7 +39,7 @@ async function reset() {
   psql(`SET app.bypass = 'on';
     DELETE FROM users WHERE tenant_id = 1 AND email NOT LIKE '%@plenum.demo';
     UPDATE users SET group_id = NULL, must_change = false, disabled = false, totp_enabled = false, totp_secret = NULL, recovery_codes = NULL WHERE tenant_id = 1;
-    UPDATE entities SET data = data - 'accessGroups' - 'require2fa' WHERE tenant_id = 1 AND kind = 'settings';
+    UPDATE entities SET data = data - 'accessGroups' - 'require2fa' - 'equipmentTypes' - 'manufacturers' WHERE tenant_id = 1 AND kind = 'settings';
     DELETE FROM errors; DELETE FROM push_subs;`);
 }
 

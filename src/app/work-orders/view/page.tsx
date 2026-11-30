@@ -1,5 +1,6 @@
 "use client";
 import { useArchive } from "@/lib/archive";
+import { UnitTasks } from "@/components/unit-tasks";
 import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -203,7 +204,7 @@ function WODetail() {
             {c.poNote && <p className="text-[12.5px] text-ink-2 mt-2">{c.poNote}</p>}
             {c.allInclusive && <p className="text-[12.5px] mt-2" style={{ color: "var(--s-posted)" }}>All-inclusive: PM visits are non-billable.</p>}
           </div>
-          {w.equipmentIds.length > 0 && (
+          {w.kind === "WO" ? <UnitTasks w={w} /> : w.equipmentIds.length > 0 && (
             <div className="card p-4">
               <div className="flex items-center gap-2 font-semibold mb-2"><Wrench size={15} className="text-ink-3" />Equipment</div>
               <ul className="space-y-1.5">{w.equipmentIds.map((id) => { const q = L.equip(id)!; return (

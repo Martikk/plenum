@@ -1,6 +1,7 @@
 import type { Article,
   Procedure, DayDone, Task, Notice, TimeOff, PriceItem, MaintProfile, Building, Contract, Equipment, Invoice, Org, Person, WorkOrder, Role, MaterialEntry, TimeEntry, HistoryItem,
 } from "./types";
+import { PM_LIBRARY } from "./logic";
 
 /** All names, addresses and amounts below are fictional demo data. */
 
@@ -43,6 +44,12 @@ export const equipment: Equipment[] = [
   { id: 508, buildingId: 103, type: "Backflow Preventer (RP)", tag: "BF-2", location: "Water entry" },
   { id: 509, buildingId: 107, type: "Heat Pump", tag: "HP-12", manufacturer: "Mitsubishi", location: "Unit 1204", model: "MUZ-FS12", serial: "1023456T", refrigerant: "R-410A", refrigerantLbs: 2.6, filters: "Washable" },
   { id: 510, buildingId: 108, type: "Air Handling Unit", tag: "AHU-1", manufacturer: "Daikin", location: "Mech penthouse" },
+  // The Larchway mechanical room: covered by the quarterly PM (per-unit tasks and readings)
+  { id: 511, buildingId: 101, type: "Expansion Tank", tag: "ET-1", manufacturer: "Amtrol", model: "Extrol AX-80V", location: "Boiler room" },
+  { id: 512, buildingId: 101, type: "Circulation Pump", tag: "P-1", manufacturer: "Grundfos", model: "Magna3 40-120F", location: "Boiler room · heating loop" },
+  { id: 513, buildingId: 101, type: "Circulation Pump", tag: "P-2", manufacturer: "Grundfos", model: "Magna3 40-120F", location: "Boiler room · standby" },
+  { id: 514, buildingId: 101, type: "Air Separator", tag: "AS-1", manufacturer: "Spirotherm", model: "VDT-200", location: "Boiler room" },
+  { id: 515, buildingId: 101, type: "PRV", tag: "PRV-1", manufacturer: "Watts", model: "LF223", location: "Domestic water entry" },
 ];
 
 export const people: Person[] = [
@@ -108,7 +115,7 @@ function wo(x: WOInit): WorkOrder {
 export const workOrders: WorkOrder[] = [
   // ---- Today’s scheduled work
   wo({ id: 43012, kind: "WO", contractId: 1002, buildingId: 101, orgId: 2, createdAt: at(-3, 10), urgency: "Medium", billType: "Non-Billable All-Inclusive",
-    customerRequest: "Quarterly boiler PM – B-1 and B-2, combustion analysis, check expansion tank pre-charge.", equipmentIds: [501, 502],
+    customerRequest: "Quarterly boiler PM – B-1 and B-2, combustion analysis, check expansion tank pre-charge.", equipmentIds: [501, 502, 511, 512, 513, 514, 515],
     roles: [role("Primary Tech", "Responding", 3, at(0, 8), at(0, 12)), role("Secondary Tech", "Assigned", 7, at(0, 8), at(0, 12)), role("Property Contact", "Assigned", 40)],
     time: [t(3, 1.5, day(0)), t(7, 1.5, day(0))], quotedTime: [t(3, 4), t(7, 4)] }),
   wo({ id: 43015, kind: "WO", contractId: 1001, buildingId: 102, orgId: 1, createdAt: at(-1, 15), urgency: "High", po: "HPM-20811",
@@ -192,7 +199,7 @@ export const invoices: Invoice[] = [
 const ym = (o: number) => { const d = new Date(); d.setMonth(d.getMonth() + o); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 
 export const profiles: MaintProfile[] = [
-  { id: 701, name: "Quarterly boiler PM – The Larchway", contractId: 1002, buildingId: 101, months: [2, 5, 8, 11], hours: 4, techIds: [3, 7], equipmentIds: [501, 502], description: "Combustion analysis B-1/B-2, expansion tank pre-charge, glycol check.", active: true, generated: [ym(-3)], procedureId: 1 },
+  { id: 701, name: "Quarterly boiler PM – The Larchway", contractId: 1002, buildingId: 101, months: [2, 5, 8, 11], hours: 4, techIds: [3, 7], equipmentIds: [501, 502, 511, 512, 513, 514, 515], description: "Combustion analysis B-1/B-2, expansion tank pre-charge, glycol check.", active: true, generated: [ym(-3)], procedureId: 1 },
   { id: 702, name: "DHW flush & anode – The Larchway", contractId: 1002, buildingId: 101, months: [5, 11], hours: 3, techIds: [3], equipmentIds: [503], description: "Flush DHW-1, inspect anode, test T&P.", active: true, generated: [] },
   { id: 703, name: "Annual backflow test – Cedarpoint A", contractId: 1004, buildingId: 103, months: [4], hours: 1.5, techIds: [2], equipmentIds: [508], description: "Test BF-2, submit report to municipality.", active: true, generated: [] },
   { id: 704, name: "Semi-annual RTU PM – Lynn Creek", contractId: 1005, buildingId: 105, months: [4, 10, 11], hours: 3, techIds: [6], equipmentIds: [506], description: "Filters, belts, coil clean, economizer check.", active: true, generated: [], procedureId: 2 },
@@ -239,14 +246,16 @@ export const tasks: Task[] = [
 ];
 
 export const procedures: Procedure[] = [
-  { id: 1, name: "Boiler PM (commercial)", equipmentType: "Boiler", steps: [
-    "Lock out / tag out, verify zero energy", "Inspect burner and clean flame sensor", "Combustion analysis: record O2, CO, flue temp",
-    "Check expansion tank pre-charge", "Test low-water cut-off and relief valve", "Inspect venting and condensate trap", "Return to service, verify operation" ] },
+  { id: 1, name: "Boiler PM (commercial)", equipmentType: "Boiler", aliases: ["Heating Boiler"], steps: [
+    "Lock out / tag out, verify zero energy", "Clean heat exchanger and burner", "Test flame sensor and ignitor", "Verify operation of all safety controls",
+    "System pressure [psi 12–25]", "Supply temperature setting [°F]", "Combustion analysis: O2 [% 3–6]", "Combustion analysis: CO [ppm ≤ 100]", "Record combustion efficiency [% ≥ 80]",
+    "Test low-water cut-off and relief valve", "Inspect venting and condensate trap", "Return to service, verify operation" ] },
   { id: 2, name: "Rooftop unit PM", equipmentType: "Rooftop Unit", steps: [
-    "Replace filters (record size)", "Inspect belts, adjust or replace", "Clean condenser coil", "Check refrigerant pressures and superheat",
-    "Test economizer operation", "Check electrical connections and amp draw", "Clear condensate drain" ] },
-  { id: 3, name: "Backflow test (RP)", equipmentType: "Backflow Preventer (RP)", steps: [
-    "Record serial and size", "Test check valve #1", "Test check valve #2", "Test relief valve opening point", "Complete municipal test report" ] },
+    "Replace filters (record size)", "Inspect belts, adjust or replace", "Clean condenser coil", "Suction pressure [psi]", "Superheat [°F 8–15]",
+    "Test economizer operation", "Compressor amp draw [A]", "Clear condensate drain" ] },
+  { id: 3, name: "Backflow test (RP)", equipmentType: "Backflow Preventer (RP)", aliases: ["Backflow"], steps: [
+    "Record serial and size", "Check valve #1 differential [psi ≥ 5]", "Check valve #2 differential [psi ≥ 1]", "Relief valve opening point [psi ≥ 2]", "Complete municipal test report" ] },
+  ...PM_LIBRARY.filter((x) => !["Boiler", "Backflow"].includes(x.equipmentType!)).map((x, i) => ({ ...x, id: 10 + i })),
 ];
 
 export const dayDone: DayDone[] = [];

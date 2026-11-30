@@ -148,6 +148,8 @@ export interface WorkOrder {
   watchers?: number[];
   pmProposal?: { months: number[]; hours: number; pricePerVisit: number; procedureId?: number };
   checklists?: Checklist[];
+  /** Per piece of equipment (key = equipment id): its type's tasks and readings for this visit. */
+  unitChecks?: Record<string, UnitCheck>;
   roles: Role[];
   quotedTime: TimeEntry[]; time: TimeEntry[];
   quotedMaterials: MaterialEntry[]; materials: MaterialEntry[];
@@ -185,7 +187,16 @@ export interface TimeOff { id: number; personId: number; start: string; end: str
 export interface Task { id: number; text: string; assigneeId: number; due?: string; done: boolean; woId?: number; createdBy: string; createdAt: string }
 
 /** Procedure = reusable checklist; a copy is attached to a work order and ticked off in the field. */
-export interface Procedure { id: number; name: string; equipmentType?: string; steps: string[] }
+/**
+ * Procedure: steps for a type of equipment (or any work order). A step ending in [unit] or [unit min–max] is a reading
+ * the tech enters, e.g. "Measure pre-charge pressure [psi 12–15]". `aliases`: other type names it applies to ("PRV").
+ */
+export interface Procedure { id: number; name: string; equipmentType?: string; aliases?: string[]; steps: string[] }
+/** Tasks done on one piece of equipment during a visit (copied from its type's procedure when first opened). */
+export interface UnitCheck {
+  procedureId: number; name: string;
+  items: { text: string; done: boolean; unit?: string; min?: number; max?: number; value?: number | null; out?: boolean; by?: string; at?: string }[];
+}
 export interface Checklist { procedureId: number; name: string; items: { text: string; done: boolean; by?: string; at?: string; note?: string }[] }
 
 /** Technician closes the day: time check + safety check-in. */

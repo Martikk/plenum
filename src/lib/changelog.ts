@@ -8,6 +8,15 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-11-30", title: "Tasks and readings for every piece of equipment",
+    items: [
+      "Each unit on a work order now has a Tasks button with the standard PM tasks for its type — tick them off and enter readings (pressures, amps, temperatures) right there, on the phone or in the office.",
+      "Readings outside the expected range are highlighted and posted as an alert on the work order. The equipment page shows every reading taken on that unit.",
+      "The work order shows progress: how many units are done and how many readings are out of spec.",
+      "Procedures: set up tasks per equipment type (with other names like “PRV”), or add the standard PM task list for 17 common types in one click.",
+    ],
+  },
+  {
     date: "2026-11-30", title: "Faster with years of history; this list",
     items: [
       "Sign-in, archive search and reports stay fast as history grows — big reports no longer slow down everyone else.",

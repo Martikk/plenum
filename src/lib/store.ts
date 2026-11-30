@@ -7,7 +7,7 @@ import type {
   Building, Contract, Equipment, HistoryItem, Invoice, InvoiceStatus, MaterialEntry, Org, Person,
   QuoteStatus, Role, RoleStatus, RoleType, TimeEntry, WorkOrder,
 } from "./types";
-import { applySettings, billing, deriveStatus, DEFAULT_SETTINGS, ymd, type CalcSettings } from "./logic";
+import { applySettings, billing, deriveStatus, DEFAULT_SETTINGS, newUnitCheck, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
 import { planMerge } from "./merge";
 /** Append a rate-log entry when rates or markups changed. */
 function logRates(prev: Contract, next: Contract, by: string, note: string): Contract {
@@ -103,6 +103,8 @@ interface State extends Data {
   removeProcedure: (id: number) => void;
   attachProcedure: (woId: number, procedureId: number) => void;
   tickItem: (woId: number, listIdx: number, itemIdx: number, done: boolean, note?: string) => void;
+  /** One task or reading on one piece of equipment in a work order. A reading outside the spec adds an Alert note. */
+  unitTask: (woId: number, equipmentId: number, itemIdx: number, patch: { done?: boolean; value?: number | null }) => void;
   markFiltersChanged: (equipmentId: number) => void;
   closeDay: (d: Omit<DayDone, "id" | "at" | "date">) => void;
   confirmDate: (woId: number, roleId: number) => void;
@@ -401,6 +403,18 @@ export const useStore = create<State>()(
         tickItem: (woId, li, ii, done, note) => patchWO(woId, (w) => ({
           ...w, checklists: (w.checklists ?? []).map((l, i) => i !== li ? l : { ...l, items: l.items.map((it, j) => j !== ii ? it : { ...it, done, note: note ?? it.note, by: done ? me() : undefined, at: done ? new Date().toISOString() : undefined }) }),
         })),
+        unitTask: (woId, eqId, ii, patch) => patchWO(woId, (w) => {
+          const eq = get().equipment.find((e) => e.id === eqId);
+          const cur = w.unitChecks?.[eqId] ?? (() => { const p = procedureForType(get().procedures, eq?.type); return p ? newUnitCheck(p) : undefined; })();
+          if (!cur || !cur.items[ii]) return w;
+          const it = cur.items[ii]; const now = new Date().toISOString();
+          const value = patch.value !== undefined ? patch.value : it.value;
+          const out = it.unit !== undefined || it.min != null || it.max != null ? outOfRange(value, it.min, it.max) : false;
+          const done = patch.value !== undefined ? value != null : patch.done ?? it.done;
+          const next = { ...it, ...(patch.value !== undefined ? { value } : {}), out: out || undefined, done, by: done ? me() : undefined, at: done ? now : undefined };
+          const alert = out && !it.out ? [{ ...hist("Note", `${eq?.tag ?? "Unit"} ${eq?.type ?? ""}: ${it.text} ${value}${it.unit ? " " + it.unit : ""} — outside ${specText(it.min, it.max, it.unit)}`), flag: "Alert" as const }] : [];
+          return { ...w, unitChecks: { ...(w.unitChecks ?? {}), [eqId]: { ...cur, items: cur.items.map((x, j) => (j === ii ? next : x)) } }, history: [...alert, ...w.history] };
+        }),
         markFiltersChanged: (equipmentId) => set((s) => ({ equipment: s.equipment.map((e) => (e.id === equipmentId ? { ...e, filtersChangedAt: new Date().toISOString().slice(0, 10) } : e)) })),
         closeDay: (d) => set((s) => {
           const date = new Date().toISOString().slice(0, 10);

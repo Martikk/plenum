@@ -1,5 +1,6 @@
 "use client";
 import { useArchive } from "@/lib/archive";
+import { UnitReadings } from "@/components/unit-tasks";
 import { PendingWorkOnUnit } from "@/components/wave6";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -50,6 +51,7 @@ function EquipmentView() {
 
       <EquipmentSpecs key={`${e.id}-${JSON.stringify(e).length}`} e={e} />
       <PendingWorkOnUnit e={e} />
+      <UnitReadings eqId={e.id} workOrders={history} />
 
       <section className="card overflow-hidden">
         <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Service history ({history.length}){arch.loading && <span className="ml-2 text-[12px] font-normal text-ink-3">loading older…</span>}</div>

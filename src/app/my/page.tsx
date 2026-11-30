@@ -1,6 +1,7 @@
 "use client";
 import { RolePool } from "@/components/wave7";
 import { DeviceCard } from "@/components/device";
+import { UnitTasks } from "@/components/unit-tasks";
 import Link from "next/link";
 import { useState } from "react";
 import clsx from "clsx";
@@ -71,6 +72,8 @@ function JobCard({ w, r }: { w: WorkOrder; r: Role }) {
             <span className="label">Work performed (customer sees this on the portal)</span>
             <textarea className="field mt-1 !min-h-24" value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (w.workPerformed ?? "") && s.updateWO(w.id, { workPerformed: notes })} placeholder="What you found and what you did" />
           </label>
+
+          {w.equipmentIds.length > 0 && <UnitTasks w={w} compact />}
 
           {w.invoiceOnly ? <p className="text-[12.5px] text-ink-3">Fixed-price PM visit: no time or materials to enter.</p> : <>
           <div>
