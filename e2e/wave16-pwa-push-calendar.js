@@ -46,7 +46,8 @@ function vapidOk(h, serverKey) {
   console.log('2 device card on My jobs:', await p.getByRole('heading', { name: 'This device' }).count(), '| calendar link:', /\/api\/calendar\/.+\.ics$/.test(await p.getByLabel('Calendar link').inputValue()));
   // 3 real browser subscription: Chromium registers with Google's push service (android.clients.google.com), blocked in the sandbox
   await p.getByRole('button', { name: 'Turn on notifications' }).click({ timeout: 4000 }).catch(() => {}); await p.waitForTimeout(23000);
-  // Result depends on the environment (vendor push service reachable? permission prompt answered?); any clear outcome counts.
+  // Informational only (not in expectations.json): depends on the environment — is the vendor push service reachable,
+  // does headless Chromium answer the permission request (in GitHub Actions it never does). Steps 4–11 cover the push path.
   const card = p.locator('section[aria-labelledby=device-h]');
   const sub = await card.getByText('On for this device').count() ? 'on' : await card.locator('[role=status]').count() ? (await card.locator('[role=status]').innerText()).slice(0, 90)
     : 'state: ' + (await card.innerText()).split('\n').filter((l) => /notification|Turn on|Blocked|support/i.test(l)).join(' / ').slice(0, 160);
