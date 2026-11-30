@@ -57,3 +57,12 @@ The test restores the policy and the coordinator password when it finishes. If i
 ```bash
 PGPASSWORD=plenum_app psql -h localhost -U plenum_app plenum_app -c "SET app.bypass='on'; UPDATE entities SET data = data - 'require2fa' WHERE kind='settings'; UPDATE users SET totp_enabled=false, totp_secret=NULL, recovery_codes=NULL;"
 ```
+
+## wave16-pwa-push-calendar.js
+
+Installability (manifest, icons, Chromium's own check), push notifications end to end and the calendar feed.
+A fake push service on `localhost:9911` stands in for Google/Apple/Mozilla (the API accepts localhost endpoints only
+outside production): the test verifies the VAPID signature and decrypts the RFC 8291 payload, then delivers a push
+into the real service worker over CDP. Needs the full headless Chromium (`channel: 'chromium'`) with a persistent
+profile; in a sandbox without access to Google's push service the in-browser "Turn on notifications" step reports
+that the service can't be reached, which is the expected message.

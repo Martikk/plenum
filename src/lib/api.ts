@@ -63,6 +63,14 @@ export async function login2fa(ticket: string, code: string) {
 }
 /** After a security change the server signs other sessions out and hands this one a fresh token. */
 const refreshed = <T extends { token?: string }>(r: T) => { if (r.token) setToken(r.token); return r; };
+export const device = {
+  pushKey: () => call<{ publicKey: string }>("/api/push/key"),
+  subscribe: (sub: PushSubscriptionJSON) => call<{ ok: true }>("/api/me/push", { method: "POST", body: JSON.stringify(sub) }),
+  unsubscribe: (endpoint: string) => call<{ ok: true }>("/api/me/push", { method: "DELETE", body: JSON.stringify({ endpoint }) }),
+  testPush: () => call<{ ok: true }>("/api/me/push/test", { method: "POST" }),
+  calendar: () => call<{ url: string }>("/api/me/calendar"),
+  newCalendar: () => call<{ url: string }>("/api/me/calendar", { method: "POST" }),
+};
 export const twoFactor = {
   status: () => call<{ enabled: boolean; recoveryCodesLeft: number; required: boolean }>("/api/me/2fa"),
   setup: () => call<{ secret: string; url: string }>("/api/me/2fa/setup", { method: "POST" }),

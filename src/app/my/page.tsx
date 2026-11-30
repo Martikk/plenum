@@ -1,5 +1,6 @@
 "use client";
 import { RolePool } from "@/components/wave7";
+import { DeviceCard } from "@/components/device";
 import Link from "next/link";
 import { useState } from "react";
 import clsx from "clsx";
@@ -129,6 +130,7 @@ export default function MyJobs() {
       {open.length > 0 && <h2 className="label uppercase tracking-wide pt-2">Upcoming & open ({open.length})</h2>}
       {open.map(({ w, r }) => <JobCard key={r.id} w={w} r={r} />)}
       <RolePool />
+      <DeviceCard />
     </div>
   );
 }

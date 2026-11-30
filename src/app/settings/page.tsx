@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS } from "@/lib/logic";
 import { Field, PageHeader } from "@/components/ui";
 import { apiEnabled } from "@/lib/api";
 import { AuditLog, MyPassword, TwoFactorCard } from "@/components/account";
+import { DeviceCard } from "@/components/device";
 import { OfficeDefaults } from "@/components/wave6";
 import { AccessGroups, CompanySettings } from "@/components/wave7";
 import { QboSettings } from "@/components/qbo";
@@ -77,6 +78,7 @@ export default function Settings() {
       {apiEnabled && can("users.manage") && <section className="card p-5 flex items-center gap-4"><div className="flex-1"><h2 className="font-semibold">Users & staff</h2><p className="text-[12.5px] text-ink-3">Logins, temporary passwords, staff records and going live moved to Admin.</p></div><Link className="btn" href="/admin">Open Admin</Link></section>}
       <MyPassword />
       <TwoFactorCard />
+      <DeviceCard />
       {can("audit.view") && <UsageMetrics />}
       {can("audit.view") && <AuditLog />}
     </div>

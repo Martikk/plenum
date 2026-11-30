@@ -16,6 +16,6 @@ const walk = (dir) => {
   }
 };
 walk(OUT);
-files.push("/favicon.ico");
+files.push("/favicon.ico", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/badge-96.png", "/icons/apple-touch-icon.png");
 writeFileSync(join(OUT, "precache.json"), JSON.stringify({ version: Date.now(), files }));
 console.log(`precache.json: ${files.length} files`);

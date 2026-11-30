@@ -13,6 +13,7 @@ import { deriveStatus } from "@/lib/logic";
 import { Avatar } from "./ui";
 import { Hotkeys } from "@/components/wave8";
 import { Force2FA, ForcePassword } from "@/components/account";
+import { usePushKeepAlive } from "@/components/device";
 import { TenantBanner } from "@/components/tenancy";
 import { Notifications } from "./notifications";
 import { apiEnabled, logout, outboxSize, resetRemote, startSync, useSync } from "@/lib/api";
@@ -227,6 +228,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const isPublic = path === "/features" || path === "/signup" || path.startsWith("/legal");
   // Offline support: cache the app shell (production builds talking to the API only).
   useEffect(() => { if (apiEnabled && process.env.NODE_ENV === "production" && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {}); }, []);
+  usePushKeepAlive();
   useEffect(() => { if (hydrated && !isLogin && !isPublic) startSync(() => router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)); }, [hydrated, isLogin, isPublic, router]);
   const ready = hydrated && (isLogin || isPublic || sync.ready);
   const isCustomer = sync.user?.role === "customer";

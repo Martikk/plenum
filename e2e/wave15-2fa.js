@@ -40,10 +40,10 @@ const CSP = fs.readFileSync(__dirname + '/../netlify.toml', 'utf8').match(/Conte
   const p2 = await (await b.newContext()).newPage();
   await p2.goto(B + '/login'); await p2.waitForTimeout(1200); await p2.fill('input[type=email]', 'manager@plenum.demo'); await p2.fill('input[type=password]', 'plenum-demo'); await p2.click('button:has-text("Sign in")'); await p2.waitForTimeout(1500);
   const step2 = await p2.getByText('Two-step sign-in').count() > 0; await p2.screenshot({ path: D + '/2fa-step.png' });
-  await p2.fill('input[autocomplete=one-time-code]', totp(secret, 1)); await p2.click('button:has-text("Sign in")'); await p2.waitForTimeout(3000);
+  const used = totp(secret, 1); await p2.fill('input[autocomplete=one-time-code]', used); await p2.click('button:has-text("Sign in")'); await p2.waitForTimeout(3000);
   console.log('6 second step shown:', step2, '| signed in →', new URL(p2.url()).pathname);
   // 7 the same code can't be used twice (replay)
-  const t = await login('manager@plenum.demo', 'plenum-demo'); const replay = await api('/api/auth/2fa', null, { method: 'POST', body: JSON.stringify({ ticket: t.ticket, code: totp(secret, 1) }) });
+  const t = await login('manager@plenum.demo', 'plenum-demo'); const replay = await api('/api/auth/2fa', null, { method: 'POST', body: JSON.stringify({ ticket: t.ticket, code: used }) });
   console.log('7 replayed code:', replay.status);
   // 8 recovery code works once
   const rc = async () => (await api('/api/auth/2fa', null, { method: 'POST', body: JSON.stringify({ ticket: (await login('manager@plenum.demo', 'plenum-demo')).ticket, code: codes[0] }) })).status;

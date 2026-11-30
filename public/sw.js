@@ -3,7 +3,7 @@
  * - Pages: network first, cached copy when offline (query strings ignored, e.g. /work-orders/view?id=…).
  * - Hashed build assets: cache first.
  * - API calls are never cached here; offline data lives in the app's own storage and outbox. */
-const VERSION = "plenum-sw-1";
+const VERSION = "plenum-sw-2";
 let CACHE = VERSION;
 
 self.addEventListener("install", (event) => {
@@ -37,7 +37,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;            // API and fonts: not ours
   if (url.pathname === "/precache.json" || url.pathname === "/sw.js") return;
 
-  if (url.pathname.startsWith("/_next/static/")) {
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || url.pathname === "/manifest.webmanifest") {
     event.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => { const c = r.clone(); caches.open(CACHE).then((cache) => cache.put(req, c)); return r; })));
     return;
   }
@@ -48,4 +48,31 @@ self.addEventListener("fetch", (event) => {
       return r;
     }).catch(async () => (await caches.match(key, { ignoreSearch: true })) || (await caches.match(key + ".html", { ignoreSearch: true })) || (await caches.match("/", { ignoreSearch: true })) || Response.error()));
   }
+});
+
+// ---- Push notifications (sent encrypted by the Plenum API; see /api/me/push)
+self.addEventListener("push", (event) => {
+  let m = {};
+  try { m = event.data ? event.data.json() : {}; } catch { m = { title: "Plenum", body: event.data ? event.data.text() : "" }; }
+  event.waitUntil(self.registration.showNotification(m.title || "Plenum", {
+    body: m.body || "", tag: m.tag, renotify: !!m.tag, icon: "/icons/icon-192.png", badge: "/icons/badge-96.png",
+    data: { url: m.url || "/" },
+  }));
+});
+
+// Tap → focus an open Plenum window and go to the record, or open a new one.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const w = wins.find((c) => new URL(c.url).origin === self.location.origin);
+    if (w) { await w.focus(); return w.navigate(url).catch(() => self.clients.openWindow(url)); }
+    return self.clients.openWindow(url);
+  })());
+});
+
+// The browser rotated the subscription: re-register it with the server using the saved token.
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(self.clients.matchAll({ type: "window" }).then((wins) => wins.forEach((w) => w.postMessage({ type: "push-resubscribe" }))));
 });
