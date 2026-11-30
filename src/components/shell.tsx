@@ -15,6 +15,7 @@ import { Hotkeys } from "@/components/wave8";
 import { Force2FA, ForcePassword } from "@/components/account";
 import { usePushKeepAlive } from "@/components/device";
 import { installErrorReporting } from "@/lib/monitor";
+import { WhatsNewButton } from "@/components/whats-new";
 import { TenantBanner } from "@/components/tenancy";
 import { Notifications } from "./notifications";
 import { apiEnabled, logout, outboxSize, resetRemote, startSync, useSync } from "@/lib/api";
@@ -274,6 +275,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="flex-1" />
           <Link href="/quotes/new" className="btn btn-primary !px-2.5 sm:!px-3" aria-label="New quote"><Plus size={16} /><span className="hidden sm:inline">New quote</span></Link>
           {hydrated && <Notifications />}
+          {hydrated && <WhatsNewButton />}
           <Hotkeys />
           <ThemeToggle />
           {hydrated && <PersonaSwitch />}

@@ -13,9 +13,15 @@ DATABASE_URL=postgres://plenum:plenum@localhost:5432/plenum PORT=4000 DEMO_PASSW
 # 2. Frontend built against it
 NEXT_PUBLIC_API_URL=http://localhost:4000 npm run build && npx serve@14.2.4 out -l 3000
 
-# 3. Reset demo data, then run a wave (screenshots go to the folder given)
+# 3a. Everything, checked against e2e/expectations.json (resets data before each wave, loads archive rows where needed)
+node e2e/run-all.mjs                  # or: node e2e/run-all.mjs wave15 wave16
+# 3b. One wave by hand: reset demo data first, read the printed lines
 node e2e/wave11-conflicts-private-admin.js /tmp/shots
 ```
+
+`run-all.mjs` refuses to run if the build in `out/` points at production. In CI (plenum-api repo, workflow "E2E")
+the same runner runs on every API push and nightly. When a change alters what a wave prints on purpose, run
+`node e2e/run-all.mjs --update`, review the diff of `expectations.json`, and commit it with the change.
 
 Reset between runs: sign in as manager@plenum.demo and use "Reset demo data", or `POST /api/admin/reset`.
 
@@ -29,6 +35,7 @@ Generates 6,000 closed work orders 5 months – 4 years old (with paid invoices)
 so sign-in can be checked to load only active records while history arrives on demand.
 
 ```bash
+# the same SQL is in e2e/archive.sql (run-all.mjs loads it for wave13 and wave17)
 psql postgres://plenum:plenum@localhost:5432/plenum <<'SQL'
 INSERT INTO entities (kind, id, data, updated_at)
 SELECT 'wo', 100000 + g,
