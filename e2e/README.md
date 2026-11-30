@@ -22,3 +22,28 @@ Reset between runs: sign in as manager@plenum.demo and use "Reset demo data", or
 `live-empty-db.js` is for a database that has gone live (no demo data): it signs in as a real owner account and
 opens every page to make sure nothing crashes on empty collections. Edit the email/password at the top first.
 Never run any of these against production.
+
+## Large history (wave13-archive.js)
+
+Generates 6,000 closed work orders 5 months – 4 years old (with paid invoices) on top of the demo data,
+so sign-in can be checked to load only active records while history arrives on demand.
+
+```bash
+psql postgres://plenum:plenum@localhost:5432/plenum <<'SQL'
+INSERT INTO entities (kind, id, data, updated_at)
+SELECT 'wo', 100000 + g,
+  (SELECT data FROM entities WHERE kind='wo' AND id=42978) || jsonb_build_object(
+    'id', 100000 + g, 'name', 'Archive-' || g || '-WO', 'closed', true,
+    'createdAt', to_char(now() - ((g % 1500) + 150) * interval '1 day', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+    'customerRequest', CASE WHEN g = 4242 THEN 'Glycol leak at heat exchanger HX-7, needle valve weeping' ELSE 'Archived service call ' || g END,
+    'buildingId', 101 + (g % 8), 'orgId', (SELECT (data->>'orgId')::int FROM entities WHERE kind='building' AND id = 101 + (g % 8)),
+    'equipmentIds', CASE WHEN g % 10 = 0 THEN '[506]'::jsonb ELSE '[]'::jsonb END),
+  now() - ((g % 1500) + 150) * interval '1 day'
+FROM generate_series(1, 6000) g;
+INSERT INTO entities (kind, id, data)
+SELECT 'invoice', 200000 + g, jsonb_build_object('id', 200000 + g, 'woId', 100000 + g, 'date', to_char(now() - ((g % 1500) + 150) * interval '1 day', 'YYYY-MM-DD'),
+  'status', 'Paid', 'progress', false, 'lines', '[{"kind":"Labour","description":"Service call","amount":420}]'::jsonb)
+FROM generate_series(1, 6000) g;
+SQL
+```
+"Reset demo data" removes them again.

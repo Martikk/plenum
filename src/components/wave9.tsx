@@ -1,4 +1,5 @@
 "use client";
+import { useArchive } from "@/lib/archive";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CreditCard, History, TrendingDown, TrendingUp } from "lucide-react";
@@ -18,6 +19,7 @@ export function CardWarning({ c, compact }: { c?: Contract; compact?: boolean })
 /** Previous work at the site / on the units: helps spot duplicates and repeat problems. */
 export function PastWork({ buildingId, equipmentIds, exclude, title = "Previous work here" }: { buildingId: number; equipmentIds: number[]; exclude?: number; title?: string }) {
   const s = useStore();
+  useArchive(buildingId ? { buildingId, limit: 50 } : null);
   const rows = s.workOrders.filter((w) => w.id !== exclude && w.kind === "WO" && (w.buildingId === buildingId || w.equipmentIds.some((e) => equipmentIds.includes(e))))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
   if (!rows.length) return null;

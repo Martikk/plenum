@@ -1,4 +1,5 @@
 "use client";
+import { useArchive, useArchiveCutoff } from "@/lib/archive";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AlertTriangle } from "lucide-react";
@@ -53,6 +54,9 @@ function Panel({ title, sub, children }: { title: string; sub?: string; children
 export default function Reports() {
   const s = useStore(); const L = useLookups();
   const [range, setRange] = useState<Range>(90);
+  const cutoff = useArchiveCutoff();
+  const rangeFrom = new Date(Date.now() - range * 864e5).toISOString().slice(0, 10);
+  const arch = useArchive(cutoff && rangeFrom < cutoff ? { from: rangeFrom, limit: 5000 } : null);
 
   const d = useMemo(() => {
     const since = Date.now() - range * 864e5;
@@ -107,6 +111,8 @@ export default function Reports() {
       <PageHeader title="Reports" sub="Work orders created in the selected period. Revenue = invoiced (finished jobs) or time-and-materials forecast (jobs in progress)."
         actions={<div className="flex gap-1.5">{([30, 90, 365] as Range[]).map((r) => <Chip key={r} active={range === r} onClick={() => setRange(r)}>{r === 365 ? "12 months" : `${r} days`}</Chip>)}</div>} />
 
+      {arch.loading && <p className="text-[13px] text-ink-3 -mt-2">Loading older work orders for this period…</p>}
+      {arch.truncated && <p className="text-[13px] -mt-2" style={{ color: "var(--warn)" }}>Very large period: only the newest 5,000 older work orders are included.</p>}
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
         <Tile label="Billable revenue" value={money(d.revenue)} sub={`${d.n} work orders`} />
         <Tile label="Gross margin" value={d.gm == null ? "—" : `${(d.gm * 100).toFixed(1)}%`} sub={`Target ≥ ${(MARGIN_THRESHOLD * 100).toFixed(0)}%`} />

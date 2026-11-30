@@ -434,6 +434,8 @@ export const useStore = create<State>()(
     },
     {
       name: "plenum-demo-v1",
+      // Older records loaded on demand stay in memory only, so the device copy stays small.
+      partialize: (st) => ({ ...st, workOrders: st.workOrders.filter((w) => !(w as { _archived?: boolean })._archived), invoices: st.invoices.filter((i) => !(i as { _archived?: boolean })._archived) }) as typeof st,
       // Older saved states lack newer collections — fill them from seed.
       merge: (persisted, current) => ({ ...current, ...(persisted as object), ...(!(persisted as State)?.profiles ? { profiles: current.profiles } : {}), ...(!(persisted as State)?.settings ? { settings: current.settings } : {}), ...(!(persisted as State)?.priceBook ? { priceBook: current.priceBook } : {}), ...(!(persisted as State)?.notices ? { notices: current.notices } : {}), ...(!(persisted as State)?.timeOff ? { timeOff: current.timeOff } : {}), ...(!(persisted as State)?.tasks ? { tasks: current.tasks } : {}), ...(!(persisted as State)?.procedures ? { procedures: current.procedures, dayDone: current.dayDone } : {}), ...(!(persisted as State)?.articles ? { articles: current.articles } : {}) }),
       onRehydrateStorage: () => (st) => applySettings(st?.settings),

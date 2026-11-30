@@ -1,4 +1,5 @@
 "use client";
+import { useArchive } from "@/lib/archive";
 import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -46,12 +47,15 @@ function WODetail() {
   const L = useLookups();
   const router = useRouter();
   const w = L.wo(Number(id));
+  // Older closed work orders aren't loaded at sign-in: fetch this one on demand.
+  const arch = useArchive(!w && Number(id) > 0 ? { id: Number(id) } : null);
   const [tab, setTab] = useState<Tab>("overview");
   const [note, setNote] = useState("");
   const [flag, setFlag] = useState<NoteFlag | "">("");
   const canNote = useCan();
   const since = useLastSeen(Number(id), s.persona);
 
+  if (!w && arch.loading) return <Empty>Loading work order {id}…</Empty>;
   if (!w) return <Empty>Work order {id} not found. <Link className="text-primary" href="/work-orders">Back to list</Link></Empty>;
   const c = L.contract(w.contractId)!;
   const b = L.building(w.buildingId)!;

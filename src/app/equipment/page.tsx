@@ -1,4 +1,5 @@
 "use client";
+import { useArchive } from "@/lib/archive";
 import { PendingWorkOnUnit } from "@/components/wave6";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -15,6 +16,7 @@ function EquipmentView() {
   const id = Number(useSearchParams().get("id"));
   const s = useStore(); const L = useLookups();
   const e = L.equip(id);
+  const arch = useArchive(id ? { equipmentId: id } : null);
   if (!id) return <EquipmentList />;
   if (!e) return <Empty>Equipment not found. <Link className="text-primary" href="/buildings">Buildings</Link></Empty>;
   const b = L.building(e.buildingId)!;
@@ -50,7 +52,7 @@ function EquipmentView() {
       <PendingWorkOnUnit e={e} />
 
       <section className="card overflow-hidden">
-        <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Service history ({history.length})</div>
+        <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Service history ({history.length}){arch.loading && <span className="ml-2 text-[12px] font-normal text-ink-3">loading older…</span>}</div>
         {history.length === 0 ? <Empty>No work orders or quotes reference this unit yet.</Empty> : (
           <ol>
             {history.map((w) => (

@@ -14,7 +14,7 @@ import { Avatar } from "./ui";
 import { Hotkeys } from "@/components/wave8";
 import { ForcePassword } from "@/components/account";
 import { Notifications } from "./notifications";
-import { apiEnabled, logout, resetRemote, startSync, useSync } from "@/lib/api";
+import { apiEnabled, logout, outboxSize, resetRemote, startSync, useSync } from "@/lib/api";
 import { LogOut, CloudOff, Cloud, X } from "lucide-react";
 
 export function Logo({ size = 26 }: { size?: number }) {
@@ -117,7 +117,7 @@ function PersonaSwitch() {
                 </button>
               )}
               {apiEnabled && (
-                <button className="w-full text-left px-3 py-2 rounded-md hover:bg-sunken text-ink-2 inline-flex items-center gap-2" onClick={logout}>
+                <button className="w-full text-left px-3 py-2 rounded-md hover:bg-sunken text-ink-2 inline-flex items-center gap-2" onClick={() => { const n = outboxSize(); if (n && !confirm(`${n} record${n === 1 ? " has" : "s have"} changes made offline that haven't reached the server yet. Signing out now may lose them — stay signed in until you have a connection. Sign out anyway?`)) return; logout(); }}>
                   <LogOut size={14} /> Sign out
                 </button>
               )}

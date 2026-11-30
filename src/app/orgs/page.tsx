@@ -1,4 +1,5 @@
 "use client";
+import { useArchive } from "@/lib/archive";
 import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -58,6 +59,7 @@ function OrgList() {
 
 function OrgCard({ id }: { id: number }) {
   const s = useStore(); const L = useLookups();
+  useArchive({ orgId: id });
   const o = L.org(id);
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState<Org | undefined>(o);

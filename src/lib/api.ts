@@ -19,9 +19,11 @@ interface SyncState {
   ready: boolean; pending: number; error: string | null; user: { email: string; role: Role; mustChange?: boolean } | null;
   /** No connection right now; changes are kept on this device. */
   offline: boolean; queued: number; notice: string | null;
+  /** Work orders older than activeDays (and closed) are not loaded at sign-in. */
+  archive: { activeDays: number; loaded: number; total: number } | null;
   set: (p: Partial<SyncState>) => void;
 }
-export const useSync = create<SyncState>()((set) => ({ ready: !apiEnabled, pending: 0, error: null, user: null, offline: false, queued: 0, notice: null, set: (p) => set(p) }));
+export const useSync = create<SyncState>()((set) => ({ ready: !apiEnabled, pending: 0, error: null, user: null, offline: false, queued: 0, notice: null, archive: null, set: (p) => set(p) }));
 
 class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 
@@ -70,7 +72,15 @@ export async function pull() {
     }
     throw e;
   }
-  useSync.getState().set({ offline: false });
+  useSync.getState().set({ offline: false, archive: (data.archive as SyncState["archive"]) ?? null });
+  delete data.archive;
+  // Keep older records already loaded on demand (the sign-in set only has active ones).
+  for (const coll of ["workOrders", "invoices"] as const) {
+    const fresh = data[coll] as { id: number }[] | undefined; if (!fresh) continue;
+    const ids = new Set(fresh.map((x) => x.id));
+    const kept = (useStore.getState()[coll] as { id: number; _archived?: boolean }[]).filter((x) => x._archived && !ids.has(x.id));
+    data[coll] = [...fresh, ...kept];
+  }
   rememberServerCopies(data);
   // Changes still waiting in the outbox win over the server copy until they are sent.
   const ob = readOutbox();
@@ -154,7 +164,8 @@ function push(kind: PushKind, item: WorkOrder | Invoice | MaintProfile | object,
     return c ? (useStore.getState()[c] as { id: number }[]).find((x) => x.id === id) ?? item : kind === "settings" ? useStore.getState().settings : item;
   };
   const send = async (obj: object) => {
-    const { _v, ...content } = obj as { _v?: number } & Record<string, unknown>;
+    const { _v, _archived, ...content } = obj as { _v?: number; _archived?: boolean } & Record<string, unknown>;
+    void _archived;
     const sig = JSON.stringify(content);
     if (lastSent.get(key) === sig && !readOutbox()[key]) return;
     const res = await call<{ _v?: number } & Record<string, unknown>>(kind === "settings" ? "/api/settings" : `/api/${kind}/${id}`, { method: "PUT", body: JSON.stringify(coll ? { ...content, _v } : content) });
@@ -327,4 +338,30 @@ export function passwordChanged() {
   const nu = { ...u, mustChange: false };
   try { localStorage.setItem("plenum-user", JSON.stringify(nu)); } catch {}
   useSync.getState().set({ user: nu });
+}
+
+/* ---------- Older records on demand ---------- */
+export interface ArchiveQuery { id?: number; from?: string; to?: string; buildingId?: number; equipmentId?: number; orgId?: number; q?: string; limit?: number }
+const archiveDone = new Map<string, Promise<{ added: number; truncated: boolean }>>();
+/** Load older work orders matching the query into memory (once per query per session). */
+export function ensureArchive(q: ArchiveQuery): Promise<{ added: number; truncated: boolean }> {
+  if (!apiEnabled || !getToken()) return Promise.resolve({ added: 0, truncated: false });
+  const params = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]));
+  const key = params.toString();
+  if (archiveDone.has(key)) return archiveDone.get(key)!;
+  const p = call<{ workOrders: WorkOrder[]; invoices: Invoice[]; truncated: boolean }>(`/api/archive?${key}`).then((r) => {
+    const st = useStore.getState();
+    const haveW = new Set(st.workOrders.map((w) => w.id)); const haveI = new Set(st.invoices.map((i) => i.id));
+    const addW = r.workOrders.filter((w) => !haveW.has(w.id)).map((w) => ({ ...w, _archived: true }));
+    const addI = r.invoices.filter((i) => !haveI.has(i.id)).map((i) => ({ ...i, _archived: true }));
+    if (addW.length || addI.length) {
+      for (const w of addW) serverCopies.set(`work-orders:${w.id}`, w);
+      applying = true;
+      useStore.setState((s2) => ({ workOrders: [...s2.workOrders, ...addW], invoices: [...s2.invoices, ...addI] }));
+      applying = false;
+    }
+    return { added: addW.length, truncated: r.truncated };
+  }).catch((e) => { archiveDone.delete(key); throw e; });
+  archiveDone.set(key, p);
+  return p;
 }

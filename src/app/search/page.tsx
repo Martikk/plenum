@@ -1,4 +1,6 @@
 "use client";
+import { apiEnabled } from "@/lib/api";
+import { useArchive } from "@/lib/archive";
 import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -21,6 +23,10 @@ function Search() {
   const set = (k: Key, v: string) => { const n = { ...f, [k]: v }; setF(n); const p = new URLSearchParams(); for (const key of KEYS) if (n[key]) p.set(key, n[key]); router.replace(`/search${p.toString() ? `?${p}` : ""}`); };
   const techs = s.people.filter((p) => p.kind === "staff" && p.group !== "Office");
 
+  // Older work orders are searched on the server and merged in.
+  const [all, setAll] = useState(false);
+  const archQ = f.q.trim().length >= 3 ? f.q.trim() : undefined;
+  const arch = useArchive(all ? { from: "2000-01-01", limit: 5000 } : archQ || f.from || f.building || f.org ? { q: archQ, from: f.from || undefined, to: f.to || undefined, buildingId: f.building ? Number(f.building) : undefined, orgId: f.org ? Number(f.org) : undefined, limit: 2000 } : null);
   const rows = useMemo(() => {
     const qq = f.q.trim().toLowerCase();
     return s.workOrders.filter((w) => {
@@ -78,7 +84,9 @@ function Search() {
       </div>
       <div className="card overflow-x-auto">
         <div className="px-4 h-11 flex items-center gap-2 border-b border-line">
-          <span className="font-semibold">{rows.length} result{rows.length === 1 ? "" : "s"}</span>{active > 0 && <span className="text-ink-3 text-[13px]">· {active} filter{active === 1 ? "" : "s"}</span>}
+          <span className="font-semibold">{rows.length} result{rows.length === 1 ? "" : "s"}</span>
+          {arch.loading && <span className="text-[13px] text-ink-3">· searching older records…</span>}
+          {apiEnabled && !all && <button className="btn btn-sm" onClick={() => setAll(true)} title="Load every older work order into this search">Include all history</button>}{active > 0 && <span className="text-ink-3 text-[13px]">· {active} filter{active === 1 ? "" : "s"}</span>}
           <div className="flex-1" />
           {active > 0 && <button className="btn btn-sm" onClick={() => { setF(Object.fromEntries(KEYS.map((k) => [k, ""])) as Record<Key, string>); router.replace("/search"); }}><RotateCcw size={13} />Clear</button>}
           <button className="btn btn-sm" disabled={!rows.length} onClick={() => downloadCSV("search", ["ID", "Kind", "Status", "Created", "Customer", "Building", "Request", "PO", "Urgency"],
