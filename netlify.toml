@@ -2,11 +2,6 @@
   command = "npm run build"
   publish = "out"
 
-# No post-processing: Netlify would otherwise inject its "Powered by Netlify" toolbar script after </html>,
-# which covers content and breaks React hydration (error #418) on every page.
-[build.processing]
-  skip_processing = true
-
 [build.environment]
   NEXT_PUBLIC_API_URL = "https://plenum-api-045a77e0c8f2.herokuapp.com"
 

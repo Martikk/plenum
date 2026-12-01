@@ -69,6 +69,8 @@ for (const w of waves) {
   const lines = (r.stdout ?? "").split("\n").map((l) => l.trimEnd()).filter((l) => l.trim() && !l.startsWith("PE ") && !/^\s*\[agent-proxy\]/.test(l));
   const problems = [];
   if (r.status !== 0) problems.push(`exit ${r.status ?? r.signal}: ${(r.stderr ?? "").split("\n").find((l) => /Error|Timeout/.test(l)) ?? ""}`);
+  // Any uncaught error in the page (scripts log them as "PE …") fails the wave, even when every expected line is there.
+  for (const l of (r.stdout ?? "").split("\n").filter((x) => x.startsWith("PE ")).slice(0, 3)) problems.push(`page error: ${l.slice(3, 160)}`);
   if (update) { if (r.status === 0) expectations[w] = lines.map(toPattern); }
   else for (const p of expectations[w] ?? []) if (!lines.some((l) => new RegExp(p).test(l))) problems.push(`missing: ${p}`);
   if (!update && !expectations[w]) problems.push("no expectations recorded (run with --update and review)");

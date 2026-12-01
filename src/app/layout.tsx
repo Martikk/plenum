@@ -18,10 +18,10 @@ const themeScript = `try{var m=localStorage.getItem('plenum-theme');if(m&&m!=='s
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-      </head>
+      {/* No explicit <head>: Next builds it, so React doesn't compare it node by node with what the host serves
+          (Netlify inserts a comment there). The theme script runs first thing in <body>, before anything paints. */}
       <body>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <Shell>{children}</Shell>
       </body>
     </html>

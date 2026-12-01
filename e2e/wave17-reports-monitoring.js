@@ -9,7 +9,7 @@ const ymd = (ms) => new Date(ms).toISOString().slice(0, 10);
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
-  const p = await ctx.newPage(); p.on('pageerror', (e) => console.log('PE', e.message));
+  const p = await ctx.newPage(); p.on('pageerror', (e) => { if (!/E2E boom|E2E rejected promise|errors\/418$/.test(e.message)) console.log('PE', e.message); }); // step 7 throws these on purpose
   await p.goto(B + '/login'); await p.waitForTimeout(1200);
   await p.fill('input[type=email]', 'manager@plenum.demo'); await p.fill('input[type=password]', 'plenum-demo'); await p.click('button:has-text("Sign in")'); await p.waitForTimeout(3000);
   const mgr = await login('manager@plenum.demo');

@@ -167,3 +167,7 @@ textarea.field { resize: vertical; min-height: 64px; }
 /* WCAG 1.4.1: links must not rely on colour alone. Text links get a quiet underline that strengthens on hover/focus. */
 a.text-primary:not(.btn) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
 a.text-primary:not(.btn):hover, a.text-primary:not(.btn):focus-visible { text-decoration-color: currentColor; }
+
+/* The host's "Powered by Netlify" badge sits fixed at the bottom right (free plan); leave room so it never covers the last buttons on a page. */
+body { padding-bottom: 72px; }
+@media print { body { padding-bottom: 0; } }
