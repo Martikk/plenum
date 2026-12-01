@@ -153,7 +153,7 @@ export interface PortalData {
   quotes: { id: number; status: "Sent" | "Approved" | "Declined"; sentAt?: string; building: string; address: string; request: string; recommended?: string; equipment: string[]; estimate: boolean; validUntil?: string; expired?: boolean; lines: { description: string; amount: number }[]; subtotal: number }[];
   requests: { id: number; building: string; at: string; request: string; status: string; scheduled?: string; notes?: { at: string; text: string }[] }[];
   buildings: { id: number; name: string; address: string }[];
-  reports: { id: number; building: string; address: string; completedAt: string; request: string; workPerformed: string; techs: string[]; equipment: string[]; hours: number; notes?: { at: string; text: string }[]; files?: { id: number; name: string; mime: string }[] }[];
+  reports: { id: number; building: string; address: string; completedAt: string; request: string; workPerformed: string; techs: string[]; equipment: string[]; hours: number; signature?: { name: string; at: string; image: string }; notes?: { at: string; text: string }[]; files?: { id: number; name: string; mime: string }[] }[];
   invoices: { id: number; woId: number; date: string; status: "Sent" | "Paid"; building: string; po?: string; progress: boolean; lines: { kind: string; description: string; amount: number }[]; subtotal: number }[];
 }
 export const portal = {
@@ -460,3 +460,4 @@ export const aiStatus = () => call<AiStatus>("/api/ai/status");
 export const aiWorkOrder = (id: number, task: "summary" | "draft-work") => call<{ text: string }>(`/api/ai/wo/${id}`, { method: "POST", body: JSON.stringify({ task }) });
 export const aiEquipment = (id: number) => call<{ text: string; workOrders: number }>(`/api/ai/equipment/${id}`, { method: "POST", body: "{}" });
 export const geocodeBuildings = (ids: number[]) => call<{ id: number; found: boolean; lat?: number; lng?: number; label?: string; error?: string }[]>("/api/geo/buildings", { method: "POST", body: JSON.stringify({ ids }) });
+export const autoMailPreview = () => call<{ provider: string; messages: { kind: string; woId?: number; to: string[]; subject: string; body: string }[] }>("/api/mail/auto/preview");

@@ -8,6 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-04", title: "Customer signature, automatic emails, moving from GamePlanPro",
+    items: [
+      "Customer signature on the tech's phone (works offline): it prints on the field report and shows in the customer portal.",
+      "Automatic emails (Settings): quote follow-up, visit reminder the day before, weekly summary to management — each sent once, with a preview of what would go out now.",
+      "Import: open work orders and the price book, template CSVs, a step-by-step order for moving from GamePlanPro, and the skipped rows as a CSV to fix.",
+    ],
+  },
+  {
     date: "2026-12-03", title: "Assistant, address lookup and drive-time estimates",
     items: [
       "Assistant (when your company turns it on in Settings): summarize a work order for hand-over, draft “Work performed” from the techs' notes, or summarize a unit's service history. Always marked as AI-written so you check it first.",

@@ -128,7 +128,7 @@ interface State extends Data {
   confirmDate: (woId: number, roleId: number) => void;
   upsertPrice: (p: Omit<PriceItem, "id" | "updatedAt"> & { id?: number }) => void;
   removePrice: (id: number) => void;
-  importItems: (kind: "org" | "building" | "equipment" | "contact" | "contract", items: { id: number }[]) => void;
+  importItems: (kind: "org" | "building" | "equipment" | "contact" | "contract" | "wo" | "price", items: { id: number }[]) => void;
 }
 
 const fresh = (): Data => structuredClone({
@@ -535,7 +535,7 @@ export const useStore = create<State>()(
         }),
         removePrice: (id) => set((s) => ({ priceBook: s.priceBook.filter((x) => x.id !== id) })),
         importItems: (kind, items) => set((s) => {
-          const key = ({ org: "orgs", building: "buildings", equipment: "equipment", contact: "people", contract: "contracts" } as const)[kind];
+          const key = ({ org: "orgs", building: "buildings", equipment: "equipment", contact: "people", contract: "contracts", wo: "workOrders", price: "priceBook" } as const)[kind];
           const ids = new Set(items.map((i) => i.id));
           return { [key]: [...(s[key] as { id: number }[]).filter((x) => !ids.has(x.id)), ...items] } as Partial<State>;
         }),

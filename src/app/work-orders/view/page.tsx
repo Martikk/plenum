@@ -27,6 +27,7 @@ import { WOFiles } from "@/components/files";
 import { CloseJob } from "@/components/close-job";
 import { EmailButton } from "@/components/email";
 import { WoAssistant } from "@/components/assistant";
+import { SignaturePad } from "@/components/signature";
 import { LockMark } from "@/components/period-lock";
 import { SiteIssues } from "@/components/issues-ui";
 import { DocTextPicker } from "@/components/doc-templates";
@@ -324,6 +325,7 @@ function Overview({ w }: { w: WorkOrder }) {
       <DocTextPicker w={w} />
       <SiteArticles w={w} />
       <WoAssistant w={w} />
+      <SignaturePad w={w} />
       <SiteIssues w={w} />
       <PastWork buildingId={w.buildingId} equipmentIds={w.equipmentIds} exclude={w.id} />
       {w.kind === "WO" && <PendingWorkOnWO w={w} />}

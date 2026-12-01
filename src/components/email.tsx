@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { Mail, Send, X } from "lucide-react";
-import { apiEnabled, mailLog, mailStatus, sendEmail, type MailLogRow, type MailStatus } from "@/lib/api";
+import { apiEnabled, autoMailPreview, mailLog, mailStatus, sendEmail, type MailLogRow, type MailStatus } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
 import { economics, fmtDate, fmtDateTime, GST, invoiceSubtotal, money2 } from "@/lib/logic";
@@ -124,6 +124,37 @@ export function MailSettings() {
             <tbody>{log.map((r) => <tr key={r.id} className="border-t border-line"><td className="px-2 py-1 num whitespace-nowrap">{fmtDateTime(r.at)}</td><td className="px-2 py-1">{r.recipients.join(", ")}</td><td className="px-2 py-1">{r.subject}</td><td className="px-2 py-1 text-ink-3">{r.by}</td>
               <td className="px-2 py-1" style={r.status === "failed" ? { color: "var(--danger)" } : r.status === "not-sent" ? { color: "var(--warn)" } : { color: "var(--ok)" }}>{r.status === "not-sent" ? "not sent" : r.status}{r.error && r.status === "failed" ? ` — ${r.error}` : ""}</td></tr>)}</tbody></table>
         </div>)}
+    </section>
+  );
+}
+
+/** Settings: which automatic emails go out, with a preview of what would be sent right now. */
+export function AutoEmailSettings() {
+  const s = useStore(); const can = useCan();
+  const a = s.settings.autoEmail ?? {};
+  const [to, setTo] = useState((a.weeklyTo ?? []).join(", "));
+  const [pv, setPv] = useState<Awaited<ReturnType<typeof autoMailPreview>> | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  if (!apiEnabled || !can("settings.edit")) return null;
+  const save = (patch: Partial<NonNullable<typeof a>>) => s.setSettings({ ...s.settings, autoEmail: { ...a, ...patch } });
+  const list = to.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
+  const bad = list.find((x) => !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(x));
+  const box = (k: "quoteFollowUp" | "visitReminder" | "weeklyReport", label: string, hint: string) => (
+    <label className="flex gap-2 items-start text-[13.5px]"><input type="checkbox" className="mt-1" checked={!!a[k]} onChange={(e) => save({ [k]: e.target.checked })} /><span><span className="font-medium">{label}</span><span className="block text-[12.5px] text-ink-3">{hint}</span></span></label>);
+  return (
+    <section className="card p-5 space-y-3" aria-labelledby="auto-h">
+      <h2 id="auto-h" className="font-semibold">Automatic emails</h2>
+      <p className="text-[12.5px] text-ink-3">Checked every hour. Each email goes once; it&apos;s noted in the record&apos;s history and the email log. Nothing is sent until an email provider is set up.</p>
+      {box("quoteFollowUp", "Quote follow-up", `To the quote contact when a sent quote has no answer after ${s.settings.quoteFollowUpDays ?? 7} days.`)}
+      {box("visitReminder", "Visit reminder", "To the property or key contact the day before a scheduled visit.")}
+      {box("weeklyReport", "Weekly summary", "Monday morning: open work, unassigned, quotes waiting, invoiced last week, open safety issues.")}
+      {a.weeklyReport && <label className="block"><span className="label block mb-1">Send the weekly summary to</span>
+        <input className="field" value={to} onChange={(e) => setTo(e.target.value)} onBlur={() => !bad && save({ weeklyTo: list.slice(0, 10) })} placeholder="owner@yourcompany.ca, ops@yourcompany.ca" aria-invalid={!!bad} />
+        {bad && <span className="text-[12px]" style={{ color: "var(--danger)" }}>Not an email address: {bad}</span>}</label>}
+      <button className="btn btn-sm" onClick={async () => { setErr(null); try { setPv(await autoMailPreview()); } catch (e) { setErr((e as Error).message); } }}>Show what would be sent now</button>
+      {err && <p role="alert" style={{ color: "var(--danger)" }}>{err}</p>}
+      {pv && (pv.messages.length === 0 ? <p className="text-[13px] text-ink-3">Nothing is due right now.</p> : (
+        <ul className="text-[13px] space-y-2">{pv.messages.map((m, i) => <li key={i} className="rounded-md border border-line p-2"><div className="font-medium">{m.subject}</div><div className="text-ink-3 text-[12px]">to {m.to.join(", ")}{pv.provider === "none" ? " · would be sent once email is set up" : ""}</div><details><summary className="text-[12px] cursor-pointer">Message</summary><pre className="whitespace-pre-wrap text-[12.5px] mt-1">{m.body}</pre></details></li>)}</ul>))}
     </section>
   );
 }

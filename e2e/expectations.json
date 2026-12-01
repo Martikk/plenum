@@ -360,5 +360,22 @@
   "^7 geo: tech 403 \\| no ids 400$",
   "^8 route header: true$",
   "^9 help practice: 1$"
+ ],
+ "wave31-signature-import-automail": [
+  "^1 saved: Erin Walsh \\| png: true \\| size ok: true \\| shown: 1$",
+  "^2 non-PNG signature: 403 Signature must be a name, a time and a small PNG image$",
+  "^3 print: 1 \\| caption: 1$",
+  "^4 checklist: 1\\. Organizations / 2\\. Buildings / 3\\. Contacts / 4\\. Contracts / 5\\. Equipment / 6\\. Price book / 7\\. Open work orders$",
+  "^5 template: plenum-import-wo-template\\.csv \\| header: WO #,Building,Contract,Customer request,Urgency,Created,PO,Assigned tech,Scheduled$",
+  "^6 preview: 2 ready \\(2 new, 0 update\\) \\| 1 row\\(s\\) skipped$",
+  "^7 skipped csv: 4,\"Building not found: \"\"Nowhere Plaza\"\" — import buildings first\",\\d+,Nowhere Plaza,,x,,\\d{4}-\\d{2}-\\d{2}[T\\d:.Z]*,,,$",
+  "^8 imported: High PO-9 tech=1 Assigned \\| Low Posted contract=1001 \\| history: Imported from GamePlanPro$",
+  "^9 records endpoint refuses work orders: 400$",
+  "^10 price: Thermostat 1240\\.5 Equipment$",
+  "^11 bad address shown: 1$",
+  "^12 saved: \\{\"weeklyTo\":\\[\"owner@example\\.com\"\\],\"weeklyReport\":true,\"quoteFollowUp\":true\\}$",
+  "^13 bad settings: 400$",
+  "^14 preview shown: true$",
+  "^15 portal signature: 1$"
  ]
 }

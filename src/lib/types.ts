@@ -164,6 +164,10 @@ export interface WorkOrder {
   closed?: boolean; onHold?: boolean;
   /** Document text picked for this record per slot (template id; 0 = leave the slot out). Unset slots use the default template. */
   docText?: Partial<Record<DocSlot, number>>;
+  /** Customer's sign-off captured on the tech's phone (PNG data URL, kept small). */
+  signature?: { name: string; at: string; image: string; by?: string };
+  /** Automatic emails already sent for this record (so each goes once). */
+  autoFollowUpAt?: string; visitReminderFor?: string;
   requestedOnline?: { by: string; phone?: string; preferred?: string; at: string };
   /** Return visit for the same problem (service quality KPI). */
   callback?: boolean; copiedFrom?: number;

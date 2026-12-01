@@ -151,6 +151,7 @@ export default function Portal() {
                 <div className="mt-3 text-[13.5px] space-y-2">
                   <div><span className="label">Request · </span>{r.request}</div>
                   <div><div className="label mb-0.5">Work performed</div><p className="whitespace-pre-wrap">{r.workPerformed}</p></div>
+                  {r.signature && <div><div className="label mb-0.5">Signed on site</div>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={r.signature.image} alt={`Signature of ${r.signature.name}`} className="h-14 bg-white rounded" /><p className="text-[12.5px] text-ink-3">{r.signature.name} · {new Date(r.signature.at).toLocaleDateString("en-CA")}</p></div>}
                   {r.notes && r.notes.length > 0 && <div><div className="label mb-0.5">Notes from our team</div><ul className="space-y-1">{r.notes.map((n, i) => <li key={i}>{n.text} <span className="text-[12px] text-ink-3">{fmtDate(n.at)}</span></li>)}</ul></div>}
                   {r.files && r.files.length > 0 && <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">{r.files.map((f) => <Thumb key={f.id} id={f.id} mime={f.mime} name={f.name} portal className="w-full aspect-square" />)}</div>}
                   <div className="text-ink-2 text-[13px]">{r.techs.length ? `Technician${r.techs.length > 1 ? "s" : ""}: ${r.techs.join(", ")} · ` : ""}{r.hours ? `${r.hours.toFixed(1)} h on site` : ""}{r.equipment.length ? ` · ${r.equipment.join(", ")}` : ""}</div>

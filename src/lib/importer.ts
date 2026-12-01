@@ -2,9 +2,9 @@
  * CSV import for migrating from GamePlanPro search-result exports (or any CSV with similar headers).
  * Pure functions: parse → auto-map columns → build typed records + per-row errors.
  */
-import type { Building, Contract, ContractType, Equipment, Org, Person, ServiceType } from "./types";
+import type { Building, Contract, ContractType, Equipment, MaterialType, Org, Person, PriceItem, ServiceType, Urgency, WorkOrder } from "./types";
 
-export type ImportKind = "org" | "building" | "equipment" | "contact" | "contract";
+export type ImportKind = "org" | "building" | "equipment" | "contact" | "contract" | "wo" | "price";
 
 /** RFC 4180-ish parser: quotes, escaped quotes, CR/LF, tab or comma (auto-detected). */
 export function parseCSV(text: string): string[][] {
@@ -74,7 +74,41 @@ export const FIELDS: Record<ImportKind, { key: string; label: string; required?:
     { key: "end", label: "End", aliases: ["end", "end date"] },
     { key: "status", label: "Status", aliases: ["status"] },
   ],
+  // Open work orders only (closed history stays in GPP): request, site, contract, assigned tech.
+  wo: [
+    { key: "id", label: "WO #", required: true, aliases: ["wo id", "wo #", "wo", "work order", "id"] },
+    { key: "building", label: "Building", required: true, aliases: ["building", "bldg", "building name", "site"] },
+    { key: "contract", label: "Contract", aliases: ["contract", "contract id", "contract name"] }, // empty → the building's active contract
+    { key: "request", label: "Customer request", required: true, aliases: ["customer request", "request", "description", "problem", "work requested"] },
+    { key: "urgency", label: "Urgency", aliases: ["urgency", "priority"] },
+    { key: "created", label: "Created", aliases: ["date created", "created", "created date", "open date"] },
+    { key: "po", label: "PO", aliases: ["po", "po #", "po number", "purchase order"] },
+    { key: "tech", label: "Assigned tech", aliases: ["primary tech", "tech", "assigned", "assigned to", "technician"] },
+    { key: "start", label: "Scheduled", aliases: ["scheduled", "start", "scheduled date", "appointment"] },
+  ],
+  price: [
+    { key: "id", label: "ID", required: true, aliases: ["id", "part id", "item id"] },
+    { key: "name", label: "Item", required: true, aliases: ["item", "description", "name", "part"] },
+    { key: "sku", label: "SKU", aliases: ["sku", "part #", "part number", "item #"] },
+    { key: "cost", label: "Unit cost", required: true, aliases: ["unit cost", "cost", "price"] },
+    { key: "vendor", label: "Vendor", aliases: ["vendor", "supplier", "vendor id"] },
+    { key: "type", label: "Type", aliases: ["type", "material type"] },
+  ],
 };
+
+/** A blank CSV with the expected headers (first alias of each field), to fill in or to compare with a GPP export. */
+export function templateCSV(kind: ImportKind): string {
+  const cols = FIELDS[kind].map((f) => f.label);
+  const ex: Record<ImportKind, string[]> = {
+    org: ["1001", "Example Strata Corp", "4101", "Customer"], building: ["2001", "Example Tower", "", "123", "Example St", "Vancouver", "Example Strata Corp [1001]", "Lockbox at gate"],
+    equipment: ["3001", "RTU-1", "Rooftop Unit", "Trane/YSC120", "Roof", "Example Tower [2001]"], contact: ["4001", "Jane Example", "jane@example.com", "604-555-0100", "Strata Manager"],
+    contract: ["5001", "Service-HVAC | Example Strata Corp (S-H) | Example Tower", "Example Strata Corp [1001]", "Example Tower [2001]", "2026-01-01", "", "Active"],
+    wo: ["60001", "Example Tower [2001]", "5001", "No heat in suite 1204", "High", "2026-11-28", "PO-123", "Marco Bellini", "2026-12-04 09:00"],
+    price: ["7001", "Pleated filter 20x25x2 MERV 8", "F20252M8", "9.40", "Example Supply", "Parts"],
+  };
+  const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  return "\ufeff" + [cols, ex[kind]].map((r) => r.map(esc).join(",")).join("\r\n") + "\r\n";
+}
 
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -101,8 +135,20 @@ function resolveRef<T extends { id: number; name: string }>(raw: string, list: T
 const SERVICE: ServiceType[] = ["Consult", "Controls", "Fleet", "HVAC", "Hydronics", "Meetings", "Piping", "Plumbing", "Standby", "Tools", "Training"];
 const TYPES: ContractType[] = ["Installation", "Maintenance", "Service"];
 
-export interface Ctx { orgs: Org[]; buildings: Building[]; template: Contract }
-export interface Result { items: (Org | Building | Equipment | Person | Contract)[]; errors: { row: number; message: string }[]; }
+export interface Ctx { orgs: Org[]; buildings: Building[]; template: Contract; contracts?: Contract[]; staff?: Person[] }
+export interface Result { items: (Org | Building | Equipment | Person | Contract | WorkOrder | PriceItem)[]; errors: { row: number; message: string }[]; }
+
+const URG: Record<string, Urgency> = { high: "High", urgent: "High", emergency: "High", "1": "High", medium: "Medium", normal: "Medium", "2": "Medium", low: "Low", "3": "Low" };
+const MAT: MaterialType[] = ["Parts", "Materials", "Equipment", "Supplies", "Tools", "Subtrade", "Other"];
+/** "2026-11-28", "11/28/2026", "28-Nov-2026", with optional time → ISO; null if unreadable. */
+export function parseDate(s: string): string | null {
+  const t = s.trim(); if (!t) return null;
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
+  if (!m) { const u = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/); if (u) m = [u[0], u[3], u[1], u[2], u[4], u[5]] as unknown as RegExpMatchArray; }
+  if (!m) { const d = new Date(t); return isNaN(+d) ? null : d.toISOString(); }
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), m[4] ? Number(m[4]) : 12, m[5] ? Number(m[5]) : 0);
+  return isNaN(+d) || Number(m[2]) > 12 ? null : d.toISOString();
+}
 
 export function build(kind: ImportKind, rows: string[][], map: Record<string, number>, ctx: Ctx): Result {
   const items: Result["items"] = []; const errors: Result["errors"] = [];
@@ -148,6 +194,31 @@ export function build(kind: ImportKind, rows: string[][], map: Record<string, nu
         ...ctx.template, id, type, serviceType, orgId, buildingIds, start, end: v("end") || undefined,
         active: !/inactive|closed/i.test(v("status")), lockRates: false, ratesTemplate: false, defaultRolePersonIds: [], poRequired: false, poDefault: undefined, poNote: undefined,
       } as Contract);
+    } else if (kind === "wo") {
+      const buildingId = resolveRef(v("building"), buildings);
+      if (!buildingId) { errors.push({ row: rowNo, message: `Building not found: "${v("building")}" — import buildings first` }); return; }
+      const contracts = ctx.contracts ?? [];
+      const cRaw = v("contract"); const cId = Number(cRaw.match(/\[(\d+)\]\s*$/)?.[1] ?? cRaw);
+      const contract = contracts.find((c) => c.id === cId) ?? contracts.find((c) => c.active && c.buildingIds.includes(buildingId));
+      if (!contract) { errors.push({ row: rowNo, message: `Contract not found: "${cRaw}" — import contracts first` }); return; }
+      const b = buildings.find((x) => x.id === buildingId)!;
+      const created = v("created") ? parseDate(v("created")) : new Date().toISOString();
+      if (!created) { errors.push({ row: rowNo, message: `Can't read date "${v("created")}"` }); return; }
+      const techName = v("tech"); const tech = techName ? (ctx.staff ?? []).find((p) => norm(p.name) === norm(techName)) : undefined;
+      if (techName && !tech) { errors.push({ row: rowNo, message: `Technician not found: "${techName}" — add them as staff first, or leave the column empty` }); return; }
+      const start = v("start") ? parseDate(v("start")) : null;
+      const roles = [{ id: id * 10 + 1, type: "Primary Tech" as const, personId: tech?.id, status: (tech ? "Assigned" : "Posted") as "Assigned" | "Posted", ...(tech && start ? { start, end: new Date(Date.parse(start) + 2 * 3600e3).toISOString() } : {}) }];
+      items.push({
+        id, kind: "WO", name: `${b.name}-${id}-WO`, contractId: contract.id, buildingId, orgId: b.orgId, createdAt: created, urgency: URG[norm(v("urgency"))] ?? "Medium",
+        customerRequest: v("request"), po: v("po") || undefined, equipmentIds: [], roles, time: [], quotedTime: [], materials: [], quotedMaterials: [],
+        estimate: "Firm Price", pricePending: false, billType: "Billable",
+        history: [{ id: id * 10 + 2, at: new Date().toISOString(), by: "Import", kind: "Change", text: "Imported from GamePlanPro" }],
+      } as WorkOrder);
+    } else if (kind === "price") {
+      const cost = Number(v("cost").replace(/[$,\s]/g, ""));
+      if (!Number.isFinite(cost) || cost < 0) { errors.push({ row: rowNo, message: `Bad unit cost "${v("cost")}"` }); return; }
+      const type = MAT.find((t) => t.toLowerCase() === norm(v("type"))) ?? "Parts";
+      items.push({ id, name: v("name"), sku: v("sku") || undefined, unitCost: Math.round(cost * 100) / 100, vendor: v("vendor") || undefined, type, updatedAt: new Date().toISOString() } as PriceItem);
     }
   });
   return { items, errors };

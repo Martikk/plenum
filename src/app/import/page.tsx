@@ -7,7 +7,8 @@ import { useMemo, useState } from "react";
 import { Upload, CheckCircle2, AlertTriangle, FileSpreadsheet } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { apiEnabled, importItems, pull } from "@/lib/api";
-import { autoMap, build, FIELDS, parseCSV, type ImportKind } from "@/lib/importer";
+import { autoMap, build, FIELDS, parseCSV, templateCSV, type ImportKind } from "@/lib/importer";
+import { downloadCSV } from "@/lib/csv";
 import { Chip, PageHeader } from "@/components/ui";
 
 const KINDS: [ImportKind, string, string][] = [
@@ -16,7 +17,11 @@ const KINDS: [ImportKind, string, string][] = [
   ["equipment", "Equipment", "GPP: Find → Equipment → export"],
   ["contact", "Contacts", "GPP: Find → People → export (customer contacts)"],
   ["contract", "Contracts", "GPP: Find → Contracts → export"],
+  ["wo", "Open work orders", "GPP: Find → Work Orders, status not Closed → export (closed history stays in GPP)"],
+  ["price", "Price book", "GPP: Find → Price Book / Parts → export"],
 ];
+/** Order matters: later records point at earlier ones (buildings → organizations, work orders → buildings, contracts, staff). */
+const ORDER: ImportKind[] = ["org", "building", "contact", "contract", "equipment", "price", "wo"];
 
 export default function Import() {
   const s = useStore();
@@ -32,8 +37,9 @@ export default function Import() {
 
   const headers = table?.[0] ?? [];
   const body = useMemo(() => table?.slice(1) ?? [], [table]);
-  const result = useMemo(() => table ? build(kind, body, map, { orgs: s.orgs, buildings: s.buildings, template: s.contracts[0] ?? FALLBACK_TEMPLATE }) : null, [table, kind, body, map, s.orgs, s.buildings, s.contracts]);
-  const existing = (kind === "org" ? s.orgs : kind === "building" ? s.buildings : kind === "equipment" ? s.equipment : kind === "contact" ? s.people : s.contracts).map((x) => x.id);
+  const result = useMemo(() => table ? build(kind, body, map, { orgs: s.orgs, buildings: s.buildings, template: s.contracts[0] ?? FALLBACK_TEMPLATE, contracts: s.contracts, staff: s.people.filter((p) => p.kind === "staff") }) : null, [table, kind, body, map, s.orgs, s.buildings, s.contracts]);
+  const listOf = (k: ImportKind): { id: number }[] => (k === "org" ? s.orgs : k === "building" ? s.buildings : k === "equipment" ? s.equipment : k === "contact" ? s.people.filter((p) => p.kind === "contact") : k === "contract" ? s.contracts : k === "wo" ? s.workOrders.filter((w) => w.kind === "WO" && !w.closed) : s.priceBook);
+  const existing = listOf(kind).map((x) => x.id);
   const updates = result?.items.filter((i) => existing.includes(i.id)).length ?? 0;
 
   const load = async (f: File) => {
@@ -57,7 +63,17 @@ export default function Import() {
   return (
     <div className="space-y-4 max-w-5xl">
       <PageHeader title="Import from GamePlanPro" sub="Upload a CSV export. Columns are matched automatically; import in order: organizations → buildings → equipment, contacts, contracts. Rows with the same ID are updated." />
-      <div className="flex flex-wrap gap-2">{KINDS.map(([k, l]) => <Chip key={k} active={kind === k} onClick={() => switchKind(k)}>{l}</Chip>)}</div>
+      <section className="card p-4" aria-labelledby="mig-h">
+        <h2 id="mig-h" className="font-semibold mb-1">Moving from GamePlanPro — in this order</h2>
+        <ol className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[13px]">
+          {ORDER.map((k, i) => { const [, label, hint] = KINDS.find((x) => x[0] === k)!; const n = listOf(k).length; return (
+            <li key={k}><button className={`w-full text-left rounded-lg border p-2 hover:bg-sunken ${kind === k ? "border-primary" : "border-line"}`} onClick={() => switchKind(k)} aria-pressed={kind === k}>
+              <span className="font-medium">{i + 1}. {label}</span> <span className="num text-ink-3">· {n} on file</span><span className="block text-[12px] text-ink-3">{hint}</span></button></li>); })}
+        </ol>
+        <p className="mt-2 text-[12.5px] text-ink-3">Each import shows a preview and the rows it would skip before anything is saved. Records are matched by ID, so running the same file again updates them instead of making duplicates. Try it first in the demo company.</p>
+      </section>
+      <div className="flex flex-wrap items-center gap-2">{KINDS.map(([k, l]) => <Chip key={k} active={kind === k} onClick={() => switchKind(k)}>{l}</Chip>)}
+        <button className="btn btn-sm btn-ghost ml-auto" onClick={() => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([templateCSV(kind)], { type: "text/csv;charset=utf-8" })); a.download = `plenum-import-${kind}-template.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }}><FileSpreadsheet size={13} />Template CSV</button></div>
 
       <div className="card p-4 flex flex-wrap items-center gap-3">
         <label className="btn btn-primary cursor-pointer"><Upload size={15} />Choose CSV<input type="file" accept=".csv,.tsv,.txt,text/csv" hidden onChange={(e) => e.target.files?.[0] && load(e.target.files[0])} /></label>
@@ -94,7 +110,7 @@ export default function Import() {
               {done && <p className="mb-3" style={{ color: "var(--ok)" }}>{done}</p>}
               {err && <p className="mb-3" style={{ color: "var(--danger)" }}>{err}</p>}
               {result.errors.length > 0 && (
-                <details className="mb-3"><summary className="cursor-pointer text-ink-2">Skipped rows</summary>
+                <details className="mb-3"><summary className="cursor-pointer text-ink-2">Skipped rows <button className="btn btn-sm btn-ghost ml-2" onClick={(e) => { e.preventDefault(); downloadCSV(`import-${kind}-skipped`, ["Row", "Problem", ...headers], result.errors.map((er) => [er.row, er.message, ...(body[er.row - 2] ?? [])])); }}>Download skipped rows</button></summary>
                   <ul className="mt-2 text-[13px] max-h-48 overflow-auto">{result.errors.slice(0, 200).map((e, i) => <li key={i}><span className="num text-ink-3">Row {e.row}:</span> {e.message}</li>)}</ul>
                 </details>
               )}
