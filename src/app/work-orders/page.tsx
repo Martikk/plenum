@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Search, Download, Bookmark, Link2, Plus } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
-import { useLookups, useStore } from "@/lib/store";
+import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, fmtDate, money, typeCode, MARGIN_THRESHOLD } from "@/lib/logic";
 import { Avatar, Chip, MarginMeter, PageHeader, UrgencyTag, WOStatusBadge, Empty } from "@/components/ui";
 import type { WOStatus, WorkOrder } from "@/lib/types";
@@ -16,18 +16,21 @@ export default function WorkOrders() {
   const [f, setF] = useState<F>("open");
   const [q, setQ] = useState("");
   const [ctype, setCtype] = useState<string>("");
-  const [saved, setSaved] = useState<{ name: string; f: F; q: string; t: string }[]>([]);
-  // Saved searches: the filter lives in the URL (shareable link) and named views in this browser.
+  // Saved views live on the account (Advanced-search saved searches, register "wo-list"): they follow you across devices and can be shared.
+  const meId = PERSONAS[s.persona].personId;
+  const saved = s.savedSearches.filter((x) => x.entity === "wo-list" && (x.ownerId === meId || x.shared)).map((x) => { let v = { f: "open" as F, q: "", t: "" }; try { v = { ...v, ...JSON.parse(x.qs) }; } catch {} return { ...x, ...v }; });
   useEffect(() => {
     const u = new URLSearchParams(window.location.search);
     if (u.get("f")) setF(u.get("f") as F); if (u.get("q")) setQ(u.get("q")!); if (u.get("t")) setCtype(u.get("t")!);
-    try { setSaved(JSON.parse(localStorage.getItem("plenum-saved-wo") ?? "[]")); } catch {}
+    try { // one-time move of views saved in this browser by older versions
+      const old = JSON.parse(localStorage.getItem("plenum-saved-wo") ?? "null") as { name: string; f: F; q: string; t: string }[] | null;
+      if (old) { const s0 = useStore.getState(); const me = PERSONAS[s0.persona].personId; for (const v of old) if (!s0.savedSearches.some((x) => x.entity === "wo-list" && x.ownerId === me && x.name === v.name)) s0.saveSearch({ entity: "wo-list", name: v.name, qs: JSON.stringify({ f: v.f, q: v.q, t: v.t }), shared: false }); localStorage.removeItem("plenum-saved-wo"); }
+    } catch {}
   }, []);
   useEffect(() => {
     const u = new URLSearchParams(); if (f !== "open") u.set("f", f); if (q) u.set("q", q); if (ctype) u.set("t", ctype);
     window.history.replaceState(null, "", `/work-orders${u.toString() ? `?${u}` : ""}`);
   }, [f, q, ctype]);
-  const persist = (list: typeof saved) => { setSaved(list); try { localStorage.setItem("plenum-saved-wo", JSON.stringify(list)); } catch {} };
 
   const rows = useMemo(() => s.workOrders.filter((w) => w.kind === "WO").map((w) => {
     const c = L.contract(w.contractId)!;
@@ -69,12 +72,12 @@ export default function WorkOrders() {
           <Chip active={f === "hold"} onClick={() => setF("hold")} count={count("hold")}>On hold</Chip>
           <Chip active={f === "all"} onClick={() => setF("all")} count={count("all")}>All</Chip>
           {saved.map((v) => (
-            <span key={v.name} className="inline-flex items-center">
+            <span key={v.id} className="inline-flex items-center">
               <Chip active={f === v.f && q === v.q && ctype === v.t} onClick={() => { setF(v.f); setQ(v.q); setCtype(v.t); }}><Bookmark size={12} />{v.name}</Chip>
-              <button className="text-ink-3 hover:text-ink -ml-1 px-1" aria-label={`Remove ${v.name}`} onClick={() => persist(saved.filter((x) => x.name !== v.name))}>×</button>
+              {v.ownerId === meId && <button className="text-ink-3 hover:text-ink -ml-1 px-1" aria-label={`Remove ${v.name}`} onClick={() => s.removeSearch(v.id)}>×</button>}
             </span>
           ))}
-          <button className="btn btn-ghost btn-sm" onClick={() => { const name = prompt("Name this view"); if (name?.trim()) persist([...saved.filter((x) => x.name !== name.trim()), { name: name.trim(), f, q, t: ctype }]); }}><Bookmark size={12} />Save view</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => { const name = prompt("Name this view")?.trim(); if (!name) return; const shared = confirm("Share this view with the team? (Cancel keeps it private.)"); const ex = saved.find((x) => x.ownerId === meId && x.name === name); s.saveSearch({ ...(ex ? { id: ex.id } : {}), entity: "wo-list", name, qs: JSON.stringify({ f, q, t: ctype }), shared }); }}><Bookmark size={12} />Save view</button>
           <button className="btn btn-ghost btn-sm" onClick={() => navigator.clipboard?.writeText(window.location.href)} title="Copy a link to this filtered list"><Link2 size={12} />Copy link</button>
           <button className="btn btn-sm" title="Export the filtered list" onClick={() => downloadCSV("work-orders", ["WO", "Type", "Status", "Building", "City", "Organization", "Request", "Urgency", "PO", "Techs", "Quoted sell", "Cost to date", "GP%", "Created"],
             list.map(({ w, c, e, st }) => [w.id, typeCode(c, "WO"), st, L.building(w.buildingId)?.name, L.building(w.buildingId)?.city, L.org(w.orgId)?.name, w.customerRequest, w.urgency, w.po, techs(w).map((p) => p.name).join("; "),

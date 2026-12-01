@@ -1,4 +1,5 @@
 "use client";
+import { LockMark } from "@/components/period-lock";
 import { whenSaved } from "@/lib/api";
 import { QboExport } from "@/components/qbo";
 import { useCan } from "@/lib/perms";
@@ -164,7 +165,7 @@ function InvoicesInner() {
                   <div className="flex items-center gap-2"><span className="num font-semibold">{i.id}</span><InvoiceStatusBadge s={i.status} size="sm" />{i.progress && <span className="text-[11px] text-ink-3">progress</span>}{i.credit && <span className="text-[11px] font-medium" style={{ color: "var(--s-incomplete)" }}>credit</span>}</div>
                   <div className="truncate text-ink-2 mt-0.5">{b?.name} · WO {i.woId}</div>
                 </div>
-                <div className="text-right"><div className="num font-semibold">{money2(invoiceSubtotal(i))}</div><div className="num text-[12px] text-ink-3">{fmtDate(i.date)}</div></div>
+                <div className="text-right"><div className="num font-semibold">{money2(invoiceSubtotal(i))}</div><div className="num text-[12px] text-ink-3">{fmtDate(i.date)} <LockMark date={i.date} /></div></div>
               </button>
             );
           })}

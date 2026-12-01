@@ -1,4 +1,5 @@
 "use client";
+import { SiteCodes } from "@/components/site-codes";
 import Link from "next/link";
 import { Check, KeyRound, MapPin, Pencil, Search, Wrench } from "lucide-react";
 import { useState } from "react";
@@ -36,6 +37,7 @@ export default function Buildings() {
               <div className="text-ink-2">{b.address}, {b.city}</div>
               <Link href={`/orgs?id=${b.orgId}`} className="block text-[12.5px] text-ink-3 hover:text-primary">{L.org(b.orgId)?.name}</Link>
               <SiteZone b={b} />
+              <SiteCodes b={b} />
               {b.access && <div className="mt-2 text-[12.5px] rounded-md p-2 bg-sunken flex gap-2"><KeyRound size={13} className="mt-0.5 shrink-0 text-ink-3" />{b.access}</div>}
               <div className="mt-3 label flex items-center gap-1"><Wrench size={12} />Equipment ({eq.length}){eq.length > 0 && <Link href={`/labels?building=${b.id}`} className="ml-auto text-primary normal-case font-normal">QR labels</Link>}</div>
               <div className="flex flex-wrap gap-1.5 mt-1">

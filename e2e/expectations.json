@@ -321,5 +321,21 @@
  "wave27-a11y": [
   "^no violations$",
   "^reflow ok$"
+ ],
+ "wave28-lock-codes-searches": [
+  "^1 books closed through yesterday: true \\| text: true$",
+  "^2 lock marks on time rows: true$",
+  "^3 refused locally: true \\| server unchanged: true$",
+  "^4 server: back-dated time 403 Books are closed through \\d{4}-\\d{2}-\\d{2}[T\\d:.Z]*: tim \\| today 200$",
+  "^5 locked invoice edit: 403 \\| mark paid: 200$",
+  "^6 closing a future date: 400 Closing date must be a past date \\(YYYY-MM-DD\\)$",
+  "^7 reopened: true$",
+  "^8 saved: hasCodes true \\| codes absent from sign-in data: true$",
+  "^9 before reveal shows code: 0$",
+  "^10 revealed: Lockbox P1 gate: 4471 \\| Alarm: 0912# \\| countdown: true \\| tech edit button: 0$",
+  "^11 audit: true true$",
+  "^12 tech edit: 403 \\| customer read: 403 \\| record save keeps flag: 200 true$",
+  "^13 coordinator saved: Old browser search \\| Open Burnaby work \\(shared\\) \\| browser copy cleared: true$",
+  "^14 dispatcher sees: Open Burnaby work \\| edit other's: 403 \\| delete other's private: 403$"
  ]
 }

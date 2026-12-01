@@ -13,7 +13,7 @@ const L = (text: string, href: string): [string, string] => [text, href];
 const GUIDES: Guide[] = [
   { key: "tech", label: "Technician", intro: "Everything you need on the phone: today's jobs, time, parts, readings and the customer's signature. Works offline — changes send when you're back in coverage.",
     tasks: [
-      { title: "Start the day", steps: [[L("My jobs", "/my"), " lists today's visits in order. Tap a job for the address, access notes and what the customer asked for."], ["Confirm a visit the office asked you to confirm; set yourself Responding when you leave for site."]] },
+      { title: "Start the day", steps: [[L("My jobs", "/my"), " lists today's visits in order. Tap a job for the address, access notes and what the customer asked for."], ["Confirm a visit the office asked you to confirm; set yourself Responding when you leave for site."], ["Lockbox or alarm codes: press Reveal on the job — they show for a minute and each look is logged."]] },
       { title: "On site", steps: [["Work through the unit tasks and readings; out-of-range readings are flagged."], ["Add parts: pick from the truck, or mark Tech to Order / Office to Order so purchasing sees it."], ["Take photos and add a note for anything the next tech should know."]] },
       { title: "Log time", steps: [["Use the quick hours on ", L("My jobs", "/my"), ". Overtime and call-out are split automatically by day and hours."]] },
       { title: "Found a problem?", steps: [["On the work order, ", L("Report issue", "/issues?new=1"), ": what's wrong, severity, the unit. Safety issues reach the office right away."]] },
@@ -33,10 +33,13 @@ const GUIDES: Guide[] = [
       { title: "Parts", steps: [[L("Purchasing", "/purchasing"), ": order what techs need, set the ETA, mark received; match supplier invoices and export bills for QuickBooks."]] },
       { title: "Invoice", steps: [["On the work order, Create invoice; progress billing and holdback are supported. Approved invoices export to QuickBooks."], ["When everything's billed, a manager closes the job with Close job (it lists anything still open)."]] },
       { title: "Projects", steps: [[L("Projects", "/projects"), " group related work orders with milestones, budget and a wiki page."]] },
+      { title: "Site access codes", steps: [["On ", L("Buildings", "/buildings"), ", Access codes → Add: lockbox, alarm, gate codes. They're stored encrypted and never shown until someone presses Reveal."]] },
+      { title: "Saved searches", steps: [["Save a search or a work-order view and choose whether to share it with the team; saved searches follow you to every device."]] },
     ] },
   { key: "manager", label: "Management", intro: "Margins, people and the rules of the system.",
     tasks: [
       { title: "Numbers", steps: [[L("Reports", "/reports"), ": margin, maintenance, sales and KPI history; ", L("Exports", "/exports"), " for accounting and inventory."]] },
+      { title: "Close the month", steps: [["After the month is exported to accounting, ", L("Settings", "/settings"), " → Closed accounting period: close the books through the last day. Time and invoices in it are then locked; sent invoices can still be marked paid."]] },
       { title: "People and access", steps: [[L("Admin", "/admin"), ": user accounts, access groups, two-factor policy."]] },
       { title: "Company settings", steps: [[L("Settings", "/settings"), ": letterhead, business units, dispatch zones, GL codes, document templates."]] },
       { title: "Personal information requests", steps: [["Open the person on ", L("People", "/people"), " → Personal information: download their data, or remove a customer contact's details. See Privacy below."]] },

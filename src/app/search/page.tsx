@@ -4,9 +4,10 @@ import { useArchive } from "@/lib/archive";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bookmark, ChevronDown, Copy, Download, Filter, Link2, ListChecks, RotateCcw, Sigma } from "lucide-react";
+import { Bookmark, ChevronDown, Copy, Download, Filter, Link2, ListChecks, RotateCcw, Sigma, Users } from "lucide-react";
 import clsx from "clsx";
-import { useStore } from "@/lib/store";
+import { PERSONAS, useStore } from "@/lib/store";
+import { useCan } from "@/lib/perms";
 import { money } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { Field, PageHeader } from "@/components/ui";
@@ -58,10 +59,21 @@ function Search() {
   const [more, setMore] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const [sel, setSel] = useState<Set<string>>(new Set());
-  const [saved, setSaved] = useState<Saved[]>([]);
+  const st = useStore();
+  const meId = PERSONAS[st.persona].personId;
+  const saved = st.savedSearches.filter((x) => x.entity === ent.key).sort((a, b) => Number(a.ownerId !== meId) - Number(b.ownerId !== meId) || a.name.localeCompare(b.name));
   const [msg, setMsg] = useState<string | null>(null);
   const [all, setAll] = useState(false);
-  useEffect(() => { try { setSaved((JSON.parse(localStorage.getItem(SAVED) ?? "{}") as Record<string, Saved[]>)[ent.key] ?? []); } catch {} setSel(new Set()); setLimit(PAGE); }, [ek]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSel(new Set()); setLimit(PAGE); }, [ek]);
+  // One-time move of searches saved in this browser (older versions) to the account, so they follow you to other devices.
+  useEffect(() => {
+    try {
+      const old = JSON.parse(localStorage.getItem(SAVED) ?? "null") as Record<string, Saved[]> | null; if (!old) return;
+      const s0 = useStore.getState(); const me = PERSONAS[s0.persona].personId;
+      for (const [entity, list] of Object.entries(old)) for (const v of list) if (!s0.savedSearches.some((x) => x.ownerId === me && x.entity === entity && x.name === v.name)) s0.saveSearch({ entity, name: v.name, qs: v.qs, shared: false });
+      localStorage.removeItem(SAVED);
+    } catch {}
+  }, []);
   // Follow the address bar (saved searches, back/forward, links from other pages).
   const urlKey = sp.toString();
   useEffect(() => { setF(fromUrl()); setGroupBy(sp.get("g") ?? ""); }, [urlKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -94,7 +106,7 @@ function Search() {
   const groupsOf = [...new Set(ent.fields.map((x) => x.group ?? "Main"))];
   const shown = more ? ent.fields : ent.fields.filter((x) => (x.group ?? "Main") === "Main" || f[x.key] || f[`${x.key}.from`] || f[`${x.key}.to`]);
 
-  const persist = (list: Saved[]) => { setSaved(list); try { const all = JSON.parse(localStorage.getItem(SAVED) ?? "{}"); all[ent.key] = list; localStorage.setItem(SAVED, JSON.stringify(all)); } catch {} };
+  const officeCan = useCan();
   const csv = (rs: unknown[]) => downloadCSV(`plenum-${ent.key}`, ent.columns.map((c) => c.label), rs.map((r) => ent.columns.map((c) => { const v = c.get(r, h); return c.kind === "pct" && typeof v === "number" ? (v * 100).toFixed(1) : (v as string | number | null | undefined); })));
   const toggleSort = (k: string) => setSort((x) => ({ key: k, desc: x?.key === k ? !x.desc : false }));
 
@@ -107,10 +119,15 @@ function Search() {
 
       {(saved.length > 0 || active > 0) && (
         <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
-          {saved.map((v) => (
-            <span key={v.name} className={clsx(CHIP, "border-line-strong text-ink-2")}><Link href={`/search?${v.qs}`}>{v.name}</Link>
-              <button className="text-ink-3 hover:text-ink px-0.5" aria-label={`Remove saved search ${v.name}`} onClick={() => persist(saved.filter((x) => x.name !== v.name))}>×</button></span>))}
-          {active > 0 && <button className="btn btn-ghost btn-sm" onClick={() => { const name = prompt("Name this search"); if (name?.trim()) { persist([...saved.filter((x) => x.name !== name.trim()), { name: name.trim(), qs: qs(f) }]); flash("Saved."); } }}><Bookmark size={12} />Save search</button>}
+          {saved.map((v) => {
+            const mine = v.ownerId === meId; const owner = st.people.find((p) => p.id === v.ownerId);
+            return (
+              <span key={v.id} className={clsx(CHIP, "border-line-strong text-ink-2")} title={mine ? (v.shared ? "Yours, shared with the team" : "Yours, private") : `Shared by ${owner?.name ?? "a colleague"}`}>
+                {v.shared && <Users size={11} aria-label="shared" />}<Link href={`/search?${v.qs}`}>{v.name}</Link>{!mine && <span className="text-ink-3 text-[11px]">· {owner?.initials ?? "?"}</span>}
+                {mine && <button className="text-ink-3 hover:text-ink px-0.5 text-[11px]" aria-label={`${v.shared ? "Stop sharing" : "Share"} ${v.name}`} onClick={() => st.saveSearch({ ...v, shared: !v.shared })}>{v.shared ? "unshare" : "share"}</button>}
+                {(mine || officeCan("office.records")) && <button className="text-ink-3 hover:text-ink px-0.5" aria-label={`Remove saved search ${v.name}`} onClick={() => st.removeSearch(v.id)}>×</button>}</span>);
+          })}
+          {active > 0 && <button className="btn btn-ghost btn-sm" onClick={() => { const name = prompt("Name this search")?.trim(); if (!name) return; const shared = confirm("Share this search with the team? (Cancel keeps it private.)"); const ex = saved.find((x) => x.ownerId === meId && x.name === name); st.saveSearch({ ...(ex ? { id: ex.id } : {}), entity: ent.key, name, qs: qs(f), shared }); flash(shared ? "Saved and shared." : "Saved."); }}><Bookmark size={12} />Save search</button>}
           {active > 0 && <button className="btn btn-ghost btn-sm" onClick={() => navigator.clipboard?.writeText(window.location.href).then(() => flash("Link copied."))}><Link2 size={12} />Copy link</button>}
         </div>
       )}

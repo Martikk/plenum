@@ -8,6 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-03", title: "Closed periods, encrypted access codes, shared saved searches",
+    items: [
+      "Close the books through a date (Settings): time and invoices in a closed period can't be changed; sent invoices can still be marked paid.",
+      "Access codes for a building (lockbox, alarm, gate) are stored encrypted and shown only when someone presses Reveal; every reveal is logged.",
+      "Saved searches and work-order views now live on your account — they follow you to every device and can be shared with the team.",
+    ],
+  },
+  {
     date: "2026-12-02", title: "Help guides, accessibility and your personal data",
     items: [
       "Help: short guides for technicians, dispatch, coordinators, management and customers.",

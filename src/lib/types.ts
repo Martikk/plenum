@@ -56,6 +56,8 @@ export interface Building {
   access?: string; keysRequired?: boolean;
   /** Dispatch zone (from Settings) and map position (decimal degrees). */
   zone?: string; lat?: number; lng?: number;
+  /** Encrypted access codes are on file (the codes themselves are fetched on request, never stored here). */
+  hasCodes?: boolean;
 }
 
 export interface Equipment {
@@ -267,3 +269,6 @@ export interface DocTemplate {
   isDefault?: boolean; businessUnit?: string; contractType?: ContractType;
   updatedAt: string; updatedBy: string;
 }
+
+/** A saved Advanced-search query: the register, its filters (query string) and whether the whole team sees it. */
+export interface SavedSearch { id: number; ownerId: number; entity: string; name: string; qs: string; shared: boolean }

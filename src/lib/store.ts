@@ -7,7 +7,7 @@ import type {
   Building, Contract, Equipment, HistoryItem, Invoice, InvoiceStatus, MaterialEntry, Org, Person,
   QuoteStatus, Role, RoleStatus, RoleType, TimeEntry, WorkOrder,
 } from "./types";
-import { applySettings, bcStatHolidays, billing, deriveStatus, DEFAULT_SETTINGS, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
+import { applySettings, lockedInvoiceChange, lockedTimeChange, bcStatHolidays, billing, deriveStatus, DEFAULT_SETTINGS, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
 import { planMerge } from "./merge";
 /** Append a rate-log entry when rates or markups changed. */
 function logRates(prev: Contract, next: Contract, by: string, note: string): Contract {
@@ -16,7 +16,7 @@ function logRates(prev: Contract, next: Contract, by: string, note: string): Con
   const entry = { at: new Date().toISOString(), by, note, before: { journeyman: prev.rates.journeyman, apprentice: prev.rates.apprentice, travel: prev.rates.travel, materialMarkup: prev.materialMarkup } };
   return { ...next, rateLog: [entry, ...(prev.rateLog ?? [])].slice(0, 50) };
 }
-import type { Project, Issue, DocTemplate, Article, Checklist, DayDone, MaintProfile, Notice, PriceItem, Procedure, Task, TimeOff } from "./types";
+import type { Project, Issue, DocTemplate, SavedSearch, Article, Checklist, DayDone, MaintProfile, Notice, PriceItem, Procedure, Task, TimeOff } from "./types";
 
 export type Persona = "dispatcher" | "coordinator" | "tech" | "manager" | "ceo";
 export const PERSONAS: Record<Persona, { label: string; personId: number; blurb: string }> = {
@@ -29,7 +29,7 @@ export const PERSONAS: Record<Persona, { label: string; personId: number; blurb:
 
 interface Data {
   orgs: Org[]; buildings: Building[]; equipment: Equipment[]; people: Person[]; contracts: Contract[];
-  workOrders: WorkOrder[]; invoices: Invoice[]; profiles: MaintProfile[]; settings: CalcSettings; priceBook: PriceItem[]; notices: Notice[]; timeOff: TimeOff[]; tasks: Task[]; procedures: Procedure[]; dayDone: DayDone[]; articles: Article[]; projects: Project[]; issues: Issue[]; docTemplates: DocTemplate[];
+  workOrders: WorkOrder[]; invoices: Invoice[]; profiles: MaintProfile[]; settings: CalcSettings; priceBook: PriceItem[]; notices: Notice[]; timeOff: TimeOff[]; tasks: Task[]; procedures: Procedure[]; dayDone: DayDone[]; articles: Article[]; projects: Project[]; issues: Issue[]; docTemplates: DocTemplate[]; savedSearches: SavedSearch[];
   /** Effective permissions from the server (API mode). */
   perms?: string[];
 }
@@ -115,6 +115,8 @@ interface State extends Data {
   removeIssue: (id: number) => void;
   saveDocTemplate: (t: Omit<DocTemplate, "id" | "updatedAt" | "updatedBy"> & { id?: number }) => number;
   removeDocTemplate: (id: number) => void;
+  saveSearch: (x: Omit<SavedSearch, "id" | "ownerId"> & { id?: number }) => number;
+  removeSearch: (id: number) => void;
   removeProcedure: (id: number) => void;
   attachProcedure: (woId: number, procedureId: number) => void;
   tickItem: (woId: number, listIdx: number, itemIdx: number, done: boolean, note?: string) => void;
@@ -131,7 +133,7 @@ interface State extends Data {
 const fresh = (): Data => structuredClone({
   orgs: seed.orgs, buildings: seed.buildings, equipment: seed.equipment, people: seed.people,
   contracts: seed.contracts, workOrders: seed.workOrders, invoices: seed.invoices,
-  profiles: seed.profiles, settings: DEFAULT_SETTINGS, priceBook: seed.priceBook, notices: seed.notices, timeOff: seed.timeOff, tasks: seed.tasks, procedures: seed.procedures, dayDone: seed.dayDone, articles: seed.articles, projects: seed.projects, issues: seed.issues, docTemplates: seed.docTemplates,
+  profiles: seed.profiles, settings: DEFAULT_SETTINGS, priceBook: seed.priceBook, notices: seed.notices, timeOff: seed.timeOff, tasks: seed.tasks, procedures: seed.procedures, dayDone: seed.dayDone, articles: seed.articles, projects: seed.projects, issues: seed.issues, docTemplates: seed.docTemplates, savedSearches: [],
 });
 
 let seq = Date.now() % 100000;
@@ -142,8 +144,22 @@ export const useStore = create<State>()(
     (set, get) => {
       const me = () => get().people.find((p) => p.id === PERSONAS[get().persona].personId)!.name;
       const hist = (kind: HistoryItem["kind"], text: string): HistoryItem => ({ id: nid(), at: new Date().toISOString(), by: me(), kind, text });
+      // Closed accounting period: refuse locally (the server refuses too) and say why.
+      const refuse = (msg: string) => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("plenum-error", { detail: msg })); };
       const patchWO = (woId: number, fn: (w: WorkOrder) => WorkOrder) =>
-        set((s) => ({ workOrders: s.workOrders.map((w) => (w.id === woId ? fn(w) : w)) }));
+        set((s) => {
+          const w = s.workOrders.find((x) => x.id === woId); if (!w) return {};
+          const next = fn(w); const err = lockedTimeChange(w, next, s.settings.booksClosedThrough);
+          if (err) { refuse(err); return {}; }
+          return { workOrders: s.workOrders.map((x) => (x.id === woId ? next : x)) };
+        });
+      const patchInvoice = (id: number, fn: (i: Invoice) => Invoice) =>
+        set((s) => {
+          const i = s.invoices.find((x) => x.id === id); if (!i) return {};
+          const next = fn(i); const err = lockedInvoiceChange(i, next, s.settings.booksClosedThrough);
+          if (err) { refuse(err); return {}; }
+          return { invoices: s.invoices.map((x) => (x.id === id ? next : x)) };
+        });
       const withStatusLog = (before: WorkOrder, after: WorkOrder): WorkOrder => {
         const a = deriveStatus(before), b = deriveStatus(after);
         return a === b ? after : { ...after, history: [hist("Status", `WO status ${a} → ${b}`), ...after.history] };
@@ -306,10 +322,10 @@ export const useStore = create<State>()(
           return id;
         },
         setInvoiceStatus: (id, st, note) => {
-          set((s) => ({ invoices: s.invoices.map((i) => (i.id === id ? { ...i, status: st, reviewNote: note ?? i.reviewNote } : i)) }));
+          patchInvoice(id, (i) => ({ ...i, status: st, reviewNote: note ?? i.reviewNote }));
           // Not mirrored into WO history: the invoice change may be rejected by the server; the API keeps an audit log.
         },
-        updateInvoice: (id, patch) => set((s) => ({ invoices: s.invoices.map((i) => (i.id === id ? { ...i, ...patch } : i)) })),
+        updateInvoice: (id, patch) => patchInvoice(id, (i) => ({ ...i, ...patch })),
         toggleHold: (woId) => patchWO(woId, (w) => ({ ...w, onHold: !w.onHold, history: [hist("Change", w.onHold ? "Released from hold" : "Put on hold"), ...w.history] })),
         closeWO: (woId) => patchWO(woId, (w) => withStatusLog(w, { ...w, closed: true })),
         reopenWO: (woId) => patchWO(woId, (w) => withStatusLog(w, { ...w, closed: false })),
@@ -463,6 +479,14 @@ export const useStore = create<State>()(
           return id;
         },
         removeDocTemplate: (id) => set((s) => ({ docTemplates: s.docTemplates.filter((x) => x.id !== id) })),
+        // Ids are random: other people's private searches aren't visible here, so "max + 1" could collide.
+        saveSearch: (x) => {
+          const st = get(); const id = x.id ?? 1 + Math.floor(Math.random() * 2_000_000_000);
+          const item: SavedSearch = { ...x, id, ownerId: st.savedSearches.find((y) => y.id === id)?.ownerId ?? PERSONAS[st.persona].personId };
+          set((s) => ({ savedSearches: s.savedSearches.some((y) => y.id === id) ? s.savedSearches.map((y) => (y.id === id ? item : y)) : [...s.savedSearches, item] }));
+          return id;
+        },
+        removeSearch: (id) => set((s) => ({ savedSearches: s.savedSearches.filter((x) => x.id !== id) })),
         removeProcedure: (id) => set((s) => ({ procedures: s.procedures.filter((x) => x.id !== id) })),
         attachProcedure: (woId, procedureId) => {
           const pr = get().procedures.find((x) => x.id === procedureId); if (!pr) return;
@@ -520,7 +544,7 @@ export const useStore = create<State>()(
       // Older records loaded on demand stay in memory only, so the device copy stays small.
       partialize: (st) => ({ ...st, workOrders: st.workOrders.filter((w) => !(w as { _archived?: boolean })._archived), invoices: st.invoices.filter((i) => !(i as { _archived?: boolean })._archived) }) as typeof st,
       // Older saved states lack newer collections — fill them from seed.
-      merge: (persisted, current) => ({ ...current, ...(persisted as object), ...(!(persisted as State)?.profiles ? { profiles: current.profiles } : {}), ...(!(persisted as State)?.settings ? { settings: current.settings } : {}), ...(!(persisted as State)?.priceBook ? { priceBook: current.priceBook } : {}), ...(!(persisted as State)?.notices ? { notices: current.notices } : {}), ...(!(persisted as State)?.timeOff ? { timeOff: current.timeOff } : {}), ...(!(persisted as State)?.tasks ? { tasks: current.tasks } : {}), ...(!(persisted as State)?.procedures ? { procedures: current.procedures, dayDone: current.dayDone } : {}), ...(!(persisted as State)?.articles ? { articles: current.articles } : {}), ...(!(persisted as State)?.projects ? { projects: current.projects } : {}), ...(!(persisted as State)?.issues ? { issues: current.issues } : {}), ...(!(persisted as State)?.docTemplates ? { docTemplates: current.docTemplates } : {}) }),
+      merge: (persisted, current) => ({ ...current, ...(persisted as object), ...(!(persisted as State)?.profiles ? { profiles: current.profiles } : {}), ...(!(persisted as State)?.settings ? { settings: current.settings } : {}), ...(!(persisted as State)?.priceBook ? { priceBook: current.priceBook } : {}), ...(!(persisted as State)?.notices ? { notices: current.notices } : {}), ...(!(persisted as State)?.timeOff ? { timeOff: current.timeOff } : {}), ...(!(persisted as State)?.tasks ? { tasks: current.tasks } : {}), ...(!(persisted as State)?.procedures ? { procedures: current.procedures, dayDone: current.dayDone } : {}), ...(!(persisted as State)?.articles ? { articles: current.articles } : {}), ...(!(persisted as State)?.projects ? { projects: current.projects } : {}), ...(!(persisted as State)?.issues ? { issues: current.issues } : {}), ...(!(persisted as State)?.docTemplates ? { docTemplates: current.docTemplates } : {}), ...(!(persisted as State)?.savedSearches ? { savedSearches: current.savedSearches } : {}) }),
       onRehydrateStorage: () => (st) => applySettings(st?.settings),
     },
   ),

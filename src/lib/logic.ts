@@ -18,6 +18,8 @@ export interface CalcSettings {
   quoteValidDays?: number;
   /** Business units (e.g. "HVAC Service", "Plumbing", "Projects"); contracts belong to one. */
   businessUnits?: string[];
+  /** Books closed through this date (YYYY-MM-DD): time and invoices dated on or before it can't change. */
+  booksClosedThrough?: string;
   /** Dispatch zones (areas of the service territory); each building belongs to one. */
   zones?: string[];
   /** Letterhead and terms printed on quotes, invoices, statements and reports. */
@@ -594,3 +596,31 @@ const SEV_RANK = { Safety: 0, High: 1, Medium: 2, Low: 3 } as const;
 /** Open first, then by severity (safety first), then oldest. */
 export const issueOrder = (a: Issue, b: Issue) => Number(ISSUE_OPEN(b)) - Number(ISSUE_OPEN(a)) || SEV_RANK[a.severity] - SEV_RANK[b.severity] || a.reportedAt.localeCompare(b.reportedAt);
 export const issueOverdue = (i: Issue, today = new Date().toISOString().slice(0, 10)) => ISSUE_OPEN(i) && !!i.due && i.due < today;
+
+/* ---------- Closed accounting period ---------- */
+const d10 = (x?: string) => (x ?? "").slice(0, 10);
+/** Time entries in a closed period can't be added, removed or changed. Returns an error message or null. */
+export function lockedTimeChange(before: WorkOrder | null, after: WorkOrder, lock?: string): string | null {
+  if (!lock) return null;
+  const key = (t: TimeEntry) => JSON.stringify([t.personId, t.date, t.hours, t.type, t.note ?? ""]);
+  const was = new Map((before?.time ?? []).map((t) => [t.id, t])); const now = new Map(after.time.map((t) => [t.id, t]));
+  for (const id of new Set([...was.keys(), ...now.keys()])) {
+    const a = was.get(id), b = now.get(id);
+    if (a && b && key(a) === key(b)) continue;
+    const dates = [a?.date, b?.date].filter((x): x is string => !!x).map(d10);
+    if (dates.some((dt) => dt <= lock)) return `Books are closed through ${lock}: time dated on or before it can't be added, changed or removed`;
+  }
+  return null;
+}
+/** Invoices dated in a closed period: only recording payment (Sent → Paid) is allowed. */
+export function lockedInvoiceChange(before: Invoice | null, after: Invoice, lock?: string): string | null {
+  if (!lock) return null;
+  const msg = `Books are closed through ${lock}: invoices dated on or before it can't change (record payment only, or issue a credit note dated later)`;
+  if (!before) return d10(after.date) <= lock ? msg : null;
+  if (d10(before.date) > lock && d10(after.date) > lock) return null;
+  // Compare content only: transport fields (_v version, _archived) aren't part of the invoice.
+  const strip = (x: Invoice) => JSON.stringify(Object.fromEntries(Object.entries(x).filter(([k]) => k !== "status" && !k.startsWith("_")).sort(([p], [q]) => p.localeCompare(q))));
+  const onlyPaid = strip(before) === strip(after) && (before.status === after.status || (before.status === "Sent" && after.status === "Paid"));
+  return onlyPaid ? null : msg;
+}
+export const isLocked = (date: string | undefined, lock?: string) => !!lock && !!date && d10(date) <= lock;

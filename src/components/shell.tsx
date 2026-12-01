@@ -235,6 +235,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const isQuotePath = !!woId && useStore.getState().workOrders.find((w) => w.id === Number(woId))?.kind === "QO";
   const router = useRouter();
   const sync = useSync();
+  // Local refusals (e.g. a closed accounting period) use the same error toast as server errors.
+  useEffect(() => { const on = (e: Event) => useSync.getState().set({ error: String((e as CustomEvent).detail) }); window.addEventListener("plenum-error", on); return () => window.removeEventListener("plenum-error", on); }, []);
   const canNav = useCan();
   const nav = NAV.filter((n) => (!("perm" in n) || !n.perm || canNav(n.perm)) && (!("platform" in n) || sync.platformAdmin));
   const isLogin = path === "/login";

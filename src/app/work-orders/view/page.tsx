@@ -1,4 +1,5 @@
 "use client";
+import { SiteCodes } from "@/components/site-codes";
 import { useArchive } from "@/lib/archive";
 import { PurchasingCell } from "@/components/purchasing-cell";
 import { UnitTasks } from "@/components/unit-tasks";
@@ -24,6 +25,7 @@ import type { MaterialType, QuoteStatus, RoleStatus, RoleType, TimeType, WorkOrd
 import { TECH_ROLES } from "@/lib/types";
 import { WOFiles } from "@/components/files";
 import { CloseJob } from "@/components/close-job";
+import { LockMark } from "@/components/period-lock";
 import { SiteIssues } from "@/components/issues-ui";
 import { DocTextPicker } from "@/components/doc-templates";
 import { Tasks } from "@/components/tasks";
@@ -196,6 +198,7 @@ function WODetail() {
             <div className="font-medium">{b.name}</div>
             <div className="text-ink-2">{b.address}, {b.city}</div>
             {b.access && <div className="mt-2 text-[13px] rounded-md p-2 bg-sunken flex gap-2"><KeyRound size={14} className="text-ink-3 mt-0.5 shrink-0" />{b.access}</div>}
+            <SiteCodes b={b} />
           </div>
           <div className="card p-4">
             <div className="flex items-center gap-2 font-semibold mb-2"><ScrollText size={15} className="text-ink-3" />
@@ -499,7 +502,7 @@ function Time({ w }: { w: WorkOrder }) {
                 {w[key].map((t) => { const p = L.person(t.personId)!; return (
                   <tr key={t.id}>
                     <td><span className="inline-flex items-center gap-2"><Avatar initials={p.initials} />{p.name}</span></td>
-                    <td className="num text-ink-2">{t.date ? fmtDate(t.date) : <span className="text-ink-3">estimate</span>}</td>
+                    <td className="num text-ink-2">{t.date ? <>{fmtDate(t.date)} <LockMark date={t.date} /></> : <span className="text-ink-3">estimate</span>}</td>
                     <td>{t.type}</td><td className="text-right num">{t.hours.toFixed(1)}</td><td className="text-ink-2">{t.note}</td>
                     <td className="text-right">{!ro && <button className="btn btn-ghost btn-sm" aria-label="Remove" onClick={() => s.removeEntry(w.id, t.id, key)}><Trash2 size={14} /></button>}</td>
                   </tr>); })}
