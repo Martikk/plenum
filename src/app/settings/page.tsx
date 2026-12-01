@@ -47,7 +47,7 @@ export default function Settings() {
       <PageHeader title="Settings" sub={canEdit ? "Calculation rules apply to every margin, quote and invoice check immediately." : "Read-only. Only the Coordination Manager or CEO can change these."} />
       <section className="card p-5">
         <h2 className="font-semibold mb-1">Taxes & margin</h2>
-        <p className="text-[12.5px] text-ink-3 mb-4">Open questions from the GPP review: confirm with accounting, then set here.</p>
+        <p className="text-[12.5px] text-ink-3 mb-4">Confirm these with your accountant before going live.</p>
         <div className="grid sm:grid-cols-3 gap-4">
           {num("pst", "PST on purchased materials", "Added to material cost unless the line is PST-exempt", "%")}
           {num("gst", "GST on invoices", "Shown on invoices and PDFs", "%")}

@@ -15,7 +15,7 @@ export function QuickDateInput({ value, onChange, className, label = "Date" }: {
   const parsed = quickDate(txt);
   return (
     <span className={`inline-flex items-center gap-1.5 ${className ?? ""}`}>
-      <input className="field !w-32 !py-1" aria-label={label} placeholder="t, tm, +3, fri, 15" value={txt}
+      <input className="field !w-32 !py-1" aria-label={label} placeholder="Due: fri, +3…" value={txt}
         onChange={(e) => { setTxt(e.target.value); const d = quickDate(e.target.value); if (d) onChange(d); else if (!e.target.value) onChange(""); }}
         onBlur={() => { if (parsed) setTxt(parsed); }} title="t = today, tm = tomorrow, +3 = in 3 days, +2w, fri = next Friday, 15 = the 15th" />
       {txt && parsed && parsed !== txt && <span className="text-[12px] text-ink-3 whitespace-nowrap">{fmtDate(parsed)}</span>}

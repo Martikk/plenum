@@ -71,7 +71,7 @@ function useReport(from: string, to: string) {
   return { data: server?.key === key ? server.data ?? null : null, loading: !server || server.key !== key || (!server.data && !server.error), error: server?.key === key ? server.error ?? null : null };
 }
 
-function Overview() {
+function Overview({ tabs }: { tabs: React.ReactNode }) {
   const s = useStore();
   const [range, setRange] = useState<Range>(90);
   const [custom, setCustom] = useState(reportDefaults(90));
@@ -100,8 +100,8 @@ function Overview() {
           <input type="date" className="field !h-8 !w-auto" aria-label="To" value={custom.to} min={custom.from} onChange={(e) => e.target.value && setCustom({ ...custom, to: e.target.value })} /></span>}
       </div>} />
   );
-  if (error) return <div className="space-y-4">{header}<p role="alert" style={{ color: "var(--danger)" }}>{error}</p></div>;
-  if (!d) return <div className="space-y-4">{header}<p className="text-ink-3" role="status">{loading ? "Calculating…" : "Pick a period."}</p></div>;
+  if (error) return <div className="space-y-4"><>{header}{tabs}</><p role="alert" style={{ color: "var(--danger)" }}>{error}</p></div>;
+  if (!d) return <div className="space-y-4"><>{header}{tabs}</><p className="text-ink-3" role="status">{loading ? "Calculating…" : "Pick a period."}</p></div>;
   const sm = d.summary;
   const maxType = Math.max(...d.byType.map((x) => x.gm ?? 0), d.marginThreshold * 1.5, 0.01);
   const funnel: [string, number][] = [["Drafted", sm.quotes], ["Priced & sent", sm.sent], ["Approved", sm.approved], ["Declined", sm.declined]];
@@ -116,7 +116,7 @@ function Overview() {
 
   return (
     <div className="space-y-4" aria-busy={loading}>
-      {header}
+      <>{header}{tabs}</>
       <div className="flex flex-wrap items-center gap-3 -mt-2 text-[12.5px] text-ink-3">
         {d.source === "server" && <span className="inline-flex items-center gap-1"><Server size={13} aria-hidden />Calculated on the server from all history, including archived work{(d as { workOrdersScanned?: number }).workOrdersScanned != null ? ` (${(d as { workOrdersScanned?: number }).workOrdersScanned} work orders scanned)` : ""}.</span>}
         {loading && <span role="status">Updating…</span>}
@@ -212,13 +212,15 @@ type T = (typeof TABS)[number][0];
 function ReportsTabs() {
   const sp = useSearchParams(); const router = useRouter();
   const tab = (TABS.some(([k]) => k === sp.get("tab")) ? sp.get("tab") : "overview") as T;
+  // Report switcher sits under the page title.
+  const tabs = <div className="flex flex-wrap gap-1.5" role="group" aria-label="Reports">
+    {TABS.map(([k, l]) => <Chip key={k} active={tab === k} onClick={() => router.replace(k === "overview" ? "/reports" : `/reports?tab=${k}`)}>{l}</Chip>)}
+  </div>;
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Reports">
-        {TABS.map(([k, l]) => <Chip key={k} active={tab === k} onClick={() => router.replace(k === "overview" ? "/reports" : `/reports?tab=${k}`)}>{l}</Chip>)}
-      </div>
-      {tab === "overview" ? <Overview /> : <>
-        <PageHeader title={TABS.find(([k]) => k === tab)![1]} sub={tab === "maintenance" ? "Premiums, planned hours and monthly tracking of maintenance profiles." : tab === "sales" ? "Customers, work and revenue credited to each salesperson." : "Key indicators recorded every day, so you can see the trend."} />
+      {tab === "overview" ? <Overview tabs={tabs} /> : <>
+        <PageHeader title={`Reports · ${TABS.find(([k]) => k === tab)![1]}`} sub={tab === "maintenance" ? "Premiums, planned hours and monthly tracking of maintenance profiles." : tab === "sales" ? "Customers, work and revenue credited to each salesperson." : "Key indicators recorded every day, so you can see the trend."} />
+        {tabs}
         {tab === "maintenance" && <MaintenanceReports />}{tab === "sales" && <SalesReport />}{tab === "kpi" && <KpiHistory />}
       </>}
     </div>

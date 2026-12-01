@@ -75,6 +75,7 @@ function JobCard({ w, r }: { w: WorkOrder; r: Role }) {
               title={!notes.trim() ? "Write what you did first" : undefined}
               onClick={() => { s.updateWO(w.id, { workPerformed: notes }); s.setRoleStatus(w.id, r.id, "Complete"); }}><CheckCircle2 size={18} />Complete</button>
           </div>
+          {!done && !notes.trim() && <p className="text-[12.5px] text-ink-3 -mt-1">To complete, write what you did under Work performed.</p>}
 
           <label className="block">
             <span className="label">Work performed (customer sees this on the portal)</span>

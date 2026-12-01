@@ -111,7 +111,7 @@ export default function Portal() {
     <div className="min-h-screen bg-bg">
       <header className="bg-surface border-b border-line no-print">
         <div className="max-w-4xl mx-auto px-4 h-14 flex items-center gap-3">
-          <Logo size={26} /><span className="font-semibold">Plenum Demo Mechanical</span><span className="text-ink-3 hidden sm:inline">· Customer portal</span>
+          <Logo size={26} /><span className="font-semibold">{data?.company?.name ?? ""}</span><span className="text-ink-3 hidden sm:inline">· Customer portal</span>
           <div className="flex-1" />
           {isCustomer ? <><button className="btn btn-ghost" onClick={() => void downloadMyData().catch((e) => alert((e as Error).message))}><Download size={15} /><span className="hidden sm:inline">My data</span></button><button className="btn btn-ghost" onClick={logout}><LogOut size={15} />Sign out</button></>
             : <Link href="/" className="btn btn-ghost"><ArrowLeft size={15} />Back to Plenum</Link>}
@@ -135,7 +135,7 @@ export default function Portal() {
             {flash && <div className="card p-3 flex items-center gap-2" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}><Check size={16} />{flash}</div>}
             <nav className="flex gap-1 border-b border-line no-print overflow-x-auto">
               {tabs.map(([k, l, i, n]) => (
-                <button key={k} onClick={() => setTab(k)} className={clsx("px-3 h-10 -mb-px border-b-2 font-medium inline-flex items-center gap-1.5", tab === k ? "border-primary text-primary" : "border-transparent text-ink-2")}>
+                <button key={k} onClick={() => setTab(k)} className={clsx("px-3 h-10 -mb-px border-b-2 font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0", tab === k ? "border-primary text-primary" : "border-transparent text-ink-2")}>
                   {i}{l}<span className="num text-[12px] text-ink-3">{n}</span>
                 </button>
               ))}
@@ -151,7 +151,7 @@ export default function Portal() {
                 <div className="mt-3 text-[13.5px] space-y-2">
                   <div><span className="label">Request · </span>{r.request}</div>
                   <div><div className="label mb-0.5">Work performed</div><p className="whitespace-pre-wrap">{r.workPerformed}</p></div>
-                  {r.signature && <div><div className="label mb-0.5">Signed on site</div>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={r.signature.image} alt={`Signature of ${r.signature.name}`} className="h-14 bg-white rounded" /><p className="text-[12.5px] text-ink-3">{r.signature.name} · {new Date(r.signature.at).toLocaleDateString("en-CA")}</p></div>}
+                  {r.signature && <div><div className="label mb-0.5">Signed on site</div> <img src={r.signature.image} alt={`Signature of ${r.signature.name}`} className="h-14 bg-white rounded" /><p className="text-[12.5px] text-ink-3">{r.signature.name} · {new Date(r.signature.at).toLocaleDateString("en-CA")}</p></div>}
                   {r.notes && r.notes.length > 0 && <div><div className="label mb-0.5">Notes from our team</div><ul className="space-y-1">{r.notes.map((n, i) => <li key={i}>{n.text} <span className="text-[12px] text-ink-3">{fmtDate(n.at)}</span></li>)}</ul></div>}
                   {r.files && r.files.length > 0 && <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">{r.files.map((f) => <Thumb key={f.id} id={f.id} mime={f.mime} name={f.name} portal className="w-full aspect-square" />)}</div>}
                   <div className="text-ink-2 text-[13px]">{r.techs.length ? `Technician${r.techs.length > 1 ? "s" : ""}: ${r.techs.join(", ")} · ` : ""}{r.hours ? `${r.hours.toFixed(1)} h on site` : ""}{r.equipment.length ? ` · ${r.equipment.join(", ")}` : ""}</div>

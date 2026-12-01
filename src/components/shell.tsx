@@ -231,6 +231,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const hydrated = useHydrated();
   const counts = useCounts();
   const [woId, setWoId] = useState<string | null>(null);
+  // Runs after every render on purpose: the id lives in the query string, which changes without a path change. Same value → no re-render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { setWoId(path === "/work-orders/view" ? new URLSearchParams(window.location.search).get("id") : null); });
   const isQuotePath = !!woId && useStore.getState().workOrders.find((w) => w.id === Number(woId))?.kind === "QO";
   const router = useRouter();

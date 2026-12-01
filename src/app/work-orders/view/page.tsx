@@ -89,8 +89,9 @@ function WODetail() {
       <WhatsNew w={w} since={since} me={L.person(PERSONAS[s.persona]?.personId)?.name} />
       {/* Header */}
       <div className="card p-4 mb-4">
-        <div className="flex flex-wrap items-start gap-4">
-          <div className="min-w-0 flex-1">
+        {/* Title on its own row; actions below it, so many buttons never squeeze the site name and address. */}
+        <div className="flex flex-col gap-3">
+          <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-[11.5px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-sunken text-ink-2">{isQ ? "Quote" : "Work order"}</span>
               <span className="font-mono text-[12px] text-ink-3">{typeCode(c, w.kind)}</span>
@@ -104,17 +105,17 @@ function WODetail() {
             <h1 className="text-[22px] font-semibold tracking-tight mt-1.5"><span className="num text-ink-3 mr-2">#{w.id}</span>{b.name}</h1>
             {!isQ && <div className="mt-1"><CardWarning c={c} compact /></div>}
             {s.projects.filter((p) => p.woIds.includes(w.id)).map((p) => <Link key={p.id} href={`/projects?id=${p.id}`} className="inline-block mt-1 mr-2 text-[12.5px] px-1.5 py-0.5 rounded bg-primary-soft text-primary">Project: {p.name}</Link>)}
-            <p className="text-ink-2">{b.address}, {b.city}{b.zone ? ` (${b.zone})` : ""} · {o.name}{w.po ? <> · PO <span className="font-mono">{w.po}</span></> : c.poRequired ? <span style={{ color: "var(--danger)" }}> · PO required</span> : null}</p>
+            <p className="text-ink-2">{b.address}, {b.city}{b.zone && b.zone !== b.city ? ` (${b.zone})` : ""} · {o.name}{w.po ? <> · PO <span className="font-mono">{w.po}</span></> : c.poRequired ? <span style={{ color: "var(--danger)" }}> · PO required</span> : null}</p>
           </div>
           <div className="flex gap-2 flex-wrap">
             <Link className="btn" href={`/print?doc=${isQ ? "quote" : "wo"}&id=${w.id}`}><FileDown size={15} />{isQ ? "Quote PDF" : "Field report"}</Link>
-            <button className="btn" title="Copy to a new record (same site and scope, no actuals)" onClick={() => { const id = s.copyWO(w.id); router.push(`/work-orders/view?id=${id}`); }}><Copy size={15} />Copy</button>
+            {canNote("office.records") && <button className="btn" title="Copy to a new record (same site and scope, no actuals)" onClick={() => { const id = s.copyWO(w.id); router.push(`/work-orders/view?id=${id}`); }}><Copy size={15} />Copy</button>}
             <WatchButton w={w} />
             <EmailButton w={w} />
-            <button className="btn" onClick={() => s.toggleHold(w.id)}><PauseCircle size={15} />{w.onHold ? "Release hold" : "Hold"}</button>
-            {!isQ && <button className="btn" onClick={() => s.completeAllRoles(w.id)}><CheckCheck size={15} />Complete all</button>}
+            {canNote("office.records") && <button className="btn" onClick={() => s.toggleHold(w.id)}><PauseCircle size={15} />{w.onHold ? "Release hold" : "Hold"}</button>}
+            {!isQ && canNote("schedule.others") && <button className="btn" onClick={() => s.completeAllRoles(w.id)}><CheckCheck size={15} />Complete all</button>}
             <CloseJob w={w} c={c} />
-            {!isQ && !w.closed && <button className="btn btn-primary" onClick={() => { s.createInvoice(w.id); setTab("invoices"); }}><Receipt size={15} />Create invoice</button>}
+            {!isQ && !w.closed && canNote("invoices.edit") && <button className="btn btn-primary" onClick={() => { s.createInvoice(w.id); setTab("invoices"); }}><Receipt size={15} />Create invoice</button>}
           </div>
         </div>
 
@@ -135,7 +136,7 @@ function WODetail() {
               </div>
             </div>
           ))}
-          <div className="bg-surface p-3">
+          <div className="bg-surface p-3 col-span-2 md:col-span-1">
             <div className="label">Gross margin</div>
             <div className="mt-1.5"><MarginMeter margin={isQ ? e.quote.margin : w.billType === "Billable" ? e.actual.margin : null} uncertain={(isQ ? e.quote.missingCost : e.actual.missingCost) > 0} /></div>
             <div className="text-[12px] text-ink-3 mt-1">{isQ ? "expected" : `quoted ${pct(e.quote.margin)}`} · threshold {MARGIN_THRESHOLD * 100}%</div>
@@ -255,7 +256,6 @@ function QuoteFlow({ w }: { w: WorkOrder }) {
     <div className="card p-4">
       <div className="flex items-center justify-between mb-3">
         <h3 className="font-semibold">Quote workflow</h3>
-        <span className="text-[12px] text-ink-3">Option B · hybrid quote creation</span>
       </div>
       <ol className="flex items-center gap-1 mb-4">
         {steps.map((st, i) => (

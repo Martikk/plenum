@@ -47,7 +47,6 @@ export function MergeInto({ kind, keepId, onDone }: { kind: "org" | "building"; 
 
 /** Usage over the last 30 days, from the audit log. */
 export function UsageMetrics() {
-  const s = useStore();
   const [m, setM] = useState<Metrics | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const canM = useCan(); const mgmt = canM("audit.view");

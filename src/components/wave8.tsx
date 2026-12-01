@@ -54,7 +54,7 @@ export function ActivityFeed() {
 
 /** Office: where every tech is right now, today's load and open work. */
 export function TechStatus() {
-  const s = useStore(); const L = useLookups();
+  const s = useStore();
   if (s.persona === "tech") return null;
   const now = Date.now(); const today = ymd(new Date()); const limit = (s.settings.safetyCheckHours ?? 4) * 36e5;
   const techs = s.people.filter((p) => p.kind === "staff" && p.group !== "Office");

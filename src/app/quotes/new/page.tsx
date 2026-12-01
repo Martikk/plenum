@@ -125,7 +125,7 @@ function NewQuote() {
             <Field label="Service Coordinator for pricing">
               <select className="field" value={coordinator} onChange={(e) => setCoordinator(Number(e.target.value))}>{coordinators.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
             </Field>
-            <Field label="Alert me if pricing isn't done in" hint="Optional status alert (Option B)">
+            <Field label="Alert me if pricing isn't done in" hint="You get a reminder if the quote is still waiting for prices">
               <select className="field" value={alertDays} onChange={(e) => setAlertDays(Number(e.target.value))}>{[1, 2, 3, 5].map((d) => <option key={d} value={d}>{d} business day{d > 1 ? "s" : ""}</option>)}</select>
             </Field>
           </div>

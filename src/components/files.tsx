@@ -12,7 +12,7 @@ export function Thumb({ id, mime, name, portal, className }: { id: number; mime:
     return <button onClick={open} className={clsx("grid place-items-center bg-sunken rounded-md text-ink-2 p-2", className)} title={name}><FileText size={22} /><span className="text-[11px] truncate max-w-full">{name}</span></button>;
   }
   return src
-    ? <button onClick={open} className={clsx("block overflow-hidden rounded-md bg-sunken", className)} title={name}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={src} alt={name} className="w-full h-full object-cover" /></button>
+    ? <button onClick={open} className={clsx("block overflow-hidden rounded-md bg-sunken", className)} title={name}> <img src={src} alt={name} className="w-full h-full object-cover" /></button>
     : <div className={clsx("grid place-items-center rounded-md bg-sunken", className)}><Loader2 size={16} className="animate-spin text-ink-3" /></div>;
 }
 

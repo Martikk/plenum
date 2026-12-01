@@ -184,7 +184,7 @@ function Doc() {
       {w.materials.length > 0 && <Block label="Materials used">{w.materials.map((m) => `${m.qty} × ${m.item}`).join("\n")}</Block>}
       <DocSlotText text={dt.closing} />
       <div className="grid grid-cols-2 gap-10 mt-14 text-[12px] items-end">
-        <div>{w.signature && <>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={w.signature.image} alt={`Signature of ${w.signature.name}`} className="h-16" /></>}
+        <div>{w.signature && <> <img src={w.signature.image} alt={`Signature of ${w.signature.name}`} className="h-16" /></>}
           <div className="border-t border-ink pt-1">Customer signature{w.signature ? ` — ${w.signature.name}, ${fmtDate(w.signature.at)}` : ""}</div></div>
         <div className="border-t border-ink pt-1">Technician{techs.length ? ` — ${[...new Set(techs)].join(", ")}` : ""}</div>
       </div>

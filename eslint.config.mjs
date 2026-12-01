@@ -11,7 +11,8 @@ const compat = new FlatCompat({
 
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
-  { rules: { "react/no-unescaped-entities": "off" } },
+  // Static export: images are signatures (data URLs), uploads and map tiles — next/image optimisation does not apply.
+  { rules: { "react/no-unescaped-entities": "off", "@next/next/no-img-element": "off" } },
   {
     ignores: [
       "node_modules/**",

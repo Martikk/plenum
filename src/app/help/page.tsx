@@ -68,7 +68,8 @@ function Help() {
         {g.tasks.map((t) => (
           <div key={t.title}>
             <h2 className="font-semibold mb-1">{t.title}</h2>
-            <ol className="list-decimal pl-5 space-y-1 text-[14px]">{t.steps.map((st, i) => <li key={i}>{st.map((part, j) => typeof part === "string" ? <span key={j}>{part}</span> : <Link key={j} className="text-primary" href={part[1]}>{part[0]}</Link>)}</li>)}</ol>
+            {(() => { const step = (st: Step[], i: number) => st.map((part, j) => typeof part === "string" ? <span key={`${i}-${j}`}>{part}</span> : <Link key={`${i}-${j}`} className="text-primary" href={part[1]}>{part[0]}</Link>);
+              return t.steps.length === 1 ? <p className="text-[14px]">{step(t.steps[0], 0)}</p> : <ol className="list-decimal pl-5 space-y-1 text-[14px]">{t.steps.map((st, i) => <li key={i}>{step(st, i)}</li>)}</ol>; })()}
           </div>))}
       </section>
       <section className="card p-5 space-y-2" aria-labelledby="train-h">

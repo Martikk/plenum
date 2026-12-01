@@ -35,7 +35,6 @@ export function helpers(c: Ctx): H {
 
 const opt = (xs: string[]): [string, string][] => xs.map((x) => [x, x]);
 const uniq = (xs: V[]) => [...new Set(xs.filter((x) => x != null && x !== "").map(String))].sort();
-const yes: [string, string][] = [["yes", "Yes"], ["no", "No"]];
 const orgOpts = (c: Ctx) => c.orgs.map((o) => [String(o.id), o.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1]));
 const staffOpts = (c: Ctx) => c.people.filter((p) => p.kind === "staff").map((p) => [String(p.id), p.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1]));
 const cityOpts = (c: Ctx) => opt(uniq(c.buildings.map((b) => b.city)));

@@ -37,7 +37,7 @@ export default function Import() {
 
   const headers = table?.[0] ?? [];
   const body = useMemo(() => table?.slice(1) ?? [], [table]);
-  const result = useMemo(() => table ? build(kind, body, map, { orgs: s.orgs, buildings: s.buildings, template: s.contracts[0] ?? FALLBACK_TEMPLATE, contracts: s.contracts, staff: s.people.filter((p) => p.kind === "staff") }) : null, [table, kind, body, map, s.orgs, s.buildings, s.contracts]);
+  const result = useMemo(() => table ? build(kind, body, map, { orgs: s.orgs, buildings: s.buildings, template: s.contracts[0] ?? FALLBACK_TEMPLATE, contracts: s.contracts, staff: s.people.filter((p) => p.kind === "staff") }) : null, [table, kind, body, map, s.orgs, s.buildings, s.contracts, s.people]);
   const listOf = (k: ImportKind): { id: number }[] => (k === "org" ? s.orgs : k === "building" ? s.buildings : k === "equipment" ? s.equipment : k === "contact" ? s.people.filter((p) => p.kind === "contact") : k === "contract" ? s.contracts : k === "wo" ? s.workOrders.filter((w) => w.kind === "WO" && !w.closed) : s.priceBook);
   const existing = listOf(kind).map((x) => x.id);
   const updates = result?.items.filter((i) => existing.includes(i.id)).length ?? 0;

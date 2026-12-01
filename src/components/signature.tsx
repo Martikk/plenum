@@ -27,7 +27,7 @@ export function SignaturePad({ w }: { w: WorkOrder }) {
   if (w.signature) return (
     <section className="card p-3" aria-label="Customer signature">
       <div className="flex items-center gap-2"><PenLine size={14} className="text-ink-3" /><span className="font-semibold text-[14px] flex-1">Signed by {w.signature.name}</span><span className="text-[12px] text-ink-3">{fmtDateTime(w.signature.at)}</span></div>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
+       
       <img src={w.signature.image} alt={`Signature of ${w.signature.name}`} className="mt-2 max-h-24 bg-white rounded border border-line" />
       {can("office.records") && !w.closed && <button className="btn btn-sm btn-ghost mt-1" onClick={() => { if (confirm("Remove this signature so the customer can sign again?")) s.updateWO(w.id, { signature: undefined }); }}><RotateCcw size={12} />Sign again</button>}
     </section>);

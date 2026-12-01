@@ -96,7 +96,7 @@ export function Notifications() {
       out.push({ id: `i${i.id}-rr`, at: i.date, icon: <Eye size={14} />, tone: "posted", text: `Invoice ${i.id} waiting for your review`, href: `/invoices?open=${i.id}` });
     }
     return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30);
-  }, [s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.persona, s.tasks, s.dayDone]);
+  }, [s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.persona, s.tasks, s.dayDone, s.settings.quoteFollowUpDays, s.settings.safetyCheckHours]);
 
   const unread = notes.filter((n) => !seen.has(n.id)).length;
   const markAll = () => { const next = new Set([...seen, ...notes.map((n) => n.id)]); setSeen(next); try { localStorage.setItem(KEY, JSON.stringify([...next].slice(-500))); } catch {} };

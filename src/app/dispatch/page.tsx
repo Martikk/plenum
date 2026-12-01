@@ -331,7 +331,7 @@ export default function Dispatch() {
       </div>
 
       <p className="mt-3 text-[12.5px] text-ink-3 inline-flex items-center gap-1.5"><Info size={13} />
-        Hybrid scheduling (Option B): Dispatch schedules most WOs; senior techs with self-scheduling rights can book only themselves. Required skills block the drop; preferred skills only warn.</p>
+        Dispatch schedules most work orders; senior techs with self-scheduling rights can book only themselves. Required skills block the drop; preferred skills only warn.</p>
 
       {toast && (
         <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 card shadow-pop px-4 py-2.5 flex items-center gap-2"
