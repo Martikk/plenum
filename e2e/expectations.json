@@ -349,5 +349,16 @@
   "^8 test: Recorded, not sent: no provider\\. \\| log rows: true$",
   "^9 bad address: 400 \\| injected address: 400 \\| subject newline: 200 not-sent \\| subject stored flat: true \\| tech: 403 \\| foreign invoice: 400 \\| 11 recipients: 400$",
   "^10 status: none \\| limit: 300 \\| customer blocked: 403$"
+ ],
+ "wave30-assistant-geo": [
+  "^1 ai status: false false claude-opus-5-5$",
+  "^2 settings: 1 \\| not set up note: 1$",
+  "^3 assistant panel hidden: true$",
+  "^4 server: 403 The assistant isn't set up on this server \\| equipment: 403 \\| customer: 403$",
+  "^5 aiEnabled must be boolean: 400$",
+  "^6 locate button: Locate N without a position$",
+  "^7 geo: tech 403 \\| no ids 400$",
+  "^8 route header: true$",
+  "^9 help practice: 1$"
  ]
 }
