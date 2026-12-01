@@ -337,5 +337,17 @@
   "^12 tech edit: 403 \\| customer read: 403 \\| record save keeps flag: 200 true$",
   "^13 coordinator saved: Old browser search \\| Open Burnaby work \\(shared\\) \\| browser copy cleared: true$",
   "^14 dispatcher sees: Open Burnaby work \\| edit other's: 403 \\| delete other's private: 403$"
+ ],
+ "wave29-email": [
+  "^1 quote draft: Quote #\\d+ – The Larchway \\| body starts: Hello, \\| warning: 1 \\| button: Record \\(not sent\\)$",
+  "^2 recipients offered: 2 \\| preselected: 0$",
+  "^3 dialog closed: true$",
+  "^4 history: Email recorded, not sent \\(no provider\\) — Quote #\\d+ – The Larchway → ADDR$",
+  "^5 invoice draft: Invoice #N – Lynn Creek Elementary \\(WO #N\\) \\| has totals: true$",
+  "^6 report draft: Service report – Lynn Creek Elementary – WO #\\d+ \\| mentions work performed: true$",
+  "^7 settings status: No email provider is set up yet: the message is recorded but$",
+  "^8 test: Recorded, not sent: no provider\\. \\| log rows: true$",
+  "^9 bad address: 400 \\| injected address: 400 \\| subject newline: 200 not-sent \\| subject stored flat: true \\| tech: 403 \\| foreign invoice: 400 \\| 11 recipients: 400$",
+  "^10 status: none \\| limit: 300 \\| customer blocked: 403$"
  ]
 }

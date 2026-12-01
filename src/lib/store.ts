@@ -81,6 +81,7 @@ interface State extends Data {
   updateInvoice: (id: number, patch: Partial<Invoice>) => void;
   toggleHold: (woId: number) => void;
   closeWO: (woId: number) => void;
+  logEmail: (woId: number, text: string) => void;
   reopenWO: (woId: number) => void;
   updateProfile: (id: number, patch: Partial<MaintProfile>) => void;
   addProfile: (p: Omit<MaintProfile, "id" | "generated">) => void;
@@ -328,6 +329,7 @@ export const useStore = create<State>()(
         updateInvoice: (id, patch) => patchInvoice(id, (i) => ({ ...i, ...patch })),
         toggleHold: (woId) => patchWO(woId, (w) => ({ ...w, onHold: !w.onHold, history: [hist("Change", w.onHold ? "Released from hold" : "Put on hold"), ...w.history] })),
         closeWO: (woId) => patchWO(woId, (w) => withStatusLog(w, { ...w, closed: true })),
+        logEmail: (woId, text) => patchWO(woId, (w) => ({ ...w, history: [hist("Email Sent", text), ...w.history] })),
         reopenWO: (woId) => patchWO(woId, (w) => withStatusLog(w, { ...w, closed: false })),
         updateProfile: (id, patch) => set((s) => ({ profiles: s.profiles.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
         addProfile: (p) => set((s) => ({ profiles: [...s.profiles, { ...p, id: Math.max(700, ...s.profiles.map((x) => x.id)) + 1, generated: [] }] })),

@@ -8,6 +8,15 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-03", title: "Email from work orders and quotes",
+    items: [
+      "Email on a quote or work order: choose the contacts, and the quote, invoice or service-report message is drafted for you (with the portal link and your signature). Replies come to your own address; the email is noted in the record's history.",
+      "Settings → Email: delivery status, a test message to yourself, and a log of every email.",
+      "Until an email service is connected, messages are recorded but not delivered — the screen says so.",
+    ],
+    for: ["office", "management"],
+  },
+  {
     date: "2026-12-03", title: "Closed periods, encrypted access codes, shared saved searches",
     items: [
       "Close the books through a date (Settings): time and invoices in a closed period can't be changed; sent invoices can still be marked paid.",

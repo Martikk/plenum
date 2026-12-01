@@ -25,6 +25,7 @@ import type { MaterialType, QuoteStatus, RoleStatus, RoleType, TimeType, WorkOrd
 import { TECH_ROLES } from "@/lib/types";
 import { WOFiles } from "@/components/files";
 import { CloseJob } from "@/components/close-job";
+import { EmailButton } from "@/components/email";
 import { LockMark } from "@/components/period-lock";
 import { SiteIssues } from "@/components/issues-ui";
 import { DocTextPicker } from "@/components/doc-templates";
@@ -107,6 +108,7 @@ function WODetail() {
             <Link className="btn" href={`/print?doc=${isQ ? "quote" : "wo"}&id=${w.id}`}><FileDown size={15} />{isQ ? "Quote PDF" : "Field report"}</Link>
             <button className="btn" title="Copy to a new record (same site and scope, no actuals)" onClick={() => { const id = s.copyWO(w.id); router.push(`/work-orders/view?id=${id}`); }}><Copy size={15} />Copy</button>
             <WatchButton w={w} />
+            <EmailButton w={w} />
             <button className="btn" onClick={() => s.toggleHold(w.id)}><PauseCircle size={15} />{w.onHold ? "Release hold" : "Hold"}</button>
             {!isQ && <button className="btn" onClick={() => s.completeAllRoles(w.id)}><CheckCheck size={15} />Complete all</button>}
             <CloseJob w={w} c={c} />

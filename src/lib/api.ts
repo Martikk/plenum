@@ -445,3 +445,11 @@ export const privacyAnonymize = (personId: number) => call<{ ok: true; accountsC
 export const whoAmI = () => call<{ person: { id: number; name: string } }>("/api/me");
 export const secureCodes = (buildingId: number) => call<{ text: string; updatedAt?: string; updatedBy?: string | null }>(`/api/secure/building/${buildingId}`);
 export const saveSecureCodes = (buildingId: number, text: string) => call<{ ok: true; hasCodes: boolean; keySource: "env" | "db" }>(`/api/secure/building/${buildingId}`, { method: "PUT", body: JSON.stringify({ text }) });
+
+/* ---- Email */
+export interface MailStatus { provider: "postmark" | "resend" | "none"; from: string; sentToday: number; limit: number }
+export interface MailLogRow { id: number; at: string; kind: string; entity_id: number | null; recipients: string[]; subject: string; status: "sent" | "not-sent" | "failed"; provider: string; error: string | null; by: string | null }
+export const mailStatus = () => call<MailStatus>("/api/mail/status");
+export const mailLog = (wo?: number) => call<MailLogRow[]>(`/api/mail/log${wo ? `?wo=${wo}` : ""}`);
+export const sendEmail = (m: { kind: string; woId?: number; invoiceId?: number; to: string[]; cc?: string[]; subject: string; body: string }) =>
+  call<{ status: "sent" | "not-sent" | "failed"; provider: string; error?: string }>("/api/mail/send", { method: "POST", body: JSON.stringify(m) });
