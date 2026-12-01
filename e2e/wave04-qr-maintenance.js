@@ -17,6 +17,8 @@ const fresh = async (p) => { await p.evaluate(() => localStorage.removeItem('ple
   console.log('2 labels:', await p.locator('svg').count(), 'QR svgs'); await p.screenshot({ path: D + '/labels.png' });
   // maintenance: generate Nov PM (profile 704 has procedure + 705 invoice-only)
   await p.goto(B + '/maintenance'); await p.waitForTimeout(2500);
+  // A fixed future November: the demo profiles are due then and nothing is generated yet, whatever month the test runs in.
+  await p.getByLabel('Period').fill('2030-11'); await p.waitForTimeout(800);
   console.log('3 filters panel:', (await p.locator('section:has-text("Filters to order")').innerText()).split('\n').slice(0, 4).join(' | '));
   await p.click('button:has-text("Generate")'); await p.waitForTimeout(2500);
   const created = await p.getByText(/Created \d+ work order/).innerText(); console.log('4', created);

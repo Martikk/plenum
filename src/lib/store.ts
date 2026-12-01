@@ -7,7 +7,7 @@ import type {
   Building, Contract, Equipment, HistoryItem, Invoice, InvoiceStatus, MaterialEntry, Org, Person,
   QuoteStatus, Role, RoleStatus, RoleType, TimeEntry, WorkOrder,
 } from "./types";
-import { applySettings, billing, deriveStatus, DEFAULT_SETTINGS, newUnitCheck, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
+import { applySettings, bcStatHolidays, billing, deriveStatus, DEFAULT_SETTINGS, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
 import { planMerge } from "./merge";
 /** Append a rate-log entry when rates or markups changed. */
 function logRates(prev: Contract, next: Contract, by: string, note: string): Contract {
@@ -44,6 +44,8 @@ interface State extends Data {
   addRole: (woId: number, type: RoleType, personId?: number) => void;
   removeRole: (woId: number, roleId: number) => void;
   addTime: (woId: number, e: Omit<TimeEntry, "id">, quoted: boolean) => void;
+  /** Hours worked on a date, split into Regular / OT / Call Out by what's already logged that day, weekends and company holidays. */
+  addTimeAuto: (woId: number, personId: number, date: string, hours: number, note?: string) => { type: string; hours: number }[];
   addMaterial: (woId: number, e: Omit<MaterialEntry, "id">, quoted: boolean) => void;
   setMaterialCost: (woId: number, matId: number, cost: number, quoted: boolean) => void;
   /** Purchasing fields on actual material lines (status stamps order/receipt dates; reconciledAt stamps who). */
@@ -92,6 +94,10 @@ interface State extends Data {
   mergeLocal: (kind: "org" | "building", keepId: number, dropId: number) => string | number;
   saveTimeOff: (t: Omit<TimeOff, "id"> & { id?: number }) => void;
   removeTimeOff: (id: number) => void;
+  requestTimeOff: (t: { personId: number; kind: TimeOff["kind"]; start: string; end: string; note?: string }) => void;
+  decideTimeOff: (id: number, status: "Approved" | "Rejected" | "Withdrawn", note?: string) => void;
+  /** Adds BC statutory holidays for a year as company holidays (skips dates already there); returns how many were added. */
+  addStatHolidays: (year: number) => number;
   /** Draft credit note reversing an invoice (negated lines). */
   createCredit: (invoiceId: number) => number;
   saveTask: (t: Omit<Task, "id" | "createdBy" | "createdAt"> & { id?: number }) => void;
@@ -164,6 +170,13 @@ export const useStore = create<State>()(
           history: [hist("Change", `Added role ${type}`), ...w.history],
         })),
         removeRole: (woId, roleId) => patchWO(woId, (w) => withStatusLog(w, { ...w, roles: w.roles.filter((r) => r.id !== roleId) })),
+        addTimeAuto: (woId, personId, date, hours, note) => {
+          const already = get().workOrders.flatMap((w) => w.time).filter((t) => t.personId === personId && t.date === date).reduce((a, t) => a + t.hours, 0);
+          const hol = new Set(get().timeOff.filter((t) => t.personId === 0 && t.kind === "Stat holiday" && timeOffBlocks(t)).flatMap((t) => { const d: string[] = []; for (let x = Date.parse(t.start + "T12:00:00Z"); x <= Date.parse(t.end + "T12:00:00Z"); x += 864e5) d.push(new Date(x).toISOString().slice(0, 10)); return d; }));
+          const parts = splitHours(date, already, hours, hol);
+          patchWO(woId, (w) => ({ ...w, time: [...w.time, ...parts.map((p) => ({ id: nid(), personId, date, hours: p.hours, type: p.type, ...(note ? { note } : {}) }))] }));
+          return parts;
+        },
         addTime: (woId, e, quoted) => patchWO(woId, (w) => quoted
           ? { ...w, quotedTime: [...w.quotedTime, { ...e, id: nid() }] }
           : { ...w, time: [...w.time, { ...e, id: nid() }] }),
@@ -370,6 +383,15 @@ export const useStore = create<State>()(
           return { timeOff: s.timeOff.some((x) => x.id === id) ? s.timeOff.map((x) => (x.id === id ? item : x)) : [...s.timeOff, item] };
         }),
         removeTimeOff: (id) => set((s) => ({ timeOff: s.timeOff.filter((x) => x.id !== id) })),
+        requestTimeOff: (t) => set((s) => ({ timeOff: [...s.timeOff, { ...t, id: Math.max(0, ...s.timeOff.map((x) => x.id)) + 1, status: "Requested", requestedAt: new Date().toISOString(), requestedBy: me() }] })),
+        decideTimeOff: (id, status, note) => set((s) => ({ timeOff: s.timeOff.map((x) => (x.id === id ? { ...x, status, decidedAt: new Date().toISOString(), decidedBy: me(), ...(note ? { decisionNote: note } : {}) } : x)) })),
+        addStatHolidays: (year) => {
+          const have = new Set(get().timeOff.filter((t) => t.personId === 0).map((t) => t.start));
+          const add = bcStatHolidays(year).filter((h) => !have.has(h.date));
+          let id = Math.max(0, ...get().timeOff.map((x) => x.id));
+          set((s) => ({ timeOff: [...s.timeOff, ...add.map((h) => ({ id: ++id, personId: 0, kind: "Stat holiday" as const, start: h.date, end: h.date, note: h.name }))] }));
+          return add.length;
+        },
         saveTask: (t) => set((s) => {
           const id = t.id ?? Math.max(0, ...s.tasks.map((x) => x.id)) + 1;
           const prev = s.tasks.find((x) => x.id === id);

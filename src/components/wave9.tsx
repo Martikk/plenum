@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { AlertTriangle, CreditCard, History, TrendingDown, TrendingUp } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { cardState, deriveStatus, fmtDate, money, pct } from "@/lib/logic";
+import { cardState, deriveStatus, fmtDate, money, pct, timeOffBlocks } from "@/lib/logic";
 import { WOStatusBadge } from "@/components/ui";
 import type { Contract, WorkOrder } from "@/lib/types";
 import type { ReportData, ReportSummary } from "@/lib/reports";
@@ -69,7 +69,7 @@ export function useBalance() {
     const techs = s.people.filter((p) => p.kind === "staff" && p.group !== "Office");
     const today = now.toISOString().slice(0, 10);
     const suggest = (skill?: string, required?: boolean) => techs
-      .filter((p) => !s.timeOff.some((t) => t.personId === p.id && t.start <= today && t.end >= today))
+      .filter((p) => !s.timeOff.some((t) => timeOffBlocks(t) && t.personId === p.id && t.start <= today && t.end >= today))
       .filter((p) => !skill || !required || (p.skills ?? []).includes(skill as never))
       .sort((a, b) => Number(!!skill && (b.skills ?? []).includes(skill as never)) - Number(!!skill && (a.skills ?? []).includes(skill as never)) || (load.get(a.id) ?? 0) - (load.get(b.id) ?? 0))[0];
     return { load, suggest, capacity: 40 };

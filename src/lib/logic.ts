@@ -1,5 +1,5 @@
 import type {
-  Contract, MaterialEntry, MaterialStatus, Person, RoleStatus, TimeEntry, TimeType, WOStatus, WorkOrder, Invoice, Procedure, UnitCheck,
+  Contract, Equipment as EQ, MaterialEntry, MaterialStatus, Person, PriceItem as PI, RoleStatus, TimeEntry, TimeType, WOStatus, WorkOrder, Invoice, Procedure, UnitCheck,
 } from "./types";
 type ME = MaterialEntry;
 import { TECH_ROLES } from "./types";
@@ -209,7 +209,10 @@ export function billing(wo: WorkOrder, c: Contract, people: Person[], invoices: 
 }
 
 /** Time off covering `date` (YYYY-MM-DD) for a person, including company-wide stat holidays (personId 0). */
-export function offOn(timeOff: { personId: number; start: string; end: string; kind: string; note?: string }[], personId: number, date: string) {
+/** Only approved time off (or office entries with no status) blocks scheduling; requests wait for a decision. */
+export const timeOffBlocks = (t: { status?: string }) => !t.status || t.status === "Approved";
+export function offOn(timeOff: { personId: number; start: string; end: string; kind: string; note?: string; status?: string }[], personId: number, date: string) {
+  timeOff = timeOff.filter(timeOffBlocks);
   return timeOff.find((t) => (t.personId === personId || t.personId === 0) && t.start <= date && date <= t.end);
 }
 export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -233,13 +236,13 @@ export function quickDate(input: string, now = new Date()): string | null {
   return null;
 }
 
-/** Card-on-file state: "expired", "soon" (within 30 days of month end), or null. */
+/** Card-on-file state: "expired", "soon" (expires this month or next), or null. */
 export function cardState(c?: { expires: string }, now = new Date()): "expired" | "soon" | null {
   if (!c?.expires || !/^\d{4}-\d{2}$/.test(c.expires)) return null;
   const [y, m] = c.expires.split("-").map(Number);
-  const end = new Date(y, m, 0, 23, 59, 59); // last day of expiry month
-  if (end < now) return "expired";
-  return end.getTime() - now.getTime() < 30 * 864e5 ? "soon" : null;
+  const months = (y - now.getFullYear()) * 12 + (m - 1 - now.getMonth()); // 0 = this month
+  if (months < 0) return "expired";
+  return months <= 1 ? "soon" : null;
 }
 
 /* ---------- Access groups ---------- */
@@ -440,3 +443,65 @@ export function billRows(items: { m: ME; woId: number; site: string; unit?: stri
   });
 }
 export const BILL_HEADERS = ["BillNo", "Supplier", "BillDate", "DueDate", "Terms", "Location", "Memo", "Account", "LineDescription", "LineAmount", "LineTaxCode"];
+
+/* ---------- Statutory holidays (British Columbia) ---------- */
+function easter(y: number) { // Anonymous Gregorian algorithm
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(Date.UTC(y, month - 1, day));
+}
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const nthWeekday = (y: number, m: number, wd: number, n: number) => { const d = new Date(Date.UTC(y, m - 1, 1)); d.setUTCDate(1 + ((wd - d.getUTCDay() + 7) % 7) + (n - 1) * 7); return d; };
+/** BC general holidays (Employment Standards Act) for a year. */
+export function bcStatHolidays(y: number): { date: string; name: string }[] {
+  const gf = easter(y); gf.setUTCDate(gf.getUTCDate() - 2);
+  const victoria = new Date(Date.UTC(y, 4, 24)); victoria.setUTCDate(24 - ((victoria.getUTCDay() + 6) % 7)); // Monday on or before May 24
+  return [
+    { date: `${y}-01-01`, name: "New Year's Day" }, { date: iso(nthWeekday(y, 2, 1, 3)), name: "Family Day" }, { date: iso(gf), name: "Good Friday" },
+    { date: iso(victoria), name: "Victoria Day" }, { date: `${y}-07-01`, name: "Canada Day" }, { date: iso(nthWeekday(y, 8, 1, 1)), name: "B.C. Day" },
+    { date: iso(nthWeekday(y, 9, 1, 1)), name: "Labour Day" }, { date: `${y}-09-30`, name: "National Day for Truth and Reconciliation" },
+    { date: iso(nthWeekday(y, 10, 1, 2)), name: "Thanksgiving Day" }, { date: `${y}-11-11`, name: "Remembrance Day" }, { date: `${y}-12-25`, name: "Christmas Day" },
+  ];
+}
+
+/* ---------- Overtime / call-out classification ---------- */
+/**
+ * Split hours worked on a day into pay types (GPP's classes): Mon–Fri first 8 h Regular, 8–12 h OT 1.5, over 12 h OT 2.0;
+ * Saturday, Sunday and statutory holidays first 8 h Call Out 1.5, over 8 h Call Out 2.0. `already` = hours already logged that day.
+ */
+export function splitHours(date: string, already: number, add: number, holidays: Set<string>): { type: TimeType; hours: number }[] {
+  const dow = new Date(date + "T12:00:00Z").getUTCDay();
+  const special = dow === 0 || dow === 6 || holidays.has(date);
+  const bands: [number, TimeType][] = special ? [[8, "Call Out 1.5"], [Infinity, "Call Out 2.0"]] : [[8, "Regular"], [12, "OT 1.5"], [Infinity, "OT 2.0"]];
+  const out: { type: TimeType; hours: number }[] = [];
+  let from = already, left = add;
+  for (const [upTo, type] of bands) {
+    if (left <= 0) break;
+    const room = upTo - from; if (room <= 0) continue;
+    const h = Math.min(room, left); out.push({ type, hours: Math.round(h * 100) / 100 }); from += h; left -= h;
+  }
+  return out;
+}
+
+/* ---------- Equipment catalog: filters and belts in the price book ---------- */
+/** "20 X 25 x 2" → "20x25x2" so sizes typed differently still match. */
+export const normSize = (s?: string) => (s ?? "").toLowerCase().replace(/[×*]/g, "x").replace(/\s+/g, "").replace(/"/g, "");
+export function findFilterPrice(book: PI[], size: string, type?: string) {
+  const f = book.filter((p) => p.category === "filter" && normSize(p.size) === normSize(size));
+  return (type ? f.find((p) => normSize(p.filterType) === normSize(type)) : undefined) ?? f[0];
+}
+export const findBeltPrice = (book: PI[], code: string) => book.find((p) => p.category === "belt" && normSize(p.size) === normSize(code));
+/** Text shown on the unit ("4 × 20x25x2 MERV 8; 2 × 16x20x2") from the structured list. */
+export const filtersText = (items: NonNullable<EQ["filterItems"]>) => items.map((f) => `${f.qty} × ${f.size}${f.type ? ` ${f.type}` : ""}`).join("; ");
+export const beltsText = (items: NonNullable<EQ["beltItems"]>) => items.map((b) => `${b.qty} × ${b.code}`).join("; ");
+/** Structured filters of a unit, or parsed from the old free-text field ("4 × 20x25x2 MERV 8"). */
+export function unitFilters(e: EQ): { size: string; type?: string; qty: number }[] {
+  if (e.filterItems?.length) return e.filterItems;
+  if (!e.filters || /washable/i.test(e.filters)) return [];
+  return e.filters.split(/;|,(?![^(]*\))/).map((x) => x.trim()).filter(Boolean).map((x) => {
+    const m = x.match(/^(\d+)\s*[×x*]\s*(\S+)\s*(.*)$/i);
+    return m ? { qty: Number(m[1]), size: m[2], type: m[3].trim() || undefined } : { qty: 1, size: x.split(/\s+/)[0], type: x.split(/\s+/).slice(1).join(" ") || undefined };
+  });
+}
+export const unitActive = (e: EQ) => e.status !== "Inactive";

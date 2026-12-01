@@ -2,6 +2,7 @@
 import { RolePool } from "@/components/wave7";
 import { DeviceCard } from "@/components/device";
 import { UnitTasks } from "@/components/unit-tasks";
+import { MyTimeOff } from "@/components/timeoff";
 import Link from "next/link";
 import { useState } from "react";
 import clsx from "clsx";
@@ -26,7 +27,9 @@ function JobCard({ w, r }: { w: WorkOrder; r: Role }) {
   const today = new Date().toISOString().slice(0, 10);
   const myHours = w.time.filter((t) => t.personId === me && t.date === today).reduce((a, t) => a + t.hours, 0);
   const contact = w.roles.map((x) => L.person(x.personId)).find((p) => p?.kind === "contact" && p.phone);
-  const addHours = (h: number) => h > 0 && s.addTime(w.id, { personId: me, hours: h, type: "Regular", date: today }, false);
+  const [logged, setLogged] = useState<string | null>(null);
+  // Regular / OT / Call Out worked out from the day, what's already logged and company holidays.
+  const addHours = (h: number) => { if (!(h > 0)) return; const parts = s.addTimeAuto(w.id, me, today, h); setLogged(`Logged ${parts.map((p) => `${p.hours} h ${p.type}`).join(" + ")}`); setTimeout(() => setLogged(null), 4000); };
   const done = r.status === "Complete";
 
   return (
@@ -78,7 +81,7 @@ function JobCard({ w, r }: { w: WorkOrder; r: Role }) {
 
           {w.invoiceOnly ? <p className="text-[12.5px] text-ink-3">Fixed-price PM visit: no time or materials to enter.</p> : <>
           <div>
-            <div className="label flex items-center gap-1 mb-1.5"><Clock size={13} />Time today: <span className="num font-semibold text-ink">{myHours.toFixed(2)} h</span></div>
+            <div className="label flex items-center gap-1 mb-1.5"><Clock size={13} />Time today: <span className="num font-semibold text-ink">{myHours.toFixed(2)} h</span>{logged && <span role="status" className="ml-2 normal-case tracking-normal font-normal" style={{ color: "var(--ok)" }}>{logged}</span>}</div>
             <div className="flex gap-2 flex-wrap">
               {[0.5, 1, 2, 4].map((h) => <button key={h} className="btn !h-10 num" onClick={() => addHours(h)}>+{h} h</button>)}
               <input type="number" step="0.25" inputMode="decimal" className="field !w-20 !h-10 num" placeholder="h" value={custom} onChange={(e) => setCustom(e.target.value)} />
@@ -140,6 +143,7 @@ export default function MyJobs() {
       {today.length === 0 && <p className="text-ink-3">Nothing scheduled today.</p>}
       {today.map(({ w, r }) => <JobCard key={r.id} w={w} r={r} />)}
       <EndOfDay me={me} />
+      {me != null && <MyTimeOff personId={me} />}
       {open.length > 0 && <h2 className="label uppercase tracking-wide pt-2">Upcoming & open ({open.length})</h2>}
       {open.map(({ w, r }) => <JobCard key={r.id} w={w} r={r} />)}
       <RolePool />

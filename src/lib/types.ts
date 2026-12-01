@@ -64,6 +64,12 @@ export interface Equipment {
   filters?: string; belts?: string;                   // e.g. "4 × 20x25x2 MERV 8", "2 × A42"
   notes?: string;
   filtersChangedAt?: string;
+  /** Structured filters and belts (sizes / codes from the catalog in the price book); the text fields above stay for display. */
+  filterItems?: { size: string; type?: string; qty: number }[];
+  beltItems?: { code: string; qty: number }[];
+  tonnage?: number; quantity?: number; customerRef?: string;
+  /** Inactive = removed / replaced; kept for history, left out of maintenance and filter orders. */
+  status?: "Active" | "Inactive";
   /** Work to do on the next visit to this unit ("replace belt next PM"). */
   pendingWork?: { id: number; text: string; by: string; at: string; doneAt?: string; doneBy?: string; doneWO?: number }[];
 }
@@ -188,13 +194,20 @@ export interface MaintProfile {
 /** Price book entry: purchase cost used to fill material lines automatically. */
 export interface PriceItem {
   id: number; sku?: string; name: string; type: MaterialType; unitCost: number; vendor?: string; updatedAt: string;
+  /** Equipment catalog: filters (size + type, e.g. 20x25x2 · MERV 8) and belts (code, e.g. A42). */
+  category?: "filter" | "belt"; size?: string; filterType?: string;
 }
 
 /** Company notice shown on everyone's home screen. */
 export interface Notice { id: number; text: string; alert: boolean; by: string; createdAt: string; until?: string }
 
 /** Time off / stat holiday. personId 0 = whole company (stat holiday). Dates inclusive, YYYY-MM-DD. */
-export interface TimeOff { id: number; personId: number; start: string; end: string; kind: "Vacation" | "Sick" | "Training" | "Stat holiday" | "Other"; note?: string }
+export type TimeOffStatus = "Requested" | "Approved" | "Rejected" | "Withdrawn";
+/** Time off for a person, or a company holiday (personId 0). No status = approved (entered by the office). */
+export interface TimeOff {
+  id: number; personId: number; start: string; end: string; kind: "Vacation" | "Sick" | "Training" | "Stat holiday" | "Other"; note?: string;
+  status?: TimeOffStatus; requestedAt?: string; requestedBy?: string; decidedAt?: string; decidedBy?: string; decisionNote?: string;
+}
 
 /** Task / reminder on a record (or standalone), assigned to a staff member. */
 export interface Task { id: number; text: string; assigneeId: number; due?: string; done: boolean; woId?: number; createdBy: string; createdAt: string }

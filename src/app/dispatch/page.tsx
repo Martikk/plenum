@@ -6,7 +6,7 @@ import clsx from "clsx";
 import { ChevronLeft, ChevronRight, GripVertical, Lock, AlertTriangle, Info, Palmtree, CheckCircle2 } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { offOn, ymd } from "@/lib/logic";
+import { offOn, timeOffBlocks, ymd } from "@/lib/logic";
 import { TimeOffPanel } from "@/components/timeoff";
 import { Avatar, RoleStatusBadge, UrgencyTag, PageHeader } from "@/components/ui";
 import type { Person, Role, WorkOrder } from "@/lib/types";
@@ -29,6 +29,7 @@ export default function Dispatch() {
   const [view, setView] = useState<"day" | "week" | "month" | "list">("day");
   const [resize, setResize] = useState<{ woId: number; roleId: number; pid: number; startMs: number; endMs: number; laneLeft: number; laneW: number } | null>(null);
   const [showOff, setShowOff] = useState(false);
+  const pendingOff = s.timeOff.filter((t) => t.status === "Requested" && t.end >= new Date().toISOString().slice(0, 10)).length;
   const [colorMode, setColorMode] = useState<ColorMode>("status");
   useEffect(() => { try { const v = localStorage.getItem("plenum-dispatch-color") as ColorMode | null; if (v) setColorMode(v); } catch {} }, []);
   const units = s.settings.businessUnits ?? [];
@@ -159,7 +160,7 @@ export default function Dispatch() {
           </div>
           <select className="field !w-auto ml-2 !h-8 !py-0 !text-[13px]" aria-label="Colour blocks by" value={colorMode} onChange={(e) => { const v = e.target.value as ColorMode; setColorMode(v); try { localStorage.setItem("plenum-dispatch-color", v); } catch {} }}>
             <option value="status">Colour: status</option><option value="urgency">Colour: urgency</option><option value="type">Colour: contract type</option>{units.length > 0 && <option value="unit">Colour: business unit</option>}</select>
-          {s.persona !== "tech" && <button className={clsx("btn ml-2", showOff && "!bg-primary-soft")} onClick={() => setShowOff(!showOff)}><Palmtree size={15} />Time off</button>}
+          {s.persona !== "tech" && <button className={clsx("btn ml-2", showOff && "!bg-primary-soft")} aria-expanded={showOff} onClick={() => setShowOff(!showOff)}><Palmtree size={15} />Time off{pendingOff > 0 && <span className="num text-[11.5px] rounded-full px-1.5" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}>{pendingOff} to approve</span>}</button>}
         </div>} />
       {holiday && view === "day" && <div className="card px-4 py-2 mb-3 text-[13.5px]" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Stat holiday: {holiday.note ?? "company closed"}. Nobody can be scheduled.</div>}
       {showOff && <TimeOffPanel />}
@@ -341,7 +342,7 @@ function MonthView({ day, onPick }: { day: Date; onPick: (d: Date) => void }) {
           const k = ymd(d); const items = all.filter(({ r }) => ymd(new Date(r.start!)) === k);
           const hrs = items.reduce((a, { r }) => a + (r.end ? (new Date(r.end).getTime() - new Date(r.start!).getTime()) / 36e5 : 0), 0);
           const hol = offOn(s.timeOff.filter((t) => t.personId === 0), 0, k);
-          const offCount = s.timeOff.filter((t) => t.personId !== 0 && t.start <= k && k <= t.end).length;
+          const offCount = s.timeOff.filter((t) => timeOffBlocks(t) && t.personId !== 0 && t.start <= k && k <= t.end).length;
           const inMonth = d.getMonth() === day.getMonth();
           const load = Math.min(1, hrs / (Math.max(1, techCount - offCount) * 8));
           return (

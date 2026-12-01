@@ -2,7 +2,7 @@
  * Advanced search: every register is described here as filters + columns (no UI). The search page renders any of them
  * with the same features: filters kept in the URL, sorting, group-by totals ("report"), selection, CSV, saved searches.
  */
-import { deriveStatus, economics, etaLate, invoiceSubtotal, materialStage, needsBill, quoteFollowUp, unitDone } from "./logic";
+import { deriveStatus, economics, etaLate, invoiceSubtotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
 import { MATERIAL_STATUSES } from "./types";
 import { TECH_ROLES } from "./types";
 import type { Building, Contract, Equipment, HistoryItem, Invoice, MaterialEntry, Org, Person, Role, TimeEntry, WorkOrder } from "./types";
@@ -279,6 +279,10 @@ const equipment: Entity<Equipment> = {
     { key: "dupSerial", label: "Duplicate serial", type: "bool", get: (e, c) => !!e.serial && c.equipment.filter((x) => x.serial && x.serial.trim().toLowerCase() === e.serial!.trim().toLowerCase()).length > 1 },
     { key: "location", label: "Location / area", type: "text", get: (e) => `${e.location ?? ""} ${e.areaServed ?? ""}` },
     { key: "refrigerant", label: "Refrigerant", type: "select", options: (c) => opt(uniq(c.equipment.map((e) => e.refrigerant))), get: (e) => e.refrigerant },
+    { key: "status", label: "Status", type: "select", options: () => [["Active", "Active"], ["Inactive", "Inactive"]], get: (e) => e.status ?? "Active" },
+    { key: "filterSize", label: "Filter size", type: "text", get: (e) => unitFilters(e).map((f) => `${f.size} ${normSize(f.size)}`).join(" ") },
+    { key: "tonnage", label: "Tonnage", type: "num", get: (e) => e.tonnage },
+    { key: "custRef", label: "Customer ref #", type: "text", get: (e) => e.customerRef },
     { key: "filters", label: "Filters", type: "text", get: (e) => e.filters },
     { key: "belts", label: "Belts", type: "text", get: (e) => e.belts },
     { key: "year", label: "Year installed", type: "num", get: (e) => e.installedYear },
@@ -299,6 +303,8 @@ const equipment: Entity<Equipment> = {
     { key: "refrigerant", label: "Refrigerant", get: (e) => e.refrigerant, group: true },
     { key: "filters", label: "Filters", get: (e) => e.filters },
     { key: "belts", label: "Belts", get: (e) => e.belts },
+    { key: "tonnage", label: "Tons", get: (e) => e.tonnage, kind: "num", sum: true },
+    { key: "status", label: "Status", get: (e) => e.status ?? "Active", group: true },
   ],
 };
 

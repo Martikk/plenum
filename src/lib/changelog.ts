@@ -8,6 +8,16 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-01", title: "Time off requests, holidays, automatic overtime, filter & belt catalog",
+    items: [
+      "Request time off from My jobs; dispatch approves or rejects it (with a reason) and you get a notification. Only approved time off blocks scheduling.",
+      "Dispatch → Time off: add British Columbia's statutory holidays for a year in one click.",
+      "Hours split themselves into Regular, OT 1.5/2.0 and Call Out 1.5/2.0 by the day (weekends and holidays), and by what's already logged that day.",
+      "Price book: catalog of filters (size + type) and belts with prices. Each unit lists its filters and belts with their cost, plus tonnage, quantity, customer ref # and Active/Inactive.",
+      "Filters to order for the month now shows unit and total cost, and leaves out inactive units.",
+    ],
+  },
+  {
     date: "2026-11-30", title: "Maintenance, sales and KPI reports", for: ["office", "management"],
     items: [
       "Reports → Maintenance: premiums by contract and month, planned hours by profile and by technician, and monthly tracking (due, generated, done; estimated vs actual hours).",

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Check, Download, Filter, X } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
-import { deriveStatus, money } from "@/lib/logic";
+import { deriveStatus, findFilterPrice, money, money2, normSize, unitActive, unitFilters } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { Field } from "./ui";
 import type { MaintProfile } from "@/lib/types";
@@ -41,37 +41,33 @@ export function ProfileEditor({ p, onClose }: { p: MaintProfile; onClose: () => 
   );
 }
 
-/** Parse "4 × 20x25x2 MERV 8" → { qty: 4, size: "20x25x2 MERV 8" }. */
-function parseFilters(text?: string): { qty: number; size: string } | null {
-  if (!text || /washable/i.test(text)) return null;
-  const m = text.match(/^\s*(\d+)\s*[×x*]\s*(.+)$/i);
-  return m ? { qty: Number(m[1]), size: m[2].trim() } : { qty: 1, size: text.trim() };
-}
-
-/** Filters needed for the month's PM visits, grouped by size, for ordering. */
+/** Filters needed for the month's PM visits (active units only), grouped by size and type, priced from the catalog. */
 export function FiltersToOrder({ ym }: { ym: string }) {
   const s = useStore(); const L = useLookups();
   const month = Number(ym.slice(5));
   const rows = useMemo(() => {
-    const units = s.profiles.filter((p) => p.active && p.months.includes(month)).flatMap((p) => p.equipmentIds.map((id) => ({ p, e: L.equip(id) }))).filter((x) => x.e);
-    const by = new Map<string, { size: string; qty: number; units: string[] }>();
-    for (const { p, e } of units) {
-      const f = parseFilters(e!.filters); if (!f) continue;
-      const k = f.size.toUpperCase();
-      const r = by.get(k) ?? { size: f.size, qty: 0, units: [] };
+    const units = s.profiles.filter((p) => p.active && p.months.includes(month)).flatMap((p) => p.equipmentIds.map((id) => ({ p, e: L.equip(id) }))).filter((x) => x.e && unitActive(x.e));
+    const by = new Map<string, { size: string; type?: string; qty: number; units: string[]; cost: number | null }>();
+    for (const { p, e } of units) for (const f of unitFilters(e!)) {
+      const k = `${normSize(f.size)}|${(f.type ?? "").toLowerCase()}`;
+      const r = by.get(k) ?? { size: f.size, type: f.type, qty: 0, units: [], cost: findFilterPrice(s.priceBook, f.size, f.type)?.unitCost ?? null };
       r.qty += f.qty; r.units.push(`${e!.tag} (${L.building(p.buildingId)?.name})`); by.set(k, r);
     }
     return [...by.values()].sort((a, b) => b.qty - a.qty);
-  }, [s.profiles, month, L]);
+  }, [s.profiles, s.priceBook, month, L]);
+  const total = rows.reduce((a, r) => a + (r.cost ?? 0) * r.qty, 0); const unpriced = rows.filter((r) => r.cost == null).length;
   return (
     <section className="card p-4">
       <div className="flex items-center justify-between mb-2">
         <h2 className="font-semibold inline-flex items-center gap-1.5"><Filter size={15} className="text-ink-3" />Filters to order · {M[month - 1]}</h2>
-        {rows.length > 0 && <button className="btn btn-sm" onClick={() => downloadCSV(`filters-${ym}`, ["Size", "Qty", "Units"], rows.map((r) => [r.size, r.qty, r.units.join("; ")]))}><Download size={13} />CSV</button>}
+        {rows.length > 0 && <button className="btn btn-sm" onClick={() => downloadCSV(`filters-${ym}`, ["Size", "Type", "Qty", "Unit cost", "Ext cost", "Units"], rows.map((r) => [r.size, r.type ?? "", r.qty, r.cost?.toFixed(2) ?? "", r.cost == null ? "" : (r.cost * r.qty).toFixed(2), r.units.join("; ")]))}><Download size={13} />CSV</button>}
       </div>
       {rows.length === 0 ? <p className="text-ink-3 text-[13px]">No filter sizes recorded on the units due this month. Add them on each unit&apos;s spec sheet (Equipment → Filters).</p> : (
-        <table className="tbl"><thead><tr><th>Size</th><th className="text-right">Qty</th><th>Units</th></tr></thead>
-          <tbody>{rows.map((r) => <tr key={r.size}><td className="font-mono">{r.size}</td><td className="text-right num font-semibold">{r.qty}</td><td className="text-ink-2 text-[12.5px]">{r.units.join(", ")}</td></tr>)}</tbody></table>
+        <table className="tbl"><thead><tr><th>Size</th><th>Type</th><th className="text-right">Qty</th><th className="text-right">Unit cost</th><th className="text-right">Ext.</th><th>Units</th></tr></thead>
+          <tbody>{rows.map((r) => <tr key={r.size + (r.type ?? "")}><td className="font-mono">{r.size}</td><td className="text-ink-2">{r.type ?? ""}</td><td className="text-right num font-semibold">{r.qty}</td>
+            <td className="text-right num" style={r.cost == null ? { color: "var(--warn)" } : undefined}>{r.cost == null ? "not in catalog" : money2(r.cost)}</td><td className="text-right num">{r.cost == null ? "" : money2(r.cost * r.qty)}</td>
+            <td className="text-ink-2 text-[12.5px]">{r.units.join(", ")}</td></tr>)}</tbody>
+          <tfoot><tr className="font-semibold"><td colSpan={4}>Total{unpriced ? <span className="font-normal text-[12px]" style={{ color: "var(--warn)" }}> · {unpriced} size{unpriced === 1 ? "" : "s"} not in the price book</span> : null}</td><td className="text-right num">{money2(total)}</td><td /></tr></tfoot></table>
       )}
     </section>
   );

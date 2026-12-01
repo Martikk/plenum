@@ -12,6 +12,7 @@ function at(dayOffset: number, hour = 9, min = 0) {
   return d.toISOString();
 }
 const day = (o: number) => at(o, 12).slice(0, 10);
+const ym = (o: number) => { const d = new Date(); d.setMonth(d.getMonth() + o); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 
 export const orgs: Org[] = [
   { id: 1, name: "Harbourline Property Management", category: "Property Management Company", accountCode: "4101", phone: "604-555-0110", email: "service@harbourline.example", address: "200 Burrard St, Vancouver" },
@@ -39,7 +40,8 @@ export const equipment: Equipment[] = [
   { id: 503, buildingId: 101, type: "Domestic Hot Water Tank", tag: "DHW-1", manufacturer: "A.O. Smith", location: "Mech room P1" },
   { id: 504, buildingId: 102, type: "Make-up Air Unit", tag: "MUA-1", manufacturer: "Engineered Air", location: "Roof" },
   { id: 505, buildingId: 102, type: "Sump Pump", tag: "SP-1", location: "P3 parkade" },
-  { id: 506, buildingId: 105, type: "Rooftop Unit", tag: "RTU-3", manufacturer: "Trane", model: "Voyager", location: "Roof – gym", serial: "21094KAL3F", refrigerant: "R-410A", refrigerantLbs: 18.5, filters: "4 × 20x25x2 MERV 8", belts: "2 × A42", areaServed: "Gymnasium", installedYear: 2026 },
+  { id: 506, buildingId: 105, type: "Rooftop Unit", tag: "RTU-3", manufacturer: "Trane", model: "Voyager", location: "Roof – gym", serial: "21094KAL3F", refrigerant: "R-410A", refrigerantLbs: 18.5, filters: "4 × 20x25x2 MERV 8", belts: "2 × A42", areaServed: "Gymnasium", installedYear: 2026, tonnage: 12.5,
+    filterItems: [{ qty: 4, size: "20x25x2", type: "MERV 8" }], beltItems: [{ qty: 2, code: "A42" }] },
   { id: 507, buildingId: 106, type: "Chiller", tag: "CH-1", manufacturer: "Daikin", location: "Roof", model: "AGZ-100", serial: "STNU180400101", refrigerant: "R-410A", refrigerantLbs: 96, areaServed: "Floors 1–6" },
   { id: 508, buildingId: 103, type: "Backflow Preventer (RP)", tag: "BF-2", location: "Water entry" },
   { id: 509, buildingId: 107, type: "Heat Pump", tag: "HP-12", manufacturer: "Mitsubishi", location: "Unit 1204", model: "MUZ-FS12", serial: "1023456T", refrigerant: "R-410A", refrigerantLbs: 2.6, filters: "Washable" },
@@ -84,7 +86,7 @@ const baseContract = {
 export const contracts: Contract[] = [
   { ...baseContract, id: 1001, salesRepId: 22, businessUnit: "HVAC Service", type: "Service", serviceType: "HVAC", orgId: 1, buildingIds: [102, 107], start: day(-400), poRequired: true, poNote: "PO from Harbourline portal, format HPM-#####", defaultRolePersonIds: [41] },
   { ...baseContract, id: 1002, salesRepId: 20, businessUnit: "HVAC Service", type: "Maintenance", serviceType: "Hydronics", orgId: 2, buildingIds: [101], start: day(-700), allInclusive: true, defaultRolePersonIds: [40], ratesTemplate: true },
-  { ...baseContract, id: 1003, salesRepId: 20, businessUnit: "Plumbing", cardOnFile: { brand: "Visa", last4: "4417", expires: "2026-11" }, type: "Service", serviceType: "Plumbing", orgId: 2, buildingIds: [101], start: day(-700), defaultRolePersonIds: [40] },
+  { ...baseContract, id: 1003, salesRepId: 20, businessUnit: "Plumbing", cardOnFile: { brand: "Visa", last4: "4417", expires: ym(1) /* expires next month: shows the warning */ }, type: "Service", serviceType: "Plumbing", orgId: 2, buildingIds: [101], start: day(-700), defaultRolePersonIds: [40] },
   { ...baseContract, id: 1004, salesRepId: 22, businessUnit: "Plumbing", type: "Service", serviceType: "Plumbing", orgId: 3, buildingIds: [103, 104, 108], start: day(-200) },
   { ...baseContract, id: 1005, salesRepId: 23, businessUnit: "Projects", type: "Installation", serviceType: "HVAC", orgId: 4, buildingIds: [105], start: day(-60), poRequired: true, poDefault: "NSSD-24-0391", lockRates: true, budget: 42000, rates: { journeyman: 128, apprentice: 90, travel: 0, travelHoursCap: 0 }, defaultRolePersonIds: [42] },
   { ...baseContract, id: 1006, salesRepId: 22, businessUnit: "HVAC Service", type: "Service", serviceType: "HVAC", orgId: 5, buildingIds: [106], start: day(-300), ratesTemplate: true, rates: { journeyman: 148, apprentice: 102, travel: 98, travelHoursCap: 1 } },
@@ -200,7 +202,6 @@ export const invoices: Invoice[] = [
     lines: [{ kind: "Per Agreement", description: "Deposit per approved quote", amount: 600 }] },
 ];
 
-const ym = (o: number) => { const d = new Date(); d.setMonth(d.getMonth() + o); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 
 export const profiles: MaintProfile[] = [
   { id: 701, price: 650, name: "Quarterly boiler PM – The Larchway", contractId: 1002, buildingId: 101, months: [2, 5, 8, 11], hours: 4, techIds: [3, 7], equipmentIds: [501, 502, 511, 512, 513, 514, 515], description: "Combustion analysis B-1/B-2, expansion tank pre-charge, glycol check.", active: true, generated: [ym(-3)], procedureId: 1 },
@@ -227,6 +228,12 @@ export const priceBook: PriceItem[] = [
   pi(13, "DUCT-9K", "9k ductless wall head", "Equipment", 1120, "Mitsubishi Electric"),
   pi(14, "LINESET-25", "Line set 1/4 x 3/8, 25 ft + condensate pump", "Materials", 240, "Refrigerative Supply"),
   pi(15, "TRUCK", "Truck charge", "Truck Charge", 0, "Internal"),
+  // Equipment catalog: filters (size + type) and belts (code)
+  { ...pi(16, "FLT-20252-M8", "Pleated filter 20x25x2 MERV 8", "Filters from Stock", 9.4, "Filtration Group"), category: "filter", size: "20x25x2", filterType: "MERV 8" },
+  { ...pi(17, "FLT-16202-M8", "Pleated filter 16x20x2 MERV 8", "Filters from Stock", 7.8, "Filtration Group"), category: "filter", size: "16x20x2", filterType: "MERV 8" },
+  { ...pi(18, "FLT-24242-M13", "Pleated filter 24x24x2 MERV 13", "Filters from Stock", 18.6, "Filtration Group"), category: "filter", size: "24x24x2", filterType: "MERV 13" },
+  { ...pi(19, "BLT-A42", "V-belt A42", "Parts", 14.2, "Wolseley"), category: "belt", size: "A42" },
+  { ...pi(20, "BLT-B55", "V-belt B55", "Parts", 21.5, "Wolseley"), category: "belt", size: "B55" },
 ];
 
 export const notices: Notice[] = [
@@ -239,6 +246,7 @@ export const timeOff: TimeOff[] = [
   { id: 2, personId: 8, start: day(0), end: day(0), kind: "Training", note: "Backflow ticket course" },
   { id: 3, personId: 0, start: "2026-11-11", end: "2026-11-11", kind: "Stat holiday", note: "Remembrance Day" },
   { id: 4, personId: 0, start: "2026-12-25", end: "2026-12-25", kind: "Stat holiday", note: "Christmas Day" },
+  { id: 7, personId: 6, start: day(9), end: day(13), kind: "Vacation", note: "Family trip", status: "Requested", requestedAt: at(-1, 9), requestedBy: "Sofia Restrepo" },
   { id: 5, personId: 0, start: "2026-12-26", end: "2026-12-26", kind: "Stat holiday", note: "Boxing Day" },
   { id: 6, personId: 0, start: "2027-01-01", end: "2027-01-01", kind: "Stat holiday", note: "New Year's Day" },
 ];

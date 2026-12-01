@@ -1,26 +1,67 @@
 "use client";
 import { useState } from "react";
-import { Trash2, Plus } from "lucide-react";
+import { Trash2, Plus, Check, X, CalendarPlus } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { fmtDate } from "@/lib/logic";
+import { useCan } from "@/lib/perms";
 import { Field } from "./ui";
 import type { TimeOff } from "@/lib/types";
 
 const KINDS: TimeOff["kind"][] = ["Vacation", "Sick", "Training", "Stat holiday", "Other"];
+const span = (t: TimeOff) => (t.start === t.end ? fmtDate(t.start + "T12:00") : `${fmtDate(t.start + "T12:00")} – ${fmtDate(t.end + "T12:00")}`);
+const days = (t: TimeOff) => Math.round((Date.parse(t.end) - Date.parse(t.start)) / 864e5) + 1;
+const STATUS_STYLE: Record<string, React.CSSProperties> = {
+  Requested: { background: "var(--warn-bg)", color: "var(--warn)" }, Rejected: { background: "var(--danger-bg)", color: "var(--danger)" }, Withdrawn: { color: "var(--text-3)" },
+};
+export function TimeOffStatus({ t }: { t: TimeOff }) {
+  if (!t.status || t.status === "Approved") return null;
+  return <span className="text-[11.5px] px-1.5 rounded ml-1" style={STATUS_STYLE[t.status]}>{t.status === "Requested" ? "awaiting approval" : t.status.toLowerCase()}</span>;
+}
 
-/** Time off and company holidays. Scheduling onto these days is blocked. */
+/** Time off and company holidays: requests to approve, upcoming time off, BC statutory holidays. Approved time off blocks scheduling. */
 export function TimeOffPanel() {
-  const s = useStore();
+  const s = useStore(); const can = useCan();
   const today = new Date().toISOString().slice(0, 10);
   const staff = s.people.filter((p) => p.kind === "staff" && p.group !== "Office");
   const [f, setF] = useState({ personId: staff[0]?.id ?? 0, kind: "Vacation" as TimeOff["kind"], start: today, end: today, note: "" });
-  const upcoming = s.timeOff.filter((t) => t.end >= today).sort((a, b) => a.start.localeCompare(b.start));
+  const [msg, setMsg] = useState<string | null>(null);
+  const [reason, setReason] = useState<Record<number, string>>({});
+  const pending = s.timeOff.filter((t) => t.status === "Requested" && t.end >= today).sort((a, b) => a.start.localeCompare(b.start));
+  const upcoming = s.timeOff.filter((t) => t.end >= today && t.status !== "Requested" && t.status !== "Withdrawn").sort((a, b) => a.start.localeCompare(b.start));
   const who = (id: number) => (id === 0 ? "Whole company" : s.people.find((p) => p.id === id)?.name ?? `#${id}`);
-  const span = (t: TimeOff) => (t.start === t.end ? fmtDate(t.start + "T12:00") : `${fmtDate(t.start + "T12:00")} – ${fmtDate(t.end + "T12:00")}`);
+  const decide = can("schedule.others");
+  const year = new Date().getFullYear();
+  const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(null), 3000); };
 
   return (
     <section className="card p-4 mb-4">
-      <h2 className="font-semibold mb-3">Time off & holidays</h2>
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <h2 className="font-semibold flex-1">Time off & holidays</h2>
+        {decide && [year, year + 1].map((y) => <button key={y} className="btn btn-sm" onClick={() => { const n = s.addStatHolidays(y); flash(n ? `Added ${n} BC statutory holidays for ${y}.` : `BC statutory holidays for ${y} are already in.`); }}><CalendarPlus size={13} />BC holidays {y}</button>)}
+        {msg && <span role="status" className="text-[13px]" style={{ color: "var(--ok)" }}>{msg}</span>}
+      </div>
+
+      {pending.length > 0 && (
+        <div className="mb-4 rounded-lg border p-3" style={{ borderColor: "var(--warn)" }}>
+          <div className="label mb-1" style={{ color: "var(--warn)" }}>Requests awaiting approval ({pending.length})</div>
+          <ul className="divide-y divide-[var(--border)]">
+            {pending.map((t) => {
+              const clash = s.workOrders.flatMap((w) => w.roles.map((r) => ({ w, r }))).filter(({ r }) => r.personId === t.personId && r.start && r.start.slice(0, 10) >= t.start && r.start.slice(0, 10) <= t.end);
+              return (
+                <li key={t.id} className="py-2 flex flex-wrap items-center gap-2">
+                  <span className="flex-1 min-w-60"><span className="font-medium">{who(t.personId)}</span> · {t.kind} · <span className="num">{span(t)}</span> ({days(t)} day{days(t) === 1 ? "" : "s"}){t.note ? ` · “${t.note}”` : ""}
+                    {clash.length > 0 && <span className="block text-[12px]" style={{ color: "var(--warn)" }}>Already scheduled then: {clash.map(({ w }) => `#${w.id}`).join(", ")}</span>}</span>
+                  {decide && <>
+                    <input className="field !h-8 !w-48 text-[12.5px]" placeholder="Reason (if rejecting)" aria-label={`Reason for ${who(t.personId)}`} value={reason[t.id] ?? ""} onChange={(e) => setReason({ ...reason, [t.id]: e.target.value })} />
+                    <button className="btn btn-sm btn-primary" onClick={() => s.decideTimeOff(t.id, "Approved")}><Check size={13} />Approve</button>
+                    <button className="btn btn-sm" onClick={() => s.decideTimeOff(t.id, "Rejected", reason[t.id])}><X size={13} />Reject</button>
+                  </>}
+                </li>);
+            })}
+          </ul>
+        </div>
+      )}
+
       <div className="grid lg:grid-cols-[1fr_1.2fr] gap-4">
         <div>
           {upcoming.length === 0 ? <p className="text-ink-3">Nothing upcoming.</p> : (
@@ -28,8 +69,8 @@ export function TimeOffPanel() {
               {upcoming.map((t) => (
                 <li key={t.id} className="py-1.5 flex items-center gap-3">
                   <span className="num text-ink-2 w-36 shrink-0">{span(t)}</span>
-                  <span className="flex-1 min-w-0 truncate"><span className="font-medium">{who(t.personId)}</span> · {t.kind}{t.note ? ` · ${t.note}` : ""}</span>
-                  <button className="text-ink-3 hover:text-ink" aria-label="Remove" onClick={() => s.removeTimeOff(t.id)}><Trash2 size={14} /></button>
+                  <span className="flex-1 min-w-0 truncate"><span className="font-medium">{who(t.personId)}</span> · {t.kind}{t.note ? ` · ${t.note}` : ""}<TimeOffStatus t={t} />{t.status === "Rejected" && t.decisionNote ? <span className="text-ink-3"> — {t.decisionNote}</span> : null}</span>
+                  <button className="text-ink-3 hover:text-ink" aria-label={`Remove ${who(t.personId)} ${span(t)}`} onClick={() => s.removeTimeOff(t.id)}><Trash2 size={14} /></button>
                 </li>
               ))}
             </ul>
@@ -42,9 +83,38 @@ export function TimeOffPanel() {
           <Field label="From"><input type="date" className="field" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value, end: e.target.value > f.end ? e.target.value : f.end })} /></Field>
           <Field label="To (inclusive)"><input type="date" className="field" value={f.end} min={f.start} onChange={(e) => setF({ ...f, end: e.target.value })} /></Field>
           <Field label="Note" className="sm:col-span-2"><input className="field" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="optional" /></Field>
-          <button className="btn sm:col-span-2 justify-center" disabled={!f.start || f.end < f.start} onClick={() => { s.saveTimeOff({ personId: f.personId, kind: f.kind, start: f.start, end: f.end, note: f.note || undefined }); setF({ ...f, note: "" }); }}><Plus size={15} />Add</button>
+          <button className="btn sm:col-span-2 justify-center" disabled={!f.start || f.end < f.start} onClick={() => { s.saveTimeOff({ personId: f.personId, kind: f.kind, start: f.start, end: f.end, note: f.note || undefined }); setF({ ...f, note: "" }); }}><Plus size={15} />Add (approved)</button>
         </div>
       </div>
+    </section>
+  );
+}
+
+/** Tech's own time off: request, see the decision, withdraw a pending request. */
+export function MyTimeOff({ personId }: { personId: number }) {
+  const s = useStore();
+  const today = new Date().toISOString().slice(0, 10);
+  const [f, setF] = useState({ kind: "Vacation" as TimeOff["kind"], start: today, end: today, note: "" });
+  const [open, setOpen] = useState(false);
+  const mine = s.timeOff.filter((t) => t.personId === personId && t.end >= today).sort((a, b) => a.start.localeCompare(b.start));
+  return (
+    <section className="card p-4 space-y-2" aria-labelledby="my-timeoff-h">
+      <div className="flex items-center"><h2 id="my-timeoff-h" className="font-semibold flex-1">My time off</h2><button className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}><Plus size={13} />Request</button></div>
+      {open && (
+        <div className="grid grid-cols-2 gap-2 items-end">
+          <Field label="Type"><select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as TimeOff["kind"] })}>{KINDS.filter((k) => k !== "Stat holiday").map((k) => <option key={k}>{k}</option>)}</select></Field>
+          <Field label="Note"><input className="field" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="optional" /></Field>
+          <Field label="From"><input type="date" className="field" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value, end: e.target.value > f.end ? e.target.value : f.end })} /></Field>
+          <Field label="To (inclusive)"><input type="date" className="field" value={f.end} min={f.start} onChange={(e) => setF({ ...f, end: e.target.value })} /></Field>
+          <button className="btn btn-primary col-span-2 justify-center !h-11" disabled={f.end < f.start} onClick={() => { s.requestTimeOff({ personId, kind: f.kind, start: f.start, end: f.end, note: f.note || undefined }); setOpen(false); setF({ ...f, note: "" }); }}>Send request</button>
+        </div>
+      )}
+      {mine.length === 0 ? <p className="text-[13px] text-ink-3">No upcoming time off.</p> : (
+        <ul className="text-[13.5px] space-y-1">{mine.map((t) => (
+          <li key={t.id} className="flex flex-wrap items-center gap-x-2"><span className="num">{span(t)}</span><span className="text-ink-2">{t.kind}</span><TimeOffStatus t={t} />{!t.status || t.status === "Approved" ? <span className="text-[11.5px]" style={{ color: "var(--ok)" }}>approved</span> : null}
+            {t.status === "Rejected" && t.decisionNote && <span className="text-[12px] text-ink-3">— {t.decisionNote}</span>}
+            {t.status === "Requested" && <button className="btn btn-ghost btn-sm" onClick={() => s.decideTimeOff(t.id, "Withdrawn")}>Withdraw</button>}</li>))}</ul>
+      )}
     </section>
   );
 }

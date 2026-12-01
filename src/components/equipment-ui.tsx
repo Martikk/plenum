@@ -2,9 +2,10 @@
 import { whenSaved } from "@/lib/api";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Download, Plus, Search, AlertTriangle, Pencil, Check, QrCode } from "lucide-react";
+import { Download, Plus, Search, AlertTriangle, Pencil, Check, QrCode, Trash2 } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
+import { beltsText, filtersText, findBeltPrice, findFilterPrice, money2, unitFilters } from "@/lib/logic";
 import { Chip, Field, PageHeader } from "./ui";
 import type { Equipment } from "@/lib/types";
 
@@ -15,21 +16,37 @@ export function EquipmentSpecs({ e }: { e: Equipment }) {
   const s = useStore();
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState<Equipment>(e);
-  const rows: [keyof Equipment, string, "text" | "number" | "refrigerant"][] = [
+  const rows: [keyof Equipment, string, "text" | "number" | "refrigerant" | "status"][] = [
     ["tag", "Tag", "text"], ["type", "Type", "text"], ["manufacturer", "Manufacturer", "text"], ["model", "Model", "text"],
     ["serial", "Serial #", "text"], ["installedYear", "Installed (year)", "number"], ["location", "Location", "text"], ["areaServed", "Area served", "text"],
-    ["refrigerant", "Refrigerant", "refrigerant"], ["refrigerantLbs", "Charge (lb)", "number"], ["filters", "Filters", "text"], ["belts", "Belts", "text"], ["filtersChangedAt", "Filters changed", "text"],
+    ["refrigerant", "Refrigerant", "refrigerant"], ["refrigerantLbs", "Charge (lb)", "number"], ["tonnage", "Tonnage", "number"], ["quantity", "Quantity", "number"],
+    ["customerRef", "Customer ref #", "text"], ["status", "Status", "status"], ["filtersChangedAt", "Filters changed", "text"],
   ];
-  const save = () => { s.saveRecord("equipment", { ...f, installedYear: f.installedYear ? Number(f.installedYear) : undefined, refrigerantLbs: f.refrigerantLbs ? Number(f.refrigerantLbs) : undefined } as unknown as Record<string, unknown>); setEdit(false); };
+  const num = (v: unknown) => (v === "" || v == null ? undefined : Number(v));
+  const fl = f.filterItems ?? unitFilters(e);
+  const bl = f.beltItems ?? (e.belts ? e.belts.split(/;|,/).map((x) => x.trim()).filter(Boolean).map((x) => { const m = x.match(/^(\d+)\s*[×x*]\s*(.+)$/i); return m ? { qty: Number(m[1]), code: m[2].trim() } : { qty: 1, code: x }; }) : []);
+  const save = () => {
+    const filterItems = fl.filter((x) => x.size.trim()).map((x) => ({ ...x, size: x.size.trim(), type: x.type?.trim() || undefined, qty: Number(x.qty) || 1 }));
+    const beltItems = bl.filter((x) => x.code.trim()).map((x) => ({ code: x.code.trim(), qty: Number(x.qty) || 1 }));
+    s.saveRecord("equipment", { ...f, installedYear: num(f.installedYear), refrigerantLbs: num(f.refrigerantLbs), tonnage: num(f.tonnage), quantity: num(f.quantity),
+      filterItems: filterItems.length ? filterItems : undefined, filters: filterItems.length ? filtersText(filterItems) : undefined,
+      beltItems: beltItems.length ? beltItems : undefined, belts: beltItems.length ? beltsText(beltItems) : undefined } as unknown as Record<string, unknown>);
+    setEdit(false);
+  };
+  const shownFilters = unitFilters(e);
+  const shownBelts = e.beltItems ?? [];
+  const sizes = [...new Set(s.priceBook.filter((p) => p.category === "filter").map((p) => p.size!))];
+  const types = [...new Set(s.priceBook.filter((p) => p.category === "filter" && p.filterType).map((p) => p.filterType!))];
+  const codes = [...new Set(s.priceBook.filter((p) => p.category === "belt").map((p) => p.size!))];
   return (
     <section className="card p-4">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="font-semibold">Specifications</h2>
+        <h2 className="font-semibold">Specifications {e.status === "Inactive" && <span className="ml-1 text-[12px] px-1.5 rounded align-middle" style={{ background: "var(--danger-bg)", color: "var(--danger)" }}>Inactive</span>}</h2>
         {s.persona !== "customer" as string && (edit
           ? <div className="flex gap-2"><button className="btn btn-sm" onClick={() => { setF(e); setEdit(false); }}>Cancel</button><button className="btn btn-primary btn-sm" disabled={!f.tag || !f.type} onClick={save}><Check size={13} />Save</button></div>
           : <div className="flex gap-2">
               <Link className="btn btn-sm" href={`/labels?ids=${e.id}`}><QrCode size={13} />QR label</Link>
-              {e.filters && <button className="btn btn-sm" title="Record that filters were replaced today" onClick={() => s.markFiltersChanged(e.id)}>Filters changed</button>}
+              {(e.filters || e.filterItems?.length) && <button className="btn btn-sm" title="Record that filters were replaced today" onClick={() => s.markFiltersChanged(e.id)}>Filters changed</button>}
               <button className="btn btn-sm" onClick={() => { setF(e); setEdit(true); }}><Pencil size={13} />Edit</button>
             </div>)}
       </div>
@@ -39,12 +56,54 @@ export function EquipmentSpecs({ e }: { e: Equipment }) {
             <dt className="label">{label}</dt>
             <dd className="mt-0.5">{edit
               ? kind === "refrigerant"
-                ? <select className="field" value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value || undefined })}>{REFRIGERANTS.map((r) => <option key={r} value={r}>{r || "—"}</option>)}</select>
-                : <input className={`field ${kind === "number" ? "num" : ""} ${k === "serial" || k === "tag" ? "font-mono" : ""}`} type={kind === "number" ? "number" : "text"} step="0.1" value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value === "" ? undefined : ev.target.value })} />
-              : <span className={k === "serial" || k === "tag" ? "font-mono" : ""}>{e[k] != null && e[k] !== "" ? String(e[k]) + (k === "refrigerantLbs" ? " lb" : "") : <span className="text-ink-3">—</span>}</span>}</dd>
+                ? <select className="field" aria-label={label} value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value || undefined })}>{REFRIGERANTS.map((r) => <option key={r} value={r}>{r || "—"}</option>)}</select>
+                : kind === "status"
+                ? <select className="field" aria-label={label} value={f.status ?? "Active"} onChange={(ev) => setF({ ...f, status: ev.target.value === "Inactive" ? "Inactive" : undefined })}><option>Active</option><option>Inactive</option></select>
+                : <input aria-label={label} className={`field ${kind === "number" ? "num" : ""} ${k === "serial" || k === "tag" ? "font-mono" : ""}`} type={kind === "number" ? "number" : "text"} step="0.1" value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value === "" ? undefined : ev.target.value })} />
+              : <span className={k === "serial" || k === "tag" ? "font-mono" : ""}>{k === "status" ? (e.status ?? "Active") : e[k] != null && e[k] !== "" ? String(e[k]) + (k === "refrigerantLbs" ? " lb" : k === "tonnage" ? " t" : "") : <span className="text-ink-3">—</span>}</span>}</dd>
           </div>
         ))}
       </dl>
+
+      <div className="grid md:grid-cols-2 gap-4 mt-4">
+        <div>
+          <div className="label mb-1">Filters</div>
+          {edit ? (
+            <div className="space-y-1.5">
+              {fl.map((x, i) => (
+                <div key={i} className="flex gap-1.5">
+                  <input className="field !w-16 num" type="number" min={1} aria-label={`Filter ${i + 1} quantity`} value={x.qty} onChange={(ev) => setF({ ...f, filterItems: fl.map((y, j) => (j === i ? { ...y, qty: Number(ev.target.value) } : y)) })} />
+                  <input className="field font-mono" list="flt-sizes" placeholder="20x25x2" aria-label={`Filter ${i + 1} size`} value={x.size} onChange={(ev) => setF({ ...f, filterItems: fl.map((y, j) => (j === i ? { ...y, size: ev.target.value } : y)) })} />
+                  <input className="field !w-32" list="flt-types" placeholder="MERV 8" aria-label={`Filter ${i + 1} type`} value={x.type ?? ""} onChange={(ev) => setF({ ...f, filterItems: fl.map((y, j) => (j === i ? { ...y, type: ev.target.value } : y)) })} />
+                  <button className="btn btn-ghost btn-sm" aria-label={`Remove filter ${i + 1}`} onClick={() => setF({ ...f, filterItems: fl.filter((_, j) => j !== i) })}><Trash2 size={13} /></button>
+                </div>))}
+              <button className="btn btn-sm" onClick={() => setF({ ...f, filterItems: [...fl, { qty: 1, size: "" }] })}><Plus size={13} />Add filter size</button>
+              <datalist id="flt-sizes">{sizes.map((x) => <option key={x} value={x} />)}</datalist><datalist id="flt-types">{types.map((x) => <option key={x} value={x} />)}</datalist>
+            </div>
+          ) : shownFilters.length ? (
+            <ul className="text-[13.5px] space-y-0.5">{shownFilters.map((x, i) => { const pr = findFilterPrice(s.priceBook, x.size, x.type); return (
+              <li key={i}><span className="num">{x.qty} ×</span> <span className="font-mono">{x.size}</span>{x.type ? ` ${x.type}` : ""}{pr ? <span className="text-ink-3"> · {money2(pr.unitCost)} ea</span> : <span className="text-[12px]" style={{ color: "var(--warn)" }}> · not in catalog</span>}</li>); })}</ul>
+          ) : <span className="text-ink-3">—</span>}
+        </div>
+        <div>
+          <div className="label mb-1">Belts</div>
+          {edit ? (
+            <div className="space-y-1.5">
+              {bl.map((x, i) => (
+                <div key={i} className="flex gap-1.5">
+                  <input className="field !w-16 num" type="number" min={1} aria-label={`Belt ${i + 1} quantity`} value={x.qty} onChange={(ev) => setF({ ...f, beltItems: bl.map((y, j) => (j === i ? { ...y, qty: Number(ev.target.value) } : y)) })} />
+                  <input className="field font-mono" list="belt-codes" placeholder="A42" aria-label={`Belt ${i + 1} code`} value={x.code} onChange={(ev) => setF({ ...f, beltItems: bl.map((y, j) => (j === i ? { ...y, code: ev.target.value } : y)) })} />
+                  <button className="btn btn-ghost btn-sm" aria-label={`Remove belt ${i + 1}`} onClick={() => setF({ ...f, beltItems: bl.filter((_, j) => j !== i) })}><Trash2 size={13} /></button>
+                </div>))}
+              <button className="btn btn-sm" onClick={() => setF({ ...f, beltItems: [...bl, { qty: 1, code: "" }] })}><Plus size={13} />Add belt</button>
+              <datalist id="belt-codes">{codes.map((x) => <option key={x} value={x} />)}</datalist>
+            </div>
+          ) : shownBelts.length ? (
+            <ul className="text-[13.5px] space-y-0.5">{shownBelts.map((x, i) => { const pr = findBeltPrice(s.priceBook, x.code); return (
+              <li key={i}><span className="num">{x.qty} ×</span> <span className="font-mono">{x.code}</span>{pr ? <span className="text-ink-3"> · {money2(pr.unitCost)} ea</span> : <span className="text-[12px]" style={{ color: "var(--warn)" }}> · not in catalog</span>}</li>); })}</ul>
+          ) : e.belts ? <span>{e.belts}</span> : <span className="text-ink-3">—</span>}
+        </div>
+      </div>
     </section>
   );
 }

@@ -475,7 +475,8 @@ function Time({ w }: { w: WorkOrder }) {
   const L = useLookups();
   const quotedMode = w.kind === "QO";
   const techs = s.people.filter((p) => p.kind === "staff" && p.group !== "Office");
-  const [f, setF] = useState({ personId: techs[0].id, hours: 1, type: "Regular" as TimeType, date: new Date().toISOString().slice(0, 10), note: "" });
+  const [f, setF] = useState({ personId: techs[0].id, hours: 1, type: "Auto" as TimeType | "Auto", date: new Date().toISOString().slice(0, 10), note: "" });
+  const [split, setSplit] = useState<string | null>(null);
   const lists: [string, "quotedTime" | "time"][] = quotedMode ? [["Estimated time", "quotedTime"]] : [["Time entries", "time"], ...(w.quotedTime.length ? [["Quoted (estimate)", "quotedTime"] as [string, "quotedTime"]] : [])];
   return (
     <div className="space-y-4">
@@ -502,10 +503,14 @@ function Time({ w }: { w: WorkOrder }) {
               <div className="p-3 border-t border-line flex flex-wrap gap-2 items-end bg-sunken/40">
                 <Field label="Tech"><select className="field" value={f.personId} onChange={(e) => setF({ ...f, personId: Number(e.target.value) })}>{techs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
                 {!quotedMode && <Field label="Date"><input type="date" className="field" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>}
-                <Field label="Type"><select className="field" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as TimeType })}>{TIME_TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
+                <Field label="Type"><select className="field" value={quotedMode && f.type === "Auto" ? "Regular" : f.type} onChange={(e) => setF({ ...f, type: e.target.value as TimeType | "Auto" })}>{!quotedMode && <option value="Auto">Auto (by day &amp; hours)</option>}{TIME_TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
                 <Field label="Hours"><input type="number" step="0.25" className="field !w-20 num" value={f.hours} onChange={(e) => setF({ ...f, hours: Number(e.target.value) })} /></Field>
                 <Field label="Internal note" className="flex-1 min-w-40"><input className="field" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
-                <button className="btn" onClick={() => s.addTime(w.id, { personId: f.personId, hours: f.hours, type: f.type, date: quotedMode ? undefined : f.date, note: f.note || undefined }, quotedMode)}><Plus size={15} />Add</button>
+                <button className="btn" onClick={() => {
+                  if (!quotedMode && f.type === "Auto") { const parts = s.addTimeAuto(w.id, f.personId, f.date, f.hours, f.note || undefined); setSplit(parts.map((p) => `${p.hours} h ${p.type}`).join(" + ")); setTimeout(() => setSplit(null), 4000); }
+                  else s.addTime(w.id, { personId: f.personId, hours: f.hours, type: (f.type === "Auto" ? "Regular" : f.type) as TimeType, date: quotedMode ? undefined : f.date, note: f.note || undefined }, quotedMode);
+                }}><Plus size={15} />Add</button>
+                {split && <span role="status" className="text-[12.5px] self-center" style={{ color: "var(--ok)" }}>Added {split}</span>}
               </div>
             )}
           </div>
