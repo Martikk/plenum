@@ -15,7 +15,7 @@
   --border-strong: #c3cbd4;
   --text: #1a2129;
   --text-2: #475260;
-  --text-3: #636e7b;
+  --text-3: #5d6774;
 
   --primary: #1f5f99;
   --primary-hover: #184e7f;
@@ -163,3 +163,7 @@ textarea.field { resize: vertical; min-height: 64px; }
   body.print-one .print-target { position: absolute; inset: 0 auto auto 0; width: 100%; box-shadow: none; border: 0; }
   .no-print { display: none !important; }
 }
+
+/* WCAG 1.4.1: links must not rely on colour alone. Text links get a quiet underline that strengthens on hover/focus. */
+a.text-primary:not(.btn) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+a.text-primary:not(.btn):hover, a.text-primary:not(.btn):focus-visible { text-decoration-color: currentColor; }

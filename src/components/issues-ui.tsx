@@ -18,7 +18,7 @@ export function SiteIssues({ w }: { w: WorkOrder }) {
       {list.length === 0 ? <p className="text-[13px] text-ink-3">None.</p> : (
         <ul className="text-[13px] space-y-1">{list.map((i) => (
           <li key={i.id} className="flex items-center gap-2">
-            <span className="text-[11px] px-1 rounded font-medium" style={i.severity === "Safety" ? { background: "var(--danger)", color: "#fff" } : i.severity === "High" ? { background: "var(--danger-bg)", color: "var(--danger)" } : { background: "var(--sunken)" }}>{i.severity}</span>
+            <span className="text-[11px] px-1 rounded font-medium" style={i.severity === "Safety" ? { background: "var(--danger)", color: "var(--primary-fg)" } : i.severity === "High" ? { background: "var(--danger-bg)", color: "var(--danger)" } : { background: "var(--sunken)" }}>{i.severity}</span>
             <Link href={`/issues?id=${i.id}`} className="text-primary flex-1 truncate">{i.title}</Link>
             <span className="text-ink-3 text-[12px]">{i.status} · {fmtDate(i.reportedAt)}</span>
           </li>))}</ul>)}

@@ -303,5 +303,23 @@
   "^13 printed: Thank you for the opportunity=true Scope of work=true Isolate and drain=true Excludes: drywall=true Billed at=true \\{nonsense\\}=true \\| HVAC exclusions absent: true \\| site merged: true$",
   "^14 opening left out: true$",
   "^15 field report closing: true$"
+ ],
+ "wave26-privacy-help": [
+  "^1 scheduled by keyboard: true true \\d{1,2}:\\d{2} 2h \\| backlog card gone: true$",
+  "^2 early start refused: 1$",
+  "^3 help default tab: Dispatcher \\| first task: Schedule the backlog$",
+  "^4 tech guide tasks: Start the day / On site / Log time / Found a problem\\? / Finish / Time off \\| links work: true$",
+  "^5 my data: my-data-D\\.json \\| person: Marco Bellini \\| roles>0 true \\| time>0 true \\| account: tech@plenum\\.demo \\| no secrets: true$",
+  "^6 tech → other person: 403 \\| customer → own: 200 Erin Walsh \\| private notes excluded: true$",
+  "^7 panel summary: On file: N assignment\\(s\\), N time entries, N note\\(s\\) written, N mention\\(s\\) in notes and requests\\.$",
+  "^8 export for Helen: Helen Cho \\| mentions: true \\| accounts: 0$",
+  "^9 after removal: Removed\\. \\| review list: true$",
+  "^10 server record: Former contact #40 \\| email gone: true \\| phone gone: true \\| anonymizedAt set: true \\| still on roles: true$",
+  "^11 again: 400 \\| staff: 400 Staff records are kept as employment records; disable the user account instead \\| by tech: 403$",
+  "^12 audit: privacy-export=true privacy-anonymize=true$"
+ ],
+ "wave27-a11y": [
+  "^no violations$",
+  "^reflow ok$"
  ]
 }

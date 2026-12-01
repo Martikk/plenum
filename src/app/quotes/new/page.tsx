@@ -98,11 +98,11 @@ function NewQuote() {
           <div className="space-y-2">
             {lines.map((l, i) => (
               <div key={i} className="flex gap-2 items-center">
-                <select className="field !w-36" value={l.type} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, type: e.target.value as MaterialType } : x)))}>
+                <select className="field !w-36" aria-label={`Line ${i + 1} type`} value={l.type} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, type: e.target.value as MaterialType } : x)))}>
                   {["Equipment", "Materials", "Parts", "Supplies", "Refrigerant Purchased", "Other"].map((t) => <option key={t}>{t}</option>)}
                 </select>
                 <input className="field flex-1" list="pricebook-q" placeholder="Spec, size, model (or pick from price book)" value={l.item} onChange={(e) => { const hit = findPrice(s.priceBook, e.target.value); setLines(lines.map((x, j) => (j === i ? (hit ? { ...x, item: hit.name, type: hit.type, cost: String(hit.unitCost) } : { ...x, item: e.target.value }) : x))); }} />
-                <input type="number" className="field !w-16 num" value={l.qty} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, qty: Number(e.target.value) } : x)))} />
+                <input type="number" className="field !w-16 num" aria-label={`Line ${i + 1} quantity`} value={l.qty} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, qty: Number(e.target.value) } : x)))} />
                 <input type="number" className="field !w-28 num" placeholder="Cost if known" value={l.cost} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, cost: e.target.value } : x)))} />
                 <button className="btn btn-ghost !px-2" aria-label="Remove line" onClick={() => setLines(lines.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
               </div>

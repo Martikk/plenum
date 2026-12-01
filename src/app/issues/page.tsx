@@ -13,7 +13,7 @@ const KINDS: IssueKind[] = ["Deficiency", "Customer complaint", "Warranty", "Int
 const SEVS: IssueSeverity[] = ["Safety", "High", "Medium", "Low"];
 const STATUSES: IssueStatus[] = ["Open", "In progress", "Resolved", "Won't fix"];
 const SEV_STYLE: Record<IssueSeverity, React.CSSProperties> = {
-  Safety: { background: "var(--danger)", color: "#fff" }, High: { background: "var(--danger-bg)", color: "var(--danger)" },
+  Safety: { background: "var(--danger)", color: "var(--primary-fg)" }, High: { background: "var(--danger-bg)", color: "var(--danger)" },
   Medium: { background: "var(--warn-bg)", color: "var(--warn)" }, Low: { background: "var(--sunken)", color: "var(--text-2)" },
 };
 const Sev = ({ s }: { s: IssueSeverity }) => <span className="text-[11.5px] px-1.5 py-0.5 rounded font-medium whitespace-nowrap" style={SEV_STYLE[s]}>{s}</span>;

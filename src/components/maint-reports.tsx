@@ -53,7 +53,7 @@ export function MaintenanceReports() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Maintenance report">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Maintenance report">
         {([["premiums", "Maintenance premiums"], ["profiles", "Hours / profiles"], ["techs", "Hours / techs"], ["tracking", "Maintenance tracking"]] as [View, string][]).map(([k, l]) => <Chip key={k} active={view === k} onClick={() => setView(k)}>{l}</Chip>)}
       </div>
 

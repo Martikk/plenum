@@ -44,7 +44,7 @@ export default function PriceBook() {
                 <td className="font-mono text-[12.5px]">{p.size ?? ""}{p.filterType ? <span className="font-sans text-ink-3"> · {p.filterType}</span> : null}</td>
                 <td className="text-ink-2">{p.vendor}</td>
                 <td className="text-right">{canEdit
-                  ? <input type="number" step="0.01" min={0} className="field !w-28 !py-1 text-right num" defaultValue={p.unitCost}
+                  ? <input type="number" step="0.01" min={0} className="field !w-28 !py-1 text-right num" aria-label={`Unit cost for ${p.name}`} defaultValue={p.unitCost}
                       onBlur={(e) => { const v = Number(e.target.value); if (!Number.isNaN(v) && v !== p.unitCost) s.upsertPrice({ ...p, unitCost: v }); }} />
                   : <span className="num">{money2(p.unitCost)}</span>}</td>
                 <td className="num text-[12.5px]" style={{ color: stale(p.updatedAt) ? "var(--warn)" : "var(--text-3)" }} title={stale(p.updatedAt) ? "Older than 6 months: check with supplier" : undefined}>{fmtDate(p.updatedAt)}</td>

@@ -164,8 +164,8 @@ export function EquipmentList() {
         <div className="p-3 border-b border-line flex flex-wrap gap-2 items-center">
           <div className="relative flex-1 min-w-56 max-w-md"><Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />
             <input className="field !pl-8" placeholder="Tag, model, serial, refrigerant, filter size, address" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <select className="field !w-auto" value={type} onChange={(e) => setType(e.target.value)}><option value="">All types</option>{types.map((t) => <option key={t}>{t}</option>)}</select>
-          <select className="field !w-auto" value={ref} onChange={(e) => setRef(e.target.value)}><option value="">Any refrigerant</option>{refs.map((r) => <option key={r}>{r}</option>)}</select>
+          <select className="field !w-auto" aria-label="Equipment type" value={type} onChange={(e) => setType(e.target.value)}><option value="">All types</option>{types.map((t) => <option key={t}>{t}</option>)}</select>
+          <select className="field !w-auto" aria-label="Refrigerant" value={ref} onChange={(e) => setRef(e.target.value)}><option value="">Any refrigerant</option>{refs.map((r) => <option key={r}>{r}</option>)}</select>
           {dups > 0 && <Chip active={dupOnly} onClick={() => setDupOnly(!dupOnly)} count={dups}>Duplicate serials</Chip>}
           <span className="text-ink-3 text-[12.5px] ml-auto">{list.length} of {s.equipment.length}</span>
         </div>

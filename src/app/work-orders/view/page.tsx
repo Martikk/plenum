@@ -143,7 +143,7 @@ function WODetail() {
         )}
       </div>
 
-      <div className="grid xl:grid-cols-[1fr_320px] gap-4 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-4 items-start">
         <div className="min-w-0">
           <div className="flex gap-1 border-b border-line mb-4 overflow-x-auto">
             {tabs.map(([k, label, n]) => (

@@ -101,7 +101,7 @@ export default function AssignmentsMap() {
       <PageHeader title="Assignments map" sub="Where the work is and the order each tech drives it. Straight-line distances; positions are set on Buildings." />
       <div className="card p-3 flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-lg border border-line overflow-hidden" role="group" aria-label="Show">
-          {([["visits", "Visits on a day"], ["open", "Open work orders"]] as const).map(([k, t]) => <button key={k} className={`px-3 h-8 text-[13px] ${mode === k ? "bg-primary text-white" : "hover:bg-sunken"}`} aria-pressed={mode === k} onClick={() => setMode(k)}>{t}</button>)}
+          {([["visits", "Visits on a day"], ["open", "Open work orders"]] as const).map(([k, t]) => <button key={k} className={`px-3 h-8 text-[13px] ${mode === k ? "bg-primary text-[var(--primary-fg)]" : "hover:bg-sunken"}`} aria-pressed={mode === k} onClick={() => setMode(k)}>{t}</button>)}
         </div>
         {mode === "visits" && <div className="flex items-center gap-1">
           <button className="btn btn-sm btn-ghost" aria-label="Previous day" onClick={() => shift(-1)}><ChevronLeft size={15} /></button>

@@ -30,6 +30,7 @@ export default function Dispatch() {
   const [resize, setResize] = useState<{ woId: number; roleId: number; pid: number; startMs: number; endMs: number; laneLeft: number; laneW: number } | null>(null);
   const [showOff, setShowOff] = useState(false);
   const [zone, setZone] = useState("");
+  const [kb, setKb] = useState<{ roleId: number; pid: string; date: string; time: string; hours: number } | null>(null);
   const pendingOff = s.timeOff.filter((t) => t.status === "Requested" && t.end >= new Date().toISOString().slice(0, 10)).length;
   const [colorMode, setColorMode] = useState<ColorMode>("status");
   useEffect(() => { try { const v = localStorage.getItem("plenum-dispatch-color") as ColorMode | null; if (v) setColorMode(v); } catch {} }, []);
@@ -75,8 +76,9 @@ export default function Dispatch() {
     return Math.round((frac * SPAN * 60) / 30) * 30;
   };
 
-  const drop = (p: Person, min: number, onDate: Date = day) => {
-    if (!drag) return;
+  const drop = (p: Person, min: number, onDate: Date = day) => { if (drag) place(drag, p, min, onDate); };
+  /** Shared by drag-and-drop and the keyboard "Schedule…" form. */
+  const place = (drag: Drag, p: Person, min: number, onDate: Date) => {
     const off = offOn(s.timeOff, p.id, ymd(onDate));
     if (off) { flash(`${p.name} is off ${onDate.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" })}: ${off.kind}${off.note ? ` (${off.note})` : ""}`, "warn"); return; }
     const w = L.wo(drag.woId)!; const r = w.roles.find((x) => x.id === drag.roleId)!;
@@ -128,7 +130,7 @@ export default function Dispatch() {
     const b = L.building(w.buildingId);
     const dur = r.start && r.end ? (new Date(r.end).getTime() - new Date(r.start).getTime()) / 60000 : 120;
     return (
-      <div key={r.id} draggable={!readOnly}
+      <div key={r.id} draggable={!readOnly && kb?.roleId !== r.id}
         onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag({ woId: w.id, roleId: r.id, durMin: dur }); }}
         onDragEnd={() => { setDrag(null); setHover(null); }}
         className={clsx("card !shadow-none p-2.5 flex gap-2 bg-raised", !readOnly && "cursor-grab active:cursor-grabbing hover:border-line-strong")}>
@@ -142,6 +144,20 @@ export default function Dispatch() {
           <div className="font-medium truncate mt-0.5">{b?.name}{b?.zone && <span className="ml-1.5 text-[11px] font-normal px-1 rounded bg-sunken text-ink-3">{b.zone}</span>}</div>
           <div className="text-[12.5px] text-ink-2 line-clamp-2">{w.customerRequest}</div>
           <div className="text-[11.5px] text-ink-3 mt-1">{r.type}{r.skill ? ` · ${r.skill}${r.skillRequired ? " (req.)" : ""}` : ""}{r.status === "Declined" && r.personId ? ` · declined by ${L.person(r.personId)?.initials}` : ""}</div>
+          {!readOnly && kb?.roleId !== r.id && <button className="btn btn-sm mt-1.5" onClick={() => setKb({ roleId: r.id, pid: selfOnly ? String(me.id) : "", date: ymd(day), time: "08:00", hours: Math.max(0.5, dur / 60) })}>Schedule…</button>}
+          {kb?.roleId === r.id && (
+            <form className="mt-2 grid grid-cols-2 gap-1.5 text-[12.5px]" aria-label={`Schedule #${w.id} ${r.type}`} onSubmit={(e) => {
+              e.preventDefault(); const p = techs.find((x) => String(x.id) === kb.pid); if (!p) return;
+              const [hh, mm] = kb.time.split(":").map(Number); const min = (hh - START_H) * 60 + mm;
+              if (min < 0 || min > SPAN * 60 - 30) { flash(`Pick a start between ${START_H}:00 and ${END_H - 1}:30`, "warn"); return; }
+              place({ woId: w.id, roleId: r.id, durMin: Math.round(kb.hours * 60) }, p, min, new Date(kb.date + "T00:00")); setKb(null);
+            }}>
+              <label className="col-span-2"><span className="label">Technician</span><select className="field !h-8" value={kb.pid} disabled={selfOnly} onChange={(e) => setKb({ ...kb, pid: e.target.value })} required><option value="">Choose…</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+              <label><span className="label">Date</span><input type="date" className="field !h-8" value={kb.date} onChange={(e) => setKb({ ...kb, date: e.target.value })} required /></label>
+              <label><span className="label">Start</span><input type="time" step={1800} className="field !h-8" value={kb.time} onChange={(e) => setKb({ ...kb, time: e.target.value })} required /></label>
+              <label><span className="label">Hours</span><input type="number" min={0.5} max={12} step={0.5} className="field !h-8 num" value={kb.hours} onChange={(e) => setKb({ ...kb, hours: Number(e.target.value) || 0.5 })} /></label>
+              <div className="flex items-end gap-1"><button className="btn btn-primary btn-sm">Schedule</button><button type="button" className="btn btn-sm" onClick={() => setKb(null)}>Cancel</button></div>
+            </form>)}
           {!readOnly && (() => { const sug = bal.suggest(r.skill, r.skillRequired); return sug ? <div className="text-[11.5px] mt-0.5" style={{ color: "var(--primary)" }}>Suggest: {sug.name} · {(bal.load.get(sug.id) ?? 0).toFixed(0)}h this week</div> : null; })()}
         </div>
       </div>
@@ -152,7 +168,7 @@ export default function Dispatch() {
     <div>
       <PageHeader title="Dispatch"
         sub={selfOnly ? (me.canSelfSchedule ? "Self-scheduling: drag a job onto your own row." : "Your account can't self-schedule.") : readOnly ? "Read-only view for this persona." : "Drag jobs from the backlog onto a technician's row. Drag blocks to move them."}
-        actions={<div className="flex items-center gap-1">
+        actions={<div className="flex flex-wrap items-center gap-1">
           <button className="btn !px-2" onClick={() => shift(-1)} aria-label="Previous day"><ChevronLeft size={16} /></button>
           <button className="btn" onClick={() => { const d = new Date(); d.setHours(0, 0, 0, 0); setDay(d); }}>Today</button>
           <button className="btn !px-2" onClick={() => shift(1)} aria-label="Next day"><ChevronRight size={16} /></button>

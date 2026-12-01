@@ -44,7 +44,7 @@ export function Checklists({ w, compact }: { w: WorkOrder; compact?: boolean }) 
       })}
       {office && available.length > 0 && (
         <div className="flex gap-2 mt-2">
-          <select className="field !py-1" value={pick} onChange={(e) => setPick(e.target.value ? Number(e.target.value) : "")}>
+          <select className="field !py-1" aria-label="Checklist to add" value={pick} onChange={(e) => setPick(e.target.value ? Number(e.target.value) : "")}>
             <option value="">Attach a procedure…</option>{available.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           <button className="btn btn-sm" disabled={!pick} onClick={() => { if (pick) { s.attachProcedure(w.id, pick); setPick(""); } }}><Plus size={13} />Attach</button>

@@ -80,7 +80,7 @@ export default function WorkOrders() {
             list.map(({ w, c, e, st }) => [w.id, typeCode(c, "WO"), st, L.building(w.buildingId)?.name, L.building(w.buildingId)?.city, L.org(w.orgId)?.name, w.customerRequest, w.urgency, w.po, techs(w).map((p) => p.name).join("; "),
               e.quote.sell.toFixed(2), e.actual.totalCostPst.toFixed(2), e.actual.margin == null ? "" : (e.actual.margin * 100).toFixed(1), w.createdAt.slice(0, 10)]))}><Download size={13} />CSV</button>
           <div className="flex-1" />
-          <select className="field !w-auto" value={ctype} onChange={(e) => setCtype(e.target.value)}>
+          <select className="field !w-auto" aria-label="Contract type" value={ctype} onChange={(e) => setCtype(e.target.value)}>
             <option value="">All contract types</option><option>Service</option><option>Maintenance</option><option>Installation</option>
           </select>
           <div className="relative">

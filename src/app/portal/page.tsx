@@ -1,8 +1,9 @@
 "use client";
+import { downloadMyData } from "@/components/privacy";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
-import { Wrench, Plus, ThumbsUp, ThumbsDown, Printer, LogOut, FileText, ClipboardCheck, Receipt, ArrowLeft, Check } from "lucide-react";
+import { Wrench, Plus, ThumbsUp, ThumbsDown, Printer, LogOut, FileText, ClipboardCheck, Receipt, ArrowLeft, Check, Download } from "lucide-react";
 import { apiEnabled, logout, portal, storedUser, type PortalData } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { fmtDate, money2 } from "@/lib/logic";
@@ -112,7 +113,7 @@ export default function Portal() {
         <div className="max-w-4xl mx-auto px-4 h-14 flex items-center gap-3">
           <Logo size={26} /><span className="font-semibold">Plenum Demo Mechanical</span><span className="text-ink-3 hidden sm:inline">· Customer portal</span>
           <div className="flex-1" />
-          {isCustomer ? <button className="btn btn-ghost" onClick={logout}><LogOut size={15} />Sign out</button>
+          {isCustomer ? <><button className="btn btn-ghost" onClick={() => void downloadMyData().catch((e) => alert((e as Error).message))}><Download size={15} /><span className="hidden sm:inline">My data</span></button><button className="btn btn-ghost" onClick={logout}><LogOut size={15} />Sign out</button></>
             : <Link href="/" className="btn btn-ghost"><ArrowLeft size={15} />Back to Plenum</Link>}
         </div>
       </header>
@@ -132,7 +133,7 @@ export default function Portal() {
               <p className="text-ink-2">{pending ? `${pending} quote${pending > 1 ? "s" : ""} waiting for your decision.` : "Nothing waiting for you right now."}</p>
             </div>
             {flash && <div className="card p-3 flex items-center gap-2" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}><Check size={16} />{flash}</div>}
-            <nav className="flex gap-1 border-b border-line no-print">
+            <nav className="flex gap-1 border-b border-line no-print overflow-x-auto">
               {tabs.map(([k, l, i, n]) => (
                 <button key={k} onClick={() => setTab(k)} className={clsx("px-3 h-10 -mb-px border-b-2 font-medium inline-flex items-center gap-1.5", tab === k ? "border-primary text-primary" : "border-transparent text-ink-2")}>
                   {i}{l}<span className="num text-[12px] text-ink-3">{n}</span>

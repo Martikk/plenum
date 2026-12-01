@@ -1,4 +1,5 @@
 "use client";
+import { PrivacyPanel } from "@/components/privacy";
 import { whenSaved } from "@/lib/api";
 import { BulkHandoff } from "@/components/wave7";
 import Link from "next/link";
@@ -101,6 +102,7 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
         )}
       </div>
       {p && p.kind === "staff" && <BulkHandoff personId={p.id} />}
+      {p && <PrivacyPanel p={p} />}
       {p && (
         <section className="card overflow-hidden">
           <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Active assignments ({active.length})</div>

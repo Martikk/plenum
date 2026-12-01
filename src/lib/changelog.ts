@@ -8,6 +8,15 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-02", title: "Help guides, accessibility and your personal data",
+    items: [
+      "Help: short guides for technicians, dispatch, coordinators, management and customers.",
+      "Download my data (account menu; My data in the customer portal) gives you everything the company holds about you.",
+      "Management can download a person's data or remove a customer contact's personal details on request (PIPEDA); remaining mentions in notes are listed for review.",
+      "Accessibility: every backlog card on Dispatch has a Schedule… form, so scheduling works without drag and drop; better contrast, labelled form fields, underlined links, and pages fit a 320-pixel screen.",
+    ],
+  },
+  {
     date: "2026-12-02", title: "Issues and document templates",
     items: [
       "Issues: report a deficiency, complaint, warranty or internal problem from any work order (techs too), with severity, owner, due date and resolution. Safety and high issues notify the office; the owner is notified when assigned.",

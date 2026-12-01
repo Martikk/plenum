@@ -436,3 +436,8 @@ export function whenSaved(cb: () => void) {
   const tick = () => (useSync.getState().pending === 0 ? cb() : setTimeout(tick, 50));
   setTimeout(tick, 0);
 }
+
+/* ---- Personal information (PIPEDA) */
+export const privacyExport = (personId: number) => call<Record<string, unknown>>(`/api/privacy/person/${personId}`);
+export const privacyAnonymize = (personId: number) => call<{ ok: true; accountsClosed: number; mentionsToReview: { woId: number; where: string; excerpt: string }[] }>(`/api/privacy/person/${personId}/anonymize`, { method: "POST" });
+export const whoAmI = () => call<{ person: { id: number; name: string } }>("/api/me");

@@ -85,6 +85,8 @@ export interface Person {
   email?: string; phone?: string;
   orgId?: number;            // customer contacts: their organization
   notes?: string;
+  /** Set when personal details were removed on request (PIPEDA); the record stays so past work keeps its history. */
+  anonymizedAt?: string;
 }
 
 export interface Contract {

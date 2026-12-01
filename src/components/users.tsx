@@ -30,7 +30,7 @@ export function Users() {
             <td>{u.email}</td>
             <td>{s.people.find((p) => p.id === u.person_id)?.name}{u.org_id ? <div className="text-[12px] text-ink-3">{s.orgs.find((o) => o.id === u.org_id)?.name}</div> : null}</td>
             <td>{u.role === "customer" ? ROLE_LABEL.customer : (
-              <select className="field !w-auto !py-0.5" value={u.role} onChange={(e) => run(users.update(u.id, { role: e.target.value as Role }))}>
+              <select className="field !w-auto !py-0.5" aria-label={`Role for ${u.email}`} value={u.role} onChange={(e) => run(users.update(u.id, { role: e.target.value as Role }))}>
                 {ROLES.filter((r) => r !== "customer").map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>)}</td>
             <td>{u.role === "customer" ? <span className="text-ink-3">Portal only</span> : (
               <select className="field !w-auto !py-0.5" aria-label={`Access group for ${u.email}`} value={u.group_id ?? ""} onChange={(e) => run(users.update(u.id, { groupId: e.target.value || null }))}>

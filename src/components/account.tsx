@@ -41,7 +41,7 @@ export function AuditLog() {
       <h2 className="font-semibold mb-1">Activity log</h2>
       <p className="text-[12.5px] text-ink-3 mb-3">Last 200 changes, newest first.</p>
       {err && <p style={{ color: "var(--danger)" }}>{err}</p>}
-      <div className="max-h-96 overflow-auto">
+      <div className="max-h-96 overflow-auto" tabIndex={0} role="region" aria-label="Activity log entries">
         <table className="tbl">
           <thead><tr><th>When</th><th>Who</th><th>What</th><th>Action</th></tr></thead>
           <tbody>{(rows ?? []).map((r) => (

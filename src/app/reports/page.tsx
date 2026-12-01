@@ -214,7 +214,7 @@ function ReportsTabs() {
   const tab = (TABS.some(([k]) => k === sp.get("tab")) ? sp.get("tab") : "overview") as T;
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Reports">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Reports">
         {TABS.map(([k, l]) => <Chip key={k} active={tab === k} onClick={() => router.replace(k === "overview" ? "/reports" : `/reports?tab=${k}`)}>{l}</Chip>)}
       </div>
       {tab === "overview" ? <Overview /> : <>

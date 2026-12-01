@@ -19,7 +19,8 @@ import { WhatsNewButton } from "@/components/whats-new";
 import { TenantBanner } from "@/components/tenancy";
 import { Notifications } from "./notifications";
 import { apiEnabled, logout, outboxSize, resetRemote, startSync, useSync } from "@/lib/api";
-import { LogOut, CloudOff, Cloud, X, Map as MapIcon, FolderKanban, FileDown, TriangleAlert } from "lucide-react";
+import { LogOut, CloudOff, Cloud, X, Map as MapIcon, FolderKanban, FileDown, TriangleAlert, Download, LifeBuoy } from "lucide-react";
+import { downloadMyData } from "./privacy";
 
 export function Logo({ size = 26 }: { size?: number }) {
   // Plenum: a chamber where many ducts meet — three flows converging into one outlet.
@@ -60,6 +61,7 @@ const NAV = [
   { href: "/admin", label: "Admin", icon: ShieldCheck, perm: "users.manage" as const },
   { href: "/platform", label: "Platform", icon: Globe, platform: true },
   { href: "/portal", label: "Customer portal", icon: Globe },
+  { href: "/help", label: "Help", icon: LifeBuoy },
 ];
 
 function useCounts() {
@@ -127,6 +129,9 @@ function PersonaSwitch() {
                   <RotateCcw size={14} /> Reset demo data
                 </button>
               )}
+              <button className="w-full text-left px-3 py-2 rounded-md hover:bg-sunken text-ink-2 inline-flex items-center gap-2" onClick={() => { void downloadMyData().catch((e) => alert((e as Error).message)); setOpen(false); }}>
+                <Download size={14} /> Download my data
+              </button>
               {apiEnabled && (
                 <button className="w-full text-left px-3 py-2 rounded-md hover:bg-sunken text-ink-2 inline-flex items-center gap-2" onClick={() => { const n = outboxSize(); if (n && !confirm(`${n} record${n === 1 ? " has" : "s have"} changes made offline that haven't reached the server yet. Signing out now may lose them — stay signed in until you have a connection. Sign out anyway?`)) return; logout(); }}>
                   <LogOut size={14} /> Sign out
@@ -181,9 +186,9 @@ function CommandSearch() {
   return (
     <>
       <button onClick={() => setOpen(true)}
-        className="flex items-center gap-2 h-9 w-full min-w-0 max-w-md px-3 rounded-lg border border-line bg-raised text-ink-3 hover:border-line-strong">
+        aria-label="Search" className="flex items-center gap-2 h-9 w-full min-w-0 max-w-md px-3 max-[399px]:w-auto max-[399px]:px-2.5 rounded-lg border border-line bg-raised text-ink-3 hover:border-line-strong">
         <Search size={15} />
-        <span className="flex-1 text-left truncate whitespace-nowrap"><span className="sm:hidden">Search</span><span className="hidden sm:inline">Search WO #, address, PO, contract…</span></span>
+        <span className="flex-1 text-left truncate whitespace-nowrap max-[399px]:hidden"><span className="sm:hidden">Search</span><span className="hidden sm:inline">Search WO #, address, PO, contract…</span></span>
         <span className="kbd hidden sm:inline">⌘K</span>
       </button>
       {open && (
@@ -275,7 +280,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-14 sticky top-0 z-30 bg-surface/90 backdrop-blur border-b border-line flex items-center gap-3 px-4">
+        <header className="h-14 sticky top-0 z-30 bg-surface/90 backdrop-blur border-b border-line flex items-center gap-2 sm:gap-3 px-2 sm:px-4">
           <Link href="/" className="md:hidden"><Logo /></Link>
           <CommandSearch />
           <div className="flex-1" />
@@ -283,7 +288,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {hydrated && <Notifications />}
           {hydrated && <WhatsNewButton />}
           <Hotkeys />
-          <ThemeToggle />
+          <div className="max-[399px]:hidden"><ThemeToggle /></div>
           {hydrated && <PersonaSwitch />}
         </header>
         <nav className="md:hidden flex gap-1 overflow-x-auto px-2 py-1.5 border-b border-line bg-surface">

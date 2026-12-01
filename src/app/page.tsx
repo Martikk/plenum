@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useMemo } from "react";
-import { AlertTriangle, ArrowRight, CalendarClock, Calculator, Eye, Inbox, Send, Truck } from "lucide-react";
+import { ArrowRight, CalendarClock, Calculator, Eye, Inbox, Send, Truck } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, fmtDateTime, invoiceSubtotal, money, relTime, MARGIN_THRESHOLD } from "@/lib/logic";
 import { Notices } from "@/components/notices";
@@ -139,7 +139,7 @@ export default function Today() {
         <Stat href="/invoices" icon={<Eye size={17} />} label="Invoices to review" value={d.review.length} tone="posted" />
       </div>
 
-      <div className="grid lg:grid-cols-[1.25fr_1fr] gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_1fr] gap-5 items-start">
         <div className="space-y-5">
           {queues[persona === "ceo" ? "manager" : persona]}
           <Section title="Margin alerts" action={<span className="text-[12px] text-ink-3">GP below {MARGIN_THRESHOLD * 100}%</span>}>
@@ -181,8 +181,8 @@ export default function Today() {
       </div>
 
       {d.onsite.length > 0 && (
-        <p className="text-[12.5px] text-ink-3 inline-flex items-center gap-1.5"><AlertTriangle size={13} />
-          WO status is derived from role statuses (e.g. any role <em>Responding</em> → WO <WOStatusBadge s="Responding" size="sm" />). Rule order is a hypothesis, see docs/spec-notes.md.</p>
+        <p className="text-[12.5px] text-ink-3">
+          A work order&apos;s status follows its technicians: any tech <em>Responding</em> → the work order shows <WOStatusBadge s="Responding" size="sm" />.</p>
       )}
     </div>
   );

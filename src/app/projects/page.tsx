@@ -127,7 +127,7 @@ function ProjectView({ p, edit, onSaved, onDeleted }: { p?: Project; edit: boole
       )}
 
       {p && (
-        <div className="grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-4">
           <section className="card p-4">
             <h2 className="font-semibold mb-2">Work orders</h2>
             {r.wos.length === 0 ? <p className="text-ink-3 text-[13px]">None linked yet.</p> : (
