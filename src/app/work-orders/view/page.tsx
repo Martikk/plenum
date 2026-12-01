@@ -23,6 +23,7 @@ import {
 import type { MaterialType, QuoteStatus, RoleStatus, RoleType, TimeType, WorkOrder } from "@/lib/types";
 import { TECH_ROLES } from "@/lib/types";
 import { WOFiles } from "@/components/files";
+import { CloseJob } from "@/components/close-job";
 import { Tasks } from "@/components/tasks";
 import { Checklists } from "@/components/checklists";
 import { findPrice } from "@/lib/price";
@@ -104,7 +105,8 @@ function WODetail() {
             <WatchButton w={w} />
             <button className="btn" onClick={() => s.toggleHold(w.id)}><PauseCircle size={15} />{w.onHold ? "Release hold" : "Hold"}</button>
             {!isQ && <button className="btn" onClick={() => s.completeAllRoles(w.id)}><CheckCheck size={15} />Complete all</button>}
-            {!isQ && <button className="btn btn-primary" onClick={() => { s.createInvoice(w.id); setTab("invoices"); }}><Receipt size={15} />Create invoice</button>}
+            <CloseJob w={w} c={c} />
+            {!isQ && !w.closed && <button className="btn btn-primary" onClick={() => { s.createInvoice(w.id); setTab("invoices"); }}><Receipt size={15} />Create invoice</button>}
           </div>
         </div>
 

@@ -170,6 +170,9 @@ export default function AssignmentsMap() {
                 <section key={pid} className="card p-3" aria-label={`Route for ${L.person(pid)?.name}`}>
                   <div className="flex items-center gap-2 mb-1"><span className="size-3 rounded-full" style={{ background: colorOf(pid) }} /><span className="font-semibold flex-1">{L.person(pid)?.name}</span>
                     <span className="text-[12px] text-ink-3 num">{stops.length} stop{stops.length === 1 ? "" : "s"}{pos.length > 1 ? ` · ~${km.toFixed(1)} km` : ""}</span></div>
+                  {(() => { const addr = stops.map((x) => `${x.b.address}, ${x.b.city}, BC`).filter((a, i, arr) => a !== arr[i - 1]);
+                    const url = `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(addr[addr.length - 1])}${addr.length > 1 ? `&waypoints=${encodeURIComponent(addr.slice(0, -1).slice(0, 9).join("|"))}` : ""}`;
+                    return <a className="text-[12.5px] text-primary inline-block mb-1" target="_blank" rel="noopener noreferrer" href={url}>Open route in Google Maps</a>; })()}
                   <ol className="text-[13px] space-y-1">
                     {stops.map((x, i) => (
                       <li key={`${x.w.id}-${x.r.id}`} className="flex items-start gap-2">

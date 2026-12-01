@@ -272,5 +272,19 @@
   "^15 tiles after street map off: 0$",
   "^16 tech sees project: 1 \\| edit controls: 0$",
   "^17 tech PUT: 403 \\| manager bad status: 400 Unknown project status$"
+ ],
+ "wave24-exports": [
+  "^1 purchase: 3 lines · Ext cost \\$X \\| headers: Part ID, Order date, Description, Vendor, Contract ID, Currency$",
+  "^2 card yes \\+ no = all: true$",
+  "^3 status Office Received rows all match: true$",
+  "^4 csv: inventory-purchase-D-to-D\\.csv \\| rows: true \\| header: Part ID,Order date,Description,Vendor$",
+  "^5 receipt: 4 lines · Ext cost \\$X \\| has Received by: true$",
+  "^6a coordinator close button: 0 \\| open items: Field work isn't complete \\(status Responding\\)\\. / \\$X of \\$X not invoiced yet\\. / 1 material line without cost\\. / 1 part still to order or on order\\.$",
+  "^6b after close: reopen button 1 \\| create invoice hidden: true \\| server: closed=true, last status: WO status Responding → Closed$",
+  "^6 closed-job materials before: 0 lines · Cost \\+ PST \\$X \\| after closing #\\d+: 4 lines · Cost \\+ PST \\$X \\| GL 4100: true$",
+  "^7 other exports: 7$",
+  "^7b reopened: 1 \\| server: closed=false, last status: WO status Closed → Responding$",
+  "^8 tech: 1 \\| nav link: 0$",
+  "^9 route link: www\\.google\\.com driving \\| waypoints: 1 \\| destination has city: true$"
  ]
 }

@@ -8,6 +8,15 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-02", title: "Inventory exports and full-route directions",
+    items: [
+      "Exports page: inventory purchase (parts ordered), inventory receipt (parts received) and materials on closed jobs, with filters for status, paid by card, reconciled and business unit. Preview, totals and CSV; links to every other export.",
+      "Assignments map: open a tech's whole day in Google Maps with every stop in order.",
+      "Close job on the work order: shows what's still open (field work, amount not invoiced, unsent invoices, unreleased holdback, parts on order, lines without cost) before closing; management can reopen.",
+    ],
+    for: ["office", "management"],
+  },
+  {
     date: "2026-12-02", title: "Projects, dispatch zones and the assignments map",
     items: [
       "Projects: group work orders and quotes under one project with an owner, due date, budget, milestones and a wiki page. Hours, cost, value and invoiced roll up from the work orders.",
