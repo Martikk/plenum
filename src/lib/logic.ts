@@ -1,5 +1,5 @@
 import type {
-  Building, Project, Contract, Equipment as EQ, MaterialEntry, MaterialStatus, Person, PriceItem as PI, RoleStatus, TimeEntry, TimeType, WOStatus, WorkOrder, Invoice, Procedure, UnitCheck,
+  Building, Project, DocKind, DocSlot, DocTemplate, Issue, Contract, Equipment as EQ, MaterialEntry, MaterialStatus, Person, PriceItem as PI, RoleStatus, TimeEntry, TimeType, WOStatus, WorkOrder, Invoice, Procedure, UnitCheck,
 } from "./types";
 type ME = MaterialEntry;
 import { TECH_ROLES } from "./types";
@@ -561,3 +561,36 @@ export function projectRollup(p: Project, ctx: { workOrders: WorkOrder[]; contra
   return { wos, done, open: wos.length - done, hours, quotedHours, cost, value, invoiced, margin: invoiced > 0 ? (invoiced - cost) / invoiced : null,
     budgetUsed: p.budget ? cost / p.budget : null, late, msDone, overdue: !!p.due && p.due < today && p.status !== "Done" && p.status !== "Cancelled" };
 }
+
+/* ---------- Document templates ---------- */
+export const DOC_SLOTS: Record<DocKind, DocSlot[]> = { quote: ["intro", "scope", "exclusions", "terms", "closing"], invoice: ["intro", "terms", "closing"], wo: ["intro", "closing"] };
+export const SLOT_LABEL: Record<DocSlot, string> = { intro: "Opening", scope: "Scope of work", exclusions: "Exclusions", terms: "Terms", closing: "Closing note" };
+export const DOC_LABEL: Record<DocKind, string> = { quote: "Quote", invoice: "Invoice", wo: "Field report" };
+export const MERGE_FIELDS = ["customer", "site", "address", "wo", "po", "date", "valid_until", "total", "contact", "company", "phone"] as const;
+
+/** Template for a slot: the one picked on the record (0 = none), else the best-matching default (business unit beats contract type beats generic). */
+export function pickTemplate(tpls: DocTemplate[], doc: DocKind, slot: DocSlot, picked?: Partial<Record<DocSlot, number>>, c?: Pick<Contract, "businessUnit" | "type">): DocTemplate | undefined {
+  const chosen = picked?.[slot];
+  if (chosen === 0) return undefined;
+  if (chosen != null) { const t = tpls.find((x) => x.id === chosen && x.doc === doc && x.slot === slot); if (t) return t; }
+  let best: DocTemplate | undefined, score = -1;
+  for (const t of tpls) {
+    if (!t.isDefault || t.doc !== doc || t.slot !== slot) continue;
+    if (t.businessUnit && t.businessUnit !== c?.businessUnit) continue;
+    if (t.contractType && t.contractType !== c?.type) continue;
+    const sc = (t.businessUnit ? 2 : 0) + (t.contractType ? 1 : 0);
+    if (sc > score || (sc === score && best && t.id < best.id)) { best = t; score = sc; }
+  }
+  return best;
+}
+/** Fills {field} placeholders; unknown or empty fields are left visible so a missing value is noticed. */
+export function mergeFields(body: string, vals: Partial<Record<(typeof MERGE_FIELDS)[number], string>>): string {
+  return body.replace(/\{([a-z_]+)\}/g, (m, k: string) => { const v = (vals as Record<string, string | undefined>)[k]; return v ? v : m; });
+}
+
+/* ---------- Issues ---------- */
+export const ISSUE_OPEN = (i: Pick<Issue, "status">) => i.status === "Open" || i.status === "In progress";
+const SEV_RANK = { Safety: 0, High: 1, Medium: 2, Low: 3 } as const;
+/** Open first, then by severity (safety first), then oldest. */
+export const issueOrder = (a: Issue, b: Issue) => Number(ISSUE_OPEN(b)) - Number(ISSUE_OPEN(a)) || SEV_RANK[a.severity] - SEV_RANK[b.severity] || a.reportedAt.localeCompare(b.reportedAt);
+export const issueOverdue = (i: Issue, today = new Date().toISOString().slice(0, 10)) => ISSUE_OPEN(i) && !!i.due && i.due < today;

@@ -19,7 +19,7 @@ import { WhatsNewButton } from "@/components/whats-new";
 import { TenantBanner } from "@/components/tenancy";
 import { Notifications } from "./notifications";
 import { apiEnabled, logout, outboxSize, resetRemote, startSync, useSync } from "@/lib/api";
-import { LogOut, CloudOff, Cloud, X, Map as MapIcon, FolderKanban, FileDown } from "lucide-react";
+import { LogOut, CloudOff, Cloud, X, Map as MapIcon, FolderKanban, FileDown, TriangleAlert } from "lucide-react";
 
 export function Logo({ size = 26 }: { size?: number }) {
   // Plenum: a chamber where many ducts meet — three flows converging into one outlet.
@@ -45,6 +45,7 @@ const NAV = [
   { href: "/exports", label: "Exports", icon: FileDown, perm: "office.records" as const },
   { href: "/contracts", label: "Contracts", icon: ScrollText },
   { href: "/projects", label: "Projects", icon: FolderKanban },
+  { href: "/issues", label: "Issues", icon: TriangleAlert },
   { href: "/orgs", label: "Organizations", icon: Landmark },
   { href: "/people", label: "People", icon: Users },
   { href: "/buildings", label: "Buildings", icon: Building2 },

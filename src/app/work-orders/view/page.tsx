@@ -24,6 +24,8 @@ import type { MaterialType, QuoteStatus, RoleStatus, RoleType, TimeType, WorkOrd
 import { TECH_ROLES } from "@/lib/types";
 import { WOFiles } from "@/components/files";
 import { CloseJob } from "@/components/close-job";
+import { SiteIssues } from "@/components/issues-ui";
+import { DocTextPicker } from "@/components/doc-templates";
 import { Tasks } from "@/components/tasks";
 import { Checklists } from "@/components/checklists";
 import { findPrice } from "@/lib/price";
@@ -313,7 +315,9 @@ function Overview({ w }: { w: WorkOrder }) {
       {w.invoiceOnly && <div className="card px-4 py-3 text-[13.5px]" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Invoice-only PM visit: billed at the profile's fixed price. Time and materials are not entered on this work order.</div>}
       {w.kind === "QO" && <QuoteFlow w={w} />}
       {w.kind === "QO" && <PmProposal w={w} />}
+      <DocTextPicker w={w} />
       <SiteArticles w={w} />
+      <SiteIssues w={w} />
       <PastWork buildingId={w.buildingId} equipmentIds={w.equipmentIds} exclude={w.id} />
       {w.kind === "WO" && <PendingWorkOnWO w={w} />}
       {w.kind === "WO" && <Checklists w={w} />}

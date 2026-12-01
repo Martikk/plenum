@@ -158,6 +158,8 @@ export interface WorkOrder {
   customerRequest: string; workRecommended?: string; internalInstructions?: string; workPerformed?: string;
   quoteStatus?: QuoteStatus; quoteSentAt?: string; pricingAlertAt?: string;
   closed?: boolean; onHold?: boolean;
+  /** Document text picked for this record per slot (template id; 0 = leave the slot out). Unset slots use the default template. */
+  docText?: Partial<Record<DocSlot, number>>;
   requestedOnline?: { by: string; phone?: string; preferred?: string; at: string };
   /** Return visit for the same problem (service quality KPI). */
   callback?: boolean; copiedFrom?: number;
@@ -240,5 +242,26 @@ export interface Project {
   id: number; name: string; status: ProjectStatus; ownerId?: number; orgId?: number;
   start?: string; due?: string; budget?: number;
   woIds: number[]; milestones: Milestone[]; wiki: string;
+  updatedAt: string; updatedBy: string;
+}
+
+/* ---------- Issues (deficiencies, complaints, internal problems) ---------- */
+export type IssueKind = "Deficiency" | "Customer complaint" | "Warranty" | "Internal";
+export type IssueSeverity = "Low" | "Medium" | "High" | "Safety";
+export type IssueStatus = "Open" | "In progress" | "Resolved" | "Won't fix";
+export interface Issue {
+  id: number; title: string; detail?: string; kind: IssueKind; severity: IssueSeverity; status: IssueStatus;
+  buildingId?: number; equipmentIds?: number[]; woId?: number; quoteId?: number; ownerId?: number; due?: string;
+  reportedAt: string; reportedBy: string; reportedById?: number;
+  resolvedAt?: string; resolvedBy?: string; resolution?: string;
+}
+
+/* ---------- Document templates (text blocks on quotes, invoices, field reports) ---------- */
+export type DocKind = "quote" | "invoice" | "wo";
+export type DocSlot = "intro" | "scope" | "exclusions" | "terms" | "closing";
+export interface DocTemplate {
+  id: number; name: string; doc: DocKind; slot: DocSlot; body: string;
+  /** Used automatically when no template is picked on the record; the most specific match (unit, contract type) wins. */
+  isDefault?: boolean; businessUnit?: string; contractType?: ContractType;
   updatedAt: string; updatedBy: string;
 }

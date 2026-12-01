@@ -7,6 +7,7 @@ import { economics, fmtDate, invoiceSubtotal, materialSell, money2, GST, typeCod
 import { Logo } from "@/components/shell";
 import type { WorkOrder } from "@/lib/types";
 import { useCompany } from "@/components/wave7";
+import { docTextFor, DocSlotText } from "@/components/doc-templates";
 
 
 function Header({ title, no, date }: { title: string; no: string; date: string }) {
@@ -62,12 +63,14 @@ function Doc() {
     const inv = s.invoices.find((i) => i.id === id);
     if (!inv) return <p>Invoice not found.</p>;
     const w = L.wo(inv.woId)!;
+    const dt = docTextFor(s, COMPANY, "invoice", w, invoiceSubtotal(inv));
     return (
       <>
         <Header title={inv.credit ? "Credit note" : inv.progress ? "Progress invoice" : "Invoice"} no={String(inv.id)} date={fmtDate(inv.date)} />
         {inv.creditFor && <p className="-mt-4 mb-4 text-[13px] text-ink-2">Issued against invoice #{inv.creditFor}</p>}
         {!w.invoiceOnly && <div className="-mt-3 mb-4 print:hidden"><a className="text-[13px] text-primary underline" href={`/print?doc=invoice&id=${inv.id}${q.get("detail") === "1" ? "" : "&detail=1"}`}>{q.get("detail") === "1" ? "Hide labour & material detail" : "Include labour & material detail"}</a></div>}
         <Parties w={w} />
+        <DocSlotText text={dt.intro} />
         <Block label="Work order">#{w.id} {typeCode(L.contract(w.contractId), "WO")}</Block>
         {w.workPerformed && <Block label="Work performed">{w.workPerformed}</Block>}
         <table className="w-full text-[13px] border-collapse">
@@ -89,6 +92,7 @@ function Doc() {
             </table></>}
             <p className="mt-2 text-[11.5px] text-ink-3">Detail is for reference; the invoice total above is the amount due.</p>
           </div>); })()}
+        <div className="mt-8"><DocSlotText text={dt.terms} label="Terms" /><DocSlotText text={dt.closing} /></div>
         <p className="mt-10 text-[12px] text-ink-2">{COMPANY.paymentTerms} {COMPANY.gstNo}. {COMPANY.footer}</p>
       </>
     );
@@ -135,19 +139,23 @@ function Doc() {
       ...w.quotedMaterials.map((m) => ({ d: `${m.item}${m.qty > 1 ? ` × ${m.qty}` : ""}`, a: materialSell(m, c) })),
     ];
     const sub = w.quotedSellOverride ?? lines.reduce((a, l) => a + l.a, 0);
+    const dt = docTextFor(s, COMPANY, "quote", w, sub);
     return (
       <>
         <Header title="Quote" no={String(w.id)} date={fmtDate(w.quoteSentAt ?? w.createdAt)} />
         <Parties w={w} />
+        <DocSlotText text={dt.intro} />
         <Block label="Your request">{w.customerRequest}</Block>
         {w.workRecommended && <Block label="Work recommended">{w.workRecommended}</Block>}
+        <DocSlotText text={dt.scope} label="Scope of work" />
         {w.equipmentIds.length > 0 && <Block label="Equipment">{w.equipmentIds.map((x) => { const q = L.equip(x)!; return `${q.tag} ${q.type}`; }).join(", ")}</Block>}
         <table className="w-full text-[13px] border-collapse">
           <thead><tr className="border-b border-ink text-left"><th className="py-1.5">Description</th><th className="text-right">Amount</th></tr></thead>
           <tbody>{lines.map((l, i) => <tr key={i} className="border-b border-line"><td className="py-1.5">{l.d}</td><td className="text-right num">{money2(l.a)}</td></tr>)}</tbody>
         </table>
         <Totals sub={sub} />
-        <p className="mt-6 text-[12px] text-ink-2">{w.estimate === "Estimate" ? "This is a non-binding estimate; final price is based on time and materials." : "Firm price for the scope above."} Valid 30 days. Work outside the scope above is billed at contract rates.</p>
+        <p className="mt-6 text-[12px] text-ink-2">{w.estimate === "Estimate" ? "This is a non-binding estimate; final price is based on time and materials." : "Firm price for the scope above."} {dt.terms ? "" : "Valid 30 days. Work outside the scope above is billed at contract rates."}</p>
+        <div className="mt-4"><DocSlotText text={dt.exclusions} label="Exclusions" /><DocSlotText text={dt.terms} label="Terms" /><DocSlotText text={dt.closing} /></div>
         <div className="grid grid-cols-2 gap-10 mt-14 text-[12px]">
           <div className="border-t border-ink pt-1">Accepted by (name, signature)</div>
           <div className="border-t border-ink pt-1">Date</div>
@@ -157,11 +165,13 @@ function Doc() {
   }
 
   // Field report (work order) — no prices
+  const dt = docTextFor(s, COMPANY, "wo", w);
   const techs = w.roles.filter((r) => r.personId && ["Primary Tech", "Secondary Tech", "Team Leader"].includes(r.type)).map((r) => L.person(r.personId)!.name);
   return (
     <>
       <Header title="Field report" no={String(w.id)} date={fmtDate(new Date().toISOString())} />
       <Parties w={w} />
+      <DocSlotText text={dt.intro} />
       <Block label="Request">{w.customerRequest}</Block>
       <Block label="Work performed">{w.workPerformed || "—"}</Block>
       {techs.length > 0 && <Block label="Technicians">{[...new Set(techs)].join(", ")}</Block>}
@@ -172,6 +182,7 @@ function Doc() {
         </Block>
       )}
       {w.materials.length > 0 && <Block label="Materials used">{w.materials.map((m) => `${m.qty} × ${m.item}`).join("\n")}</Block>}
+      <DocSlotText text={dt.closing} />
       <div className="grid grid-cols-2 gap-10 mt-14 text-[12px]">
         <div className="border-t border-ink pt-1">Customer signature</div>
         <div className="border-t border-ink pt-1">Technician</div>

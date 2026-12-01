@@ -16,7 +16,7 @@ function logRates(prev: Contract, next: Contract, by: string, note: string): Con
   const entry = { at: new Date().toISOString(), by, note, before: { journeyman: prev.rates.journeyman, apprentice: prev.rates.apprentice, travel: prev.rates.travel, materialMarkup: prev.materialMarkup } };
   return { ...next, rateLog: [entry, ...(prev.rateLog ?? [])].slice(0, 50) };
 }
-import type { Project, Article, Checklist, DayDone, MaintProfile, Notice, PriceItem, Procedure, Task, TimeOff } from "./types";
+import type { Project, Issue, DocTemplate, Article, Checklist, DayDone, MaintProfile, Notice, PriceItem, Procedure, Task, TimeOff } from "./types";
 
 export type Persona = "dispatcher" | "coordinator" | "tech" | "manager" | "ceo";
 export const PERSONAS: Record<Persona, { label: string; personId: number; blurb: string }> = {
@@ -29,7 +29,7 @@ export const PERSONAS: Record<Persona, { label: string; personId: number; blurb:
 
 interface Data {
   orgs: Org[]; buildings: Building[]; equipment: Equipment[]; people: Person[]; contracts: Contract[];
-  workOrders: WorkOrder[]; invoices: Invoice[]; profiles: MaintProfile[]; settings: CalcSettings; priceBook: PriceItem[]; notices: Notice[]; timeOff: TimeOff[]; tasks: Task[]; procedures: Procedure[]; dayDone: DayDone[]; articles: Article[]; projects: Project[];
+  workOrders: WorkOrder[]; invoices: Invoice[]; profiles: MaintProfile[]; settings: CalcSettings; priceBook: PriceItem[]; notices: Notice[]; timeOff: TimeOff[]; tasks: Task[]; procedures: Procedure[]; dayDone: DayDone[]; articles: Article[]; projects: Project[]; issues: Issue[]; docTemplates: DocTemplate[];
   /** Effective permissions from the server (API mode). */
   perms?: string[];
 }
@@ -111,6 +111,10 @@ interface State extends Data {
   removeArticle: (id: number) => void;
   saveProject: (p: Omit<Project, "id" | "updatedAt" | "updatedBy"> & { id?: number }) => number;
   removeProject: (id: number) => void;
+  saveIssue: (i: Omit<Issue, "id" | "reportedAt" | "reportedBy" | "reportedById"> & Partial<Pick<Issue, "id" | "reportedAt" | "reportedBy" | "reportedById">>) => number;
+  removeIssue: (id: number) => void;
+  saveDocTemplate: (t: Omit<DocTemplate, "id" | "updatedAt" | "updatedBy"> & { id?: number }) => number;
+  removeDocTemplate: (id: number) => void;
   removeProcedure: (id: number) => void;
   attachProcedure: (woId: number, procedureId: number) => void;
   tickItem: (woId: number, listIdx: number, itemIdx: number, done: boolean, note?: string) => void;
@@ -127,7 +131,7 @@ interface State extends Data {
 const fresh = (): Data => structuredClone({
   orgs: seed.orgs, buildings: seed.buildings, equipment: seed.equipment, people: seed.people,
   contracts: seed.contracts, workOrders: seed.workOrders, invoices: seed.invoices,
-  profiles: seed.profiles, settings: DEFAULT_SETTINGS, priceBook: seed.priceBook, notices: seed.notices, timeOff: seed.timeOff, tasks: seed.tasks, procedures: seed.procedures, dayDone: seed.dayDone, articles: seed.articles, projects: seed.projects,
+  profiles: seed.profiles, settings: DEFAULT_SETTINGS, priceBook: seed.priceBook, notices: seed.notices, timeOff: seed.timeOff, tasks: seed.tasks, procedures: seed.procedures, dayDone: seed.dayDone, articles: seed.articles, projects: seed.projects, issues: seed.issues, docTemplates: seed.docTemplates,
 });
 
 let seq = Date.now() % 100000;
@@ -440,6 +444,25 @@ export const useStore = create<State>()(
           return id;
         },
         removeProject: (id) => set((s) => ({ projects: s.projects.filter((x) => x.id !== id) })),
+        saveIssue: (i) => {
+          const st = get(); const id = i.id ?? Math.max(0, ...st.issues.map((x) => x.id)) + 1;
+          const prev = st.issues.find((x) => x.id === id);
+          const closing = (i.status === "Resolved" || i.status === "Won't fix") && !(prev && (prev.status === "Resolved" || prev.status === "Won't fix"));
+          const reopening = (i.status === "Open" || i.status === "In progress") && !!prev?.resolvedAt;
+          const item: Issue = { ...i, id, reportedAt: i.reportedAt ?? prev?.reportedAt ?? new Date().toISOString(), reportedBy: i.reportedBy ?? prev?.reportedBy ?? me(),
+            reportedById: i.reportedById ?? prev?.reportedById ?? PERSONAS[st.persona].personId,
+            ...(closing ? { resolvedAt: new Date().toISOString(), resolvedBy: me() } : {}), ...(reopening ? { resolvedAt: undefined, resolvedBy: undefined } : {}) };
+          set((s) => ({ issues: prev ? s.issues.map((x) => (x.id === id ? item : x)) : [...s.issues, item] }));
+          return id;
+        },
+        removeIssue: (id) => set((s) => ({ issues: s.issues.filter((x) => x.id !== id) })),
+        saveDocTemplate: (t) => {
+          const id = t.id ?? Math.max(0, ...get().docTemplates.map((x) => x.id)) + 1;
+          const item: DocTemplate = { ...t, id, updatedAt: new Date().toISOString(), updatedBy: me() };
+          set((s) => ({ docTemplates: s.docTemplates.some((x) => x.id === id) ? s.docTemplates.map((x) => (x.id === id ? item : x)) : [...s.docTemplates, item] }));
+          return id;
+        },
+        removeDocTemplate: (id) => set((s) => ({ docTemplates: s.docTemplates.filter((x) => x.id !== id) })),
         removeProcedure: (id) => set((s) => ({ procedures: s.procedures.filter((x) => x.id !== id) })),
         attachProcedure: (woId, procedureId) => {
           const pr = get().procedures.find((x) => x.id === procedureId); if (!pr) return;
@@ -497,7 +520,7 @@ export const useStore = create<State>()(
       // Older records loaded on demand stay in memory only, so the device copy stays small.
       partialize: (st) => ({ ...st, workOrders: st.workOrders.filter((w) => !(w as { _archived?: boolean })._archived), invoices: st.invoices.filter((i) => !(i as { _archived?: boolean })._archived) }) as typeof st,
       // Older saved states lack newer collections — fill them from seed.
-      merge: (persisted, current) => ({ ...current, ...(persisted as object), ...(!(persisted as State)?.profiles ? { profiles: current.profiles } : {}), ...(!(persisted as State)?.settings ? { settings: current.settings } : {}), ...(!(persisted as State)?.priceBook ? { priceBook: current.priceBook } : {}), ...(!(persisted as State)?.notices ? { notices: current.notices } : {}), ...(!(persisted as State)?.timeOff ? { timeOff: current.timeOff } : {}), ...(!(persisted as State)?.tasks ? { tasks: current.tasks } : {}), ...(!(persisted as State)?.procedures ? { procedures: current.procedures, dayDone: current.dayDone } : {}), ...(!(persisted as State)?.articles ? { articles: current.articles } : {}), ...(!(persisted as State)?.projects ? { projects: current.projects } : {}) }),
+      merge: (persisted, current) => ({ ...current, ...(persisted as object), ...(!(persisted as State)?.profiles ? { profiles: current.profiles } : {}), ...(!(persisted as State)?.settings ? { settings: current.settings } : {}), ...(!(persisted as State)?.priceBook ? { priceBook: current.priceBook } : {}), ...(!(persisted as State)?.notices ? { notices: current.notices } : {}), ...(!(persisted as State)?.timeOff ? { timeOff: current.timeOff } : {}), ...(!(persisted as State)?.tasks ? { tasks: current.tasks } : {}), ...(!(persisted as State)?.procedures ? { procedures: current.procedures, dayDone: current.dayDone } : {}), ...(!(persisted as State)?.articles ? { articles: current.articles } : {}), ...(!(persisted as State)?.projects ? { projects: current.projects } : {}), ...(!(persisted as State)?.issues ? { issues: current.issues } : {}), ...(!(persisted as State)?.docTemplates ? { docTemplates: current.docTemplates } : {}) }),
       onRehydrateStorage: () => (st) => applySettings(st?.settings),
     },
   ),

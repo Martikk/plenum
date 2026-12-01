@@ -286,5 +286,22 @@
   "^7b reopened: 1 \\| server: closed=false, last status: WO status Closed → Responding$",
   "^8 tech: 1 \\| nav link: 0$",
   "^9 route link: www\\.google\\.com driving \\| waypoints: 1 \\| destination has city: true$"
+ ],
+ "wave25-issues-doctemplates": [
+  "^1 open issues: Safety \\| Roof access ladder cage loose \\| High \\| Expansion tank on B-1 loop waterlogged \\| Medium \\| Owner unhappy with hot water wait time \\| safety banner: 1$",
+  "^2 WO \\d+ site issues: Expansion tank on B-1 loop waterlogged$",
+  "^3 prefilled building: Lynn Creek Elementary \\| equipment picked: 1 \\| office fields hidden: true$",
+  "^4 saved: #5 Open High wo=\\d+ by Marco Bellini equip=506$",
+  "^5 tech on issue #1: save button 0 \\| note: 1$",
+  "^6 tech PUT other issue: 403 \\| claiming it: 403$",
+  "^7 quote form prefilled: request Gym RTU-3 curb flashing lifting at the north edg \\| building Lynn Creek Elementary — 88 Mountain Hwy, North Vancouver$",
+  "^8 issue now: In progress \\| quote linked: true \\| owner 20 \\d{4}-\\d{2}-\\d{2}[T\\d:.Z]*$",
+  "^9 resolved: Resolved \\| by Dana Whitfield \\| at set: true \\| resolution: Quoted on #N; roofer booked\\.$",
+  "^10 templates: Standard quote opening \\| Boiler replacement scope \\| HVAC exclusions \\| Plumbing exclusions \\| Quote terms \\| Invoice thank-you \\| Field report closing$",
+  "^11 saved on server: true$",
+  "^12 defaults: Default: Standard quote opening \\| Default: none \\| Default: Plumbing exclusions \\| Default: Service quote terms \\| Default: none$",
+  "^13 printed: Thank you for the opportunity=true Scope of work=true Isolate and drain=true Excludes: drywall=true Billed at=true \\{nonsense\\}=true \\| HVAC exclusions absent: true \\| site merged: true$",
+  "^14 opening left out: true$",
+  "^15 field report closing: true$"
  ]
 }

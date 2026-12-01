@@ -8,6 +8,15 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-02", title: "Issues and document templates",
+    items: [
+      "Issues: report a deficiency, complaint, warranty or internal problem from any work order (techs too), with severity, owner, due date and resolution. Safety and high issues notify the office; the owner is notified when assigned.",
+      "Turn an issue into a quote in one step: site, equipment and description are filled in, and the issue links to the quote.",
+      "Work orders show the open issues at their site.",
+      "Document templates (Settings): opening, scope, exclusions, terms and closing text for quotes, invoices and field reports, with fields like {customer}, {site}, {total}, {valid_until}. Defaults can be per business unit or contract type; pick others on each quote or work order.",
+    ],
+  },
+  {
     date: "2026-12-02", title: "Inventory exports and full-route directions",
     items: [
       "Exports page: inventory purchase (parts ordered), inventory receipt (parts received) and materials on closed jobs, with filters for status, paid by card, reconciled and business unit. Preview, totals and CSV; links to every other export.",

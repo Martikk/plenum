@@ -11,6 +11,7 @@ import { AuditLog, MyPassword, TwoFactorCard } from "@/components/account";
 import { DeviceCard } from "@/components/device";
 import { OfficeDefaults } from "@/components/wave6";
 import { AccessGroups, CompanySettings } from "@/components/wave7";
+import { DocTemplatesSettings } from "@/components/doc-templates";
 import { QboSettings } from "@/components/qbo";
 import { UsageMetrics } from "@/components/admin-tools";
 
@@ -67,6 +68,7 @@ export default function Settings() {
       )}
       <OfficeDefaults />
       <CompanySettings />
+      <DocTemplatesSettings />
       {canEdit && (
         <section className="card p-5 flex items-center gap-4">
           <div className="flex-1"><h2 className="font-semibold">Import data</h2><p className="text-[12.5px] text-ink-3">Organizations, buildings, equipment, contacts and contracts from GamePlanPro CSV exports.</p></div>

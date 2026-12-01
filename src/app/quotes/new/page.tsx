@@ -1,6 +1,6 @@
 "use client";
-import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { PERSONAS, useStore } from "@/lib/store";
 import { Field, PageHeader } from "@/components/ui";
@@ -9,16 +9,21 @@ import type { MaterialEntry, MaterialType, Urgency, Role } from "@/lib/types";
 
 type Line = { type: MaterialType; item: string; qty: number; cost: string };
 
-export default function NewQuote() {
+export default function Page() { return <Suspense><NewQuote /></Suspense>; }
+
+/** Prefill from a link (?building=&equip=1,2&request=&issue=) — e.g. "Create quote" on an issue. */
+function NewQuote() {
   const s = useStore();
+  const sp = useSearchParams();
+  const pre = { building: Number(sp.get("building")) || undefined, equip: (sp.get("equip") ?? "").split(",").map(Number).filter(Boolean), request: sp.get("request") ?? "", issue: Number(sp.get("issue")) || undefined };
   const router = useRouter();
   const me = s.people.find((p) => p.id === PERSONAS[s.persona].personId)!;
-  const [buildingId, setBuildingId] = useState<number>(s.buildings[0]?.id ?? 0);
+  const [buildingId, setBuildingId] = useState<number>(pre.building ?? s.buildings[0]?.id ?? 0);
   const contracts = useMemo(() => s.contracts.filter((c) => c.buildingIds.includes(buildingId) && c.active), [s.contracts, buildingId]);
   const [contractId, setContractId] = useState<number | "">("");
   const cid = contractId || contracts[0]?.id;
-  const [equipIds, setEquipIds] = useState<number[]>([]);
-  const [request, setRequest] = useState("");
+  const [equipIds, setEquipIds] = useState<number[]>(pre.equip);
+  const [request, setRequest] = useState(pre.request);
   const [recommended, setRecommended] = useState("");
   const [hours, setHours] = useState(2);
   const [techs, setTechs] = useState(1);
@@ -47,6 +52,7 @@ export default function NewQuote() {
       roles, quotedTime: Array.from({ length: techs }, (_, i) => ({ id: i + 1, personId: i === 0 ? techId : 7, hours, type: "Regular" as const })),
       time: [], quotedMaterials: mats, materials: [],
     });
+    if (pre.issue) { const iss = s.issues.find((x) => x.id === pre.issue); if (iss) s.saveIssue({ ...iss, quoteId: id, status: iss.status === "Open" ? "In progress" : iss.status }); }
     router.push(`/work-orders/view?id=${id}`);
   };
 

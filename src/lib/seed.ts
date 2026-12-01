@@ -1,4 +1,4 @@
-import type { Project, Article,
+import type { Project, Issue, DocTemplate, Article,
   Procedure, DayDone, Task, Notice, TimeOff, PriceItem, MaintProfile, Building, Contract, Equipment, Invoice, Org, Person, WorkOrder, Role, MaterialEntry, TimeEntry, HistoryItem,
 } from "./types";
 import { PM_LIBRARY } from "./logic";
@@ -287,4 +287,25 @@ export const projects: Project[] = [
     milestones: [{ id: 1, text: "Walk-through with strata council", due: day(10) }, { id: 2, text: "Budget quote to council", due: day(30) }],
     wiki: "Bundle the backflow, drain and AHU findings at Cedarpoint A and B into one capital plan for the council's spring meeting.",
     updatedAt: at(-5, 14), updatedBy: "Dana Whitfield" },
+];
+
+export const issues: Issue[] = [
+  { id: 1, title: "Expansion tank on B-1 loop waterlogged", detail: "Pre-charge reads 0 psi; tank is full of water. Relief valve weeping at 30 psi. Needs replacement before the cold snap.", kind: "Deficiency", severity: "High", status: "Open",
+    buildingId: 101, equipmentIds: [501], woId: 43012, ownerId: 20, due: day(5), reportedAt: at(-1, 15), reportedBy: "Liam O'Connell", reportedById: 7 },
+  { id: 2, title: "Roof access ladder cage loose", detail: "Two anchor bolts missing at the top section. Told the building manager; techs to use the interior hatch until fixed.", kind: "Deficiency", severity: "Safety", status: "In progress",
+    buildingId: 102, ownerId: 22, due: day(-2), reportedAt: at(-6, 11), reportedBy: "Jordan Fraser", reportedById: 4 },
+  { id: 3, title: "Owner unhappy with hot water wait time", detail: "Unit 804 called twice about the response time on the no-hot-water call.", kind: "Customer complaint", severity: "Medium", status: "Open",
+    buildingId: 104, ownerId: 21, reportedAt: at(-1, 9), reportedBy: "Rafael Ortiz", reportedById: 21 },
+  { id: 4, title: "Condensate line re-routed", kind: "Deficiency", severity: "Low", status: "Resolved", buildingId: 106, reportedAt: at(-30, 10), reportedBy: "Priya Nair", reportedById: 2,
+    resolvedAt: at(-20, 14), resolvedBy: "Dana Whitfield", resolution: "Fixed on WO #42978." },
+];
+
+export const docTemplates: DocTemplate[] = [
+  { id: 1, name: "Standard quote opening", doc: "quote", slot: "intro", isDefault: true, body: "Dear {contact},\n\nThank you for the opportunity to quote on work at {site} ({address}). Our price for the scope below is {total} plus applicable taxes.", updatedAt: at(-60, 9), updatedBy: "Morgan Hale" },
+  { id: 2, name: "HVAC exclusions", doc: "quote", slot: "exclusions", isDefault: true, businessUnit: "HVAC Service", body: "Excludes: electrical work beyond the unit disconnect, structural or roofing changes, crane permits and street-use fees, asbestos or hazardous material abatement, and BAS programming by others.", updatedAt: at(-60, 9), updatedBy: "Morgan Hale" },
+  { id: 3, name: "Plumbing exclusions", doc: "quote", slot: "exclusions", isDefault: true, businessUnit: "Plumbing", body: "Excludes: drywall repair and painting, access through finished ceilings, flooring, and any work on fixtures owned by individual strata lots.", updatedAt: at(-60, 9), updatedBy: "Morgan Hale" },
+  { id: 4, name: "Quote terms", doc: "quote", slot: "terms", isDefault: true, body: "Price valid until {valid_until}. Work is scheduled on acceptance and a PO where required. Changes to the scope are quoted separately before the work is done.", updatedAt: at(-60, 9), updatedBy: "Morgan Hale" },
+  { id: 5, name: "Boiler replacement scope", doc: "quote", slot: "scope", body: "Isolate and drain the heating loop; remove and dispose of the existing boiler; supply and install the new boiler, venting and condensate neutraliser; refill, purge and commission; combustion analysis and owner orientation.", updatedAt: at(-60, 9), updatedBy: "Morgan Hale" },
+  { id: 6, name: "Invoice thank-you", doc: "invoice", slot: "closing", isDefault: true, body: "Thank you, {customer}. Questions about this invoice: {phone}.", updatedAt: at(-60, 9), updatedBy: "Morgan Hale" },
+  { id: 7, name: "Field report closing", doc: "wo", slot: "closing", isDefault: true, body: "Report a problem with this work within 30 days and we'll come back at no charge: {phone}.", updatedAt: at(-60, 9), updatedBy: "Morgan Hale" },
 ];
