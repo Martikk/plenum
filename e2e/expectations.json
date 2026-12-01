@@ -265,7 +265,7 @@
   "^8 parsed: 49\\.\\d+, -123\\.\\d+$",
   "^9 server building 104: Vancouver 49\\.\\d+ -123\\.\\d+$",
   "^10 backlog all: 4 roles \\| Vancouver 2 roles, North Shore 1 roles, Richmond 0 roles$",
-  "^11 routes today: 7 \\| first: Jordan Fraser 1 stop 1 T #\\d+ Harbour View Tower Assigned \\| pins: 6 \\| tiles requested: true$",
+  "^11 routes today: 7 \\| first: Jordan Fraser 1 stop Open route in Google Maps 1 T #\\d+ Harbour View Tower Assigned \\| pins: 6 \\| tiles requested: true$",
   "^12 popup directions link: 1$",
   "^13 open by zone: Vancouver 5 North Shore 3 Burnaby / Tri-Cities 2 Richmond 1$",
   "^14 Richmond pins: 1$",
