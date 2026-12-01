@@ -16,7 +16,7 @@ const H = (t) => ({ authorization: 'Bearer ' + t, 'content-type': 'application/j
   const m = await signin(b, 'manager@plenum.demo');
   const tok = await login('manager@plenum.demo');
   const st = await (await fetch(API + '/api/ai/status', { headers: H(tok) })).json();
-  console.log('1 ai status:', st.configured, st.enabled, st.model);
+  console.log('1 ai status: configured', st.configured, '| model', st.model);
   await m.goto(B + '/settings'); await m.waitForTimeout(2000);
   const sec = m.getByRole('region', { name: 'Assistant (AI)' });
   console.log('2 settings:', await sec.getByText(/sent to Anthropic/).count(), '| not set up note:', await sec.getByText(/needs an ANTHROPIC_API_KEY/).count());
