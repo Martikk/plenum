@@ -95,7 +95,8 @@ function WODetail() {
             </div>
             <h1 className="text-[22px] font-semibold tracking-tight mt-1.5"><span className="num text-ink-3 mr-2">#{w.id}</span>{b.name}</h1>
             {!isQ && <div className="mt-1"><CardWarning c={c} compact /></div>}
-            <p className="text-ink-2">{b.address}, {b.city} · {o.name}{w.po ? <> · PO <span className="font-mono">{w.po}</span></> : c.poRequired ? <span style={{ color: "var(--danger)" }}> · PO required</span> : null}</p>
+            {s.projects.filter((p) => p.woIds.includes(w.id)).map((p) => <Link key={p.id} href={`/projects?id=${p.id}`} className="inline-block mt-1 mr-2 text-[12.5px] px-1.5 py-0.5 rounded bg-primary-soft text-primary">Project: {p.name}</Link>)}
+            <p className="text-ink-2">{b.address}, {b.city}{b.zone ? ` (${b.zone})` : ""} · {o.name}{w.po ? <> · PO <span className="font-mono">{w.po}</span></> : c.poRequired ? <span style={{ color: "var(--danger)" }}> · PO required</span> : null}</p>
           </div>
           <div className="flex gap-2 flex-wrap">
             <Link className="btn" href={`/print?doc=${isQ ? "quote" : "wo"}&id=${w.id}`}><FileDown size={15} />{isQ ? "Quote PDF" : "Field report"}</Link>

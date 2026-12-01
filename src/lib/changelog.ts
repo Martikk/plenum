@@ -8,6 +8,16 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-02", title: "Projects, dispatch zones and the assignments map",
+    items: [
+      "Projects: group work orders and quotes under one project with an owner, due date, budget, milestones and a wiki page. Hours, cost, value and invoiced roll up from the work orders.",
+      "Work orders that belong to a project show a link to it.",
+      "Dispatch zones (Settings → Company): each building gets a zone; filter the dispatch backlog, Buildings and Advanced search by zone.",
+      "Assignments map: each tech's visits for a day in order, with straight-line distance, or all open work by zone. Set a building's position by pasting a Google Maps link or coordinates.",
+    ],
+    for: ["office", "management"],
+  },
+  {
     date: "2026-12-01", title: "Time off requests, holidays, automatic overtime, filter & belt catalog",
     items: [
       "Request time off from My jobs; dispatch approves or rejects it (with a reason) and you get a notification. Only approved time off blocks scheduling.",

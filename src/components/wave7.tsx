@@ -20,6 +20,7 @@ export function CompanySettings() {
   const s = useStore();
   const [c, setC] = useState<CompanyInfo>(s.settings.company ?? DEFAULT_COMPANY);
   const [bu, setBu] = useState((s.settings.businessUnits ?? []).join("\n"));
+  const [zn, setZn] = useState((s.settings.zones ?? []).join("\n"));
   const [gl, setGl] = useState<Record<string, string>>(s.settings.glCodes ?? {});
   const [types, setTypes] = useState((s.settings.equipmentTypes ?? []).join("\n"));
   const [mfr, setMfr] = useState((s.settings.manufacturers ?? []).join("\n"));
@@ -27,7 +28,7 @@ export function CompanySettings() {
   const can = useCan();
   if (!can("settings.edit")) return null;
   const save = () => {
-    s.setSettings({ ...s.settings, company: c, businessUnits: lines(bu).slice(0, 20), glCodes: Object.fromEntries(Object.entries(gl).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim().slice(0, 20)])),
+    s.setSettings({ ...s.settings, company: c, businessUnits: lines(bu).slice(0, 20), zones: lines(zn).slice(0, 30), glCodes: Object.fromEntries(Object.entries(gl).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim().slice(0, 20)])),
       equipmentTypes: lines(types).slice(0, 200), manufacturers: lines(mfr).slice(0, 200) });
     setOk(true); setTimeout(() => setOk(false), 2000);
   };
@@ -41,7 +42,8 @@ export function CompanySettings() {
         <p className="text-[12.5px] text-ink-3 mb-3">Printed on quotes, invoices, statements and field reports.</p>
         <div className="grid sm:grid-cols-2 gap-3">{t("name", "Company name")}{t("phone", "Phone")}{t("address", "Address", true)}{t("email", "Email")}{t("gstNo", "GST registration")}{t("paymentTerms", "Payment terms", true)}{t("footer", "Footer line", true)}</div>
       </div>
-      <div className="grid sm:grid-cols-3 gap-4">
+      <div className="grid sm:grid-cols-4 gap-4">
+        <Field label="Dispatch zones (one per line)" hint="Each building belongs to one; filters dispatch and the map"><textarea className="field min-h-28" value={zn} onChange={(e) => setZn(e.target.value)} placeholder={"Vancouver\nNorth Shore\nRichmond"} /></Field>
         <Field label="Business units (one per line)" hint="Assigned on each contract; filters reports and search"><textarea className="field min-h-28" value={bu} onChange={(e) => setBu(e.target.value)} placeholder={"HVAC Service\nPlumbing\nProjects"} /></Field>
         <Field label="Equipment types" hint="Offered when adding units"><textarea className="field min-h-28" value={types} onChange={(e) => setTypes(e.target.value)} placeholder={"Rooftop Unit\nBoiler\nMake-up Air Unit"} /></Field>
         <Field label="Manufacturers"><textarea className="field min-h-28" value={mfr} onChange={(e) => setMfr(e.target.value)} placeholder={"Trane\nCarrier\nLochinvar"} /></Field>

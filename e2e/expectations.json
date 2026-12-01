@@ -249,5 +249,28 @@
   "^11 weekday 6h then 5h: Added 6 h Regular \\| Added 2 h Regular \\+ 3 h OT 1\\.5$",
   "^12 Saturday 10h: Added 8 h Call Out 1\\.5 \\+ 2 h Call Out 2\\.0$",
   "^13 units with 16x20x2: 1 result$"
+ ],
+ "wave23-projects-map": [
+  "^1 open projects: Lynn Creek gym RTU replacement$",
+  "^North Shore School District \\(demo\\)$",
+  "^ \\| Active \\| Morgan Hale \\| \\w{3} \\d{1,2} \\| 0/1 // Cedarpoint mechanical upgrades 2027$",
+  "^Cedarpoint Living$",
+  "^ \\| Planning \\| Dana Whitfield \\| \\w{3} \\d{1,2} \\| 0/2$",
+  "^2 roll-up: Work orders done / Hours \\(actual / quoted\\) / Cost to date / Contract value / Invoiced / Budget used \\| late milestones: 1$",
+  "^3 saved on server: wos \\d+,\\d+ \\| milestones Unit and curb ordered ✓; Crane lift and set ✓; Controls tie-in to BAS ✓; Start-up, balancing and owner sign-off; Final invoice \\| wiki \"Scope: RTU-3 swap\\.\\\\nCrane booked for PD day\\.\"$",
+  "^4 new project url: \\?id=3 \\| heading: Harbour View boiler room refit Active$",
+  "^5 WO project link: Project: Lynn Creek gym RTU replacement \\| zone in address: true$",
+  "^6 North Shore buildings: Harbour View Tower, Lynn Creek Elementary$",
+  "^7 bad position message: 1$",
+  "^8 parsed: 49\\.\\d+, -123\\.\\d+$",
+  "^9 server building 104: Vancouver 49\\.\\d+ -123\\.\\d+$",
+  "^10 backlog all: 4 roles \\| Vancouver 2 roles, North Shore 1 roles, Richmond 0 roles$",
+  "^11 routes today: 7 \\| first: Jordan Fraser 1 stop 1 T #\\d+ Harbour View Tower Assigned \\| pins: 6 \\| tiles requested: true$",
+  "^12 popup directions link: 1$",
+  "^13 open by zone: Vancouver 5 North Shore 3 Burnaby / Tri-Cities 2 Richmond 1$",
+  "^14 Richmond pins: 1$",
+  "^15 tiles after street map off: 0$",
+  "^16 tech sees project: 1 \\| edit controls: 0$",
+  "^17 tech PUT: 403 \\| manager bad status: 400 Unknown project status$"
  ]
 }

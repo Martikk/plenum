@@ -1,4 +1,4 @@
-import type { Article,
+import type { Project, Article,
   Procedure, DayDone, Task, Notice, TimeOff, PriceItem, MaintProfile, Building, Contract, Equipment, Invoice, Org, Person, WorkOrder, Role, MaterialEntry, TimeEntry, HistoryItem,
 } from "./types";
 import { PM_LIBRARY } from "./logic";
@@ -24,14 +24,14 @@ export const orgs: Org[] = [
 ];
 
 export const buildings: Building[] = [
-  { id: 101, name: "The Larchway", address: "1180 Larch St", city: "Vancouver", orgId: 2, access: "Lockbox at P1 gate, code from concierge", keysRequired: true },
-  { id: 102, name: "Harbour View Tower", address: "455 Esplanade W", city: "North Vancouver", orgId: 1, access: "Sign in at front desk" },
-  { id: 103, name: "Cedarpoint – Building A", address: "2290 Kingsway", city: "Vancouver", orgId: 3 },
-  { id: 104, name: "Cedarpoint – Building B", address: "2310 Kingsway", city: "Vancouver", orgId: 3 },
-  { id: 105, name: "Lynn Creek Elementary", address: "88 Mountain Hwy", city: "North Vancouver", orgId: 4, access: "Custodian on site 7–15h", keysRequired: true },
-  { id: 106, name: "Fraser Commons", address: "4700 No. 3 Rd", city: "Richmond", orgId: 5 },
-  { id: 107, name: "Brentwood Gardens", address: "1950 Willingdon Ave", city: "Burnaby", orgId: 1 },
-  { id: 108, name: "Moody Landing", address: "120 Clarke St", city: "Port Moody", orgId: 3 },
+  { id: 101, name: "The Larchway", address: "1180 Larch St", city: "Vancouver", orgId: 2, access: "Lockbox at P1 gate, code from concierge", keysRequired: true, zone: "Vancouver", lat: 49.2645, lng: -123.164 },
+  { id: 102, name: "Harbour View Tower", address: "455 Esplanade W", city: "North Vancouver", orgId: 1, access: "Sign in at front desk", zone: "North Shore", lat: 49.3095, lng: -123.083 },
+  { id: 103, name: "Cedarpoint – Building A", address: "2290 Kingsway", city: "Vancouver", orgId: 3, zone: "Vancouver", lat: 49.24, lng: -123.059 },
+  { id: 104, name: "Cedarpoint – Building B", address: "2310 Kingsway", city: "Vancouver", orgId: 3, zone: "Vancouver" },
+  { id: 105, name: "Lynn Creek Elementary", address: "88 Mountain Hwy", city: "North Vancouver", orgId: 4, access: "Custodian on site 7–15h", keysRequired: true, zone: "North Shore", lat: 49.318, lng: -123.023 },
+  { id: 106, name: "Fraser Commons", address: "4700 No. 3 Rd", city: "Richmond", orgId: 5, zone: "Richmond", lat: 49.178, lng: -123.137 },
+  { id: 107, name: "Brentwood Gardens", address: "1950 Willingdon Ave", city: "Burnaby", orgId: 1, zone: "Burnaby / Tri-Cities", lat: 49.265, lng: -123.005 },
+  { id: 108, name: "Moody Landing", address: "120 Clarke St", city: "Port Moody", orgId: 3, zone: "Burnaby / Tri-Cities", lat: 49.278, lng: -122.855 },
 ];
 
 export const equipment: Equipment[] = [
@@ -276,4 +276,15 @@ export const articles: Article[] = [
   { id: 1, title: "Lockout / tagout on rooftop units", body: "1. Notify the site contact before isolating.\n2. Open and lock the unit disconnect; tag with your name and the date.\n3. Verify zero voltage at the load side with a tested meter.\n4. Only the person who applied the lock removes it.", tags: ["safety", "HVAC"], updatedAt: "2026-10-02T16:00:00Z", updatedBy: "Morgan Hale", pinned: true },
   { id: 2, title: "Refrigerant log: what to record", body: "Every time refrigerant is added or recovered: unit tag, refrigerant type, pounds added or recovered, cylinder number, leak check result. Enter it on the work order as a Refrigerant material line so the equipment record stays current.", tags: ["HVAC", "compliance"], updatedAt: "2026-09-18T19:30:00Z", updatedBy: "Dana Whitfield" },
   { id: 3, title: "The Larchway – boiler room access", body: "Lockbox at the P1 gate; concierge gives the code. Boiler room key is on the red tag inside the lockbox. Strata asks for 24 h notice for any domestic hot water shutdown — post the notice in the lobby elevator.", tags: ["site", "The Larchway"], updatedAt: "2026-11-01T17:10:00Z", updatedBy: "Dana Whitfield" },
+];
+
+export const projects: Project[] = [
+  { id: 1, name: "Lynn Creek gym RTU replacement", status: "Active", ownerId: 22, orgId: 4, start: day(-30), due: day(21), budget: 32000, woIds: [43018],
+    milestones: [{ id: 1, text: "Unit and curb ordered", due: day(-20), done: true }, { id: 2, text: "Crane lift and set", due: day(-6), done: true }, { id: 3, text: "Controls tie-in to BAS", due: day(-1) }, { id: 4, text: "Start-up, balancing and owner sign-off", due: day(14) }],
+    wiki: "Scope: replace gym RTU-3 (12.5 T) with new Trane unit on a custom curb adapter.\n\nSite: school in session — crane lift only on a PD day; custodian on site 7–15h.\n\nContacts: district facilities lead (see contract 1005).\n\nOpen questions:\n- BACnet points list from the controls sub\n- Disposal of the old unit (recycler booked?)",
+    updatedAt: at(-2, 9), updatedBy: "Morgan Hale" },
+  { id: 2, name: "Cedarpoint mechanical upgrades 2027", status: "Planning", ownerId: 20, orgId: 3, due: day(120), woIds: [43021, 43033],
+    milestones: [{ id: 1, text: "Walk-through with strata council", due: day(10) }, { id: 2, text: "Budget quote to council", due: day(30) }],
+    wiki: "Bundle the backflow, drain and AHU findings at Cedarpoint A and B into one capital plan for the council's spring meeting.",
+    updatedAt: at(-5, 14), updatedBy: "Dana Whitfield" },
 ];

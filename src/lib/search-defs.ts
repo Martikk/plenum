@@ -9,7 +9,7 @@ import type { Building, Contract, Equipment, HistoryItem, Invoice, MaterialEntry
 
 export interface Ctx {
   workOrders: WorkOrder[]; invoices: Invoice[]; contracts: Contract[]; people: Person[]; buildings: Building[]; orgs: Org[]; equipment: Equipment[];
-  settings: { businessUnits?: string[]; quoteFollowUpDays?: number };
+  settings: { businessUnits?: string[]; quoteFollowUpDays?: number; zones?: string[] };
 }
 type V = string | number | boolean | null | undefined;
 export type FieldType = "text" | "ids" | "select" | "date" | "num" | "bool";
@@ -54,6 +54,7 @@ const wo: Entity<WorkOrder> = {
     { key: "kind", label: "WO / Quote", type: "select", options: () => [["WO", "Work order"], ["QO", "Quote"]], get: (w) => w.kind },
     { key: "status", label: "Status", type: "select", options: () => opt([...STATUSES, ...QSTAT]), get: status },
     { key: "unit", label: "Business unit", type: "select", options: (c) => opt(c.settings.businessUnits ?? uniq(c.contracts.map((k) => k.businessUnit))), get: (w, c) => c.contract(w.contractId)?.businessUnit },
+    { key: "zone", label: "Zone", type: "select", options: (c) => opt(c.settings.zones ?? uniq(c.buildings.map((b) => b.zone))), get: (w, c) => c.buildings.find((b) => b.id === w.buildingId)?.zone },
     { key: "ctype", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (w, c) => c.contract(w.contractId)?.type },
     { key: "service", label: "Service type", type: "select", options: (c) => opt(uniq(c.contracts.map((k) => k.serviceType))), get: (w, c) => c.contract(w.contractId)?.serviceType },
     { key: "bill", label: "Bill type", type: "select", options: () => opt(["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"]), get: (w) => w.billType },
@@ -320,6 +321,8 @@ const building: Entity<Building> = {
     { key: "ctype", label: "Has contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (b, c) => c.contracts.filter((k) => k.active && k.buildingIds.includes(b.id)).map((k) => k.type) },
     { key: "noContract", label: "No active contract", type: "bool", get: (b, c) => !c.contracts.some((k) => k.active && k.buildingIds.includes(b.id)) },
     { key: "keys", label: "Keys required", type: "bool", get: (b) => !!b.keysRequired },
+    { key: "zone", label: "Zone", type: "select", options: (c) => opt(c.settings.zones ?? uniq(c.buildings.map((b) => b.zone))), get: (b) => b.zone },
+    { key: "noPos", label: "No map position", type: "bool", get: (b) => b.lat == null },
   ],
   columns: [
     { key: "name", label: "Building", get: (b) => b.name, href: (b) => `/buildings#b${b.id}` },

@@ -1,0 +1,192 @@
+"use client";
+import Link from "next/link";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AlertTriangle, ArrowLeft, Check, FolderKanban, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useLookups, useStore } from "@/lib/store";
+import { useCan } from "@/lib/perms";
+import { deriveStatus, fmtDate, money, pct, projectRollup } from "@/lib/logic";
+import { Chip, Empty, Field, PageHeader, WOStatusBadge } from "@/components/ui";
+import type { Project, ProjectStatus } from "@/lib/types";
+
+const STATUSES: ProjectStatus[] = ["Planning", "Active", "On hold", "Done", "Cancelled"];
+const TONE: Record<ProjectStatus, React.CSSProperties> = {
+  Planning: { background: "var(--sunken)", color: "var(--text-2)" }, Active: { background: "var(--primary-soft)", color: "var(--primary)" },
+  "On hold": { background: "var(--warn-bg)", color: "var(--warn)" }, Done: { background: "var(--ok-bg, var(--sunken))", color: "var(--ok)" }, Cancelled: { color: "var(--text-3)" },
+};
+const ProjectBadge = ({ s }: { s: ProjectStatus }) => <span className="text-[11.5px] px-1.5 py-0.5 rounded font-medium" style={TONE[s]}>{s}</span>;
+const today = () => new Date().toISOString().slice(0, 10);
+
+function Projects() {
+  const s = useStore(); const L = useLookups(); const router = useRouter();
+  const sp = useSearchParams(); const id = Number(sp.get("id")); const isNew = sp.get("new") === "1";
+  const can = useCan(); const edit = can("office.records");
+  const [st, setSt] = useState<"open" | ProjectStatus | "all">("open");
+  if (isNew || id) {
+    const p = s.projects.find((x) => x.id === id);
+    if (!isNew && !p) return <Empty>Project not found. <Link className="text-primary" href="/projects">All projects</Link></Empty>;
+    return <ProjectView key={id || "new"} p={p} edit={edit} onSaved={(nid) => router.replace(`/projects?id=${nid}`)} onDeleted={() => router.replace("/projects")} />;
+  }
+  const ctx = { workOrders: s.workOrders, contracts: s.contracts, people: s.people, invoices: s.invoices };
+  const list = s.projects.filter((p) => st === "all" || (st === "open" ? p.status !== "Done" && p.status !== "Cancelled" : p.status === st))
+    .sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Projects" sub="Group work orders into a project: owner, due date, milestones, budget and a wiki page."
+        actions={edit ? <Link className="btn btn-primary" href="/projects?new=1"><Plus size={15} />New project</Link> : undefined} />
+      <div className="flex flex-wrap gap-1.5">
+        <Chip active={st === "open"} onClick={() => setSt("open")}>Open</Chip>
+        {STATUSES.map((x) => <Chip key={x} active={st === x} onClick={() => setSt(x)} count={s.projects.filter((p) => p.status === x).length}>{x}</Chip>)}
+        <Chip active={st === "all"} onClick={() => setSt("all")}>All</Chip>
+      </div>
+      {list.length === 0 ? <Empty>No projects here.</Empty> : (
+        <div className="card overflow-x-auto">
+          <table className="w-full text-[13.5px]">
+            <thead><tr className="text-left label border-b border-line"><th className="px-3 py-2">Project</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Owner</th><th className="px-3 py-2">Due</th><th className="px-3 py-2 text-right">Work orders</th><th className="px-3 py-2">Milestones</th><th className="px-3 py-2 text-right">Cost</th><th className="px-3 py-2 text-right">Budget used</th></tr></thead>
+            <tbody>
+              {list.map((p) => {
+                const r = projectRollup(p, ctx);
+                return (
+                  <tr key={p.id} className="border-b border-line last:border-0 hover:bg-sunken">
+                    <td className="px-3 py-2"><Link href={`/projects?id=${p.id}`} className="font-medium text-primary">{p.name}</Link><div className="text-[12px] text-ink-3">{L.org(p.orgId)?.name ?? "—"}</div></td>
+                    <td className="px-3 py-2"><ProjectBadge s={p.status} /></td>
+                    <td className="px-3 py-2">{L.person(p.ownerId)?.name ?? "—"}</td>
+                    <td className="px-3 py-2 num">{p.due ? fmtDate(p.due + "T12:00") : "—"}{r.overdue && <span className="ml-1 text-[11.5px]" style={{ color: "var(--danger)" }}>overdue</span>}</td>
+                    <td className="px-3 py-2 num text-right">{r.done}/{r.wos.length}</td>
+                    <td className="px-3 py-2">{r.msDone}/{p.milestones.length}{r.late.length > 0 && <span className="ml-1 text-[11.5px]" style={{ color: "var(--warn)" }}>{r.late.length} late</span>}</td>
+                    <td className="px-3 py-2 num text-right">{money(r.cost)}</td>
+                    <td className="px-3 py-2 num text-right">{r.budgetUsed == null ? "—" : pct(r.budgetUsed)}</td>
+                  </tr>);
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Draft = Omit<Project, "id" | "updatedAt" | "updatedBy"> & { id?: number };
+const blank = (): Draft => ({ name: "", status: "Planning", woIds: [], milestones: [], wiki: "" });
+
+function ProjectView({ p, edit, onSaved, onDeleted }: { p?: Project; edit: boolean; onSaved: (id: number) => void; onDeleted: () => void }) {
+  const s = useStore(); const L = useLookups();
+  const [editing, setEditing] = useState(!p);
+  const [d, setD] = useState<Draft>(p ? { ...p } : blank());
+  const [addWo, setAddWo] = useState(""); const [ms, setMs] = useState({ text: "", due: "" });
+  const [wiki, setWiki] = useState<string | null>(null);
+  const cur = p ?? ({ ...d, id: 0, updatedAt: "", updatedBy: "" } as Project);
+  const r = projectRollup(cur, { workOrders: s.workOrders, contracts: s.contracts, people: s.people, invoices: s.invoices });
+  const office = s.people.filter((x) => x.kind === "staff");
+  const save = (patch: Partial<Draft>) => { if (!p) return; s.saveProject({ ...p, ...patch }); };
+  const candidates = s.workOrders.filter((w) => !cur.woIds.includes(w.id)).sort((a, b) => Number(b.orgId === cur.orgId) - Number(a.orgId === cur.orgId) || b.id - a.id).slice(0, 300);
+  const nextMs = Math.max(0, ...cur.milestones.map((m) => m.id)) + 1;
+
+  return (
+    <div className="space-y-4 max-w-5xl">
+      <Link href="/projects" className="text-[13px] text-ink-3 hover:text-primary inline-flex items-center gap-1"><ArrowLeft size={13} />All projects</Link>
+      {editing ? (
+        <section className="card p-4 space-y-3">
+          <h1 className="text-lg font-semibold">{p ? "Edit project" : "New project"}</h1>
+          <div className="grid sm:grid-cols-3 gap-3">
+            <Field label="Name" className="sm:col-span-2"><input className="field" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} autoFocus /></Field>
+            <Field label="Status"><select className="field" value={d.status} onChange={(e) => setD({ ...d, status: e.target.value as ProjectStatus })}>{STATUSES.map((x) => <option key={x}>{x}</option>)}</select></Field>
+            <Field label="Customer"><select className="field" value={d.orgId ?? ""} onChange={(e) => setD({ ...d, orgId: e.target.value ? Number(e.target.value) : undefined })}><option value="">—</option>{s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
+            <Field label="Owner"><select className="field" value={d.ownerId ?? ""} onChange={(e) => setD({ ...d, ownerId: e.target.value ? Number(e.target.value) : undefined })}><option value="">—</option>{office.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
+            <Field label="Budget ($, cost)"><input className="field num" inputMode="decimal" value={d.budget ?? ""} onChange={(e) => setD({ ...d, budget: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value) || 0) })} /></Field>
+            <Field label="Start"><input type="date" className="field" value={d.start ?? ""} onChange={(e) => setD({ ...d, start: e.target.value || undefined })} /></Field>
+            <Field label="Due"><input type="date" className="field" value={d.due ?? ""} min={d.start} onChange={(e) => setD({ ...d, due: e.target.value || undefined })} /></Field>
+          </div>
+          <div className="flex gap-2">
+            <button className="btn btn-primary" disabled={!d.name.trim()} onClick={() => { const nid = s.saveProject({ ...d, name: d.name.trim() }); setEditing(false); onSaved(nid); }}><Check size={14} />Save</button>
+            {p && <button className="btn" onClick={() => { setD({ ...p }); setEditing(false); }}>Cancel</button>}
+          </div>
+        </section>
+      ) : p && (
+        <section className="card p-4">
+          <div className="flex flex-wrap items-start gap-3">
+            <FolderKanban className="text-ink-3 mt-1" size={20} />
+            <div className="flex-1 min-w-60">
+              <h1 className="text-lg font-semibold flex items-center gap-2">{p.name} <ProjectBadge s={p.status} /></h1>
+              <div className="text-[13px] text-ink-2">{L.org(p.orgId)?.name ?? "No customer"} · owner {L.person(p.ownerId)?.name ?? "—"} · {p.start ? fmtDate(p.start + "T12:00") : "no start"} → {p.due ? fmtDate(p.due + "T12:00") : "no due date"}
+                {r.overdue && <span className="ml-1" style={{ color: "var(--danger)" }}>· overdue</span>}</div>
+              <div className="text-[12px] text-ink-3">Updated {fmtDate(p.updatedAt)} by {p.updatedBy}</div>
+            </div>
+            {edit && <>
+              <select className="field !w-auto !h-8 text-[13px]" aria-label="Project status" value={p.status} onChange={(e) => save({ status: e.target.value as ProjectStatus })}>{STATUSES.map((x) => <option key={x}>{x}</option>)}</select>
+              <button className="btn btn-sm" onClick={() => setEditing(true)}><Pencil size={13} />Edit</button>
+              <button className="btn btn-sm btn-ghost" aria-label="Delete project" onClick={() => { if (confirm(`Delete project "${p.name}"? Its work orders stay.`)) { s.removeProject(p.id); onDeleted(); } }}><Trash2 size={13} /></button>
+            </>}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-4">
+            {[["Work orders done", `${r.done} / ${r.wos.length}`], ["Hours (actual / quoted)", `${r.hours.toFixed(1)} / ${r.quotedHours.toFixed(1)}`], ["Cost to date", money(r.cost)],
+              ["Contract value", money(r.value)], ["Invoiced", money(r.invoiced)], ["Budget used", r.budgetUsed == null ? "no budget" : `${pct(r.budgetUsed)} of ${money(p.budget!)}`]].map(([k, v]) => (
+              <div key={k} className="rounded-lg bg-sunken p-2.5"><div className="label">{k}</div><div className="num font-semibold" style={k === "Budget used" && (r.budgetUsed ?? 0) > 1 ? { color: "var(--danger)" } : undefined}>{v}</div></div>))}
+          </div>
+        </section>
+      )}
+
+      {p && (
+        <div className="grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-4">
+          <section className="card p-4">
+            <h2 className="font-semibold mb-2">Work orders</h2>
+            {r.wos.length === 0 ? <p className="text-ink-3 text-[13px]">None linked yet.</p> : (
+              <ul className="divide-y divide-line">
+                {r.wos.map((w) => (
+                  <li key={w.id} className="py-2 flex items-center gap-2 text-[13.5px]">
+                    <Link href={`/work-orders/view?id=${w.id}`} className="num text-primary font-medium">#{w.id}</Link>
+                    <span className="flex-1 min-w-0 truncate text-ink-2">{L.building(w.buildingId)?.name} · {w.customerRequest}</span>
+                    <WOStatusBadge s={deriveStatus(w)} size="sm" />
+                    {edit && <button className="text-ink-3 hover:text-ink" aria-label={`Unlink #${w.id}`} onClick={() => save({ woIds: p.woIds.filter((x) => x !== w.id) })}><X size={14} /></button>}
+                  </li>))}
+              </ul>)}
+            {edit && (
+              <div className="flex gap-2 mt-3">
+                <select className="field flex-1" aria-label="Work order to link" value={addWo} onChange={(e) => setAddWo(e.target.value)}>
+                  <option value="">Link a work order or quote…</option>
+                  {candidates.map((w) => <option key={w.id} value={w.id}>#{w.id} {w.kind === "QO" ? "(quote) " : ""}· {L.building(w.buildingId)?.name} · {w.customerRequest.slice(0, 60)}</option>)}
+                </select>
+                <button className="btn" disabled={!addWo} onClick={() => { save({ woIds: [...p.woIds, Number(addWo)] }); setAddWo(""); }}><Plus size={14} />Link</button>
+              </div>)}
+          </section>
+
+          <section className="card p-4">
+            <h2 className="font-semibold mb-2">Milestones</h2>
+            <ul className="space-y-1.5">
+              {[...p.milestones].sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999")).map((m) => {
+                const late = !m.done && m.due && m.due < today();
+                return (
+                  <li key={m.id} className="flex items-center gap-2 text-[13.5px]">
+                    <input type="checkbox" className="size-4" checked={!!m.done} disabled={!edit} aria-label={m.text} onChange={() => save({ milestones: p.milestones.map((x) => (x.id === m.id ? { ...x, done: !x.done } : x)) })} />
+                    <span className={m.done ? "line-through text-ink-3 flex-1" : "flex-1"}>{m.text}</span>
+                    {m.due && <span className="num text-[12px]" style={late ? { color: "var(--warn)" } : { color: "var(--text-3)" }}>{late && <AlertTriangle size={11} className="inline mr-0.5" />}{fmtDate(m.due + "T12:00")}</span>}
+                    {edit && <button className="text-ink-3 hover:text-ink" aria-label={`Remove milestone ${m.text}`} onClick={() => save({ milestones: p.milestones.filter((x) => x.id !== m.id) })}><X size={13} /></button>}
+                  </li>);
+              })}
+              {p.milestones.length === 0 && <li className="text-ink-3 text-[13px]">No milestones.</li>}
+            </ul>
+            {edit && (
+              <div className="flex flex-wrap gap-2 mt-3">
+                <input className="field flex-1 min-w-48" placeholder="New milestone" aria-label="New milestone" value={ms.text} onChange={(e) => setMs({ ...ms, text: e.target.value })} />
+                <input type="date" className="field !w-40 shrink-0" aria-label="Milestone date" value={ms.due} onChange={(e) => setMs({ ...ms, due: e.target.value })} />
+                <button className="btn" disabled={!ms.text.trim()} onClick={() => { save({ milestones: [...p.milestones, { id: nextMs, text: ms.text.trim(), due: ms.due || undefined }] }); setMs({ text: "", due: "" }); }}><Plus size={14} />Add</button>
+              </div>)}
+          </section>
+
+          <section className="card p-4 lg:col-span-2">
+            <div className="flex items-center mb-2"><h2 className="font-semibold flex-1">Project wiki</h2>
+              {edit && wiki == null && <button className="btn btn-sm" onClick={() => setWiki(p.wiki)}><Pencil size={13} />Edit page</button>}</div>
+            {wiki != null ? (
+              <div className="space-y-2">
+                <textarea className="field min-h-60 font-mono text-[13px]" aria-label="Wiki page" value={wiki} onChange={(e) => setWiki(e.target.value)} placeholder="Scope, site rules, contacts, decisions, open questions…" />
+                <div className="flex gap-2"><button className="btn btn-primary" onClick={() => { save({ wiki: wiki.slice(0, 50000) }); setWiki(null); }}><Check size={14} />Save page</button><button className="btn" onClick={() => setWiki(null)}>Cancel</button></div>
+              </div>
+            ) : p.wiki.trim() ? <div className="whitespace-pre-wrap text-[14px] leading-relaxed">{p.wiki}</div> : <p className="text-ink-3 text-[13px]">Empty. Keep scope, site rules, contacts and decisions here.</p>}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function Page() { return <Suspense><Projects /></Suspense>; }

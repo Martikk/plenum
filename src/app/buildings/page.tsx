@@ -1,25 +1,30 @@
 "use client";
 import Link from "next/link";
-import { KeyRound, Search, Wrench } from "lucide-react";
+import { Check, KeyRound, MapPin, Pencil, Search, Wrench } from "lucide-react";
 import { useState } from "react";
 import { useLookups, useStore } from "@/lib/store";
-import { deriveStatus, fmtDate } from "@/lib/logic";
+import { deriveStatus, fmtDate, hasPos, parseLatLng } from "@/lib/logic";
+import { useCan } from "@/lib/perms";
+import type { Building } from "@/lib/types";
 import { PageHeader, WOStatusBadge } from "@/components/ui";
 import { MergeInto } from "@/components/admin-tools";
 
 export default function Buildings() {
   const s = useStore();
   const L = useLookups();
-  const [q, setQ] = useState(""); const [org, setOrg] = useState("");
+  const [q, setQ] = useState(""); const [org, setOrg] = useState(""); const [zone, setZone] = useState("");
+  const zones = s.settings.zones ?? [];
   const qq = q.trim().toLowerCase();
-  const list = s.buildings.filter((b) => (!org || String(b.orgId) === org) && (!qq || `${b.name} ${b.address} ${b.city} ${L.org(b.orgId)?.name ?? ""} ${b.access ?? ""}`.toLowerCase().includes(qq)));
+  const list = s.buildings.filter((b) => (!org || String(b.orgId) === org) && (!zone || (zone === "-" ? !b.zone : b.zone === zone)) && (!qq || `${b.name} ${b.address} ${b.city} ${L.org(b.orgId)?.name ?? ""} ${b.access ?? ""}`.toLowerCase().includes(qq)));
   return (
     <div>
       <PageHeader title="Buildings" sub="Sites, access notes, equipment and recent work." />
       <div className="card p-3 mb-4 flex flex-wrap gap-2 items-center">
         <div className="relative flex-1 min-w-56 max-w-md"><Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" /><input className="field !pl-8" placeholder="Name, address, city, customer, access notes" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <select className="field !w-auto" value={org} onChange={(e) => setOrg(e.target.value)} aria-label="Customer"><option value="">All customers</option>{s.orgs.filter((o) => s.buildings.some((b) => b.orgId === o.id)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+        <select className="field !w-auto" value={zone} onChange={(e) => setZone(e.target.value)} aria-label="Zone"><option value="">All zones</option>{zones.map((z) => <option key={z}>{z}</option>)}<option value="-">No zone</option></select>
         <span className="text-[13px] text-ink-3">{list.length} of {s.buildings.length}</span>
+        <Link href="/map" className="btn btn-sm ml-auto"><MapPin size={13} />Map</Link>
       </div>
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
         {list.map((b) => {
@@ -30,6 +35,7 @@ export default function Buildings() {
               <div className="font-semibold">{b.name}</div>
               <div className="text-ink-2">{b.address}, {b.city}</div>
               <Link href={`/orgs?id=${b.orgId}`} className="block text-[12.5px] text-ink-3 hover:text-primary">{L.org(b.orgId)?.name}</Link>
+              <SiteZone b={b} />
               {b.access && <div className="mt-2 text-[12.5px] rounded-md p-2 bg-sunken flex gap-2"><KeyRound size={13} className="mt-0.5 shrink-0 text-ink-3" />{b.access}</div>}
               <div className="mt-3 label flex items-center gap-1"><Wrench size={12} />Equipment ({eq.length}){eq.length > 0 && <Link href={`/labels?building=${b.id}`} className="ml-auto text-primary normal-case font-normal">QR labels</Link>}</div>
               <div className="flex flex-wrap gap-1.5 mt-1">
@@ -48,4 +54,30 @@ export default function Buildings() {
       </div>
     </div>
   );
+}
+
+/** Zone and map position of a site; office can set them (position from coordinates or a map link). */
+function SiteZone({ b }: { b: Building }) {
+  const s = useStore(); const can = useCan();
+  const [open, setOpen] = useState(false);
+  const [zone, setZone] = useState(b.zone ?? ""); const [pos, setPos] = useState(hasPos(b) ? `${b.lat}, ${b.lng}` : "");
+  const parsed = parseLatLng(pos);
+  const bad = pos.trim() !== "" && !parsed;
+  const zones = [...new Set([...(s.settings.zones ?? []), ...(b.zone ? [b.zone] : [])])];
+  if (!open) return (
+    <div className="mt-1 flex items-center gap-2 text-[12.5px] text-ink-3">
+      {b.zone ? <span className="px-1.5 rounded bg-sunken text-ink-2">{b.zone}</span> : <span>No zone</span>}
+      {hasPos(b) ? <a className="inline-flex items-center gap-0.5 hover:text-primary" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${b.lat},${b.lng}`}><MapPin size={12} />on map</a> : <span style={{ color: "var(--warn)" }}>no map position</span>}
+      {can("office.records") && <button className="ml-auto hover:text-primary inline-flex items-center gap-0.5" aria-label={`Set zone and position for ${b.name}`} onClick={() => setOpen(true)}><Pencil size={12} />Zone / position</button>}
+    </div>);
+  return (
+    <div className="mt-2 rounded-md border border-line p-2 space-y-2 text-[13px]">
+      <label className="block"><span className="label">Zone</span><select className="field !h-8" value={zone} onChange={(e) => setZone(e.target.value)}><option value="">— none —</option>{zones.map((z) => <option key={z}>{z}</option>)}</select></label>
+      <label className="block"><span className="label">Map position</span><input className="field !h-8" placeholder="49.2645, -123.164 or paste a Google Maps link" value={pos} onChange={(e) => setPos(e.target.value)} aria-invalid={bad} /></label>
+      {bad ? <div style={{ color: "var(--danger)" }}>Can't read a position from that. Use “latitude, longitude” or a map link with coordinates in it.</div> : parsed && <div className="text-ink-3 num">{parsed.lat}, {parsed.lng}</div>}
+      <div className="flex gap-2">
+        <button className="btn btn-sm btn-primary" disabled={bad} onClick={() => { s.saveRecord("building", { ...b, zone: zone || undefined, lat: parsed?.lat, lng: parsed?.lng }); setOpen(false); }}><Check size={13} />Save</button>
+        <button className="btn btn-sm" onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+    </div>);
 }

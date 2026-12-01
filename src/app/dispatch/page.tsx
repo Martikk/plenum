@@ -3,7 +3,7 @@ import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight, GripVertical, Lock, AlertTriangle, Info, Palmtree, CheckCircle2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, GripVertical, Lock, AlertTriangle, Info, Palmtree, CheckCircle2, Map as MapIcon } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { offOn, timeOffBlocks, ymd } from "@/lib/logic";
@@ -29,6 +29,7 @@ export default function Dispatch() {
   const [view, setView] = useState<"day" | "week" | "month" | "list">("day");
   const [resize, setResize] = useState<{ woId: number; roleId: number; pid: number; startMs: number; endMs: number; laneLeft: number; laneW: number } | null>(null);
   const [showOff, setShowOff] = useState(false);
+  const [zone, setZone] = useState("");
   const pendingOff = s.timeOff.filter((t) => t.status === "Requested" && t.end >= new Date().toISOString().slice(0, 10)).length;
   const [colorMode, setColorMode] = useState<ColorMode>("status");
   useEffect(() => { try { const v = localStorage.getItem("plenum-dispatch-color") as ColorMode | null; if (v) setColorMode(v); } catch {} }, []);
@@ -52,6 +53,7 @@ export default function Dispatch() {
       .map((r) => ({ w, r })))
     .sort((a, b) => ({ High: 0, Medium: 1, Low: 2 }[a.w.urgency] - { High: 0, Medium: 1, Low: 2 }[b.w.urgency])), [s.workOrders]);
 
+  const zoned = zone ? backlog.filter(({ w }) => L.building(w.buildingId)?.zone === zone) : backlog;
   const flash = (text: string, tone: "warn" | "ok" = "ok") => {
     setToast({ text, tone }); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setToast(null), 3800);
   };
@@ -137,7 +139,7 @@ export default function Dispatch() {
             <UrgencyTag u={w.urgency} />
             <span className="ml-auto"><RoleStatusBadge s={r.status} size="sm" /></span>
           </div>
-          <div className="font-medium truncate mt-0.5">{b?.name}</div>
+          <div className="font-medium truncate mt-0.5">{b?.name}{b?.zone && <span className="ml-1.5 text-[11px] font-normal px-1 rounded bg-sunken text-ink-3">{b.zone}</span>}</div>
           <div className="text-[12.5px] text-ink-2 line-clamp-2">{w.customerRequest}</div>
           <div className="text-[11.5px] text-ink-3 mt-1">{r.type}{r.skill ? ` · ${r.skill}${r.skillRequired ? " (req.)" : ""}` : ""}{r.status === "Declined" && r.personId ? ` · declined by ${L.person(r.personId)?.initials}` : ""}</div>
           {!readOnly && (() => { const sug = bal.suggest(r.skill, r.skillRequired); return sug ? <div className="text-[11.5px] mt-0.5" style={{ color: "var(--primary)" }}>Suggest: {sug.name} · {(bal.load.get(sug.id) ?? 0).toFixed(0)}h this week</div> : null; })()}
@@ -160,6 +162,7 @@ export default function Dispatch() {
           </div>
           <select className="field !w-auto ml-2 !h-8 !py-0 !text-[13px]" aria-label="Colour blocks by" value={colorMode} onChange={(e) => { const v = e.target.value as ColorMode; setColorMode(v); try { localStorage.setItem("plenum-dispatch-color", v); } catch {} }}>
             <option value="status">Colour: status</option><option value="urgency">Colour: urgency</option><option value="type">Colour: contract type</option>{units.length > 0 && <option value="unit">Colour: business unit</option>}</select>
+          <Link href="/map" className="btn ml-2"><MapIcon size={15} />Map</Link>
           {s.persona !== "tech" && <button className={clsx("btn ml-2", showOff && "!bg-primary-soft")} aria-expanded={showOff} onClick={() => setShowOff(!showOff)}><Palmtree size={15} />Time off{pendingOff > 0 && <span className="num text-[11.5px] rounded-full px-1.5" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}>{pendingOff} to approve</span>}</button>}
         </div>} />
       {holiday && view === "day" && <div className="card px-4 py-2 mb-3 text-[13.5px]" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Stat holiday: {holiday.note ?? "company closed"}. Nobody can be scheduled.</div>}
@@ -170,10 +173,11 @@ export default function Dispatch() {
         <aside className="card overflow-hidden xl:sticky xl:top-20">
           <div className="px-3 h-11 flex items-center justify-between border-b border-line">
             <span className="font-semibold">Backlog</span>
-            <span className="num text-[12px] text-ink-3">{backlog.length} roles</span>
+            {(s.settings.zones ?? []).length > 0 && <select className="field !w-auto !h-7 !py-0 !text-[12.5px] ml-auto mr-2" aria-label="Backlog zone" value={zone} onChange={(e) => setZone(e.target.value)}><option value="">All zones</option>{(s.settings.zones ?? []).map((z) => <option key={z}>{z}</option>)}</select>}
+            <span className="num text-[12px] text-ink-3">{zoned.length} roles</span>
           </div>
           <div className="p-2 space-y-2 max-h-[70vh] overflow-auto bg-sunken/40">
-            {backlog.length === 0 ? <p className="p-3 text-ink-3">Nothing waiting.</p> : backlog.map(({ w, r }) => card(w, r))}
+            {zoned.length === 0 ? <p className="p-3 text-ink-3">Nothing waiting{zone ? ` in ${zone}` : ""}.</p> : zoned.map(({ w, r }) => card(w, r))}
           </div>
         </aside>
 

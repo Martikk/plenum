@@ -54,6 +54,8 @@ export interface Org { id: number; name: string; category: string; accountCode?:
 export interface Building {
   id: number; name: string; address: string; city: string; orgId: number;
   access?: string; keysRequired?: boolean;
+  /** Dispatch zone (from Settings) and map position (decimal degrees). */
+  zone?: string; lat?: number; lng?: number;
 }
 
 export interface Equipment {
@@ -230,3 +232,13 @@ export interface DayDone { id: number; personId: number; date: string; at: strin
 
 /** Knowledge base / project wiki article. Office writes, everyone reads. */
 export interface Article { id: number; title: string; body: string; tags: string[]; updatedAt: string; updatedBy: string; pinned?: boolean }
+
+export type ProjectStatus = "Planning" | "Active" | "On hold" | "Done" | "Cancelled";
+export interface Milestone { id: number; text: string; due?: string; done?: boolean }
+/** A project groups work orders (phases, change orders) with an owner, a due date, milestones and a wiki page. */
+export interface Project {
+  id: number; name: string; status: ProjectStatus; ownerId?: number; orgId?: number;
+  start?: string; due?: string; budget?: number;
+  woIds: number[]; milestones: Milestone[]; wiki: string;
+  updatedAt: string; updatedBy: string;
+}

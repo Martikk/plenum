@@ -1,5 +1,5 @@
 import type {
-  Contract, Equipment as EQ, MaterialEntry, MaterialStatus, Person, PriceItem as PI, RoleStatus, TimeEntry, TimeType, WOStatus, WorkOrder, Invoice, Procedure, UnitCheck,
+  Building, Project, Contract, Equipment as EQ, MaterialEntry, MaterialStatus, Person, PriceItem as PI, RoleStatus, TimeEntry, TimeType, WOStatus, WorkOrder, Invoice, Procedure, UnitCheck,
 } from "./types";
 type ME = MaterialEntry;
 import { TECH_ROLES } from "./types";
@@ -18,6 +18,8 @@ export interface CalcSettings {
   quoteValidDays?: number;
   /** Business units (e.g. "HVAC Service", "Plumbing", "Projects"); contracts belong to one. */
   businessUnits?: string[];
+  /** Dispatch zones (areas of the service territory); each building belongs to one. */
+  zones?: string[];
   /** Letterhead and terms printed on quotes, invoices, statements and reports. */
   company?: CompanyInfo;
   /** General-ledger account per invoice line kind, exported with invoices. */
@@ -41,7 +43,7 @@ export interface CompanyInfo { name: string; address: string; phone: string; ema
 export const DEFAULT_COMPANY: CompanyInfo = { name: "Plenum Demo Mechanical Ltd.", address: "100 – 1234 Example St, Vancouver BC", phone: "604-555-0100", gstNo: "GST # 00000 0000 RT0001", paymentTerms: "Payment due within 30 days.", footer: "Thank you for your business." };
 export const DEFAULT_SETTINGS: CalcSettings = {
   pst: 0.07, gst: 0.05, marginThreshold: 0.2, labourCost: { Journeyman: 58, Apprentice: 34, Office: 40 },
-  businessUnits: ["HVAC Service", "Plumbing", "Projects"], glCodes: { Labour: "4000", Parts: "4100", "Per Agreement": "4200", "Truck Charge": "4300", Progress: "4500", Holdback: "2150" },
+  businessUnits: ["HVAC Service", "Plumbing", "Projects"], zones: ["Vancouver", "North Shore", "Burnaby / Tri-Cities", "Richmond"], glCodes: { Labour: "4000", Parts: "4100", "Per Agreement": "4200", "Truck Charge": "4300", Progress: "4500", Holdback: "2150" },
   equipmentTypes: ["Rooftop Unit", "Make-up Air Unit", "Boiler", "Domestic Hot Water Tank", "Heat Pump", "Split System", "Exhaust Fan", "Chiller", "Cooling Tower", "Pump", "Backflow Preventer", "Sump Pump",
     "Air Conditioning Unit", "Air Separator", "Backflow", "Boiler Pump", "Circulation Pump", "Duplex Sump Pump Station", "Electric Water Heater", "Expansion Tank", "Fan Coil", "HRV",
     "Pool Expansion Tank", "Pressure Reducing Valve", "Pressurization Fan", "Recirc Pump", "Supply Fan"],
@@ -505,3 +507,57 @@ export function unitFilters(e: EQ): { size: string; type?: string; qty: number }
   });
 }
 export const unitActive = (e: EQ) => e.status !== "Inactive";
+
+/* ---------- Zones, map, projects ---------- */
+/** Reads a position from "49.28, -123.12" or a Google / Apple / OpenStreetMap link. Null if none or out of range. */
+export function parseLatLng(text: string): { lat: number; lng: number } | null {
+  const t = (text ?? "").trim(); if (!t) return null;
+  const num = "(-?\\d{1,3}(?:\\.\\d+)?)";
+  const pats = [new RegExp(`!3d${num}!4d${num}`), new RegExp(`@${num},${num}`), new RegExp(`[?&](?:q|ll|query|destination|mlat)=${num}(?:,|%2C|&mlon=)${num}`, "i"), new RegExp(`#map=\\d+/${num}/${num}`), new RegExp(`^${num}\\s*[,; ]\\s*${num}$`)];
+  for (const re of pats) {
+    const m = t.match(re); if (!m) continue;
+    const lat = Number(m[1]), lng = Number(m[2]);
+    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0)) return { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
+  }
+  return null;
+}
+export const hasPos = (b?: Pick<Building, "lat" | "lng">): b is Building & { lat: number; lng: number } => b?.lat != null && b?.lng != null;
+
+/** Web-Mercator world pixel coordinates at zoom z (256-px tiles). */
+export function worldPx(lat: number, lng: number, z: number) {
+  const n = 256 * 2 ** z, r = (Math.max(-85, Math.min(85, lat)) * Math.PI) / 180;
+  return { x: ((lng + 180) / 360) * n, y: ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n };
+}
+/** Highest zoom (≤ maxZ) at which all points fit in w×h with padding; returns zoom and the world-pixel top-left of the view. */
+export function fitView(pts: { lat: number; lng: number }[], w: number, h: number, pad = 40, maxZ = 15) {
+  const list = pts.length ? pts : [{ lat: 49.25, lng: -123.1 }];
+  for (let z = maxZ; z >= 1; z--) {
+    const px = list.map((p) => worldPx(p.lat, p.lng, z));
+    const x0 = Math.min(...px.map((p) => p.x)), x1 = Math.max(...px.map((p) => p.x)), y0 = Math.min(...px.map((p) => p.y)), y1 = Math.max(...px.map((p) => p.y));
+    if (x1 - x0 <= w - 2 * pad && y1 - y0 <= h - 2 * pad) return { z: pts.length ? z : 10, left: (x0 + x1) / 2 - w / 2, top: (y0 + y1) / 2 - h / 2 };
+  }
+  const p = worldPx(list[0].lat, list[0].lng, 1); return { z: 1, left: p.x - w / 2, top: p.y - h / 2 };
+}
+/** Straight-line distance in km (for "how far apart are today's stops"). */
+export function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const R = 6371, d = (x: number) => (x * Math.PI) / 180;
+  const h = Math.sin(d(b.lat - a.lat) / 2) ** 2 + Math.cos(d(a.lat)) * Math.cos(d(b.lat)) * Math.sin(d(b.lng - a.lng) / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+/** Roll-up of a project's work orders: progress, hours, cost, value, invoiced, budget use and late milestones. */
+export function projectRollup(p: Project, ctx: { workOrders: WorkOrder[]; contracts: Contract[]; people: Person[]; invoices: Invoice[] }, today = new Date().toISOString().slice(0, 10)) {
+  const wos = p.woIds.map((id) => ctx.workOrders.find((w) => w.id === id)).filter((w): w is WorkOrder => !!w);
+  let hours = 0, cost = 0, value = 0, invoiced = 0, quotedHours = 0;
+  for (const w of wos) {
+    const c = ctx.contracts.find((k) => k.id === w.contractId); if (!c) continue;
+    const e = economics(w, c, ctx.people, ctx.invoices);
+    hours += w.time.reduce((s, t) => s + t.hours, 0); quotedHours += w.quotedTime.reduce((s, t) => s + t.hours, 0);
+    cost += e.actual.totalCostPst; invoiced += e.invoiced; value += billing(w, c, ctx.people, ctx.invoices).value;
+  }
+  const done = wos.filter((w) => w.closed || deriveStatus(w) === "Complete").length;
+  const late = p.milestones.filter((m) => !m.done && m.due && m.due < today);
+  const msDone = p.milestones.filter((m) => m.done).length;
+  return { wos, done, open: wos.length - done, hours, quotedHours, cost, value, invoiced, margin: invoiced > 0 ? (invoiced - cost) / invoiced : null,
+    budgetUsed: p.budget ? cost / p.budget : null, late, msDone, overdue: !!p.due && p.due < today && p.status !== "Done" && p.status !== "Cancelled" };
+}

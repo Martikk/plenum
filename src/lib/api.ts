@@ -137,7 +137,7 @@ export async function pull() {
   delete data.me;
   const user = useSync.getState().user ?? storedUser();
   applying = true;
-  useStore.setState({ priceBook: [], profiles: [], notices: [], timeOff: [], tasks: [], procedures: [], dayDone: [], articles: [], ...(data as object), settings: { ...DEFAULT_SETTINGS, ...(data.settings as object) }, ...(user && user.role !== "customer" ? { persona: user.role } : {}) });
+  useStore.setState({ priceBook: [], profiles: [], notices: [], timeOff: [], tasks: [], procedures: [], dayDone: [], articles: [], projects: [], ...(data as object), settings: { ...DEFAULT_SETTINGS, ...(data.settings as object) }, ...(user && user.role !== "customer" ? { persona: user.role } : {}) });
   applying = false;
   useSync.getState().set({ ready: true, user });
 }
@@ -172,9 +172,9 @@ export const users = {
   changeMine: (current: string, next: string) => call<{ ok: true; token?: string }>("/api/me/password", { method: "POST", body: JSON.stringify({ current, next }) }).then(refreshed),
 };
 
-type PushKind = "work-orders" | "invoices" | "profiles" | "settings" | "price" | "contracts" | `records/${"org" | "building" | "equipment" | "contact" | "staff"}` | "simple/notices" | "simple/timeoff" | "simple/tasks" | "simple/procedures" | "simple/daydone" | "simple/articles";
+type PushKind = "work-orders" | "invoices" | "profiles" | "settings" | "price" | "contracts" | `records/${"org" | "building" | "equipment" | "contact" | "staff"}` | "simple/notices" | "simple/timeoff" | "simple/tasks" | "simple/procedures" | "simple/daydone" | "simple/articles" | "simple/projects";
 const VERSIONED: Partial<Record<PushKind, "workOrders" | "invoices" | "contracts">> = { "work-orders": "workOrders", invoices: "invoices", contracts: "contracts" };
-const COLL_OF: Partial<Record<PushKind, keyof Data>> = { ...VERSIONED, profiles: "profiles", price: "priceBook", "records/org": "orgs", "records/building": "buildings", "records/equipment": "equipment", "records/contact": "people", "records/staff": "people", "simple/notices": "notices", "simple/timeoff": "timeOff", "simple/tasks": "tasks", "simple/procedures": "procedures", "simple/daydone": "dayDone", "simple/articles": "articles" };
+const COLL_OF: Partial<Record<PushKind, keyof Data>> = { ...VERSIONED, profiles: "profiles", price: "priceBook", "records/org": "orgs", "records/building": "buildings", "records/equipment": "equipment", "records/contact": "people", "records/staff": "people", "simple/notices": "notices", "simple/timeoff": "timeOff", "simple/tasks": "tasks", "simple/procedures": "procedures", "simple/daydone": "dayDone", "simple/articles": "articles", "simple/projects": "projects" };
 type Data = Omit<ReturnType<typeof useStore.getState>, never>;
 const queues = new Map<string, Promise<void>>();
 const lastSent = new Map<string, string>();
@@ -302,6 +302,8 @@ export function startSync(onAuthRequired: () => void) {
     for (const p of diff(next.procedures, prev.procedures)) push("simple/procedures", p, p.id);
     for (const a of diff(next.articles, prev.articles)) push("simple/articles", a, a.id);
     for (const a of prev.articles) if (!next.articles.some((x) => x.id === a.id)) call(`/api/simple/articles/${a.id}`, { method: "DELETE" }).catch((e) => useSync.getState().set({ error: e.message }));
+    for (const p of diff(next.projects, prev.projects)) push("simple/projects", p, p.id);
+    for (const p of prev.projects) if (!next.projects.some((x) => x.id === p.id)) call(`/api/simple/projects/${p.id}`, { method: "DELETE" }).catch((e) => useSync.getState().set({ error: e.message }));
     for (const c of diff(next.contracts, prev.contracts)) push("contracts", c, c.id);
     for (const p of prev.procedures) if (!next.procedures.some((x) => x.id === p.id)) call(`/api/simple/procedures/${p.id}`, { method: "DELETE" }).catch((e) => useSync.getState().set({ error: e.message }));
     for (const d of diff(next.dayDone, prev.dayDone)) push("simple/daydone", d, d.id);
