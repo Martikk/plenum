@@ -10,6 +10,7 @@ import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, fmtDate } from "@/lib/logic";
 import { Empty, QuoteStatusBadge, WOStatusBadge } from "@/components/ui";
 import { EquipmentList, EquipmentSpecs } from "@/components/equipment-ui";
+import { EquipmentAssistant } from "@/components/assistant";
 
 const M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -50,6 +51,7 @@ function EquipmentView() {
       </div>
 
       <EquipmentSpecs key={`${e.id}-${JSON.stringify(e).length}`} e={e} />
+      <EquipmentAssistant id={e.id} />
       <PendingWorkOnUnit e={e} />
       <UnitReadings eqId={e.id} workOrders={history} />
 

@@ -453,3 +453,10 @@ export const mailStatus = () => call<MailStatus>("/api/mail/status");
 export const mailLog = (wo?: number) => call<MailLogRow[]>(`/api/mail/log${wo ? `?wo=${wo}` : ""}`);
 export const sendEmail = (m: { kind: string; woId?: number; invoiceId?: number; to: string[]; cc?: string[]; subject: string; body: string }) =>
   call<{ status: "sent" | "not-sent" | "failed"; provider: string; error?: string }>("/api/mail/send", { method: "POST", body: JSON.stringify(m) });
+
+/* ---- Assistant */
+export interface AiStatus { configured: boolean; enabled: boolean; used: number; limit: number; model: string }
+export const aiStatus = () => call<AiStatus>("/api/ai/status");
+export const aiWorkOrder = (id: number, task: "summary" | "draft-work") => call<{ text: string }>(`/api/ai/wo/${id}`, { method: "POST", body: JSON.stringify({ task }) });
+export const aiEquipment = (id: number) => call<{ text: string; workOrders: number }>(`/api/ai/equipment/${id}`, { method: "POST", body: "{}" });
+export const geocodeBuildings = (ids: number[]) => call<{ id: number; found: boolean; lat?: number; lng?: number; label?: string; error?: string }[]>("/api/geo/buildings", { method: "POST", body: JSON.stringify({ ids }) });

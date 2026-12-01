@@ -26,6 +26,7 @@ import { TECH_ROLES } from "@/lib/types";
 import { WOFiles } from "@/components/files";
 import { CloseJob } from "@/components/close-job";
 import { EmailButton } from "@/components/email";
+import { WoAssistant } from "@/components/assistant";
 import { LockMark } from "@/components/period-lock";
 import { SiteIssues } from "@/components/issues-ui";
 import { DocTextPicker } from "@/components/doc-templates";
@@ -322,6 +323,7 @@ function Overview({ w }: { w: WorkOrder }) {
       {w.kind === "QO" && <PmProposal w={w} />}
       <DocTextPicker w={w} />
       <SiteArticles w={w} />
+      <WoAssistant w={w} />
       <SiteIssues w={w} />
       <PastWork buildingId={w.buildingId} equipmentIds={w.equipmentIds} exclude={w.id} />
       {w.kind === "WO" && <PendingWorkOnWO w={w} />}

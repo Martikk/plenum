@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, fmtDate, hasPos, parseLatLng } from "@/lib/logic";
 import { useCan } from "@/lib/perms";
+import { apiEnabled, geocodeBuildings } from "@/lib/api";
 import type { Building } from "@/lib/types";
 import { PageHeader, WOStatusBadge } from "@/components/ui";
 import { MergeInto } from "@/components/admin-tools";
@@ -25,6 +26,7 @@ export default function Buildings() {
         <select className="field !w-auto" value={org} onChange={(e) => setOrg(e.target.value)} aria-label="Customer"><option value="">All customers</option>{s.orgs.filter((o) => s.buildings.some((b) => b.orgId === o.id)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
         <select className="field !w-auto" value={zone} onChange={(e) => setZone(e.target.value)} aria-label="Zone"><option value="">All zones</option>{zones.map((z) => <option key={z}>{z}</option>)}<option value="-">No zone</option></select>
         <span className="text-[13px] text-ink-3">{list.length} of {s.buildings.length}</span>
+        <LocateAll />
         <Link href="/map" className="btn btn-sm ml-auto"><MapPin size={13} />Map</Link>
       </div>
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -62,6 +64,7 @@ export default function Buildings() {
 function SiteZone({ b }: { b: Building }) {
   const s = useStore(); const can = useCan();
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false); const [note, setNote] = useState<string | null>(null);
   const [zone, setZone] = useState(b.zone ?? ""); const [pos, setPos] = useState(hasPos(b) ? `${b.lat}, ${b.lng}` : "");
   const parsed = parseLatLng(pos);
   const bad = pos.trim() !== "" && !parsed;
@@ -77,9 +80,31 @@ function SiteZone({ b }: { b: Building }) {
       <label className="block"><span className="label">Zone</span><select className="field !h-8" value={zone} onChange={(e) => setZone(e.target.value)}><option value="">— none —</option>{zones.map((z) => <option key={z}>{z}</option>)}</select></label>
       <label className="block"><span className="label">Map position</span><input className="field !h-8" placeholder="49.2645, -123.164 or paste a Google Maps link" value={pos} onChange={(e) => setPos(e.target.value)} aria-invalid={bad} /></label>
       {bad ? <div style={{ color: "var(--danger)" }}>Can't read a position from that. Use “latitude, longitude” or a map link with coordinates in it.</div> : parsed && <div className="text-ink-3 num">{parsed.lat}, {parsed.lng}</div>}
+      {apiEnabled && <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={async () => { setBusy(true); setNote(null); try { const [r] = await geocodeBuildings([b.id]); if (r?.found) { setPos(`${r.lat}, ${r.lng}`); setNote(`Found: ${r.label}`); } else setNote(r?.error ?? "No match for this address — paste a map link instead."); } catch (e) { setNote((e as Error).message); } finally { setBusy(false); } }}><MapPin size={12} />{busy ? "Looking up…" : "Look up from address"}</button>}
+      {note && <div className="text-[12px] text-ink-3">{note}{note.startsWith("Found") && " · © OpenStreetMap contributors"}</div>}
       <div className="flex gap-2">
         <button className="btn btn-sm btn-primary" disabled={bad} onClick={() => { s.saveRecord("building", { ...b, zone: zone || undefined, lat: parsed?.lat, lng: parsed?.lng }); setOpen(false); }}><Check size={13} />Save</button>
         <button className="btn btn-sm" onClick={() => setOpen(false)}>Cancel</button>
       </div>
     </div>);
+}
+
+/** Office: find positions for buildings that have none, from their addresses (a few at a time, OpenStreetMap). */
+function LocateAll() {
+  const s = useStore(); const can = useCan();
+  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
+  const missing = s.buildings.filter((b) => !hasPos(b));
+  if (!apiEnabled || !can("office.records") || (!missing.length && !msg)) return null;
+  return (<>
+    {missing.length > 0 && <button className="btn btn-sm" disabled={busy} onClick={async () => {
+      setBusy(true); setMsg(null);
+      try {
+        const r = await geocodeBuildings(missing.slice(0, 10).map((b) => b.id));
+        useStore.setState((st) => ({ buildings: st.buildings.map((b) => { const h = r.find((x) => x.id === b.id && x.found); return h ? { ...b, lat: h.lat, lng: h.lng } : b; }) }));
+        const found = r.filter((x) => x.found).length;
+        setMsg(`Placed ${found} of ${r.length}${missing.length > 10 ? ` (${missing.length - 10} more: run again)` : ""}${found < r.length ? " — set the rest by hand" : ""}. © OpenStreetMap contributors`);
+      } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+    }}><MapPin size={13} />{busy ? "Locating…" : `Locate ${missing.length} without a position`}</button>}
+    {msg && <span role="status" className="text-[12.5px] text-ink-3">{msg}</span>}
+  </>);
 }

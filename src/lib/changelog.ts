@@ -8,6 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-03", title: "Assistant, address lookup and drive-time estimates",
+    items: [
+      "Assistant (when your company turns it on in Settings): summarize a work order for hand-over, draft “Work performed” from the techs' notes, or summarize a unit's service history. Always marked as AI-written so you check it first.",
+      "Buildings: look up a building's map position from its address, or locate all buildings without one (OpenStreetMap).",
+      "Assignments map: each tech's day shows an estimated drive time next to the distance; Open route in Google Maps gives live traffic.",
+    ],
+  },
+  {
     date: "2026-12-03", title: "Email from work orders and quotes",
     items: [
       "Email on a quote or work order: choose the contacts, and the quote, invoice or service-report message is drafted for you (with the portal link and your signature). Replies come to your own address; the email is noted in the record's history.",

@@ -71,6 +71,10 @@ function Help() {
             <ol className="list-decimal pl-5 space-y-1 text-[14px]">{t.steps.map((st, i) => <li key={i}>{st.map((part, j) => typeof part === "string" ? <span key={j}>{part}</span> : <Link key={j} className="text-primary" href={part[1]}>{part[0]}</Link>)}</li>)}</ol>
           </div>))}
       </section>
+      <section className="card p-5 space-y-2" aria-labelledby="train-h">
+        <h2 id="train-h" className="font-semibold">Practice without touching real data</h2>
+        <p className="text-[14px] text-ink-2">The demo company is a separate sandbox: sign in with a demo account (for example dispatch@plenum.demo) to try anything — scheduling, invoicing, closing jobs, email. Your company&apos;s data is kept apart by the database itself, and the demo can be reset to its starting state from the account menu at any time.</p>
+      </section>
       <section className="card p-5 space-y-2" aria-labelledby="a11y-h">
         <h2 id="a11y-h" className="font-semibold">Accessibility</h2>
         <p className="text-[14px] text-ink-2">Plenum aims at WCAG 2.1 level AA. Every page is checked automatically (axe-core) in light and dark themes, and pages reflow to a 320-pixel-wide screen without sideways scrolling.</p>

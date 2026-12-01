@@ -11,6 +11,8 @@ const COLORS = ["#2563eb", "#d97706", "#059669", "#db2777", "#7c3aed", "#0891b2"
 const TECH_TYPES: Role["type"][] = ["Primary Tech", "Secondary Tech", "Team Leader"];
 const H = 520, TILE = 256;
 type Stop = { w: WorkOrder; r: Role; b: Building };
+/** Rough urban drive time from straight-line distance (roads ~1.35× longer, ~35 km/h average). Real routing: Google Maps link. */
+const driveMin = (km: number) => Math.max(5, Math.round(((km * 1.35) / 35) * 60 / 5) * 5);
 const hm = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }) : "");
 
 /** Assignments map: where today's visits are and in what order each tech drives them; or where open work sits by zone. */
@@ -169,7 +171,7 @@ export default function AssignmentsMap() {
               return (
                 <section key={pid} className="card p-3" aria-label={`Route for ${L.person(pid)?.name}`}>
                   <div className="flex items-center gap-2 mb-1"><span className="size-3 rounded-full" style={{ background: colorOf(pid) }} /><span className="font-semibold flex-1">{L.person(pid)?.name}</span>
-                    <span className="text-[12px] text-ink-3 num">{stops.length} stop{stops.length === 1 ? "" : "s"}{pos.length > 1 ? ` · ~${km.toFixed(1)} km` : ""}</span></div>
+                    <span className="text-[12px] text-ink-3 num">{stops.length} stop{stops.length === 1 ? "" : "s"}{pos.length > 1 ? ` · ~${km.toFixed(1)} km, ~${driveMin(km)} min driving (est.)` : ""}</span></div>
                   {(() => { const addr = stops.map((x) => `${x.b.address}, ${x.b.city}, BC`).filter((a, i, arr) => a !== arr[i - 1]);
                     const url = `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(addr[addr.length - 1])}${addr.length > 1 ? `&waypoints=${encodeURIComponent(addr.slice(0, -1).slice(0, 9).join("|"))}` : ""}`;
                     return <a className="text-[12.5px] text-primary inline-block mb-1" target="_blank" rel="noopener noreferrer" href={url}>Open route in Google Maps</a>; })()}

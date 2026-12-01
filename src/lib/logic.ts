@@ -18,6 +18,8 @@ export interface CalcSettings {
   quoteValidDays?: number;
   /** Business units (e.g. "HVAC Service", "Plumbing", "Projects"); contracts belong to one. */
   businessUnits?: string[];
+  /** Assistant features (summaries, drafts) — sends record text to the AI provider, so the company opts in. */
+  aiEnabled?: boolean;
   /** Books closed through this date (YYYY-MM-DD): time and invoices dated on or before it can't change. */
   booksClosedThrough?: string;
   /** Dispatch zones (areas of the service territory); each building belongs to one. */
