@@ -11,6 +11,8 @@ import { deriveStatus, fmtDate } from "@/lib/logic";
 import { Empty, QuoteStatusBadge, WOStatusBadge } from "@/components/ui";
 import { EquipmentList, EquipmentSpecs } from "@/components/equipment-ui";
 import { EquipmentAssistant } from "@/components/assistant";
+import { LayoutSwitch, useLayout } from "@/components/classic";
+import { ClassicEquipmentCard, ClassicEquipmentSearch } from "./classic";
 
 const M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -19,7 +21,9 @@ function EquipmentView() {
   const s = useStore(); const L = useLookups();
   const e = L.equip(id);
   const arch = useArchive(id ? { equipmentId: id } : null);
-  if (!id) return <EquipmentList />;
+  const [layout, setLayout] = useLayout();
+  if (layout === "classic") return id ? <ClassicEquipmentCard key={id} id={id} setLayout={setLayout} /> : <ClassicEquipmentSearch setLayout={setLayout} />;
+  if (!id) return <><LayoutSwitch layout={layout} setLayout={setLayout} className="float-right ml-3" /><EquipmentList /></>;
   if (!e) return <Empty>Equipment not found. <Link className="text-primary" href="/buildings">Buildings</Link></Empty>;
   const b = L.building(e.buildingId)!;
   const history = s.workOrders.filter((w) => w.equipmentIds.includes(id)).sort((a, z) => z.createdAt.localeCompare(a.createdAt));
@@ -31,7 +35,8 @@ function EquipmentView() {
 
   return (
     <div className="space-y-4">
-      <Link href={`/buildings#b${b.id}`} className="inline-flex items-center gap-1 text-ink-2 hover:text-ink"><ArrowLeft size={15} />{b.name}</Link>
+      <LayoutSwitch layout={layout} setLayout={setLayout} />
+      <Link href={`/buildings?id=${b.id}`} className="inline-flex items-center gap-1 text-ink-2 hover:text-ink"><ArrowLeft size={15} />{b.name}</Link>
       <div className="card p-4">
         <div className="flex items-start gap-3 flex-wrap">
           <span className="grid place-items-center w-10 h-10 rounded-lg bg-primary-soft text-primary"><Wrench size={19} /></span>

@@ -7,12 +7,13 @@ import { useLookups, useStore } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
 import { beltsText, filtersText, findBeltPrice, findFilterPrice, money2, unitFilters } from "@/lib/logic";
 import { Chip, Field, PageHeader } from "./ui";
+import { CROW } from "./classic";
 import type { Equipment } from "@/lib/types";
 
 const REFRIGERANTS = ["", "R-410A", "R-32", "R-454B", "R-22", "R-134a", "R-407C", "R-404A", "R-290"];
 
 /** Editable spec sheet for one unit. Techs may edit (field data); everyone else office. */
-export function EquipmentSpecs({ e }: { e: Equipment }) {
+export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean }) {
   const s = useStore();
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState<Equipment>(e);
@@ -39,9 +40,9 @@ export function EquipmentSpecs({ e }: { e: Equipment }) {
   const types = [...new Set(s.priceBook.filter((p) => p.category === "filter" && p.filterType).map((p) => p.filterType!))];
   const codes = [...new Set(s.priceBook.filter((p) => p.category === "belt").map((p) => p.size!))];
   return (
-    <section className="card p-4">
+    <section className={classic ? "" : "card p-4"}>
       <div className="flex items-center justify-between mb-3">
-        <h2 className="font-semibold">Specifications {e.status === "Inactive" && <span className="ml-1 text-[12px] px-1.5 rounded align-middle" style={{ background: "var(--danger-bg)", color: "var(--danger)" }}>Inactive</span>}</h2>
+        <h2 className={classic ? "sr-only" : "font-semibold"}>Specifications {e.status === "Inactive" && <span className="ml-1 text-[12px] px-1.5 rounded align-middle" style={{ background: "var(--danger-bg)", color: "var(--danger)" }}>Inactive</span>}</h2>
         {s.persona !== "customer" as string && (edit
           ? <div className="flex gap-2"><button className="btn btn-sm" onClick={() => { setF(e); setEdit(false); }}>Cancel</button><button className="btn btn-primary btn-sm" disabled={!f.tag || !f.type} onClick={save}><Check size={13} />Save</button></div>
           : <div className="flex gap-2">
@@ -50,11 +51,11 @@ export function EquipmentSpecs({ e }: { e: Equipment }) {
               <button className="btn btn-sm" onClick={() => { setF(e); setEdit(true); }}><Pencil size={13} />Edit</button>
             </div>)}
       </div>
-      <dl className="grid sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-3">
+      <dl className={classic ? "space-y-0.5" : "grid sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-3"}>
         {rows.map(([k, label, kind]) => (
-          <div key={k}>
-            <dt className="label">{label}</dt>
-            <dd className="mt-0.5">{edit
+          <div key={k} className={classic ? CROW : undefined}>
+            <dt className={classic ? "sm:text-right text-[13.5px] sm:pt-2 text-ink-2" : "label"}>{label}{classic && ":"}</dt>
+            <dd className={classic ? (edit ? "max-w-[260px]" : "field !bg-sunken !h-auto min-h-9 py-1.5 max-w-[260px]") : "mt-0.5"}>{edit
               ? kind === "refrigerant"
                 ? <select className="field" aria-label={label} value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value || undefined })}>{REFRIGERANTS.map((r) => <option key={r} value={r}>{r || "—"}</option>)}</select>
                 : kind === "status"

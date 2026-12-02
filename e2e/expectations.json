@@ -389,5 +389,27 @@
   "^8 quote: Service Plumbing • Quote \\| work recommended field: 1$",
   "^9 phone: 1 \\| width ok: true \\| tech sees create invoice: 0$",
   "^10 modern again: true$"
+ ],
+ "wave33-classic-screens": [
+  "^1 buildings: Search Buildings \\(8\\) \\| 8 found$",
+  "^2 city Vancouver: 3 found \\| columns: ID,Bldg Name,Street,City,Zone,Org \\(Customer\\),Equip,Open WOs$",
+  "^3 card: The Larchway \\| tabs: Main / People / Equip / Contracts / Quotes / Work Orders / Invoices$",
+  "^4 building saved: Lockbox at P1 gate, code from concierge\\. Classic edit\\.$",
+  "^5 equip tab rows: 8$",
+  "^6 orgs: Search Organizations \\(6\\)$",
+  "^7 org saved: 604-555-0199 \\| tabs: 8$",
+  "^8 person saved: Facilities Lead \\(classic\\)$",
+  "^9 fees legends: Rates \\+ Markups \\(%\\)$",
+  "^10 contract saved: 6$",
+  "^11 WO search: Search Work Orders & Quotes \\(18\\) \\| 14 found → one tech: 2 found$",
+  "^12 quotes start on: Quote \\| 4 found$",
+  "^13 invoices Sent: 1 found$",
+  "^14 invoice card: Invoice ● North Shore School District \\(demo\\) - \\d+ \\| amount due shown: 1$",
+  "^15 profiles in April: 3 found$",
+  "^16 equipment: Boiler ● Tag: B-1 \\| tabs: Main / Pending Work / Readings / Profiles / Quotes / Work Orders$",
+  "^17 project tabs: Main / Work Orders / Milestones / Wiki$",
+  "^18 tech building: save buttons 0 \\| width ok: true$",
+  "^19 tech rates disabled: true \\| width ok: true$",
+  "^20 modern again: Organizations \\| on buildings too: Buildings$"
  ]
 }

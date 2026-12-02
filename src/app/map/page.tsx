@@ -198,7 +198,7 @@ export default function AssignmentsMap() {
           {missing.length > 0 && (
             <section className="card p-3 text-[13px]">
               <div className="font-semibold flex items-center gap-1.5 mb-1"><MapPin size={14} />Not on the map ({missing.length})</div>
-              <ul className="space-y-0.5">{missing.map((b) => <li key={b.id}><Link className="text-primary" href={`/buildings#b${b.id}`}>{b.name}</Link> <span className="text-ink-3">— set its position on Buildings</span></li>)}</ul>
+              <ul className="space-y-0.5">{missing.map((b) => <li key={b.id}><Link className="text-primary" href={`/buildings?id=${b.id}#b${b.id}`}>{b.name}</Link> <span className="text-ink-3">— set its position on Buildings</span></li>)}</ul>
             </section>
           )}
         </aside>

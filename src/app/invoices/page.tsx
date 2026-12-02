@@ -7,12 +7,13 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import clsx from "clsx";
-import { Download, FileDown, CheckCircle2, XCircle, Send, Undo2, UserRoundCog, Plus, Trash2 } from "lucide-react";
+import { Receipt, Download, FileDown, CheckCircle2, XCircle, Send, Undo2, UserRoundCog, Plus, Trash2 } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
 import { economics, fmtDate, invoiceSubtotal, money2, GST, MARGIN_THRESHOLD } from "@/lib/logic";
 import { Chip, Empty, InvoiceStatusBadge, MarginMeter, PageHeader } from "@/components/ui";
 import type { Invoice, InvoiceLine, InvoiceStatus } from "@/lib/types";
+import { ClassicCard, ClassicSearch, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
 
 const FILTERS: (InvoiceStatus | "queue" | "all")[] = ["queue", "Draft", "Review Reqd", "Changes Reqd", "Approved", "Sent", "Paid", "all"];
 
@@ -176,6 +177,79 @@ function InvoicesInner() {
   );
 }
 
+function Switcher() {
+  const [layout, setLayout] = useLayout();
+  const open = Number(useSearchParams().get("open"));
+  if (layout === "classic") return open ? <ClassicInvoiceCard key={open} id={open} setLayout={setLayout} /> : <ClassicInvoiceSearch setLayout={setLayout} />;
+  return <><LayoutSwitch layout={layout} setLayout={setLayout} className="float-right ml-3" /><InvoicesInner /></>;
+}
 export default function Invoices() {
-  return <Suspense><InvoicesInner /></Suspense>;
+  return <Suspense><Switcher /></Suspense>;
+}
+
+/* ---------- Classic (GamePlanPro) layout: invoice search and invoice card ---------- */
+function ClassicInvoiceSearch({ setLayout }: { setLayout: (l: Layout) => void }) {
+  const s = useStore(); const L = useLookups();
+  const wo = (i: Invoice) => L.wo(i.woId); const con = (i: Invoice) => L.contract(wo(i)?.contractId); const org = (i: Invoice) => L.org(wo(i)?.orgId);
+  return <ClassicSearch title="Invoices" setLayout={setLayout} rows={[...s.invoices].sort((a, b) => b.id - a.id)} rowKey={(i) => i.id} href={(i) => `/invoices?open=${i.id}`}
+    extra={<div className="pt-2"><QboExport /></div>}
+    fields={[
+      { label: "Invoice ID", kind: "text", get: (i) => String(i.id) },
+      { label: "Invoice/Credit", kind: "select", get: (i) => (i.credit ? "Credit" : "Invoice"), options: ["Invoice", "Credit"] },
+      { label: "Business Unit", kind: "select", get: (i) => con(i)?.businessUnit },
+      { label: "Contract Type", kind: "select", get: (i) => con(i)?.type, options: ["Service", "Maintenance", "Installation"] },
+      { label: "Client", kind: "text", get: (i) => org(i)?.name },
+      { label: "WO ID", kind: "text", get: (i) => String(i.woId) },
+      { label: "PO #", kind: "text", get: (i) => wo(i)?.po },
+      { label: "Status", kind: "select", get: (i) => i.status, options: ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved", "Sent", "Paid", "Cancelled"] },
+    ]}
+    cols={[
+      { h: "Invoice #", c: (i) => <Link className="num text-primary font-medium" href={`/invoices?open=${i.id}`}>{i.id}</Link> },
+      { h: "Business Unit", c: (i) => con(i)?.businessUnit },
+      { h: "Client", c: (i) => org(i)?.name },
+      { h: "Accnt Code", c: (i) => <span className="font-mono text-[12.5px]">{org(i)?.accountCode}</span> },
+      { h: "Contract Type", c: (i) => con(i)?.type },
+      { h: "WO", c: (i) => <Link className="num text-primary" href={`/work-orders/view?id=${i.woId}`}>{i.woId}</Link> },
+      { h: "Building/Location", c: (i) => L.building(wo(i)?.buildingId)?.name },
+      { h: "PO #", c: (i) => wo(i)?.po },
+      { h: "Date", c: (i) => <span className="num">{fmtDate(i.date)}</span> },
+      { h: "Sub Amount", right: true, c: (i) => money2(invoiceSubtotal(i)) },
+      { h: "GST", right: true, c: (i) => money2(invoiceSubtotal(i) * GST) },
+      { h: "Incl GST", right: true, c: (i) => money2(invoiceSubtotal(i) * (1 + GST)) },
+      { h: "Status", c: (i) => <InvoiceStatusBadge s={i.status} size="sm" /> },
+    ]} />;
+}
+
+function ClassicInvoiceCard({ id, setLayout }: { id: number; setLayout: (l: Layout) => void }) {
+  const s = useStore(); const L = useLookups();
+  const inv = s.invoices.find((i) => i.id === id);
+  if (!inv) return <Empty>Invoice not found. <Link className="text-primary" href="/invoices">All invoices</Link></Empty>;
+  const w = L.wo(inv.woId); const c = L.contract(w?.contractId); const o = L.org(w?.orgId); const b = L.building(w?.buildingId);
+  const sub = invoiceSubtotal(inv);
+  const caller = w?.caller;
+  return <ClassicCard icon={Receipt} id={inv.id} title={`${inv.credit ? "Credit" : "Invoice"} ● ${o?.name ?? ""} - ${inv.id}`} sub={b ? `[${b.address} ${b.city} ${b.name}]` : undefined}
+    back={{ href: "/invoices", label: "Invoices" }} sections="Invoice sections" setLayout={setLayout}
+    badges={<><InvoiceStatusBadge s={inv.status} />{inv.progress && <span className="text-[12px] text-ink-3">progress billing</span>}<LockMark date={inv.date} /></>}
+    actions={<Link className="btn btn-sm" href={`/print?doc=invoice&id=${inv.id}`}><FileDown size={14} />PDF</Link>}
+    tabs={[
+      { key: "main", label: "Main", render: () => (
+        <div className="space-y-0.5">
+          <CRow label="Invoice/Credit"><RO>{inv.credit ? `Credit${inv.creditFor ? ` against #${inv.creditFor}` : ""}` : "Invoice"}</RO></CRow>
+          <CRow label="Status"><RO>{inv.status}</RO></CRow>
+          <CRow label="Work Order" href={`/work-orders/view?id=${inv.woId}`}><RO>{inv.woId} {w?.name}</RO></CRow>
+          <CRow label="Contract" href={c ? `/contracts/view?id=${c.id}` : undefined}><RO>{c ? `${c.type}-${c.serviceType}` : ""}</RO></CRow>
+          <CRow label="Customer" href={o ? `/orgs?id=${o.id}` : undefined}><RO>{o?.name}</RO></CRow>
+          <CRow label="Customer Acct Code"><RO>{o?.accountCode}</RO></CRow>
+          <CRow label="Business Unit"><RO>{c?.businessUnit}</RO></CRow>
+          <CRow label="Caller"><RO>{caller}</RO></CRow>
+          <CRow label="PO #"><RO>{w?.po}</RO></CRow>
+          <CRow label="Invoice Date"><RO>{fmtDate(inv.date)}</RO></CRow>
+          <CRow label="Customer Request" wide><RO>{w?.customerRequest}</RO></CRow>
+          <CRow label="Buildings"><RO>{b?.name}</RO></CRow>
+          <CRow label="Sub Amount"><RO><span className="num">{money2(sub)}</span></RO></CRow>
+          <CRow label={`GST @ ${GST}`}><RO><span className="num">{money2(sub * GST)}</span></RO></CRow>
+          <CRow label="Amount Due"><RO><span className="num font-semibold">{money2(sub * (1 + GST))}</span></RO></CRow>
+        </div>) },
+      { key: "review", label: "Lines & Review", count: inv.lines.length, render: () => <Review inv={inv} /> },
+    ]} />;
 }

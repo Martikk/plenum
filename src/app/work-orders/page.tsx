@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Search, Download, Bookmark, Link2, Plus } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
+import { LayoutSwitch, useLayout } from "@/components/classic";
+import { ClassicWoSearch } from "@/components/classic-wo-search";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, fmtDate, money, typeCode, MARGIN_THRESHOLD } from "@/lib/logic";
 import { Avatar, Chip, MarginMeter, PageHeader, UrgencyTag, WOStatusBadge, Empty } from "@/components/ui";
@@ -10,7 +12,13 @@ import type { WOStatus, WorkOrder } from "@/lib/types";
 
 type F = "open" | "Unassigned" | "active" | "Complete" | "low" | "hold" | "Closed" | "all";
 
-export default function WorkOrders() {
+export default function WorkOrdersPage() {
+  const [layout, setLayout] = useLayout();
+  if (layout === "classic") return <ClassicWoSearch kind="WO" setLayout={setLayout} />;
+  return <><LayoutSwitch layout={layout} setLayout={setLayout} className="float-right ml-3" /><WorkOrders /></>;
+}
+
+function WorkOrders() {
   const s = useStore();
   const L = useLookups();
   const [f, setF] = useState<F>("open");

@@ -10,6 +10,8 @@ import { ContractEditor } from "@/components/contract-tools";
 import { RateLog } from "@/components/wave6";
 import { BudgetBar } from "@/components/wave8";
 import { CardWarning } from "@/components/wave9";
+import { LayoutSwitch, useLayout } from "@/components/classic";
+import { ClassicContractCard } from "../classic";
 
 export default function Page() {
   return <Suspense><ContractDetail /></Suspense>;
@@ -20,7 +22,9 @@ function ContractDetail() {
   const s = useStore();
   const L = useLookups();
   const c = L.contract(Number(id));
+  const [layout, setLayout] = useLayout();
   if (!c) return <Empty>Contract not found.</Empty>;
+  if (layout === "classic") return <ClassicContractCard key={c.id} c={c} setLayout={setLayout} />;
   const o = L.org(c.orgId)!;
   const wos = s.workOrders.filter((w) => w.contractId === c.id);
   const totals = wos.filter((w) => w.kind === "WO").reduce((a, w) => {
@@ -31,6 +35,7 @@ function ContractDetail() {
 
   return (
     <div>
+      <LayoutSwitch layout={layout} setLayout={setLayout} />
       <Link href="/contracts" className="inline-flex items-center gap-1 text-ink-2 hover:text-ink mb-3"><ArrowLeft size={15} />Contracts</Link>
       <div className="card p-4 mb-4">
         <div className="font-mono text-[12px] text-ink-3">{typeCode(c, "WO").replace("-WO", "")} · #{c.id}</div>

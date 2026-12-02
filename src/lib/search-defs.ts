@@ -324,7 +324,7 @@ const building: Entity<Building> = {
     { key: "noPos", label: "No map position", type: "bool", get: (b) => b.lat == null },
   ],
   columns: [
-    { key: "name", label: "Building", get: (b) => b.name, href: (b) => `/buildings#b${b.id}` },
+    { key: "name", label: "Building", get: (b) => b.name, href: (b) => `/buildings?id=${b.id}#b${b.id}` },
     { key: "address", label: "Address", get: (b) => b.address },
     { key: "city", label: "City", get: (b) => b.city, group: true },
     { key: "customer", label: "Customer", get: (b, c) => c.org(b.orgId)?.name, group: true },

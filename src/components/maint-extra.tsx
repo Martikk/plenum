@@ -86,8 +86,8 @@ export function MaintReport({ ym }: { ym: string }) {
   const completed = rows.filter((r) => r.done.length > 0).length;
   const billed = rows.filter((r) => r.p.invoiceOnly).reduce((a, r) => a + (r.generated ? r.p.price ?? 0 : 0), 0);
   return (
-    <section className="card p-4">
-      <div className="flex items-center justify-between mb-2">
+    <section className="card p-4 min-w-0 overflow-x-auto">
+      <div className="flex flex-wrap gap-x-3 items-center justify-between mb-2">
         <h2 className="font-semibold">Maintenance report · {M[month - 1]} {ym.slice(0, 4)}</h2>
         <span className="text-[12.5px] text-ink-2"><span className="num font-semibold">{completed}</span> of <span className="num font-semibold">{planned}</span> planned visits done{billed ? ` · ${money(billed)} fixed-price billing` : ""}</span>
       </div>

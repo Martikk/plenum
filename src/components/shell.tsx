@@ -173,7 +173,7 @@ function CommandSearch() {
       const hay = `${w.id} ${w.name} ${w.customerRequest} ${b?.address} ${b?.name} ${w.po ?? ""}`.toLowerCase();
       if (hay.includes(s)) out.push({ href: `/work-orders/view?id=${w.id}`, title: `${w.id} · ${b?.name}`, sub: w.customerRequest, kind: w.kind === "QO" ? "Quote" : "WO" });
     }
-    for (const b of buildings) if (`${b.name} ${b.address} ${b.city}`.toLowerCase().includes(s)) out.push({ href: `/buildings#b${b.id}`, title: b.name, sub: `${b.address}, ${b.city}`, kind: "Building" });
+    for (const b of buildings) if (`${b.name} ${b.address} ${b.city}`.toLowerCase().includes(s)) out.push({ href: `/buildings?id=${b.id}#b${b.id}`, title: b.name, sub: `${b.address}, ${b.city}`, kind: "Building" });
     for (const c of contracts) {
       const o = orgs.find((o) => o.id === c.orgId);
       if (`${c.id} ${c.type} ${c.serviceType} ${o?.name}`.toLowerCase().includes(s)) out.push({ href: `/contracts/view?id=${c.id}`, title: `${c.type}-${c.serviceType} | ${o?.name}`, sub: `Contract ${c.id}`, kind: "Contract" });

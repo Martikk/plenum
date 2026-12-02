@@ -101,10 +101,10 @@ export function UnitTasks({ w, compact }: { w: WorkOrder; compact?: boolean }) {
 }
 
 /** Equipment page: readings recorded on this unit across visits, newest first. */
-export function UnitReadings({ eqId, workOrders }: { eqId: number; workOrders: WorkOrder[] }) {
+export function UnitReadings({ eqId, workOrders, emptyText }: { eqId: number; workOrders: WorkOrder[]; emptyText?: string }) {
   const rows = workOrders.flatMap((w) => (w.unitChecks?.[eqId]?.items ?? []).filter((i) => i.value != null).map((i) => ({ w, i })))
     .sort((a, b) => (b.i.at ?? "").localeCompare(a.i.at ?? ""));
-  if (!rows.length) return null;
+  if (!rows.length) return emptyText ? <p className="text-ink-3 text-[13.5px]">{emptyText}</p> : null;
   return (
     <section className="card overflow-x-auto">
       <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Readings</div>

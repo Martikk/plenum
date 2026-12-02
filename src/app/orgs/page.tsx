@@ -12,6 +12,8 @@ import { Avatar, Empty, Field, InvoiceStatusBadge, PageHeader, WOStatusBadge } f
 import type { Org } from "@/lib/types";
 import { MergeInto } from "@/components/admin-tools";
 import { FileText } from "lucide-react";
+import { LayoutSwitch, useLayout } from "@/components/classic";
+import { ClassicOrgCard, ClassicOrgSearch } from "./classic";
 
 const CATEGORIES = ["Customer", "Property Management Company", "Strata Unit", "Owner", "Educational Institution", "Corporation", "Contractor", "Subtrade", "Supplier", "Business Unit", "Other"];
 
@@ -128,7 +130,7 @@ function OrgCard({ id }: { id: number }) {
         </section>
         <section className="card p-4">
           <h2 className="font-semibold mb-2 inline-flex items-center gap-1.5"><Building2 size={15} />Buildings ({buildings.length})</h2>
-          <ul className="space-y-1.5">{buildings.map((b) => <li key={b.id}><Link className="text-primary" href={`/buildings#b${b.id}`}>{b.name}</Link> <span className="text-ink-3 text-[12.5px]">{b.address}, {b.city}</span></li>)}</ul>
+          <ul className="space-y-1.5">{buildings.map((b) => <li key={b.id}><Link className="text-primary" href={`/buildings?id=${b.id}`}>{b.name}</Link> <span className="text-ink-3 text-[12.5px]">{b.address}, {b.city}</span></li>)}</ul>
         </section>
         <section className="card p-4">
           <h2 className="font-semibold mb-2 inline-flex items-center gap-1.5"><ScrollText size={15} />Contracts ({contracts.length})</h2>
@@ -154,6 +156,8 @@ function OrgCard({ id }: { id: number }) {
 
 function Page() {
   const id = Number(useSearchParams().get("id"));
-  return id ? <OrgCard key={id} id={id} /> : <OrgList />;
+  const [layout, setLayout] = useLayout();
+  if (layout === "classic") return id ? <ClassicOrgCard key={id} id={id} setLayout={setLayout} /> : <ClassicOrgSearch setLayout={setLayout} />;
+  return <><LayoutSwitch layout={layout} setLayout={setLayout} className="float-right ml-3" />{id ? <OrgCard key={id} id={id} /> : <OrgList />}</>;
 }
 export default function Orgs() { return <Suspense><Page /></Suspense>; }

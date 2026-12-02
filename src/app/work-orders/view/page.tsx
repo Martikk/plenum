@@ -7,7 +7,7 @@ import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import clsx from "clsx";
 import {
   ArrowLeft, Building2, KeyRound, MessageSquarePlus, PauseCircle, CheckCheck, Receipt, Trash2, Plus, AlertTriangle,
@@ -33,6 +33,7 @@ import { SiteIssues } from "@/components/issues-ui";
 import { DocTextPicker } from "@/components/doc-templates";
 import { Tasks } from "@/components/tasks";
 import { Checklists } from "@/components/checklists";
+import { CROW, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
 import { findPrice } from "@/lib/price";
 
 const ROLE_STATUSES: RoleStatus[] = ["Holding", "Posted", "Assigned", "Declined", "Responding", "Incomplete", "Complete"];
@@ -83,7 +84,7 @@ function WODetail() {
   if (layout === "classic") return <ClassicWO w={w} since={since} setLayout={setLayout} />;
   return (
     <div>
-      <LayoutSwitch layout={layout} setLayout={setLayout} />
+      <LayoutSwitch layout={layout} setLayout={setLayout} label="Work order layout" />
       <Link href={isQ ? "/quotes" : "/work-orders"} className="inline-flex items-center gap-1 text-ink-2 hover:text-ink mb-3"><ArrowLeft size={15} /> {isQ ? "Quotes" : "Work orders"}</Link>
 
       <AlertBanner w={w} />
@@ -595,31 +596,7 @@ function HistoryPanel({ w, since }: { w: WorkOrder; since?: string | null }) {
  * Same record and the same editing as the modern view, laid out the way GPP users know it: a header with the
  * WO number, a full-width tab bar (Main, Fees, Roles, Equipment, Materials, Time, Invoices, Past WOs, History & Files)
  * with "expand all", and a label-on-the-left form on Main. Chosen per person; remembered on this device. */
-type Layout = "modern" | "classic";
-function useLayout(): [Layout, (l: Layout) => void] {
-  const [l, setL] = useState<Layout>("modern");
-  useEffect(() => { try { if (localStorage.getItem("plenum-wo-layout") === "classic") setL("classic"); } catch {} }, []);
-  return [l, (x) => { setL(x); try { localStorage.setItem("plenum-wo-layout", x); } catch {} }];
-}
-function LayoutSwitch({ layout, setLayout }: { layout: Layout; setLayout: (l: Layout) => void }) {
-  return (
-    <div className="float-right inline-flex rounded-md border border-line-strong overflow-hidden text-[12.5px] no-print" role="group" aria-label="Work order layout">
-      {([["modern", "Modern"], ["classic", "Classic (GPP)"]] as const).map(([k, l]) => (
-        <button key={k} aria-pressed={layout === k} className={clsx("px-2.5 h-7", layout === k ? "bg-primary-soft text-primary font-medium" : "bg-raised text-ink-2")} onClick={() => setLayout(k)}>{l}</button>))}
-    </div>);
-}
-
 type CTab = "main" | "fees" | "roles" | "equipment" | "materials" | "time" | "invoices" | "past" | "history";
-const ROW = "grid grid-cols-1 sm:grid-cols-[170px_minmax(0,1fr)] gap-x-4 gap-y-1 items-start py-1.5";
-function CRow({ label, href, children, wide }: { label: string; href?: string; children: React.ReactNode; wide?: boolean }) {
-  return (
-    <div className={ROW}>
-      <div className="sm:text-right text-[13.5px] sm:pt-2 text-ink-2">{href ? <Link className="text-primary" href={href}>{label}</Link> : label}:</div>
-      <div className={clsx("min-w-0", wide ? "max-w-[640px]" : "max-w-[260px]")}>{children}</div>
-    </div>);
-}
-const RO = ({ children }: { children: React.ReactNode }) => <div className="field !bg-sunken !h-auto min-h-9 py-1.5 text-ink-2">{children}</div>;
-
 function ClassicWO({ w, since, setLayout }: { w: WorkOrder; since?: string | null; setLayout: (l: Layout) => void }) {
   const s = useStore(); const L = useLookups(); const can = useCan(); const router = useRouter();
   const [tab, setTab] = useState<CTab>("main");
@@ -645,7 +622,7 @@ function ClassicWO({ w, since, setLayout }: { w: WorkOrder; since?: string | nul
   };
   return (
     <div className="classic-wo">
-      <LayoutSwitch layout="classic" setLayout={setLayout} />
+      <LayoutSwitch layout="classic" setLayout={setLayout} label="Work order layout" />
       <Link href={isQ ? "/quotes" : "/work-orders"} className="inline-flex items-center gap-1 text-ink-2 hover:text-ink mb-3"><ArrowLeft size={15} /> {isQ ? "Quotes" : "Work orders"}</Link>
       <AlertBanner w={w} />
       {/* Header: number badge, "<contract> • Work Order", location in brackets */}
@@ -680,7 +657,7 @@ function ClassicWO({ w, since, setLayout }: { w: WorkOrder; since?: string | nul
         <button aria-pressed={all} title="Show every section on one page" onClick={() => setAll(!all)} className={clsx("w-14 h-9 shrink-0 grid place-items-center border-r border-line", all ? "bg-surface" : "hover:bg-raised")} aria-label="Expand all sections"><Maximize2 size={14} /></button>
         <span className="h-9 px-3 shrink-0 grid place-items-center text-[12px] text-ink-3 whitespace-nowrap" title="Changes save as you type">Saved automatically</span>
       </div>
-      <div className="border border-t-0 border-line rounded-b-md bg-surface p-4 space-y-6">
+      <div className="classic-panel border border-t-0 border-line rounded-b-md bg-surface p-4 space-y-6">
         {all ? tabs.map(([k, label]) => <section key={k} aria-label={label}><h2 className="font-semibold text-[15px] mb-2 pb-1 border-b border-line">{label}</h2>{section(k)}</section>) : section(tab)}
       </div>
     </div>
@@ -702,7 +679,7 @@ function ClassicMain({ w, goHistory }: { w: WorkOrder; goHistory: () => void }) 
       <CRow label="Previous WO"><div className="flex items-center gap-2"><input className="field num" inputMode="numeric" aria-label="Previous WO" value={w.previousWoId ?? ""} onChange={(e) => s.updateWO(w.id, { previousWoId: Number(e.target.value) || undefined })} />{w.previousWoId ? <Link className="text-primary text-[13px] whitespace-nowrap" href={`/work-orders/view?id=${w.previousWoId}`}>Open</Link> : null}</div></CRow>
       <CRow label="PO #"><input className="field font-mono" aria-label="PO #" value={w.po ?? ""} onChange={up("po")} style={c.poRequired && !w.po ? { borderColor: "var(--danger)" } : undefined} placeholder={c.poRequired ? "Required by contract" : ""} /></CRow>
       <CRow label="Organization" href={o ? `/orgs?id=${o.id}` : undefined} wide><RO>{o?.name ?? "—"}</RO></CRow>
-      <CRow label="Building Address" href={`/buildings#b${b.id}`} wide>
+      <CRow label="Building Address" href={`/buildings?id=${b.id}#b${b.id}`} wide>
         <div className="flex items-center gap-2"><div className="flex-1 min-w-0"><RO>{b.address}, {b.city} · {b.name}</RO></div>
           <a className="btn btn-sm shrink-0" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.lat != null ? `${b.lat},${b.lng}` : `${b.address}, ${b.city}, BC`)}`}><MapPin size={13} />View on Map</a></div></CRow>
       <CRow label="Zone" wide><RO>{b.zone ?? "—"}</RO></CRow>
@@ -724,7 +701,7 @@ function ClassicMain({ w, goHistory }: { w: WorkOrder; goHistory: () => void }) 
       {w.kind === "QO"
         ? <CRow label="Work Recommended" wide><textarea className={ta} aria-label="Work Recommended" value={w.workRecommended ?? ""} onChange={up("workRecommended")} /></CRow>
         : <CRow label="Work Performed" wide><textarea className={ta} aria-label="Work Performed" value={w.workPerformed ?? ""} onChange={up("workPerformed")} /></CRow>}
-      <div className={ROW}><div /><div className="max-w-[640px] space-y-3 pt-2">
+      <div className={CROW}><div /><div className="max-w-[640px] space-y-3 pt-2">
         <WoAssistant w={w} />
         <details className="rounded-md"><summary className="btn btn-sm cursor-pointer list-none inline-flex" style={{ background: "var(--primary-soft)", color: "var(--primary)" }}>Detail Info</summary>
           <div className="space-y-3 mt-3">
@@ -762,11 +739,11 @@ function ClassicFees({ w }: { w: WorkOrder }) {
     ["Response Time Hrs", c.responseTimeHrs != null ? String(c.responseTimeHrs) : "—"], ["Material Markup", pct(c.materialMarkup)], ["Subtrade Markup", pct(c.subtradeMarkup)], ["Installation Markup", pct(c.installationMarkup)], ["Quote Markup", pct(c.quoteMarkup)]];
   return (
     <div className="grid lg:grid-cols-2 gap-4 items-start">
-      <fieldset className="rounded-md border border-line bg-sunken/40 p-4"><legend className="font-semibold px-1">Rates</legend>
+      <fieldset className="rounded-md border border-line bg-sunken/40 p-4 min-w-0 overflow-x-auto"><legend className="font-semibold px-1">Rates</legend>
         {rate.map(([k, v]) => <div key={k} className="grid grid-cols-[170px_1fr] gap-3 items-center py-1"><div className="text-right text-[13.5px] text-ink-2">{k}:</div><div className={clsx(box, "max-w-36")}>{v}</div></div>)}
         <p className="text-[12.5px] text-ink-3 mt-2">Rates come from the <Link className="text-primary" href={`/contracts/view?id=${c.id}`}>contract</Link>{c.lockRates ? " (locked)" : ""}.</p>
       </fieldset>
-      <fieldset className="rounded-md border border-line bg-sunken/40 p-4"><legend className="font-semibold px-1">Estimate vs Actual</legend>
+      <fieldset className="rounded-md border border-line bg-sunken/40 p-4 min-w-0 overflow-x-auto"><legend className="font-semibold px-1">Estimate vs Actual</legend>
         <div className="grid grid-cols-[150px_1fr_1fr_1fr] gap-2 items-center text-[13.5px]">
           <div /><div className="font-semibold text-right">{isQ ? "Quoted" : "Estimate"}</div><div className="font-semibold text-right">Actual</div><div className="font-semibold text-right">Margin</div>
           {rows.map(([k, q, a, mg]) => [

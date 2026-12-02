@@ -7,6 +7,7 @@ import { useLookups, useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
 import { deriveStatus, fmtDate, money, pct, projectRollup } from "@/lib/logic";
 import { Chip, Empty, Field, PageHeader, WOStatusBadge } from "@/components/ui";
+import { ClassicCard, ClassicSearch, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
 import type { Project, ProjectStatus } from "@/lib/types";
 
 const STATUSES: ProjectStatus[] = ["Planning", "Active", "On hold", "Done", "Cancelled"];
@@ -22,18 +23,38 @@ function Projects() {
   const sp = useSearchParams(); const id = Number(sp.get("id")); const isNew = sp.get("new") === "1";
   const can = useCan(); const edit = can("office.records");
   const [st, setSt] = useState<"open" | ProjectStatus | "all">("open");
+  const [layout, setLayout] = useLayout();
   if (isNew || id) {
     const p = s.projects.find((x) => x.id === id);
     if (!isNew && !p) return <Empty>Project not found. <Link className="text-primary" href="/projects">All projects</Link></Empty>;
-    return <ProjectView key={id || "new"} p={p} edit={edit} onSaved={(nid) => router.replace(`/projects?id=${nid}`)} onDeleted={() => router.replace("/projects")} />;
+    return <ProjectView key={id || "new"} p={p} edit={edit} classic={layout === "classic" ? setLayout : undefined} onSaved={(nid) => router.replace(`/projects?id=${nid}`)} onDeleted={() => router.replace("/projects")} />;
   }
+  if (layout === "classic") return <ClassicSearch title="Projects" setLayout={setLayout} rows={[...s.projects].sort((a, b) => b.id - a.id)} rowKey={(p) => p.id} href={(p) => `/projects?id=${p.id}`}
+    actions={edit ? <Link className="btn btn-sm btn-primary" href="/projects?new=1"><Plus size={14} />New project</Link> : undefined}
+    fields={[
+      { label: "Project ID", kind: "text", get: (p) => String(p.id) },
+      { label: "Project Name", kind: "text", get: (p) => p.name },
+      { label: "Organization", kind: "text", get: (p) => L.org(p.orgId)?.name },
+      { label: "Project Wiki", kind: "text", get: (p) => p.wiki },
+      { label: "Assign To", kind: "select", get: (p) => L.person(p.ownerId)?.name },
+      { label: "Status", kind: "select", get: (p) => p.status, options: [...STATUSES] },
+    ]}
+    cols={[
+      { h: "ID", c: (p) => <Link className="num text-primary font-medium" href={`/projects?id=${p.id}`}>{p.id}</Link> },
+      { h: "Project", c: (p) => p.name },
+      { h: "Organization", c: (p) => L.org(p.orgId)?.name },
+      { h: "Assigned", c: (p) => L.person(p.ownerId)?.name },
+      { h: "Due Date", c: (p) => <span className="num">{p.due ? fmtDate(p.due + "T12:00") : ""}</span> },
+      { h: "WOs", right: true, c: (p) => p.woIds.length },
+      { h: "Status", c: (p) => <ProjectBadge s={p.status} /> },
+    ]} />;
   const ctx = { workOrders: s.workOrders, contracts: s.contracts, people: s.people, invoices: s.invoices };
   const list = s.projects.filter((p) => st === "all" || (st === "open" ? p.status !== "Done" && p.status !== "Cancelled" : p.status === st))
     .sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
   return (
     <div className="space-y-4">
       <PageHeader title="Projects" sub="Group work orders into a project: owner, due date, milestones, budget and a wiki page."
-        actions={edit ? <Link className="btn btn-primary" href="/projects?new=1"><Plus size={15} />New project</Link> : undefined} />
+        actions={<><LayoutSwitch layout={layout} setLayout={setLayout} className="" />{edit && <Link className="btn btn-primary" href="/projects?new=1"><Plus size={15} />New project</Link>}</>} />
       <div className="flex flex-wrap gap-1.5">
         <Chip active={st === "open"} onClick={() => setSt("open")}>Open</Chip>
         {STATUSES.map((x) => <Chip key={x} active={st === x} onClick={() => setSt(x)} count={s.projects.filter((p) => p.status === x).length}>{x}</Chip>)}
@@ -69,7 +90,7 @@ function Projects() {
 type Draft = Omit<Project, "id" | "updatedAt" | "updatedBy"> & { id?: number };
 const blank = (): Draft => ({ name: "", status: "Planning", woIds: [], milestones: [], wiki: "" });
 
-function ProjectView({ p, edit, onSaved, onDeleted }: { p?: Project; edit: boolean; onSaved: (id: number) => void; onDeleted: () => void }) {
+function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; edit: boolean; onSaved: (id: number) => void; onDeleted: () => void; classic?: (l: Layout) => void }) {
   const s = useStore(); const L = useLookups();
   const [editing, setEditing] = useState(!p);
   const [d, setD] = useState<Draft>(p ? { ...p } : blank());
@@ -81,6 +102,87 @@ function ProjectView({ p, edit, onSaved, onDeleted }: { p?: Project; edit: boole
   const save = (patch: Partial<Draft>) => { if (!p) return; s.saveProject({ ...p, ...patch }); };
   const candidates = s.workOrders.filter((w) => !cur.woIds.includes(w.id)).sort((a, b) => Number(b.orgId === cur.orgId) - Number(a.orgId === cur.orgId) || b.id - a.id).slice(0, 300);
   const nextMs = Math.max(0, ...cur.milestones.map((m) => m.id)) + 1;
+  const woSection = p && (
+          <section className="card p-4">
+            <h2 className="font-semibold mb-2">Work orders</h2>
+            {r.wos.length === 0 ? <p className="text-ink-3 text-[13px]">None linked yet.</p> : (
+              <ul className="divide-y divide-line">
+                {r.wos.map((w) => (
+                  <li key={w.id} className="py-2 flex items-center gap-2 text-[13.5px]">
+                    <Link href={`/work-orders/view?id=${w.id}`} className="num text-primary font-medium">#{w.id}</Link>
+                    <span className="flex-1 min-w-0 truncate text-ink-2">{L.building(w.buildingId)?.name} · {w.customerRequest}</span>
+                    <WOStatusBadge s={deriveStatus(w)} size="sm" />
+                    {edit && <button className="text-ink-3 hover:text-ink" aria-label={`Unlink #${w.id}`} onClick={() => save({ woIds: p.woIds.filter((x) => x !== w.id) })}><X size={14} /></button>}
+                  </li>))}
+              </ul>)}
+            {edit && (
+              <div className="flex gap-2 mt-3">
+                <select className="field flex-1" aria-label="Work order to link" value={addWo} onChange={(e) => setAddWo(e.target.value)}>
+                  <option value="">Link a work order or quote…</option>
+                  {candidates.map((w) => <option key={w.id} value={w.id}>#{w.id} {w.kind === "QO" ? "(quote) " : ""}· {L.building(w.buildingId)?.name} · {w.customerRequest.slice(0, 60)}</option>)}
+                </select>
+                <button className="btn" disabled={!addWo} onClick={() => { save({ woIds: [...p.woIds, Number(addWo)] }); setAddWo(""); }}><Plus size={14} />Link</button>
+              </div>)}
+          </section>);
+  const msSection = p && (
+          <section className="card p-4">
+            <h2 className="font-semibold mb-2">Milestones</h2>
+            <ul className="space-y-1.5">
+              {[...p.milestones].sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999")).map((m) => {
+                const late = !m.done && m.due && m.due < today();
+                return (
+                  <li key={m.id} className="flex items-center gap-2 text-[13.5px]">
+                    <input type="checkbox" className="size-4" checked={!!m.done} disabled={!edit} aria-label={m.text} onChange={() => save({ milestones: p.milestones.map((x) => (x.id === m.id ? { ...x, done: !x.done } : x)) })} />
+                    <span className={m.done ? "line-through text-ink-3 flex-1" : "flex-1"}>{m.text}</span>
+                    {m.due && <span className="num text-[12px]" style={late ? { color: "var(--warn)" } : { color: "var(--text-3)" }}>{late && <AlertTriangle size={11} className="inline mr-0.5" />}{fmtDate(m.due + "T12:00")}</span>}
+                    {edit && <button className="text-ink-3 hover:text-ink" aria-label={`Remove milestone ${m.text}`} onClick={() => save({ milestones: p.milestones.filter((x) => x.id !== m.id) })}><X size={13} /></button>}
+                  </li>);
+              })}
+              {p.milestones.length === 0 && <li className="text-ink-3 text-[13px]">No milestones.</li>}
+            </ul>
+            {edit && (
+              <div className="flex flex-wrap gap-2 mt-3">
+                <input className="field flex-1 min-w-48" placeholder="New milestone" aria-label="New milestone" value={ms.text} onChange={(e) => setMs({ ...ms, text: e.target.value })} />
+                <input type="date" className="field !w-40 shrink-0" aria-label="Milestone date" value={ms.due} onChange={(e) => setMs({ ...ms, due: e.target.value })} />
+                <button className="btn" disabled={!ms.text.trim()} onClick={() => { save({ milestones: [...p.milestones, { id: nextMs, text: ms.text.trim(), due: ms.due || undefined }] }); setMs({ text: "", due: "" }); }}><Plus size={14} />Add</button>
+              </div>)}
+          </section>);
+  const wikiSection = p && (
+          <section className="card p-4 lg:col-span-2">
+            <div className="flex items-center mb-2"><h2 className="font-semibold flex-1">Project wiki</h2>
+              {edit && wiki == null && <button className="btn btn-sm" onClick={() => setWiki(p.wiki)}><Pencil size={13} />Edit page</button>}</div>
+            {wiki != null ? (
+              <div className="space-y-2">
+                <textarea className="field min-h-60 font-mono text-[13px]" aria-label="Wiki page" value={wiki} onChange={(e) => setWiki(e.target.value)} placeholder="Scope, site rules, contacts, decisions, open questions…" />
+                <div className="flex gap-2"><button className="btn btn-primary" onClick={() => { save({ wiki: wiki.slice(0, 50000) }); setWiki(null); }}><Check size={14} />Save page</button><button className="btn" onClick={() => setWiki(null)}>Cancel</button></div>
+              </div>
+            ) : p.wiki.trim() ? <div className="whitespace-pre-wrap text-[14px] leading-relaxed">{p.wiki}</div> : <p className="text-ink-3 text-[13px]">Empty. Keep scope, site rules, contacts and decisions here.</p>}
+          </section>);
+  if (classic && p && !editing) return <ClassicCard icon={FolderKanban} id={p.id} title={p.name} sub={L.org(p.orgId)?.name} back={{ href: "/projects", label: "Projects" }} sections="Project sections" setLayout={classic}
+    badges={<><ProjectBadge s={p.status} />{r.overdue && <span className="text-[12.5px]" style={{ color: "var(--danger)" }}>overdue</span>}</>}
+    actions={edit ? <><button className="btn btn-sm" onClick={() => setEditing(true)}><Pencil size={13} />Edit</button>
+      <button className="btn btn-sm btn-ghost" aria-label="Delete project" onClick={() => { if (confirm(`Delete project "${p.name}"? Its work orders stay.`)) { s.removeProject(p.id); onDeleted(); } }}><Trash2 size={13} /></button></> : undefined}
+    tabs={[
+      { key: "main", label: "Main", render: () => (
+        <div className="space-y-0.5">
+          <CRow label="Organization" href={p.orgId ? `/orgs?id=${p.orgId}` : undefined}><RO>{L.org(p.orgId)?.name}</RO></CRow>
+          <CRow label="Project Name"><RO>{p.name}</RO></CRow>
+          <CRow label="Assigned To"><RO>{L.person(p.ownerId)?.name}</RO></CRow>
+          <CRow label="Start Date"><RO>{p.start ? fmtDate(p.start + "T12:00") : ""}</RO></CRow>
+          <CRow label="Date Due"><RO>{p.due ? fmtDate(p.due + "T12:00") : ""}</RO></CRow>
+          <CRow label="Status">{edit ? <select className="field" aria-label="Project status" value={p.status} onChange={(e) => save({ status: e.target.value as ProjectStatus })}>{STATUSES.map((x) => <option key={x}>{x}</option>)}</select> : <RO>{p.status}</RO>}</CRow>
+          <CRow label="Work Orders Done"><RO>{r.done} / {r.wos.length}</RO></CRow>
+          <CRow label="Hours (actual / quoted)"><RO>{r.hours.toFixed(1)} / {r.quotedHours.toFixed(1)}</RO></CRow>
+          <CRow label="Cost to Date"><RO>{money(r.cost)}</RO></CRow>
+          <CRow label="Contract Value"><RO>{money(r.value)}</RO></CRow>
+          <CRow label="Invoiced"><RO>{money(r.invoiced)}</RO></CRow>
+          <CRow label="Budget"><RO>{r.budgetUsed == null ? "no budget" : `${pct(r.budgetUsed)} of ${money(p.budget!)}`}</RO></CRow>
+          <CRow label="Updated"><RO>{fmtDate(p.updatedAt)} by {p.updatedBy}</RO></CRow>
+        </div>) },
+      { key: "wos", label: "Work Orders", count: r.wos.length, render: () => woSection },
+      { key: "ms", label: "Milestones", count: p.milestones.length, render: () => msSection },
+      { key: "wiki", label: "Wiki", render: () => wikiSection },
+    ]} />;
 
   return (
     <div className="space-y-4 max-w-5xl">
@@ -128,61 +230,9 @@ function ProjectView({ p, edit, onSaved, onDeleted }: { p?: Project; edit: boole
 
       {p && (
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-4">
-          <section className="card p-4">
-            <h2 className="font-semibold mb-2">Work orders</h2>
-            {r.wos.length === 0 ? <p className="text-ink-3 text-[13px]">None linked yet.</p> : (
-              <ul className="divide-y divide-line">
-                {r.wos.map((w) => (
-                  <li key={w.id} className="py-2 flex items-center gap-2 text-[13.5px]">
-                    <Link href={`/work-orders/view?id=${w.id}`} className="num text-primary font-medium">#{w.id}</Link>
-                    <span className="flex-1 min-w-0 truncate text-ink-2">{L.building(w.buildingId)?.name} · {w.customerRequest}</span>
-                    <WOStatusBadge s={deriveStatus(w)} size="sm" />
-                    {edit && <button className="text-ink-3 hover:text-ink" aria-label={`Unlink #${w.id}`} onClick={() => save({ woIds: p.woIds.filter((x) => x !== w.id) })}><X size={14} /></button>}
-                  </li>))}
-              </ul>)}
-            {edit && (
-              <div className="flex gap-2 mt-3">
-                <select className="field flex-1" aria-label="Work order to link" value={addWo} onChange={(e) => setAddWo(e.target.value)}>
-                  <option value="">Link a work order or quote…</option>
-                  {candidates.map((w) => <option key={w.id} value={w.id}>#{w.id} {w.kind === "QO" ? "(quote) " : ""}· {L.building(w.buildingId)?.name} · {w.customerRequest.slice(0, 60)}</option>)}
-                </select>
-                <button className="btn" disabled={!addWo} onClick={() => { save({ woIds: [...p.woIds, Number(addWo)] }); setAddWo(""); }}><Plus size={14} />Link</button>
-              </div>)}
-          </section>
-
-          <section className="card p-4">
-            <h2 className="font-semibold mb-2">Milestones</h2>
-            <ul className="space-y-1.5">
-              {[...p.milestones].sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999")).map((m) => {
-                const late = !m.done && m.due && m.due < today();
-                return (
-                  <li key={m.id} className="flex items-center gap-2 text-[13.5px]">
-                    <input type="checkbox" className="size-4" checked={!!m.done} disabled={!edit} aria-label={m.text} onChange={() => save({ milestones: p.milestones.map((x) => (x.id === m.id ? { ...x, done: !x.done } : x)) })} />
-                    <span className={m.done ? "line-through text-ink-3 flex-1" : "flex-1"}>{m.text}</span>
-                    {m.due && <span className="num text-[12px]" style={late ? { color: "var(--warn)" } : { color: "var(--text-3)" }}>{late && <AlertTriangle size={11} className="inline mr-0.5" />}{fmtDate(m.due + "T12:00")}</span>}
-                    {edit && <button className="text-ink-3 hover:text-ink" aria-label={`Remove milestone ${m.text}`} onClick={() => save({ milestones: p.milestones.filter((x) => x.id !== m.id) })}><X size={13} /></button>}
-                  </li>);
-              })}
-              {p.milestones.length === 0 && <li className="text-ink-3 text-[13px]">No milestones.</li>}
-            </ul>
-            {edit && (
-              <div className="flex flex-wrap gap-2 mt-3">
-                <input className="field flex-1 min-w-48" placeholder="New milestone" aria-label="New milestone" value={ms.text} onChange={(e) => setMs({ ...ms, text: e.target.value })} />
-                <input type="date" className="field !w-40 shrink-0" aria-label="Milestone date" value={ms.due} onChange={(e) => setMs({ ...ms, due: e.target.value })} />
-                <button className="btn" disabled={!ms.text.trim()} onClick={() => { save({ milestones: [...p.milestones, { id: nextMs, text: ms.text.trim(), due: ms.due || undefined }] }); setMs({ text: "", due: "" }); }}><Plus size={14} />Add</button>
-              </div>)}
-          </section>
-
-          <section className="card p-4 lg:col-span-2">
-            <div className="flex items-center mb-2"><h2 className="font-semibold flex-1">Project wiki</h2>
-              {edit && wiki == null && <button className="btn btn-sm" onClick={() => setWiki(p.wiki)}><Pencil size={13} />Edit page</button>}</div>
-            {wiki != null ? (
-              <div className="space-y-2">
-                <textarea className="field min-h-60 font-mono text-[13px]" aria-label="Wiki page" value={wiki} onChange={(e) => setWiki(e.target.value)} placeholder="Scope, site rules, contacts, decisions, open questions…" />
-                <div className="flex gap-2"><button className="btn btn-primary" onClick={() => { save({ wiki: wiki.slice(0, 50000) }); setWiki(null); }}><Check size={14} />Save page</button><button className="btn" onClick={() => setWiki(null)}>Cancel</button></div>
-              </div>
-            ) : p.wiki.trim() ? <div className="whitespace-pre-wrap text-[14px] leading-relaxed">{p.wiki}</div> : <p className="text-ink-3 text-[13px]">Empty. Keep scope, site rules, contacts and decisions here.</p>}
-          </section>
+          {woSection}
+          {msSection}
+          {wikiSection}
         </div>
       )}
     </div>

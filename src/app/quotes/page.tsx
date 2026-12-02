@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Plus, Download } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
+import { LayoutSwitch, useLayout } from "@/components/classic";
+import { ClassicWoSearch } from "@/components/classic-wo-search";
 import { useLookups, useStore } from "@/lib/store";
 import { economics, fmtDate, money, typeCode, relTime, quoteFollowUp } from "@/lib/logic";
 import { Avatar, Chip, Empty, MarginMeter, PageHeader, QuoteStatusBadge, UrgencyTag } from "@/components/ui";
@@ -10,7 +12,13 @@ import type { QuoteStatus } from "@/lib/types";
 
 const ORDER: QuoteStatus[] = ["Draft", "Pricing", "Sent", "Approved", "Declined"];
 
-export default function Quotes() {
+export default function QuotesPage() {
+  const [layout, setLayout] = useLayout();
+  if (layout === "classic") return <ClassicWoSearch kind="QO" setLayout={setLayout} />;
+  return <><LayoutSwitch layout={layout} setLayout={setLayout} className="float-right ml-3" /><Quotes /></>;
+}
+
+function Quotes() {
   const s = useStore();
   const L = useLookups();
   const [f, setF] = useState<QuoteStatus | "all" | "follow">(s.persona === "coordinator" ? "Pricing" : "all");

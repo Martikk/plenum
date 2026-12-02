@@ -1,8 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { ClassicCard, ClassicSearch, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
+import { EquipGrid, WoGrid } from "@/components/classic-records";
 import clsx from "clsx";
-import { CalendarPlus, Plus } from "lucide-react";
+import { CalendarClock, CalendarPlus, Pencil, Plus } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { Avatar, Chip, Field, PageHeader } from "@/components/ui";
 import { FiltersToOrder, MaintReport, ProfileEditor } from "@/components/maint-extra";
@@ -12,7 +15,15 @@ import { money } from "@/lib/logic";
 const M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const ymOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 
-export default function Maintenance() {
+export default function MaintenancePage() { return <Suspense><Switch /></Suspense>; }
+function Switch() {
+  const [layout, setLayout] = useLayout();
+  const id = Number(useSearchParams().get("id"));
+  if (layout === "classic" && id) return <ClassicProfileCard key={id} id={id} setLayout={setLayout} />;
+  return <Maintenance layout={layout} setLayout={setLayout} />;
+}
+
+function Maintenance({ layout, setLayout }: { layout: Layout; setLayout: (l: Layout) => void }) {
   const s = useStore(); const L = useLookups();
   const office = s.persona !== "tech";
   const [ym, setYm] = useState(() => ymOf(new Date()));
@@ -29,8 +40,34 @@ export default function Maintenance() {
 
   return (
     <div>
-      <PageHeader title="Maintenance profiles" sub="Recurring PM visits per contract and building. Generate the month's work orders in one click; they land in the dispatch backlog."
-        actions={office ? <button className="btn" onClick={() => setAdding(!adding)}><Plus size={15} />New profile</button> : undefined} />
+      {layout === "classic"
+        ? <ClassicSearch title="Maintenance Profiles" setLayout={setLayout} rows={[...s.profiles].sort((a, b) => b.id - a.id)} rowKey={(p) => p.id} href={(p) => `/maintenance?id=${p.id}`}
+            actions={office ? <button className="btn btn-sm btn-primary" onClick={() => setAdding(!adding)}><Plus size={14} />New profile</button> : undefined}
+            fields={[
+              { label: "Profile ID", kind: "text", get: (p) => String(p.id) },
+              { label: "Profile", kind: "text", get: (p) => p.name },
+              { label: "Contract ID", kind: "text", get: (p) => String(p.contractId) },
+              { label: "Organization", kind: "text", get: (p) => L.org(L.contract(p.contractId)?.orgId)?.name },
+              { label: "Building", kind: "text", get: (p) => L.building(p.buildingId)?.name },
+              { label: "Month", kind: "select", get: () => null, options: M },
+              { label: "Tech", kind: "select", get: (p) => L.person(p.techIds[0])?.name },
+              { label: "Status", kind: "select", get: (p) => (p.active ? "Active" : "Inactive"), options: ["Active", "Inactive"] },
+            ]}
+            match={{ Month: (p, v) => p.months.includes(M.indexOf(v) + 1) }}
+            cols={[
+              { h: "ID", c: (p) => <Link className="num text-primary font-medium" href={`/maintenance?id=${p.id}`}>{p.id}</Link> },
+              { h: "Profile", c: (p) => p.name },
+              { h: "Contract", c: (p) => { const c = L.contract(p.contractId); return c && <Link className="text-primary" href={`/contracts/view?id=${c.id}`}>{c.type}-{c.serviceType} | {L.org(c.orgId)?.name}</Link>; } },
+              { h: "Building", c: (p) => L.building(p.buildingId)?.name },
+              { h: "Months", c: (p) => p.months.map((m) => M[m - 1]).join(", ") },
+              { h: "Hours", right: true, c: (p) => p.hours },
+              { h: "Price", right: true, c: (p) => (p.price ? money(p.price) : "") },
+              { h: "Tech1", c: (p) => L.person(p.techIds[0])?.name },
+              { h: "Tech2", c: (p) => L.person(p.techIds[1])?.name },
+              { h: "Status", c: (p) => (p.active ? "Active" : "Inactive") },
+            ]} />
+        : <PageHeader title="Maintenance profiles" sub="Recurring PM visits per contract and building. Generate the month's work orders in one click; they land in the dispatch backlog."
+            actions={<><LayoutSwitch layout={layout} setLayout={setLayout} className="" />{office && <button className="btn" onClick={() => setAdding(!adding)}><Plus size={15} />New profile</button>}</>} />}
 
       <div className="card p-4 mb-4 flex flex-wrap items-end gap-4">
         <Field label="Period"><input type="month" className="field" value={ym} onChange={(e) => { setYm(e.target.value); setResult(null); }} /></Field>
@@ -69,7 +106,7 @@ export default function Maintenance() {
       )}
 
       {editing != null && s.profiles.find((p) => p.id === editing) && <div className="mb-4"><ProfileEditor key={editing} p={s.profiles.find((p) => p.id === editing)!} onClose={() => setEditing(null)} /></div>}
-      <div className="card overflow-x-auto">
+      {layout !== "classic" && <div className="card overflow-x-auto">
         <table className="tbl">
           <thead><tr><th>Profile</th><th>Contract · building</th><th>Months</th><th className="text-right">Hours</th><th>Tech</th><th>{M[month - 1]}</th><th>Active</th></tr></thead>
           <tbody>
@@ -91,7 +128,7 @@ export default function Maintenance() {
             })}
           </tbody>
         </table>
-      </div>
+      </div>}
       <div className="grid lg:grid-cols-2 gap-4 mt-4 items-start">
         <MaintReport ym={ym} />
         <FiltersToOrder ym={ym} />
@@ -99,4 +136,43 @@ export default function Maintenance() {
       </div>
     </div>
   );
+}
+
+/* Classic (GamePlanPro) maintenance profile card: Main, Equipment, Months, Work Orders. */
+function ClassicProfileCard({ id, setLayout }: { id: number; setLayout: (l: Layout) => void }) {
+  const s = useStore(); const L = useLookups();
+  const [edit, setEdit] = useState(false);
+  const p = s.profiles.find((x) => x.id === id);
+  if (!p) return <p className="py-10 text-center text-ink-3">Profile not found. <Link className="text-primary" href="/maintenance">All profiles</Link></p>;
+  const c = L.contract(p.contractId); const b = L.building(p.buildingId);
+  const office = s.persona !== "tech";
+  const wos = s.workOrders.filter((w) => w.profileId === p.id);
+  const eq = s.equipment.filter((e) => p.equipmentIds.includes(e.id));
+  return <ClassicCard icon={CalendarClock} id={p.id} title={p.name} sub={b ? `[${b.address} ${b.city} ${b.name}]` : undefined} back={{ href: "/maintenance", label: "Maintenance profiles" }} sections="Profile sections" setLayout={setLayout}
+    badges={<span className="text-[12.5px] px-2 py-0.5 rounded-full bg-sunken">{p.active ? "Active" : "Inactive"}</span>}
+    actions={office && !edit ? <button className="btn btn-sm" onClick={() => setEdit(true)}><Pencil size={13} />Edit</button> : undefined}
+    tabs={[
+      { key: "main", label: "Main", render: () => edit ? <ProfileEditor p={p} onClose={() => setEdit(false)} /> : (
+        <div className="space-y-0.5">
+          <CRow label="Profile"><RO>{p.name}</RO></CRow>
+          <CRow label="Contract" href={c ? `/contracts/view?id=${c.id}` : undefined}><RO>{c ? `${c.type}-${c.serviceType} | ${L.org(c.orgId)?.name}` : ""}</RO></CRow>
+          <CRow label="Building" href={b ? `/buildings?id=${b.id}` : undefined}><RO>{b?.name}</RO></CRow>
+          <CRow label="Price Per"><RO>{p.price ? money(p.price) : ""}</RO></CRow>
+          <CRow label="Total Hours"><RO>{p.hours}</RO></CRow>
+          <CRow label="Invoice Only"><RO>{p.invoiceOnly ? "Yes" : "No"}</RO></CRow>
+          <CRow label="Primary Tech"><RO>{L.person(p.techIds[0])?.name}</RO></CRow>
+          {p.techIds.slice(1).map((t, i) => <CRow key={t} label={`Additional Tech ${i + 1}`}><RO>{L.person(t)?.name}</RO></CRow>)}
+          <CRow label="Months"><RO>{p.months.map((m) => M[m - 1]).join(", ")}</RO></CRow>
+          <CRow label="Procedure"><RO>{s.procedures.find((x) => x.id === p.procedureId)?.name}</RO></CRow>
+          <CRow label="Instructions" wide><RO>{p.description}</RO></CRow>
+          <CRow label="Profile Status">{office ? <label className="inline-flex items-center gap-2 mt-2"><input type="checkbox" checked={p.active} onChange={(e) => s.updateProfile(p.id, { active: e.target.checked })} />Active</label> : <RO>{p.active ? "Active" : "Inactive"}</RO>}</CRow>
+        </div>) },
+      { key: "equipment", label: "Equipment", count: eq.length, render: () => <EquipGrid rows={eq} label="Equipment on this profile" /> },
+      { key: "months", label: "Months", count: p.months.length, render: () => (
+        <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-1.5" role="list" aria-label="Months">
+          {M.map((m, i) => { const on = p.months.includes(i + 1); const done = p.generated.filter((g) => Number(g.slice(5)) === i + 1).sort().pop();
+            return <div role="listitem" key={m} className={clsx("rounded-md border p-2 text-center text-[13px]", on ? "border-primary bg-primary-soft text-primary font-semibold" : "border-line text-ink-3")}>{m}{on && <div className="text-[11px] font-normal text-ink-2">{done ? `done ${done.slice(0, 4)}` : "due"}</div>}</div>; })}
+        </div>) },
+      { key: "wos", label: "Work Orders", count: wos.length, render: () => <WoGrid rows={wos} label="Work orders from this profile" empty="None generated yet." /> },
+    ]} />;
 }

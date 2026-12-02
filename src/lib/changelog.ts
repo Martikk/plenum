@@ -8,8 +8,10 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
-    date: "2026-12-02", title: "Classic (GamePlanPro) work order layout",
+    date: "2026-12-02", title: "Classic (GamePlanPro) layout on every screen",
     items: [
+      "Buildings, organizations, people, contracts, equipment, invoices, projects, maintenance profiles, work orders and quotes can all be shown the GamePlanPro way: “Search … (count)” with the filters labelled on the left and the results grid with GPP's columns, and record cards with the number badge, GPP's tabs and label-left forms with Save.",
+      "One switch — Modern / Classic (GPP), top right of any of these screens — changes the whole app, and is remembered on this device.",
       "Work orders and quotes can be shown the GamePlanPro way: number badge, the tab bar Main · Fees · Roles · Equipment · Materials · Time · Invoices · Past WOs · History & Files with expand-all, and the Main form with labels on the left in GPP's order.",
       "Fees shows the contract rates beside Estimate vs Actual (costs, sell, invoices, WIP) with margins.",
       "Switch with Modern / Classic (GPP) at the top right of any work order; your choice is remembered on that device.",

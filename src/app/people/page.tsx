@@ -11,6 +11,8 @@ import { fmtDateTime } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { Avatar, Chip, Empty, Field, PageHeader, RoleStatusBadge } from "@/components/ui";
 import type { Person } from "@/lib/types";
+import { LayoutSwitch, useLayout } from "@/components/classic";
+import { ClassicPeopleSearch, ClassicPersonCard } from "./classic";
 
 const initialsOf = (name: string) => name.split(/\s+/).map((x) => x[0]?.toUpperCase() ?? "").join("").slice(0, 2) || "?";
 
@@ -121,6 +123,8 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
 function Page() {
   const q = useSearchParams();
   const id = Number(q.get("id")); const isNew = q.get("new") === "1"; const org = Number(q.get("org")) || undefined;
-  return id || isNew ? <PersonCard key={id || "new"} id={id} isNew={isNew} orgPreset={org} /> : <PeopleList />;
+  const [layout, setLayout] = useLayout();
+  if (layout === "classic" && !isNew) return id ? <ClassicPersonCard key={id} id={id} setLayout={setLayout} /> : <ClassicPeopleSearch setLayout={setLayout} />;
+  return <>{!isNew && <LayoutSwitch layout={layout} setLayout={setLayout} className="float-right ml-3" />}{id || isNew ? <PersonCard key={id || "new"} id={id} isNew={isNew} orgPreset={org} /> : <PeopleList />}</>;
 }
 export default function People() { return <Suspense><Page /></Suspense>; }
