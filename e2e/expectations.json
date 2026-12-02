@@ -377,5 +377,17 @@
   "^13 bad settings: 400$",
   "^14 preview shown: true$",
   "^15 portal signature: 1$"
+ ],
+ "wave32-classic-wo": [
+  "^1 header: Maintenance Hydronics • Work Order \\| tabs: Main / Fees / Roles / Equipment / Materials / Time / Invoices / Past WOs / History & Files$",
+  "^2 saved: Helen Cho \\(strata\\) \\| PO-CLASSIC-1 \\| Bring the combustion analyzer\\.$",
+  "^3 main shows: 1 \\| contacts: Building Contacts: Property Contact, Helen Cho, 604-555-0141$",
+  "^4 fees: Rates \\+ Estimate vs Actual \\| journeyman: \\$142\\.00/h \\| rows: 4$",
+  "^5 tabs: Roles:ok Equipment:ok Materials:ok Time:ok Invoices:ok \\(Contract value \\$1,056\\.00 firm price Bill\\) Past WOs:ok \\(Previous work here 2 still open here — c\\) History & Files:ok$",
+  "^6 expand all sections: Main / Fees / Roles / Equipment / Materials / Time / Invoices / Past WOs / History & Files$",
+  "^7 remembered: true \\| axe: clean$",
+  "^8 quote: Service Plumbing • Quote \\| work recommended field: 1$",
+  "^9 phone: 1 \\| width ok: true \\| tech sees create invoice: 0$",
+  "^10 modern again: true$"
  ]
 }

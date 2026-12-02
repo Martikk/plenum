@@ -7,11 +7,11 @@ import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import clsx from "clsx";
 import {
   ArrowLeft, Building2, KeyRound, MessageSquarePlus, PauseCircle, CheckCheck, Receipt, Trash2, Plus, AlertTriangle,
-  Calculator, Send, ThumbsUp, FileDown, Copy, CheckCircle2, Clock, ThumbsDown, ArrowRightLeft, Check, ScrollText, Wrench, Phone, Mail,
+  Calculator, Send, ThumbsUp, FileDown, Copy, CheckCircle2, Clock, ThumbsDown, ArrowRightLeft, Check, ScrollText, Wrench, Phone, Mail, ClipboardList, Maximize2, MapPin,
 } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import {
@@ -60,9 +60,8 @@ function WODetail() {
   // Older closed work orders aren't loaded at sign-in: fetch this one on demand.
   const arch = useArchive(!w && Number(id) > 0 ? { id: Number(id) } : null);
   const [tab, setTab] = useState<Tab>("overview");
-  const [note, setNote] = useState("");
-  const [flag, setFlag] = useState<NoteFlag | "">("");
   const canNote = useCan();
+  const [layout, setLayout] = useLayout();
   const since = useLastSeen(Number(id), s.persona);
 
   if (!w && arch.loading) return <Empty>Loading work order {id}…</Empty>;
@@ -81,8 +80,10 @@ function WODetail() {
     ["time", "Time", (isQ ? w.quotedTime : w.time).length], ["invoices", "Invoices", invs.length], ["files", "Photos & files"], ["history", "History", w.history.length],
   ];
 
+  if (layout === "classic") return <ClassicWO w={w} since={since} setLayout={setLayout} />;
   return (
     <div>
+      <LayoutSwitch layout={layout} setLayout={setLayout} />
       <Link href={isQ ? "/quotes" : "/work-orders"} className="inline-flex items-center gap-1 text-ink-2 hover:text-ink mb-3"><ArrowLeft size={15} /> {isQ ? "Quotes" : "Work orders"}</Link>
 
       <AlertBanner w={w} />
@@ -167,32 +168,7 @@ function WODetail() {
           {tab === "time" && <Time w={w} />}
           {tab === "invoices" && <Billing w={w} />}
           {tab === "files" && <WOFiles woId={w.id} />}
-          {tab === "history" && (
-            <div className="card">
-              <div className="p-3 border-b border-line flex gap-2">
-                <input className="field flex-1 min-w-0" placeholder={flag === "Public" ? "Note the customer will see on the portal" : flag === "Private" ? "Private note — only people with the private-notes permission see it" : "Add a note (visible to office)"} value={note} onChange={(ev) => setNote(ev.target.value)}
-                  onKeyDown={(ev) => { if (ev.key === "Enter" && note.trim()) { s.addNote(w.id, note.trim(), flag || undefined); setNote(""); setFlag(""); } }} />
-                <select className="field !w-28 shrink-0" aria-label="Note flag" value={flag} onChange={(ev) => setFlag(ev.target.value as NoteFlag | "")}>
-                  <option value="">Internal</option><option value="Public">Public</option><option value="Pending">Pending</option><option value="Alert">Alert</option>{canNote("notes.private") && <option value="Private">Private</option>}
-                </select>
-                <button className="btn shrink-0" disabled={!note.trim()} onClick={() => { s.addNote(w.id, note.trim(), flag || undefined); setNote(""); setFlag(""); }}><MessageSquarePlus size={15} />Add</button>
-              </div>
-              <NoteTemplateChips onPick={(t) => setNote(t)} />
-              <ol className="p-2">
-                {w.history.map((h) => (
-                  <li key={h.id} className={clsx("flex gap-3 px-2 py-2.5 rounded-md", since && h.at > since && "bg-primary-soft")}>
-                    <span className="mt-1.5 w-2 h-2 rounded-full shrink-0" style={{ background: h.kind === "Alert" ? "var(--danger)" : h.kind === "Status" ? "var(--primary)" : h.kind === "Note" ? "var(--s-posted)" : "var(--border-strong)" }} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start gap-2 flex-wrap"><span>{h.text}</span><FlagChip h={h} /></div>
-                      <div className="text-[12px] text-ink-3">{h.kind} · {h.by} · {fmtDateTime(h.at)}{h.resolvedAt && <> · resolved by {h.resolvedBy} {fmtDateTime(h.resolvedAt)}</>}</div>
-                    </div>
-                    {(h.flag === "Pending" || h.flag === "Alert") && !h.resolvedAt && s.persona !== "tech" && <button className="btn btn-sm self-start" onClick={() => s.resolveNote(w.id, h.id)}>Resolve</button>}
-                  </li>
-                ))}
-              </ol>
-              <Versions w={w} />
-            </div>
-          )}
+          {tab === "history" && <HistoryPanel w={w} since={since} />}
         </div>
 
         {/* Context rail */}
@@ -579,6 +555,229 @@ function Billing({ w }: { w: WorkOrder }) {
               </tr>))}</tbody></table>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Notes and changes on the record (with the note box), shared by the modern and the classic view. */
+function HistoryPanel({ w, since }: { w: WorkOrder; since?: string | null }) {
+  const s = useStore(); const canNote = useCan();
+  const [note, setNote] = useState("");
+  const [flag, setFlag] = useState<NoteFlag | "">("");
+  return (
+            <div className="card">
+              <div className="p-3 border-b border-line flex gap-2">
+                <input className="field flex-1 min-w-0" placeholder={flag === "Public" ? "Note the customer will see on the portal" : flag === "Private" ? "Private note — only people with the private-notes permission see it" : "Add a note (visible to office)"} value={note} onChange={(ev) => setNote(ev.target.value)}
+                  onKeyDown={(ev) => { if (ev.key === "Enter" && note.trim()) { s.addNote(w.id, note.trim(), flag || undefined); setNote(""); setFlag(""); } }} />
+                <select className="field !w-28 shrink-0" aria-label="Note flag" value={flag} onChange={(ev) => setFlag(ev.target.value as NoteFlag | "")}>
+                  <option value="">Internal</option><option value="Public">Public</option><option value="Pending">Pending</option><option value="Alert">Alert</option>{canNote("notes.private") && <option value="Private">Private</option>}
+                </select>
+                <button className="btn shrink-0" disabled={!note.trim()} onClick={() => { s.addNote(w.id, note.trim(), flag || undefined); setNote(""); setFlag(""); }}><MessageSquarePlus size={15} />Add</button>
+              </div>
+              <NoteTemplateChips onPick={(t) => setNote(t)} />
+              <ol className="p-2">
+                {w.history.map((h) => (
+                  <li key={h.id} className={clsx("flex gap-3 px-2 py-2.5 rounded-md", since && h.at > since && "bg-primary-soft")}>
+                    <span className="mt-1.5 w-2 h-2 rounded-full shrink-0" style={{ background: h.kind === "Alert" ? "var(--danger)" : h.kind === "Status" ? "var(--primary)" : h.kind === "Note" ? "var(--s-posted)" : "var(--border-strong)" }} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start gap-2 flex-wrap"><span>{h.text}</span><FlagChip h={h} /></div>
+                      <div className="text-[12px] text-ink-3">{h.kind} · {h.by} · {fmtDateTime(h.at)}{h.resolvedAt && <> · resolved by {h.resolvedBy} {fmtDateTime(h.resolvedAt)}</>}</div>
+                    </div>
+                    {(h.flag === "Pending" || h.flag === "Alert") && !h.resolvedAt && s.persona !== "tech" && <button className="btn btn-sm self-start" onClick={() => s.resolveNote(w.id, h.id)}>Resolve</button>}
+                  </li>
+                ))}
+              </ol>
+              <Versions w={w} />
+            </div>);
+}
+
+/* ---------------- Classic (GamePlanPro) layout ----------------
+ * Same record and the same editing as the modern view, laid out the way GPP users know it: a header with the
+ * WO number, a full-width tab bar (Main, Fees, Roles, Equipment, Materials, Time, Invoices, Past WOs, History & Files)
+ * with "expand all", and a label-on-the-left form on Main. Chosen per person; remembered on this device. */
+type Layout = "modern" | "classic";
+function useLayout(): [Layout, (l: Layout) => void] {
+  const [l, setL] = useState<Layout>("modern");
+  useEffect(() => { try { if (localStorage.getItem("plenum-wo-layout") === "classic") setL("classic"); } catch {} }, []);
+  return [l, (x) => { setL(x); try { localStorage.setItem("plenum-wo-layout", x); } catch {} }];
+}
+function LayoutSwitch({ layout, setLayout }: { layout: Layout; setLayout: (l: Layout) => void }) {
+  return (
+    <div className="float-right inline-flex rounded-md border border-line-strong overflow-hidden text-[12.5px] no-print" role="group" aria-label="Work order layout">
+      {([["modern", "Modern"], ["classic", "Classic (GPP)"]] as const).map(([k, l]) => (
+        <button key={k} aria-pressed={layout === k} className={clsx("px-2.5 h-7", layout === k ? "bg-primary-soft text-primary font-medium" : "bg-raised text-ink-2")} onClick={() => setLayout(k)}>{l}</button>))}
+    </div>);
+}
+
+type CTab = "main" | "fees" | "roles" | "equipment" | "materials" | "time" | "invoices" | "past" | "history";
+const ROW = "grid grid-cols-1 sm:grid-cols-[170px_minmax(0,1fr)] gap-x-4 gap-y-1 items-start py-1.5";
+function CRow({ label, href, children, wide }: { label: string; href?: string; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <div className={ROW}>
+      <div className="sm:text-right text-[13.5px] sm:pt-2 text-ink-2">{href ? <Link className="text-primary" href={href}>{label}</Link> : label}:</div>
+      <div className={clsx("min-w-0", wide ? "max-w-[640px]" : "max-w-[260px]")}>{children}</div>
+    </div>);
+}
+const RO = ({ children }: { children: React.ReactNode }) => <div className="field !bg-sunken !h-auto min-h-9 py-1.5 text-ink-2">{children}</div>;
+
+function ClassicWO({ w, since, setLayout }: { w: WorkOrder; since?: string | null; setLayout: (l: Layout) => void }) {
+  const s = useStore(); const L = useLookups(); const can = useCan(); const router = useRouter();
+  const [tab, setTab] = useState<CTab>("main");
+  const [all, setAll] = useState(false);
+  const c = L.contract(w.contractId)!; const b = L.building(w.buildingId)!;
+  const isQ = w.kind === "QO"; const st = deriveStatus(w);
+  const invs = s.invoices.filter((i) => i.woId === w.id);
+  const tabs: [CTab, string, number?][] = [["main", "Main"], ["fees", "Fees"], ["roles", "Roles", w.roles.length], ["equipment", "Equipment", w.equipmentIds.length],
+    ["materials", "Materials", (isQ ? w.quotedMaterials : w.materials).length], ["time", "Time", (isQ ? w.quotedTime : w.time).length], ["invoices", "Invoices", invs.length],
+    ["past", "Past WOs"], ["history", "History & Files", w.history.length]];
+  const section = (k: CTab) => {
+    switch (k) {
+      case "main": return <ClassicMain w={w} goHistory={() => { setAll(false); setTab("history"); }} />;
+      case "fees": return <ClassicFees w={w} />;
+      case "roles": return <Roles w={w} />;
+      case "equipment": return w.kind === "WO" ? <UnitTasks w={w} /> : <div className="card p-4 text-[13.5px]">{w.equipmentIds.length ? w.equipmentIds.map((id) => { const q = L.equip(id); return q && <div key={id}><Link className="text-primary" href={`/equipment?id=${id}`}><span className="font-mono">{q.tag}</span> {q.type}</Link></div>; }) : <span className="text-ink-3">No equipment on this quote.</span>}</div>;
+      case "materials": return <Materials w={w} />;
+      case "time": return <Time w={w} />;
+      case "invoices": return <Billing w={w} />;
+      case "past": return s.workOrders.some((x) => x.id !== w.id && x.buildingId === w.buildingId) ? <PastWork buildingId={w.buildingId} equipmentIds={w.equipmentIds} exclude={w.id} /> : <p className="text-ink-3 text-[13.5px]">No other work orders or quotes at this site.</p>;
+      case "history": return <div className="space-y-4"><HistoryPanel w={w} since={since} /><WOFiles woId={w.id} /></div>;
+    }
+  };
+  return (
+    <div className="classic-wo">
+      <LayoutSwitch layout="classic" setLayout={setLayout} />
+      <Link href={isQ ? "/quotes" : "/work-orders"} className="inline-flex items-center gap-1 text-ink-2 hover:text-ink mb-3"><ArrowLeft size={15} /> {isQ ? "Quotes" : "Work orders"}</Link>
+      <AlertBanner w={w} />
+      {/* Header: number badge, "<contract> • Work Order", location in brackets */}
+      <div className="flex items-start gap-3 mb-3">
+        <div className="flex flex-col items-center shrink-0 pr-3 border-r border-line">
+          <ClipboardList size={26} className="text-ink-2" aria-hidden />
+          <span className="num font-semibold text-[17px] leading-none mt-1 px-2 py-0.5 rounded-full border border-line-strong bg-raised">{w.id}</span>
+        </div>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[22px] font-semibold leading-tight">{c.type} {c.serviceType} • {isQ ? "Quote" : "Work Order"}</h1>
+          <p className="text-ink-2 text-[16px]">[{b.address} {b.city} {b.name}]</p>
+          <div className="flex flex-wrap items-center gap-2 mt-1">{isQ ? w.quoteStatus && <QuoteStatusBadge s={w.quoteStatus} /> : <WOStatusBadge s={st} />}<UrgencyTag u={w.urgency} />
+            {w.onHold && <span className="text-[12px] font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}>On hold</span>}
+            {s.projects.filter((p) => p.woIds.includes(w.id)).map((p) => <Link key={p.id} href={`/projects?id=${p.id}`} className="text-[12.5px] text-primary">Project: {p.name}</Link>)}</div>
+        </div>
+        <div className="flex flex-wrap gap-1.5 justify-end">
+          <Link className="btn btn-sm" href={`/print?doc=${isQ ? "quote" : "wo"}&id=${w.id}`}><FileDown size={14} />{isQ ? "Quote PDF" : "Field report"}</Link>
+          <EmailButton w={w} />
+          {can("office.records") && <button className="btn btn-sm" onClick={() => { const id = s.copyWO(w.id); router.push(`/work-orders/view?id=${id}`); }}><Copy size={14} />Copy</button>}
+          <CloseJob w={w} c={c} />
+          {!isQ && !w.closed && can("invoices.edit") && <button className="btn btn-sm btn-primary" onClick={() => { s.createInvoice(w.id); setAll(false); setTab("invoices"); }}><Receipt size={14} />Create invoice</button>}
+        </div>
+      </div>
+      {/* GPP-style tab bar: equal cells across the full width, expand-all at the end */}
+      <div className="flex border border-line rounded-t-md bg-sunken overflow-x-auto">
+      <div className="flex flex-1" role="tablist" aria-label="Work order sections">
+        {tabs.map(([k, label, n]) => (
+          <button key={k} role="tab" aria-selected={!all && tab === k} onClick={() => { setAll(false); setTab(k); }}
+            className={clsx("flex-1 min-w-[96px] h-9 px-2 text-[13.5px] whitespace-nowrap border-r border-line", !all && tab === k ? "bg-surface font-semibold border-t-2 border-t-ink -mb-px" : "text-ink-2 hover:bg-raised")}>
+            {label}{n ? <span className="num text-[11px] text-ink-3 ml-1">{n}</span> : null}</button>))}
+      </div>
+        <button aria-pressed={all} title="Show every section on one page" onClick={() => setAll(!all)} className={clsx("w-14 h-9 shrink-0 grid place-items-center border-r border-line", all ? "bg-surface" : "hover:bg-raised")} aria-label="Expand all sections"><Maximize2 size={14} /></button>
+        <span className="h-9 px-3 shrink-0 grid place-items-center text-[12px] text-ink-3 whitespace-nowrap" title="Changes save as you type">Saved automatically</span>
+      </div>
+      <div className="border border-t-0 border-line rounded-b-md bg-surface p-4 space-y-6">
+        {all ? tabs.map(([k, label]) => <section key={k} aria-label={label}><h2 className="font-semibold text-[15px] mb-2 pb-1 border-b border-line">{label}</h2>{section(k)}</section>) : section(tab)}
+      </div>
+    </div>
+  );
+}
+
+function ClassicMain({ w, goHistory }: { w: WorkOrder; goHistory: () => void }) {
+  const s = useStore(); const L = useLookups();
+  const c = L.contract(w.contractId)!; const b = L.building(w.buildingId)!; const o = L.org(w.orgId);
+  const up = (k: keyof WorkOrder) => (ev: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => s.updateWO(w.id, { [k]: ev.target.value || undefined } as Partial<WorkOrder>);
+  const contacts = w.roles.filter((r) => !TECH_ROLES.includes(r.type) && r.personId).map((r) => ({ r, p: L.person(r.personId)! })).filter((x) => x.p);
+  const pending = w.history.filter((h) => (h.flag === "Pending" || h.flag === "Alert") && !h.resolvedAt).length;
+  const ta = "field min-h-28";
+  return (
+    <div className="space-y-0.5">
+      <CRow label={w.kind === "QO" ? "Quote" : "Work Order"}><RO>{w.name}</RO></CRow>
+      <CRow label="Status"><RO>{w.kind === "QO" ? w.quoteStatus ?? "Draft" : deriveStatus(w)}{w.closed ? " · closed" : ""}</RO></CRow>
+      <CRow label="Caller"><input className="field" aria-label="Caller" value={w.caller ?? ""} onChange={up("caller")} /></CRow>
+      <CRow label="Previous WO"><div className="flex items-center gap-2"><input className="field num" inputMode="numeric" aria-label="Previous WO" value={w.previousWoId ?? ""} onChange={(e) => s.updateWO(w.id, { previousWoId: Number(e.target.value) || undefined })} />{w.previousWoId ? <Link className="text-primary text-[13px] whitespace-nowrap" href={`/work-orders/view?id=${w.previousWoId}`}>Open</Link> : null}</div></CRow>
+      <CRow label="PO #"><input className="field font-mono" aria-label="PO #" value={w.po ?? ""} onChange={up("po")} style={c.poRequired && !w.po ? { borderColor: "var(--danger)" } : undefined} placeholder={c.poRequired ? "Required by contract" : ""} /></CRow>
+      <CRow label="Organization" href={o ? `/orgs?id=${o.id}` : undefined} wide><RO>{o?.name ?? "—"}</RO></CRow>
+      <CRow label="Building Address" href={`/buildings#b${b.id}`} wide>
+        <div className="flex items-center gap-2"><div className="flex-1 min-w-0"><RO>{b.address}, {b.city} · {b.name}</RO></div>
+          <a className="btn btn-sm shrink-0" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.lat != null ? `${b.lat},${b.lng}` : `${b.address}, ${b.city}, BC`)}`}><MapPin size={13} />View on Map</a></div></CRow>
+      <CRow label="Zone" wide><RO>{b.zone ?? "—"}</RO></CRow>
+      <CRow label="Contract" href={`/contracts/view?id=${c.id}`} wide><RO>{typeCode(c, w.kind)} · {c.type}-{c.serviceType} · {o?.name} [{c.id}]</RO></CRow>
+      <CRow label="Building Access" wide>
+        <details className="rounded-md bg-sunken p-2"><summary className="cursor-pointer font-medium text-[13.5px]">Show Info</summary>
+          <p className="mt-2 text-[13.5px]">{b.access || "No access notes."}{b.keysRequired ? " · Keys required" : ""}</p><SiteCodes b={b} /></details></CRow>
+      <CRow label="Building Contacts" wide>
+        {contacts.length ? <ul className="list-disc pl-5 text-[13.5px] pt-1.5 space-y-0.5">{contacts.map(({ r, p }) => (
+          <li key={r.id}>{r.type}, <Link className="text-primary" href={`/people?id=${p.id}`}>{p.name}</Link>{p.phone && <>, <a className="text-primary" href={`tel:${p.phone}`}>{p.phone}</a></>}{p.email && <>, <a className="text-primary" href={`mailto:${p.email}`}>{p.email}</a></>}</li>))}</ul>
+          : <p className="text-ink-3 text-[13.5px] pt-2">No contacts on this record (add them under Roles).</p>}</CRow>
+      <CRow label="Bill Type"><select className="field" aria-label="Bill Type" value={w.billType} onChange={up("billType")}>{["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"].map((x) => <option key={x}>{x}</option>)}</select></CRow>
+      <CRow label="Date Due"><input aria-label="Date Due" type="date" className="field" value={w.due ?? ""} onChange={up("due")} /></CRow>
+      <CRow label="Urgency"><select className="field" aria-label="Urgency" value={w.urgency} onChange={up("urgency")}>{["High", "Medium", "Low"].map((x) => <option key={x}>{x}</option>)}</select></CRow>
+      <CRow label="Pricing"><select className="field" aria-label="Pricing" value={w.estimate} onChange={up("estimate")}><option>Firm Price</option><option>Estimate</option></select></CRow>
+      <CRow label="Notes" wide><div className="rounded-md bg-sunken px-3 py-2 text-[13.5px]">{b.access ? "See building access above. " : ""}{pending ? <>{pending} note{pending === 1 ? "" : "s"} need review <button className="text-primary underline" onClick={goHistory}>View</button></> : "No notes need review."}</div></CRow>
+      <CRow label="Customer Request" wide><textarea className={ta} aria-label="Customer Request" value={w.customerRequest} onChange={(e) => s.updateWO(w.id, { customerRequest: e.target.value })} /></CRow>
+      <CRow label="Internal Instructions" wide><textarea className={ta} aria-label="Internal Instructions" value={w.internalInstructions ?? ""} onChange={up("internalInstructions")} /></CRow>
+      {w.kind === "QO"
+        ? <CRow label="Work Recommended" wide><textarea className={ta} aria-label="Work Recommended" value={w.workRecommended ?? ""} onChange={up("workRecommended")} /></CRow>
+        : <CRow label="Work Performed" wide><textarea className={ta} aria-label="Work Performed" value={w.workPerformed ?? ""} onChange={up("workPerformed")} /></CRow>}
+      <div className={ROW}><div /><div className="max-w-[640px] space-y-3 pt-2">
+        <WoAssistant w={w} />
+        <details className="rounded-md"><summary className="btn btn-sm cursor-pointer list-none inline-flex" style={{ background: "var(--primary-soft)", color: "var(--primary)" }}>Detail Info</summary>
+          <div className="space-y-3 mt-3">
+            {w.kind === "QO" && <QuoteFlow w={w} />}{w.kind === "QO" && <PmProposal w={w} />}
+            <DocTextPicker w={w} /><SignaturePad w={w} /><SiteIssues w={w} /><SiteArticles w={w} />
+            {w.kind === "WO" && <PendingWorkOnWO w={w} />}{w.kind === "WO" && <Checklists w={w} />}
+            <Tasks woId={w.id} />
+          </div></details>
+      </div></div>
+    </div>
+  );
+}
+
+function ClassicFees({ w }: { w: WorkOrder }) {
+  const s = useStore(); const L = useLookups();
+  const c = L.contract(w.contractId)!;
+  const e = economics(w, c, s.people, s.invoices);
+  const isQ = w.kind === "QO";
+  const m = (sell: number, cost: number) => (sell > 0 ? (sell - cost) / sell : null);
+  const rows: [string, number | null, number | null, number | null][] = [
+    ["Hours", e.quote.hours, e.actual.hours, null],
+    ["Labour Cost", e.quote.labourCost, e.actual.labourCost, null],
+    ["Labour Sell", e.quote.labourSell, e.actual.labourSell, m(e.actual.labourSell, e.actual.labourCost)],
+    ["Parts Cost", e.quote.matCost, e.actual.matCost, null],
+    ["Parts Cost with PST", e.quote.matCostPst, e.actual.matCostPst, null],
+    ["Parts Sell", e.quote.matSell, e.actual.matSell, m(e.actual.matSell, e.actual.matCostPst)],
+    ["Total Cost with PST", e.quote.totalCostPst, e.actual.totalCostPst, null],
+    ["Total Sell", e.quote.sell, e.actual.sell, e.actual.margin],
+    ["Total Invoices", null, e.invoiced, null],
+    ["WIP", null, e.wip, null],
+  ];
+  const fmt = (label: string, v: number | null) => (v == null ? "" : label === "Hours" ? v.toFixed(2) : money2(v));
+  const box = "field !bg-sunken !h-8 !py-1 text-right num";
+  const rate: [string, string][] = [["Journeyman Rate", `${money2(c.rates.journeyman)}/h`], ["Apprentice Rate", `${money2(c.rates.apprentice)}/h`], ["Travel Rate", `${money2(c.rates.travel)}/h`], ["Travel Hours Cap", String(c.rates.travelHoursCap)],
+    ["Response Time Hrs", c.responseTimeHrs != null ? String(c.responseTimeHrs) : "—"], ["Material Markup", pct(c.materialMarkup)], ["Subtrade Markup", pct(c.subtradeMarkup)], ["Installation Markup", pct(c.installationMarkup)], ["Quote Markup", pct(c.quoteMarkup)]];
+  return (
+    <div className="grid lg:grid-cols-2 gap-4 items-start">
+      <fieldset className="rounded-md border border-line bg-sunken/40 p-4"><legend className="font-semibold px-1">Rates</legend>
+        {rate.map(([k, v]) => <div key={k} className="grid grid-cols-[170px_1fr] gap-3 items-center py-1"><div className="text-right text-[13.5px] text-ink-2">{k}:</div><div className={clsx(box, "max-w-36")}>{v}</div></div>)}
+        <p className="text-[12.5px] text-ink-3 mt-2">Rates come from the <Link className="text-primary" href={`/contracts/view?id=${c.id}`}>contract</Link>{c.lockRates ? " (locked)" : ""}.</p>
+      </fieldset>
+      <fieldset className="rounded-md border border-line bg-sunken/40 p-4"><legend className="font-semibold px-1">Estimate vs Actual</legend>
+        <div className="grid grid-cols-[150px_1fr_1fr_1fr] gap-2 items-center text-[13.5px]">
+          <div /><div className="font-semibold text-right">{isQ ? "Quoted" : "Estimate"}</div><div className="font-semibold text-right">Actual</div><div className="font-semibold text-right">Margin</div>
+          {rows.map(([k, q, a, mg]) => [
+            <div key={k + "l"} className="text-right text-ink-2">{k}:</div>,
+            <div key={k + "q"} className={box}>{fmt(k, q)}</div>,
+            <div key={k + "a"} className={box}>{fmt(k, a)}</div>,
+            <div key={k + "m"} className={box} style={mg != null && mg < MARGIN_THRESHOLD ? { background: "var(--danger-bg)", color: "var(--danger)", borderColor: "var(--danger)" } : undefined}>{mg == null ? "" : pct(mg)}</div>,
+          ])}
+        </div>
+        {(isQ ? e.quote.missingCost : e.actual.missingCost) > 0 && <p className="text-[12.5px] mt-2" style={{ color: "var(--warn)" }}>{isQ ? e.quote.missingCost : e.actual.missingCost} material line(s) without a cost — margin is overstated.</p>}
+      </fieldset>
     </div>
   );
 }

@@ -8,6 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-02", title: "Classic (GamePlanPro) work order layout",
+    items: [
+      "Work orders and quotes can be shown the GamePlanPro way: number badge, the tab bar Main · Fees · Roles · Equipment · Materials · Time · Invoices · Past WOs · History & Files with expand-all, and the Main form with labels on the left in GPP's order.",
+      "Fees shows the contract rates beside Estimate vs Actual (costs, sell, invoices, WIP) with margins.",
+      "Switch with Modern / Classic (GPP) at the top right of any work order; your choice is remembered on that device.",
+    ],
+  },
+  {
     date: "2026-12-04", title: "Customer signature, automatic emails, moving from GamePlanPro",
     items: [
       "Customer signature on the tech's phone (works offline): it prints on the field report and shows in the customer portal.",

@@ -29,6 +29,7 @@ const GUIDES: Guide[] = [
     ] },
   { key: "coordinator", label: "Service coordinator", intro: "Quotes, parts and invoices — from the customer's request to the money in.",
     tasks: [
+      { title: "Work order like in GamePlanPro", steps: [["On any work order, top right: Classic (GPP). Same tabs and field order as GamePlanPro; the choice is remembered on this device."]] },
       { title: "Quote", steps: [[L("New quote", "/quotes/new"), ": site, request, hours and parts. Missing prices go to pricing; Send posts the quote to the customer portal."], ["Pick document text (scope, exclusions, terms) on the quote under Document text; defaults come from ", L("Settings", "/settings"), "."]] },
       { title: "Parts", steps: [[L("Purchasing", "/purchasing"), ": order what techs need, set the ETA, mark received; match supplier invoices and export bills for QuickBooks."]] },
       { title: "Invoice", steps: [["On the work order, Create invoice; progress billing and holdback are supported. Approved invoices export to QuickBooks."], ["When everything's billed, a manager closes the job with Close job (it lists anything still open)."]] },
