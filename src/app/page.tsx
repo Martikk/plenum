@@ -11,6 +11,8 @@ import { ActivityFeed, TechStatus } from "@/components/wave8";
 import { GettingStarted } from "@/components/tenancy";
 import { Avatar, InvoiceStatusBadge, MarginMeter, RoleStatusBadge, UrgencyTag, WOStatusBadge } from "@/components/ui";
 import type { WorkOrder } from "@/lib/types";
+import { LayoutSwitch, useLayout } from "@/components/classic";
+import { ClassicHome } from "@/components/classic-home";
 
 function Stat({ href, icon, label, value, tone }: { href: string; icon: React.ReactNode; label: string; value: number; tone: string }) {
   return (
@@ -37,7 +39,12 @@ function Section({ title, action, children }: { title: string; action?: React.Re
   );
 }
 
-export default function Today() {
+export default function Home() {
+  const [layout, setLayout] = useLayout();
+  return layout === "classic" ? <ClassicHome setLayout={setLayout} /> : <Today setLayout={setLayout} />;
+}
+
+function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) {
   const s = useStore();
   const L = useLookups();
   const persona = s.persona;
@@ -125,6 +132,7 @@ export default function Today() {
           <h1 className="text-[22px] font-semibold tracking-tight">{greet}, {name}</h1>
           <p className="text-ink-2">{new Date().toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })} · viewing as {PERSONAS[persona].label}</p>
         </div>
+        <LayoutSwitch layout="modern" setLayout={setLayout} className="" />
       </div>
 
       <GettingStarted />

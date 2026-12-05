@@ -3,7 +3,7 @@ import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight, GripVertical, Lock, AlertTriangle, Info, Palmtree, CheckCircle2, Map as MapIcon } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw, GripVertical, Lock, AlertTriangle, Info, Palmtree, CheckCircle2, Map as MapIcon } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { offOn, timeOffBlocks, ymd } from "@/lib/logic";
@@ -11,6 +11,7 @@ import { TimeOffPanel } from "@/components/timeoff";
 import { Avatar, RoleStatusBadge, UrgencyTag, PageHeader } from "@/components/ui";
 import type { Person, Role, WorkOrder } from "@/lib/types";
 import { blockTone, ColorLegend, useBalance, type ColorMode } from "@/components/wave9";
+import { LayoutSwitch, useLayout } from "@/components/classic";
 
 const START_H = 6, END_H = 20, SPAN = END_H - START_H;
 const ROW_H = 56;
@@ -26,7 +27,9 @@ export default function Dispatch() {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [hover, setHover] = useState<{ pid: number; min: number } | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: "warn" | "ok" } | null>(null);
-  const [view, setView] = useState<"day" | "week" | "month" | "list">("day");
+  const [view, setView] = useState<"day" | "7days" | "week" | "month" | "list">("day");
+  const [layout, setLayout] = useLayout(); const classic = layout === "classic";
+  const [folded, setFolded] = useState<string[]>([]);
   const [resize, setResize] = useState<{ woId: number; roleId: number; pid: number; startMs: number; endMs: number; laneLeft: number; laneW: number } | null>(null);
   const [showOff, setShowOff] = useState(false);
   const [zone, setZone] = useState("");
@@ -99,7 +102,7 @@ export default function Dispatch() {
   const nowMin = (now.getHours() - START_H) * 60 + now.getMinutes();
   const nowPct = sameDay(now, day) && nowMin >= 0 && nowMin <= SPAN * 60 ? (nowMin / (SPAN * 60)) * 100 : null;
 
-  const shift = (n: number) => setDay((d) => { const x = new Date(d); if (view === "month") x.setMonth(x.getMonth() + n); else x.setDate(x.getDate() + n * (view === "week" ? 7 : view === "list" ? 14 : 1)); return x; });
+  const shift = (n: number) => setDay((d) => { const x = new Date(d); if (view === "month") x.setMonth(x.getMonth() + n); else x.setDate(x.getDate() + n * (view === "week" || view === "7days" ? 7 : view === "list" ? 14 : 1)); return x; });
   /** Resize: drag a block's right edge; snaps to 30 minutes, minimum 30. */
   const onResizeMove = (e: React.PointerEvent) => {
     if (!resize) return;
@@ -114,7 +117,7 @@ export default function Dispatch() {
     flash(`#${resize.woId} now ${((resize.endMs - resize.startMs) / 36e5).toFixed(1)} h`);
     setResize(null);
   };
-  const weekStart = (() => { const d = new Date(day); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
+  const weekStart = (() => { const d = new Date(day); if (view !== "7days") d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
   const weekDays = Array.from({ length: 7 }, (_, i) => { const d = new Date(weekStart); d.setDate(d.getDate() + i); return d; });
   const holiday = offOn(s.timeOff.filter((t) => t.personId === 0), 0, ymd(day));
   /** Week-view drop: keep the dragged role's time of day (or 08:00), on the target date. */
@@ -164,9 +167,38 @@ export default function Dispatch() {
     );
   };
 
+  const title = view === "month" ? day.toLocaleDateString("en-CA", { month: "long", year: "numeric" })
+    : view === "day" ? `${day.toLocaleDateString("en-CA", { weekday: "short" })} ${ymd(day)}`
+    : `${ymd(view === "list" ? day : weekStart)} – ${ymd((() => { const d = new Date(view === "list" ? day : weekStart); d.setDate(d.getDate() + (view === "list" ? 13 : 6)); return d; })())}`;
+  /** GPP Schedule toolbar: today ‹ › Refresh · date title · day | 7 days | week | month | list · Colour By. */
+  const ClassicBar = () => (
+    <div className="classic-schedule-bar mb-3">
+      <div className="flex items-center gap-3 mb-2 flex-wrap"><h1 className="text-[22px] font-semibold">Schedule</h1>
+        <span className="text-ink-3 text-[13px]">{selfOnly ? (me.canSelfSchedule ? "Self-scheduling: drag a job onto your own row." : "Your account can't self-schedule.") : readOnly ? "Read-only view." : "Drag unassigned jobs onto a resource row."}</span>
+        <LayoutSwitch layout="classic" setLayout={setLayout} className="ml-auto" /></div>
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1">
+          <button className="btn" onClick={() => { const d = new Date(); d.setHours(0, 0, 0, 0); setDay(d); }}>today</button>
+          <span className="inline-flex"><button className="btn !px-2 !rounded-r-none" onClick={() => shift(-1)} aria-label="Previous"><ChevronLeft size={16} /></button><button className="btn !px-2 !rounded-l-none -ml-px" onClick={() => shift(1)} aria-label="Next"><ChevronRight size={16} /></button></span>
+          <button className="btn" onClick={() => window.location.reload()}><RefreshCw size={14} />Refresh</button>
+          <Link href="/map" className="btn"><MapIcon size={15} />Map</Link>
+          {s.persona !== "tech" && <button className={clsx("btn", showOff && "!bg-primary-soft")} aria-expanded={showOff} onClick={() => setShowOff(!showOff)}><Palmtree size={15} />Time off{pendingOff > 0 ? ` (${pendingOff})` : ""}</button>}
+        </div>
+        <h2 className="text-[20px] font-semibold text-center num" aria-live="polite">{title}</h2>
+        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+          <div className="inline-flex rounded-md border border-line-strong overflow-hidden" role="group" aria-label="Schedule view">
+            {([["day", "day"], ["7days", "7 days"], ["week", "week"], ["month", "month"], ["list", "list"]] as const).map(([v, t]) => <button key={v} aria-pressed={view === v} className={clsx("px-3 h-8 text-[13px] border-r border-line last:border-0", view === v ? "bg-ink text-surface font-medium" : "bg-raised text-ink-2")} onClick={() => setView(v)}>{t}</button>)}
+          </div>
+          <label className="inline-flex items-center gap-1.5 text-[13px]">Colour By
+            <select className="field !w-auto !h-8 !py-0 !text-[13px]" value={colorMode} onChange={(e) => { const v = e.target.value as ColorMode; setColorMode(v); try { localStorage.setItem("plenum-dispatch-color", v); } catch {} }}>
+              <option value="status">Status</option><option value="urgency">Urgency</option><option value="type">Contract type</option>{units.length > 0 && <option value="unit">Business unit</option>}</select></label>
+        </div>
+      </div>
+    </div>);
+
   return (
     <div>
-      <PageHeader title="Dispatch"
+      {classic ? ClassicBar() : <PageHeader title="Dispatch"
         sub={selfOnly ? (me.canSelfSchedule ? "Self-scheduling: drag a job onto your own row." : "Your account can't self-schedule.") : readOnly ? "Read-only view for this persona." : "Drag jobs from the backlog onto a technician's row. Drag blocks to move them."}
         actions={<div className="flex flex-wrap items-center gap-1">
           <button className="btn !px-2" onClick={() => shift(-1)} aria-label="Previous day"><ChevronLeft size={16} /></button>
@@ -178,17 +210,17 @@ export default function Dispatch() {
           </div>
           <select className="field !w-auto ml-2 !h-8 !py-0 !text-[13px]" aria-label="Colour blocks by" value={colorMode} onChange={(e) => { const v = e.target.value as ColorMode; setColorMode(v); try { localStorage.setItem("plenum-dispatch-color", v); } catch {} }}>
             <option value="status">Colour: status</option><option value="urgency">Colour: urgency</option><option value="type">Colour: contract type</option>{units.length > 0 && <option value="unit">Colour: business unit</option>}</select>
-          <Link href="/map" className="btn ml-2"><MapIcon size={15} />Map</Link>
+          <Link href="/map" className="btn ml-2"><MapIcon size={15} />Map</Link><LayoutSwitch layout="modern" setLayout={setLayout} className="ml-2" />
           {s.persona !== "tech" && <button className={clsx("btn ml-2", showOff && "!bg-primary-soft")} aria-expanded={showOff} onClick={() => setShowOff(!showOff)}><Palmtree size={15} />Time off{pendingOff > 0 && <span className="num text-[11.5px] rounded-full px-1.5" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}>{pendingOff} to approve</span>}</button>}
-        </div>} />
+        </div>} />}
       {holiday && view === "day" && <div className="card px-4 py-2 mb-3 text-[13.5px]" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Stat holiday: {holiday.note ?? "company closed"}. Nobody can be scheduled.</div>}
       {showOff && <TimeOffPanel />}
-      {(view === "day" || view === "week") && <div className="mb-2"><ColorLegend mode={colorMode} units={units} /></div>}
+      {(view === "day" || view === "week" || view === "7days") && <div className="mb-2"><ColorLegend mode={colorMode} units={units} /></div>}
 
       <div className="grid xl:grid-cols-[320px_1fr] gap-4 items-start">
         <aside className="card overflow-hidden xl:sticky xl:top-20">
           <div className="px-3 h-11 flex items-center justify-between border-b border-line">
-            <span className="font-semibold">Backlog</span>
+            <span className="font-semibold">{classic ? "Unassigned" : "Backlog"}</span>
             {(s.settings.zones ?? []).length > 0 && <select className="field !w-auto !h-7 !py-0 !text-[12.5px] ml-auto mr-2" aria-label="Backlog zone" value={zone} onChange={(e) => setZone(e.target.value)}><option value="">All zones</option>{(s.settings.zones ?? []).map((z) => <option key={z}>{z}</option>)}</select>}
             <span className="num text-[12px] text-ink-3">{zoned.length} roles</span>
           </div>
@@ -197,10 +229,10 @@ export default function Dispatch() {
           </div>
         </aside>
 
-        {view === "month" ? <MonthView day={day} onPick={(d) => { setDay(d); setView("day"); }} /> : view === "list" ? <ListView from={day} /> : view === "week" ? (
+        {view === "month" ? <MonthView day={day} onPick={(d) => { setDay(d); setView("day"); }} /> : view === "list" ? <ListView from={day} /> : view === "week" || view === "7days" ? (
           <section className="card overflow-x-auto">
             <table className="w-full min-w-[900px] border-collapse">
-              <thead><tr><th className="w-52 text-left label px-3 h-10 border-b border-line">Technician</th>
+              <thead><tr><th className="w-52 text-left label px-3 h-10 border-b border-line">{classic ? "Resource" : "Technician"}</th>
                 {weekDays.map((d) => { const hol = offOn(s.timeOff.filter((t) => t.personId === 0), 0, ymd(d)); return (
                   <th key={d.toISOString()} className="text-left px-2 border-b border-l border-line text-[12px] font-semibold" style={sameDay(d, new Date()) ? { color: "var(--primary)" } : undefined}>
                     <button className="hover:underline" onClick={() => { setDay(d); setView("day"); }}>{d.toLocaleDateString("en-CA", { weekday: "short", day: "numeric" })}</button>
@@ -247,7 +279,7 @@ export default function Dispatch() {
         <section className="card overflow-x-auto">
           <div className="min-w-[900px]">
             <div className="flex border-b border-line sticky top-0 bg-surface z-10">
-              <div className="w-52 shrink-0 px-3 h-10 flex items-center label">Technician</div>
+              <div className="w-52 shrink-0 px-3 h-10 flex items-center label">{classic ? "Resource" : "Technician"}</div>
               <div className="flex-1 relative h-10">
                 {Array.from({ length: SPAN }).map((_, i) => (
                   <span key={i} className="absolute top-0 h-full border-l border-line pl-1.5 pt-2.5 text-[11.5px] text-ink-3 num" style={{ left: `${(i / SPAN) * 100}%` }}>
@@ -256,10 +288,13 @@ export default function Dispatch() {
                 ))}
               </div>
             </div>
-            {groups.map(([g, list]) => (
+            {groups.map(([g, list], gi) => (
               <div key={g}>
-                <div className="px-3 h-7 flex items-center text-[11.5px] font-semibold uppercase tracking-wide text-ink-3 bg-sunken/60 border-b border-line">{g}</div>
-                {list.map((p) => {
+                {classic
+                  ? <button className="w-full px-3 h-7 flex items-center gap-1.5 text-[12.5px] font-semibold bg-sunken border-b border-line text-left" aria-expanded={!folded.includes(g)} onClick={() => setFolded(folded.includes(g) ? folded.filter((x) => x !== g) : [...folded, g])}>
+                      {folded.includes(g) ? <ChevronRight size={13} /> : <ChevronDown size={13} />}{gi + 1}) {g} <span className="num font-normal text-ink-3">({list.length})</span></button>
+                  : <div className="px-3 h-7 flex items-center text-[11.5px] font-semibold uppercase tracking-wide text-ink-3 bg-sunken/60 border-b border-line">{g}</div>}
+                {!(classic && folded.includes(g)) && list.map((p) => {
                   const mine = blocks.filter((b) => b.r.personId === p.id);
                   const hours = mine.reduce((a, b) => a + (new Date(b.r.end!).getTime() - new Date(b.r.start!).getTime()) / 36e5, 0);
                   const allowed = canDropOn(p);
@@ -302,9 +337,11 @@ export default function Dispatch() {
                               title={`#${w.id} ${b?.name} — ${w.customerRequest}`}
                               className={clsx("absolute top-1.5 bottom-1.5 rounded-md px-2 py-1 overflow-hidden z-[1] border-l-[3px] hover:brightness-[.97]", conflict && "ring-2 ring-[var(--danger)]")}
                               style={{ left: `${l}%`, width: `${Math.max(wd, 2)}%`, background: `var(--s-${st}-bg)`, borderColor: `var(--s-${st})` }}>
-                              <div className="text-[12px] font-semibold truncate flex items-center gap-1" style={{ color: `var(--s-${st})` }}>
+                              {classic ? <div className="text-[12px] font-semibold truncate flex items-center gap-1" style={{ color: `var(--s-${st})` }}>
+                                {conflict && <AlertTriangle size={11} />}{w.id} {w.name} - {b?.address} - {w.customerRequest}
+                              </div> : <div className="text-[12px] font-semibold truncate flex items-center gap-1" style={{ color: `var(--s-${st})` }}>
                                 {conflict && <AlertTriangle size={11} />}#{w.id} · {r.status}
-                              </div>
+                              </div>}
                               <div className="text-[12px] truncate text-ink flex items-center gap-1">{r.confirmedAt && <CheckCircle2 size={11} style={{ color: "var(--ok)" }} />}{b?.name}</div>
                               {!readOnly && (!selfOnly || p.id === me.id) && (
                                 <span title="Drag to change duration" className="absolute right-0 inset-y-0 w-2 cursor-ew-resize hover:bg-[var(--primary)]/30"

@@ -8,6 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-05", title: "Classic layout for Home and Schedule",
+    items: [
+      "Home in the Classic (GPP) layout: tabs for Your Assignments, Roles in Pool, Roles On Hold, Cust Requests, Unassigned Orders and Technicians, each with its count, and the Company Notices grid.",
+      "Work order lists on Home use GPP's columns (WO ID/Status, building and location, scheduled start, estimated and worked hours, type, city, other techs, team leader, status and parts) and are grouped by contract type.",
+      "Schedule in the Classic layout: today, back/forward and Refresh, the day as the title, day / 7 days / week / month / list, Colour By, resource groups you can fold, and bars labelled with the WO number, name, address and description. Drag-and-drop and the Schedule… form work as before.",
+    ],
+  },
+  {
     date: "2026-12-02", title: "Classic (GamePlanPro) layout on every screen",
     items: [
       "Buildings, organizations, people, contracts, equipment, invoices, projects, maintenance profiles, work orders and quotes can all be shown the GamePlanPro way: “Search … (count)” with the filters labelled on the left and the results grid with GPP's columns, and record cards with the number badge, GPP's tabs and label-left forms with Save.",

@@ -411,5 +411,23 @@
   "^18 tech building: save buttons 0 \\| width ok: true$",
   "^19 tech rates disabled: true \\| width ok: true$",
   "^20 modern again: Organizations \\| on buildings too: Buildings$"
+ ],
+ "wave34-classic-home-schedule": [
+  "^1 home tabs: Your Assignments \\| Roles in Pool \\| Roles On Hold \\| Cust Requests \\| Unassigned Orders \\| Technicians$",
+  "^2 unassigned tab 4 = rows 4 \\| groups: Service Work Orders$",
+  "^3 columns: WO ID / Status,Bldg Name / Location,Sched Start,Est / Worked,Type,City,Other Techs,Team Leader,Status & Parts,Assigned,Created$",
+  "^4 notice in grid: 1 \\| on server: true$",
+  "^5 notice deleted: true$",
+  "^6 expanded grids: true \\| axe: clean$",
+  "^7 schedule: Schedule \\| views: day \\| 7 days \\| week \\| month \\| list \\| resource col: 1$",
+  "^8 title is today: true$",
+  "^9 fold journeymen: true \\| expanded again: true$",
+  "^10 bar label GPP style: true$",
+  "^11 7 days from today: true \\| day columns: 7$",
+  "^12 week from Monday: true$",
+  "^13 schedule axe: clean$",
+  "^14 tech tabs: Your Assignments \\| Roles in Pool \\| Roles On Hold \\| Cust Requests \\| Unassigned Orders \\| assignments 1 = rows 1 \\| width ok: true$",
+  "^15 tech schedule: Schedule \\| width ok: true$",
+  "^16 modern again: Dispatch \\| home: greeting$"
  ]
 }
