@@ -193,7 +193,7 @@
   "^11 saved procedures: 17 \\| PRV alias saved: true$"
  ],
  "wave19-search": [
-  "^1 registers: 11 \\| Work orders & quotes, Roles assigned, Time entries, Material entries, Invoices & credits, Equipment, Buildings, Organizations, People, Contracts, History & notes \\| WO filters: true$",
+  "^1 registers: 13 \\| Work orders & quotes, Roles assigned, Time entries, Material entries, Invoices & credits, Equipment, Buildings, Organizations, People, Contracts, History & notes, Time off, Procedures \\| WO filters: true$",
   "^2 legacy link: 752 results$",
   "^3 service\\+high: 5 results$",
   "^4 text thermostat: 1,999 results$",
