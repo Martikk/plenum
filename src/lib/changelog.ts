@@ -8,11 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
-    date: "2026-12-05", title: "Classic layout for Home and Schedule",
+    date: "2026-12-05", title: "Classic layout for Home, Schedule and Find",
     items: [
       "Home in the Classic (GPP) layout: tabs for Your Assignments, Roles in Pool, Roles On Hold, Cust Requests, Unassigned Orders and Technicians, each with its count, and the Company Notices grid.",
       "Work order lists on Home use GPP's columns (WO ID/Status, building and location, scheduled start, estimated and worked hours, type, city, other techs, team leader, status and parts) and are grouped by contract type.",
       "Schedule in the Classic layout: today, back/forward and Refresh, the day as the title, day / 7 days / week / month / list, Colour By, resource groups you can fold, and bars labelled with the WO number, name, address and description. Drag-and-drop and the Schedule… form work as before.",
+      "Advanced search in the Classic layout looks like GPP's Find screens: \"Search Roles (n)\", a Find picker for the register, every filter label-left, \"Search Results (1 to n of m)\". Saved searches, report mode and selection still work.",
+      "Two new registers in Advanced search: Time Off (who, dates, days, status) and Procedures (checklists and unit tasks on work orders, done or not).",
+      "Every Classic search screen has a CSV button under the results.",
     ],
   },
   {

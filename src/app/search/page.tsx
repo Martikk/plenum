@@ -11,6 +11,7 @@ import { useCan } from "@/lib/perms";
 import { money } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { Field, PageHeader } from "@/components/ui";
+import { CROW, LayoutSwitch, useLayout } from "@/components/classic";
 import { ENTITIES, groupRows, helpers, runSearch, type Column, type Entity, type Field as FDef, type Filters } from "@/lib/search-defs";
 
 type Saved = { name: string; qs: string };
@@ -43,9 +44,31 @@ function Control({ fd, f, set }: { fd: FDef<unknown>; f: Filters; set: (k: strin
   return <Field label={fd.label}><input className={clsx("field", fd.type === "ids" && "font-mono")} value={v} placeholder={fd.type === "ids" ? "e.g. 43012, 43018-43020" : undefined} onChange={(e) => set(fd.key, e.target.value)} /></Field>;
 }
 
+/** Classic (GPP) filter row: label on the left, field on the right; ranges as "from - to". */
+function ClassicControl({ fd, f, set }: { fd: FDef<unknown>; f: Filters; set: (k: string, v: string) => void; }) {
+  const s = useStore();
+  const ctx = { workOrders: s.workOrders, invoices: s.invoices, contracts: s.contracts, people: s.people, buildings: s.buildings, orgs: s.orgs, equipment: s.equipment, settings: s.settings };
+  const id = `cf-${fd.key}`; const v = f[fd.key] ?? "";
+  const range = fd.type === "date" || fd.type === "num";
+  return (
+    <div className={CROW}>
+      <label htmlFor={range ? `${id}-from` : id} className="sm:text-right text-[13.5px] sm:pt-2 text-ink-2">{fd.label}:</label>
+      <div className={range ? "max-w-[540px] flex items-center gap-1.5" : "max-w-[260px]"}>
+        {fd.type === "select" ? <select id={id} className="field" value={v} onChange={(e) => set(fd.key, e.target.value)}><option value=""></option>{fd.options!(ctx).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          : fd.type === "bool" ? <select id={id} className="field" value={v} onChange={(e) => set(fd.key, e.target.value)}><option value=""></option><option value="yes">Yes</option><option value="no">No</option></select>
+          : range ? <>
+            <input id={`${id}-from`} type={fd.type === "date" ? "date" : "text"} inputMode={fd.type === "num" ? "decimal" : undefined} className="field num min-w-0 flex-1" value={f[`${fd.key}.from`] ?? ""} onChange={(e) => set(`${fd.key}.from`, e.target.value)} />
+            <span aria-hidden>-</span>
+            <input aria-label={`${fd.label} to`} type={fd.type === "date" ? "date" : "text"} inputMode={fd.type === "num" ? "decimal" : undefined} className="field num min-w-0 flex-1" value={f[`${fd.key}.to`] ?? ""} onChange={(e) => set(`${fd.key}.to`, e.target.value)} /></>
+          : <input id={id} className={clsx("field", fd.type === "ids" && "font-mono")} value={v} placeholder={fd.type === "ids" ? "e.g. 43012, 43018-43020" : undefined} onChange={(e) => set(fd.key, e.target.value)} />}
+      </div>
+    </div>);
+}
+
 /** Advanced search over every register, GamePlanPro-style: many filters, report mode, selection, saved searches. */
 function Search() {
   const s = useStore(); const sp = useSearchParams(); const router = useRouter();
+  const [layout, setLayout] = useLayout(); const classic = layout === "classic";
   const ek = sp.get("e") ?? "wo";
   const ent = (ENTITIES.find((x) => x.key === ek) ?? ENTITIES[0]) as Entity<unknown>;
   const fromUrl = (): Filters => {
@@ -96,8 +119,8 @@ function Search() {
   const auto = ent.history && (txt.length >= 3 || f.org || f.building)
     ? { q: txt.length >= 3 ? txt : undefined, orgId: f.org ? Number(f.org) : undefined, buildingId: f.building ? Number(f.building) : undefined, from: dateFrom, limit: 2000 } : null;
   const arch = useArchive(all && ent.history ? { from: dateFrom ?? "2000-01-01", ...(dateTo && ent.key === "wo" ? { to: dateTo } : {}), limit: 5000 } : auto);
-  const h = useMemo(() => helpers({ workOrders: s.workOrders, invoices: s.invoices, contracts: s.contracts, people: s.people, buildings: s.buildings, orgs: s.orgs, equipment: s.equipment, settings: s.settings }),
-    [s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.orgs, s.equipment, s.settings]);
+  const h = useMemo(() => helpers({ workOrders: s.workOrders, invoices: s.invoices, contracts: s.contracts, people: s.people, buildings: s.buildings, orgs: s.orgs, equipment: s.equipment, settings: s.settings, timeOff: s.timeOff }),
+    [s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.orgs, s.equipment, s.settings, s.timeOff]);
   const rows = useMemo(() => runSearch(ent, f, h, sort), [ent, f, h, sort]);
   const groups = useMemo(() => (groupBy && ent.columns.some((c) => c.key === groupBy) ? groupRows(ent, rows, groupBy, h) : null), [ent, rows, groupBy, h]);
   const sums = ent.columns.filter((c) => c.sum);
@@ -112,10 +135,18 @@ function Search() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Advanced search" sub="Every register, every field. Combine filters, group the results into a report, select rows, export. The address bar keeps the search — bookmark it, share it or save it." />
+      {classic ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-[22px] font-semibold">Search {ent.gpp ?? ent.label} <span className="text-primary num">({ent.rows(h).length.toLocaleString()})</span></h1>
+          <label className="inline-flex items-center gap-1.5 text-[13.5px] ml-auto">Find
+            <select className="field !w-auto" value={ent.key} onChange={(e) => router.push(`/search?e=${e.target.value}`)}>{ENTITIES.map((x) => <option key={x.key} value={x.key}>{x.gpp ?? x.label}</option>)}</select></label>
+          <LayoutSwitch layout="classic" setLayout={setLayout} className="" />
+        </div>
+      ) : <>
+      <div className="flex items-start gap-3"><div className="flex-1"><PageHeader title="Advanced search" sub="Every register, every field. Combine filters, group the results into a report, select rows, export. The address bar keeps the search — bookmark it, share it or save it." /></div><LayoutSwitch layout="modern" setLayout={setLayout} className="mt-1" /></div>
       <nav className="flex gap-1.5 overflow-x-auto pb-1" aria-label="What to search">
         {ENTITIES.map((x) => <Link key={x.key} href={`/search?e=${x.key}`} className={clsx(CHIP, "whitespace-nowrap", x.key === ent.key ? "bg-primary-soft border-primary text-primary" : "border-line-strong text-ink-2 hover:bg-sunken")} aria-current={x.key === ent.key ? "page" : undefined}>{x.label}</Link>)}
-      </nav>
+      </nav></>}
 
       {(saved.length > 0 || active > 0) && (
         <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
@@ -132,7 +163,16 @@ function Search() {
         </div>
       )}
 
-      <section className="card p-4" aria-label="Filters">
+      {classic ? (
+        <form role="search" aria-label={`Search ${ent.gpp ?? ent.label}`} onSubmit={(e) => { e.preventDefault(); document.getElementById("classic-results")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
+          {ent.fields.map((fd) => <ClassicControl key={fd.key} fd={fd as FDef<unknown>} f={f} set={set} />)}
+          <div className={CROW}><div /><div className="max-w-[260px] flex gap-2">
+            <button className="btn flex-1 justify-center" style={{ background: "#2e7d32", borderColor: "#2e7d32", color: "#fff" }}>Search</button>
+            {active > 0 && <button type="button" className="btn" onClick={() => { setF({}); setSel(new Set()); router.replace(`/search?e=${ent.key}`); }}>Clear</button>}
+          </div></div>
+          {msg && <p role="status" className="text-[13px]" style={{ color: "var(--ok)" }}>{msg}</p>}
+        </form>
+      ) : <section className="card p-4" aria-label="Filters">
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {groupsOf.map((g) => {
             const fs = shown.filter((x) => (x.group ?? "Main") === g);
@@ -146,11 +186,11 @@ function Search() {
           {active > 0 && <button className="btn btn-sm" onClick={() => { setF({}); setSel(new Set()); router.replace(`/search?e=${ent.key}`); }}><RotateCcw size={13} />Clear {active} filter{active === 1 ? "" : "s"}</button>}
           {msg && <span role="status" className="text-[13px]" style={{ color: "var(--ok)" }}>{msg}</span>}
         </div>
-      </section>
+      </section>}
 
-      <section className="card overflow-x-auto">
+      <section id="classic-results" className="card overflow-x-auto scroll-mt-20">
         <div className="px-4 py-2 flex flex-wrap items-center gap-2 border-b border-line">
-          <span className="font-semibold">{rows.length.toLocaleString()} result{rows.length === 1 ? "" : "s"}</span>
+          <span className="font-semibold" style={classic ? { color: "var(--primary)" } : undefined}>{classic ? `Search Results (${rows.length ? 1 : 0} to ${Math.min(limit, rows.length).toLocaleString()} of ${rows.length.toLocaleString()})` : `${rows.length.toLocaleString()} result${rows.length === 1 ? "" : "s"}`}</span>
           {arch.loading && <span className="text-[13px] text-ink-3">· loading history…</span>}
           {all && arch.truncated && <span className="text-[13px]" style={{ color: "var(--warn)" }} role="status">· only the newest 5,000 older work orders were loaded — add a date filter to reach further back</span>}
           {apiEnabled && ent.history && !all && <button className="btn btn-sm" onClick={() => setAll(true)} title="Load older (archived) work orders into this search">Include all history</button>}

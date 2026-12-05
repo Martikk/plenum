@@ -429,5 +429,18 @@
   "^14 tech tabs: Your Assignments \\| Roles in Pool \\| Roles On Hold \\| Cust Requests \\| Unassigned Orders \\| assignments 1 = rows 1 \\| width ok: true$",
   "^15 tech schedule: Schedule \\| width ok: true$",
   "^16 modern again: Dispatch \\| home: greeting$"
+ ],
+ "wave35-classic-find": [
+  "^2 time off: Search Time Off \\(7\\) \\| Search Results \\(1 to 7 of 7\\) \\| filters: Vac ID: Worker: Start Date: End Date: Type: Vac Note: Created By: Created Date: Status:$",
+  "^3 find registers: Work Orders & Quotes / Roles / Time Entries / Material Entries / Invoices/Credits / Equipment / Buildings / Organizations / People / Contracts / History / Time Off / Procedures$",
+  "^4 requested: Search Results \\(1 to 1 of 1\\) \\| columns: ID,Time Off For Worker,Type,Time Off Begin Date ↓,Time Off End Date,Time Off Days,Note,Created,By,Status$",
+  "^5 procedures: Search Procedures \\(1\\) \\| Search Results \\(1 to 1 of 1\\) \\| row: Boiler PM \\(commercial\\) · Work Order · WO \\d+$",
+  "^6 done ones: Search Results \\(0 to 0 of 0\\)$",
+  "^7 roles: Search Roles \\(n\\) \\| fields true \\| csv rows match: true$",
+  "^8 search axe: clean$",
+  "^9 buildings csv: ID,Bldg Name,Street \\| rows 3 = found 3$",
+  "^10 WO csv status column filled: true \\| rows 14$",
+  "^11 history: Search History \\(n\\)$",
+  "^12 modern again: Advanced search \\| register chips: 13$"
  ]
 }

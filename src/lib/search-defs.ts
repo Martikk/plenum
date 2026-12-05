@@ -5,17 +5,18 @@
 import { deriveStatus, economics, etaLate, invoiceSubtotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
 import { MATERIAL_STATUSES } from "./types";
 import { TECH_ROLES } from "./types";
-import type { Building, Contract, Equipment, HistoryItem, Invoice, MaterialEntry, Org, Person, Role, TimeEntry, WorkOrder } from "./types";
+import type { Building, Contract, Equipment, HistoryItem, Invoice, MaterialEntry, Org, Person, Procedure, Role, TimeEntry, TimeOff, WorkOrder } from "./types";
 
 export interface Ctx {
   workOrders: WorkOrder[]; invoices: Invoice[]; contracts: Contract[]; people: Person[]; buildings: Building[]; orgs: Org[]; equipment: Equipment[];
   settings: { businessUnits?: string[]; quoteFollowUpDays?: number; zones?: string[] };
+  timeOff?: TimeOff[]; procedures?: Procedure[];
 }
 type V = string | number | boolean | null | undefined;
 export type FieldType = "text" | "ids" | "select" | "date" | "num" | "bool";
 export interface Field<R> { key: string; label: string; type: FieldType; group?: string; options?: (c: Ctx) => [string, string][]; get: (r: R, c: H) => V | V[] }
 export interface Column<R> { key: string; label: string; get: (r: R, c: H) => V; kind?: "num" | "money" | "pct" | "date"; sum?: boolean; href?: (r: R) => string; group?: boolean }
-export interface Entity<R> { key: string; label: string; rows: (c: H) => R[]; id: (r: R) => number | string; fields: Field<R>[]; columns: Column<R>[]; sort: string; desc?: boolean; history?: boolean }
+export interface Entity<R> { key: string; label: string; /** Name of the matching GamePlanPro "Find" screen (Classic layout). */ gpp?: string; rows: (c: H) => R[]; id: (r: R) => number | string; fields: Field<R>[]; columns: Column<R>[]; sort: string; desc?: boolean; history?: boolean }
 
 /** Context with lookups and cached economics, built once per search. */
 export interface H extends Ctx {
@@ -45,7 +46,7 @@ const techIds = (w: WorkOrder) => w.roles.filter((r) => TECH_ROLES.includes(r.ty
 
 /* ---------------- Work orders & quotes ---------------- */
 const wo: Entity<WorkOrder> = {
-  key: "wo", label: "Work orders & quotes", history: true, sort: "created", desc: true,
+  key: "wo", label: "Work orders & quotes", gpp: "Work Orders & Quotes", history: true, sort: "created", desc: true,
   rows: (c) => c.workOrders, id: (w) => w.id,
   fields: [
     { key: "ids", label: "ID(s)", type: "ids", get: (w) => w.id },
@@ -120,7 +121,7 @@ const wo: Entity<WorkOrder> = {
 /* ---------------- Roles assigned ---------------- */
 type RoleRow = { w: WorkOrder; r: Role };
 const roles: Entity<RoleRow> = {
-  key: "role", label: "Roles assigned", history: true, sort: "start", desc: true,
+  key: "role", label: "Roles assigned", gpp: "Roles", history: true, sort: "start", desc: true,
   rows: (c) => c.workOrders.flatMap((w) => w.roles.map((r) => ({ w, r }))), id: (x) => `${x.w.id}-${x.r.id}`,
   fields: [
     { key: "person", label: "Person", type: "select", options: (c) => c.people.map((p) => [String(p.id), p.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1])), get: (x) => String(x.r.personId ?? "") },
@@ -156,7 +157,7 @@ const roles: Entity<RoleRow> = {
 /* ---------------- Time entries ---------------- */
 type TimeRow = { w: WorkOrder; t: TimeEntry; est: boolean };
 const time: Entity<TimeRow> = {
-  key: "time", label: "Time entries", history: true, sort: "date", desc: true,
+  key: "time", label: "Time entries", gpp: "Time Entries", history: true, sort: "date", desc: true,
   rows: (c) => c.workOrders.flatMap((w) => [...w.time.map((t) => ({ w, t, est: false })), ...w.quotedTime.map((t) => ({ w, t, est: true }))]), id: (x) => `${x.w.id}-${x.est ? "q" : "a"}-${x.t.id}`,
   fields: [
     { key: "est", label: "Actual / estimated", type: "select", options: () => [["actual", "Actual"], ["est", "Estimated (quote)"]], get: (x) => (x.est ? "est" : "actual") },
@@ -190,7 +191,7 @@ const time: Entity<TimeRow> = {
 type MatRow = { w: WorkOrder; m: MaterialEntry; est: boolean };
 const ext = (m: MaterialEntry) => (m.unitCost == null ? null : Math.round(m.unitCost * m.qty * 100) / 100);
 const material: Entity<MatRow> = {
-  key: "material", label: "Material entries", history: true, sort: "wo", desc: true,
+  key: "material", label: "Material entries", gpp: "Material Entries", history: true, sort: "wo", desc: true,
   rows: (c) => c.workOrders.flatMap((w) => [...w.materials.map((m) => ({ w, m, est: false })), ...w.quotedMaterials.map((m) => ({ w, m, est: true }))]), id: (x) => `${x.w.id}-${x.est ? "q" : "a"}-${x.m.id}`,
   fields: [
     { key: "item", label: "Part / material", type: "text", get: (x) => x.m.item },
@@ -238,7 +239,7 @@ const material: Entity<MatRow> = {
 
 /* ---------------- Invoices ---------------- */
 const invoice: Entity<Invoice> = {
-  key: "invoice", label: "Invoices & credits", sort: "date", desc: true,
+  key: "invoice", label: "Invoices & credits", gpp: "Invoices/Credits", sort: "date", desc: true,
   rows: (c) => c.invoices, id: (i) => i.id,
   fields: [
     { key: "ids", label: "Invoice #(s)", type: "ids", get: (i) => i.id },
@@ -413,10 +414,73 @@ const contract: Entity<Contract> = {
   ],
 };
 
+/* ---------------- Time off (GPP "Find > Time Off") ---------------- */
+const days = (t: TimeOff) => Math.round((Date.parse(t.end + "T12:00:00Z") - Date.parse(t.start + "T12:00:00Z")) / 864e5) + 1;
+const worker = (t: TimeOff, c: H) => (t.personId === 0 ? "Everyone (company)" : c.person(t.personId)?.name ?? "");
+const timeoff: Entity<TimeOff> = {
+  key: "timeoff", label: "Time off", gpp: "Time Off", sort: "start", desc: true,
+  rows: (c) => c.timeOff ?? [], id: (t) => t.id,
+  fields: [
+    { key: "ids", label: "Vac ID", type: "ids", get: (t) => t.id },
+    { key: "worker", label: "Worker", type: "select", options: (c) => [["0", "Everyone (company)"], ...staffOpts(c)], get: (t) => String(t.personId) },
+    { key: "start", label: "Start Date", type: "date", get: (t) => t.start },
+    { key: "end", label: "End Date", type: "date", get: (t) => t.end },
+    { key: "kind", label: "Type", type: "select", options: () => opt(["Vacation", "Sick", "Training", "Stat holiday", "Other"]), get: (t) => t.kind },
+    { key: "note", label: "Vac Note", type: "text", get: (t) => t.note },
+    { key: "by", label: "Created By", type: "text", get: (t) => t.requestedBy },
+    { key: "created", label: "Created Date", type: "date", get: (t) => t.requestedAt?.slice(0, 10) },
+    { key: "status", label: "Status", type: "select", options: () => opt(["Requested", "Approved", "Declined"]), get: (t) => t.status ?? "Approved" },
+  ],
+  columns: [
+    { key: "id", label: "ID", get: (t) => t.id },
+    { key: "worker", label: "Time Off For Worker", get: worker, group: true },
+    { key: "kind", label: "Type", get: (t) => t.kind, group: true },
+    { key: "start", label: "Time Off Begin Date", get: (t) => t.start, kind: "date" },
+    { key: "end", label: "Time Off End Date", get: (t) => t.end, kind: "date" },
+    { key: "days", label: "Time Off Days", get: days, kind: "num", sum: true },
+    { key: "note", label: "Note", get: (t) => t.note ?? "" },
+    { key: "created", label: "Created", get: (t) => t.requestedAt?.slice(0, 10) ?? "", kind: "date" },
+    { key: "by", label: "By", get: (t) => t.requestedBy ?? "", group: true },
+    { key: "status", label: "Status", get: (t) => t.status ?? "Approved", group: true },
+  ],
+};
+
+/* ---------------- Procedures done on jobs (GPP "Find > Procedures"): work order checklists and per-unit tasks ---------------- */
+type ProcRow = { w: WorkOrder; procedureId: number; name: string; kind: "Work Order" | "Equipment"; eqId?: number; items: { done: boolean; by?: string; at?: string }[] };
+const procRows = (c: H): ProcRow[] => c.workOrders.flatMap((w) => [
+  ...(w.checklists ?? []).map((k) => ({ w, procedureId: k.procedureId, name: k.name, kind: "Work Order" as const, items: k.items })),
+  ...Object.entries(w.unitChecks ?? {}).map(([eq, k]) => ({ w, procedureId: k.procedureId, name: k.name, kind: "Equipment" as const, eqId: Number(eq), items: k.items })),
+]);
+const procDone = (x: ProcRow) => x.items.length > 0 && x.items.every((i) => i.done);
+const procs: Entity<ProcRow> = {
+  key: "procedures", label: "Procedures", gpp: "Procedures", history: true, sort: "created", desc: true,
+  rows: procRows, id: (x) => `${x.w.id}-${x.kind === "Equipment" ? `e${x.eqId}` : `p${x.procedureId}`}`,
+  fields: [
+    { key: "ids", label: "Proc ID", type: "ids", get: (x) => x.procedureId },
+    { key: "name", label: "Proc Name", type: "text", get: (x) => x.name },
+    { key: "etype", label: "Entity Type", type: "select", options: () => opt(["Work Order", "Equipment"]), get: (x) => x.kind },
+    { key: "eid", label: "Entity ID", type: "ids", get: (x) => (x.kind === "Equipment" ? [x.eqId!, x.w.id] : x.w.id) },
+    { key: "by", label: "Done By", type: "text", get: (x) => x.items.map((i) => i.by ?? "") },
+    { key: "created", label: "Created Date", type: "date", get: (x) => x.w.createdAt.slice(0, 10) },
+    { key: "status", label: "Status", type: "select", options: () => [["Done", "Done"], ["NotDone", "Not done"]], get: (x) => (procDone(x) ? "Done" : "NotDone") },
+  ],
+  columns: [
+    { key: "id", label: "ID", get: (x) => x.procedureId },
+    { key: "name", label: "Procedure Name", get: (x) => x.name, group: true },
+    { key: "etype", label: "Entity Type", get: (x) => x.kind, group: true },
+    { key: "entity", label: "Entity", get: (x, c) => (x.kind === "Equipment" ? `${c.equip(x.eqId)?.tag ?? x.eqId} (#${x.eqId})` : `WO ${x.w.id}`), href: (x) => (x.kind === "Equipment" ? `/equipment?id=${x.eqId}` : `/work-orders/view?id=${x.w.id}`) },
+    { key: "wo", label: "WO", get: (x) => x.w.id, href: (x) => `/work-orders/view?id=${x.w.id}` },
+    { key: "items", label: "Items Done", get: (x) => `${x.items.filter((i) => i.done).length}/${x.items.length}` },
+    { key: "created", label: "Created", get: (x) => x.w.createdAt.slice(0, 10), kind: "date" },
+    { key: "by", label: "By", get: (x) => [...new Set(x.items.map((i) => i.by).filter(Boolean))].join(", ") },
+    { key: "status", label: "Status", get: (x) => (procDone(x) ? "Done" : "Not done"), group: true },
+  ],
+};
+
 /* ---------------- History (notes and changes on work orders) ---------------- */
 type NoteRow = { w: WorkOrder; h: HistoryItem };
 const note: Entity<NoteRow> = {
-  key: "history", label: "History & notes", history: true, sort: "at", desc: true,
+  key: "history", label: "History & notes", gpp: "History", history: true, sort: "at", desc: true,
   rows: (c) => c.workOrders.flatMap((w) => w.history.map((h) => ({ w, h }))), id: (x) => `${x.w.id}-${x.h.id}`,
   fields: [
     { key: "text", label: "Text", type: "text", get: (x) => x.h.text },
@@ -440,7 +504,7 @@ const note: Entity<NoteRow> = {
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const ENTITIES: Entity<any>[] = [wo, roles, time, material, invoice, equipment, building, org, person, contract, note];
+export const ENTITIES: Entity<any>[] = [wo, roles, time, material, invoice, equipment, building, org, person, contract, note, timeoff, procs];
 
 /* ---------------- Matching ---------------- */
 export type Filters = Record<string, string>;   // key → value; ranges use key.from / key.to

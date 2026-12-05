@@ -6,7 +6,8 @@
  * The choice is one per person for the whole app and is remembered on this device. */
 import Link from "next/link";
 import clsx from "clsx";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { isValidElement, useEffect, useMemo, useState, type ReactNode } from "react";
+import { downloadCSV } from "@/lib/csv";
 import { ArrowLeft, Maximize2, type LucideIcon } from "lucide-react";
 
 export type Layout = "modern" | "classic";
@@ -101,6 +102,20 @@ export function CTable<T>({ rows, cols, empty, label }: { rows: T[]; cols: { h: 
     </div>);
 }
 
+/** Plain text of a grid cell for CSV: strings and numbers, element children, and the value of a status badge. */
+function nodeText(n: unknown): string {
+  if (n == null || typeof n === "boolean") return "";
+  if (typeof n === "string" || typeof n === "number") return String(n);
+  if (Array.isArray(n)) return n.map(nodeText).filter(Boolean).join(" ");
+  if (isValidElement(n)) {
+    const p = n.props as { children?: unknown; s?: unknown; u?: unknown };
+    if (p.children != null) return nodeText(p.children);
+    if (p.s != null || p.u != null) return String(p.s ?? p.u);
+    if (typeof n.type === "function") { try { return nodeText((n.type as (x: unknown) => unknown)(p)); } catch { return ""; } }
+  }
+  return "";
+}
+
 export type SField<T> =
   | { label: string; kind: "text"; get: (r: T) => string | undefined | null; placeholder?: string }
   | { label: string; kind: "select"; get: (r: T) => string | undefined | null; options?: string[] };
@@ -158,7 +173,10 @@ export function ClassicSearch<T>({ title, rows, fields, cols, rowKey, href, acti
           </table>
           {!hits.length && <p className="p-4 text-ink-3">Nothing matches. Clear a filter or two.</p>}
         </div>
-        {hits.length > shown && <button className="btn btn-sm mt-2" onClick={() => setShown(shown + 200)}>Show 200 more</button>}
+        <div className="flex flex-wrap gap-2 mt-2">
+          {hits.length > shown && <button className="btn btn-sm" onClick={() => setShown(shown + 200)}>Show 200 more</button>}
+          <button className="btn btn-sm" disabled={!hits.length} onClick={() => downloadCSV(`plenum-${title.toLowerCase().replace(/[^a-z]+/g, "-")}`, cols.map((c) => c.h), hits.map((r) => cols.map((c) => nodeText(c.c(r)).replace(/\s+/g, " ").trim())))}>CSV</button>
+        </div>
       </div>
     </div>);
 }
