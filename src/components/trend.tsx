@@ -70,3 +70,27 @@ export function Trend({ monthly }: { monthly: ReportData["monthly"] }) {
     </div>
   );
 }
+
+/** GPP "Billable Hours Mix Per Month": billable hours logged each month, split Service / Maintenance / Install. */
+export function HoursMix({ monthly }: { monthly: ReportData["monthly"] }) {
+  if (!monthly.some((m) => m.billHrs)) return null;   // report from a server that doesn't compute it yet
+  const TYPES = [["Service", "var(--primary)"], ["Maintenance", "var(--s-responding)"], ["Installation", "var(--s-posted)"]] as const;
+  const rows = monthly.map((m) => { const [y, mo] = m.key.split("-").map(Number); const h = m.billHrs ?? { Service: 0, Maintenance: 0, Installation: 0 }; return { key: m.key, label: `${MON[mo - 1]} ${y}`, h, total: h.Service + h.Maintenance + h.Installation }; });
+  const max = Math.max(1, ...rows.map((r) => r.total));
+  const f = (n: number) => (n ? n.toLocaleString("en-CA", { maximumFractionDigits: 1 }) : "");
+  return (
+    <section className="card p-4" aria-label="Billable hours by month">
+      <h2 className="font-semibold">Billable hours by month</h2>
+      <p className="text-[12.5px] text-ink-3 mb-2">Hours on billable work orders by the date they were logged, split by contract type.</p>
+      <div className="flex flex-wrap gap-3 text-[12px] mb-2">{TYPES.map(([t, c]) => <span key={t} className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm" style={{ background: c }} aria-hidden />{t}</span>)}</div>
+      <div className="overflow-x-auto">
+        <table className="tbl text-[13px]">
+          <thead><tr><th>Month</th>{TYPES.map(([t]) => <th key={t} className="text-right">{t === "Installation" ? "Install" : t}</th>)}<th className="text-right">Total</th><th className="w-[40%]"><span className="sr-only">Mix</span></th></tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr key={r.key}><td className="whitespace-nowrap">{r.label}</td>{TYPES.map(([t]) => <td key={t} className="text-right num">{f(r.h[t])}</td>)}<td className="text-right num font-medium">{f(r.total)}</td>
+              <td><div className="flex h-2.5 rounded-full overflow-hidden bg-sunken" style={{ width: `${(r.total / max) * 100}%` }} aria-hidden>{TYPES.map(([t, c]) => r.h[t] > 0 && <div key={t} style={{ width: `${(r.h[t] / r.total) * 100}%`, background: c }} />)}</div></td></tr>))}</tbody>
+          <tfoot><tr className="font-semibold"><td>12 months</td>{TYPES.map(([t]) => <td key={t} className="text-right num">{f(rows.reduce((a, r) => a + r.h[t], 0))}</td>)}<td className="text-right num">{f(rows.reduce((a, r) => a + r.total, 0))}</td><td /></tr></tfoot>
+        </table>
+      </div>
+    </section>);
+}

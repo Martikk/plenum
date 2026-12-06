@@ -14,6 +14,7 @@ export const CHANGELOG: Release[] = [
       "User activity stats: a table of people × screens with totals for the same filters.",
       "New Find registers: Equipment Types (with active units and their procedure), Filter Definitions and Belts (from the price book, with how many are fitted in active units).",
       "Reports: Work order backlog — open work by contract type with the value logged so far, incomplete service and completed work not invoiced.",
+      "Reports: Billable hours by month — the last 12 months split Service / Maintenance / Install, by the date the hours were logged.",
       "Classic layout for the Price book (edit costs in the grid, add items), Procedure setups and Issues (open issues first, every field searchable).",
     ],
     for: ["office", "management"],

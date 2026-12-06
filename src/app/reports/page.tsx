@@ -11,7 +11,7 @@ import { apiEnabled, reports } from "@/lib/api";
 import { computeReport, reportDefaults, type ReportData } from "@/lib/reports";
 import { downloadCSV } from "@/lib/csv";
 import { Avatar, Chip, PageHeader } from "@/components/ui";
-import { Trend } from "@/components/trend";
+import { HoursMix, Trend } from "@/components/trend";
 import { ContractReport, PayrollExport } from "@/components/wave6";
 import { BillingPipeline, PmHealth, WorkBacklog } from "@/components/wave8";
 import { HoursStructure, KpiCompare, TechPerformance } from "@/components/wave9";
@@ -133,6 +133,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) {
 
       <KpiCompare cur={sm} prev={d.prev} days={d.days} />
       <Trend monthly={d.monthly} />
+      <HoursMix monthly={d.monthly} />
 
       <div className="grid lg:grid-cols-2 gap-4">
         <Panel title="Gross margin by contract type" sub={`Line marks the ${(d.marginThreshold * 100).toFixed(0)}% threshold`}>

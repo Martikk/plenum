@@ -19,7 +19,8 @@ export interface ReportData {
   byCustomer: { orgId: number; name: string; n: number; revenue: number; gm: number | null }[];
   lowJobs: { id: number; building: string; sell: number; margin: number }[];
   callbacks: { id: number; building: string; request: string; techs: string }[];
-  monthly: { key: string; invoiced: number; gm: number | null; n: number }[];
+  /** billHrs: billable hours logged that month by contract type (GPP "Billable Hours Mix Per Month"); absent from older servers. */
+  monthly: { key: string; invoiced: number; gm: number | null; n: number; billHrs?: { Service: number; Maintenance: number; Installation: number } }[];
   hours: { total: number; byTimeType: [string, number][]; byBilling: [string, number][]; byContractType: [string, number][] };
   techs: { personId: number; name: string; jobs: number; hours: number; billPct: number | null; revenue: number; perHour: number | null; callbacksAfter: number }[];
 }
@@ -91,7 +92,12 @@ export function computeReport(src: ReportInput, from: string, to: string, source
     const invoiced = src.invoices.filter((x) => x.status !== "Cancelled" && x.status !== "Draft" && x.date.slice(0, 7) === key).reduce((a, x) => a + invoiceSubtotal(x), 0);
     let sell = 0, cost = 0, n = 0;
     for (const w of src.workOrders) if (w.kind === "WO" && w.createdAt.slice(0, 7) === key) { n++; if (w.billType === "Billable") { const a = actual(w); if (a) { sell += a.sell; cost += a.totalCostPst; } } }
-    return { key, invoiced, gm: ratio(sell - cost, sell), n };
+    const billHrs = { Service: 0, Maintenance: 0, Installation: 0 };
+    for (const w of src.workOrders) if (w.kind === "WO" && w.billType === "Billable") {
+      const ct = contract.get(w.contractId)?.type;
+      if (ct) for (const x of w.time) if (x.date?.slice(0, 7) === key) billHrs[ct] += x.hours;
+    }
+    return { key, invoiced, gm: ratio(sell - cost, sell), n, billHrs };
   });
 
   // Hours by date logged (not by when the work order was created).
