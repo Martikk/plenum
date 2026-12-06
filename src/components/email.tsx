@@ -25,10 +25,17 @@ export function EmailButton({ w }: { w: WorkOrder }) {
   </>);
 }
 
-function Composer({ w, onClose, company, s }: { w: WorkOrder; onClose: () => void; company: ReturnType<typeof useCompany>; s: ReturnType<typeof useStore.getState> }) {
+/** Email one invoice from the invoice review: same composer, invoice preselected. `onSent` runs only when the provider
+ *  actually delivered it (not when it was only recorded), so the invoice is marked Sent only if it really went out. */
+export function InvoiceEmail({ w, invoiceId, onClose, onSent }: { w: WorkOrder; invoiceId: number; onClose: () => void; onSent: () => void }) {
+  const s = useStore(); const company = useCompany();
+  return <Composer w={w} onClose={onClose} company={company} s={s} initial={{ kind: "invoice", invoiceId }} onSent={onSent} />;
+}
+
+function Composer({ w, onClose, company, s, initial, onSent }: { w: WorkOrder; onClose: () => void; company: ReturnType<typeof useCompany>; s: ReturnType<typeof useStore.getState>; initial?: { kind: Kind; invoiceId?: number }; onSent?: () => void }) {
   const invs = s.invoices.filter((i) => i.woId === w.id && i.status !== "Cancelled" && i.status !== "Draft").sort((a, b) => b.date.localeCompare(a.date));
-  const [kind, setKind] = useState<Kind>(w.kind === "QO" ? "quote" : invs.length ? "invoice" : "report");
-  const [invId, setInvId] = useState<number | undefined>(invs[0]?.id);
+  const [kind, setKind] = useState<Kind>(initial?.kind ?? (w.kind === "QO" ? "quote" : invs.length ? "invoice" : "report"));
+  const [invId, setInvId] = useState<number | undefined>(initial?.invoiceId ?? invs[0]?.id);
   const b = s.buildings.find((x) => x.id === w.buildingId); const c = s.contracts.find((x) => x.id === w.contractId);
   const contacts = useMemo(() => {
     const seen = new Map<string, { email: string; name: string; role: RoleType }>();
@@ -72,7 +79,9 @@ function Composer({ w, onClose, company, s }: { w: WorkOrder; onClose: () => voi
     setBusy(true); setErr(null);
     try {
       const r = await sendEmail({ kind, woId: w.id, invoiceId: kind === "invoice" ? invId : undefined, to: all, subject: msg.subject, body: msg.body });
+      if (r.status === "failed") { setErr(`Not delivered: ${r.error ?? "the email provider refused it"}`); return; }
       s.logEmail(w.id, `${r.status === "sent" ? "Emailed" : "Email recorded, not sent (no provider)"} — ${msg.subject} → ${all.join(", ")}`);
+      if (r.status === "sent") onSent?.();
       onClose();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };

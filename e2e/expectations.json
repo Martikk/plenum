@@ -521,5 +521,16 @@
   "^6 new period: 0 \\| button: 1$",
   "^7 tech: 403 \\| customer: 403 \\| bad dates: 400 \\| empty period: 422$",
   "^8 off: 403$"
+ ],
+ "wave41-invoice-approve-send": [
+  "^1 buttons: 1 1 1$",
+  "^2 email opened: 1 \\| type: invoice \\| subject: Invoice #\\d+ \\| axe: clean$",
+  "^3 not delivered → status: Approved \\| note shown: 1$",
+  "^4 in review queue: true$",
+  "^5 delivered → status: Sent$",
+  "^6 approve only: Approved$",
+  "^7 marked sent: Sent \\| Sent outside Plenum$",
+  "^8 cancelled: Cancelled \\| panel axe: clean$",
+  "^9 dispatcher: 0 0 \\| server: 403$"
  ]
 }

@@ -8,6 +8,15 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-06", title: "Invoices: approve, email, mark sent, cancel",
+    items: [
+      "\"Approve & email customer\" now opens the email with the invoice filled in. The invoice is marked Sent only when the email actually goes out; until then it stays Approved and in the review queue.",
+      "\"Approve only\" approves without emailing; \"Mark as sent\" is for invoices sent another way (mail, accounting system).",
+      "Cancel an invoice that hasn't been sent yet (it stays on record as Cancelled).",
+    ],
+    for: ["office", "management"],
+  },
+  {
     date: "2026-12-06", title: "Merge more duplicates, encrypted notes, status emails, test copy, AI report analysis",
     items: [
       "Merge duplicate people, units and contracts (before: only organizations and buildings). Roles, time, maintenance profiles, tasks, time off and issues move to the record you keep; missing phone, email, serial and similar details are filled in from the duplicate.",

@@ -1,6 +1,7 @@
 "use client";
 import { LockMark } from "@/components/period-lock";
-import { whenSaved } from "@/lib/api";
+import { apiEnabled, whenSaved } from "@/lib/api";
+import { InvoiceEmail } from "@/components/email";
 import { QboExport } from "@/components/qbo";
 import { useCan } from "@/lib/perms";
 import Link from "next/link";
@@ -34,6 +35,10 @@ function Review({ inv }: { inv: Invoice }) {
   const b = L.building(w.buildingId)!;
   const e = economics(w, c, s.people, s.invoices);
   const [note, setNote] = useState("");
+  const [emailing, setEmailing] = useState(false);
+  // Approve, then email the customer: the invoice becomes Sent only once the email has really gone out.
+  const approveAndEmail = () => { if (inv.status !== "Approved") s.setInvoiceStatus(inv.id, "Approved", note || undefined); setEmailing(true); };
+  const cancelInvoice = () => { if (window.confirm(`Cancel invoice ${inv.id}? It stays on record as Cancelled and can't be sent.`)) s.setInvoiceStatus(inv.id, "Cancelled", note || inv.reviewNote); };
   const can = useCan();
   const canApprove = can("invoices.approve"); const canCredit = can("invoices.credit");
   const sub = invoiceSubtotal(inv);
@@ -109,11 +114,14 @@ function Review({ inv }: { inv: Invoice }) {
           {(inv.status === "Review Reqd" || inv.status === "Changes Reqd") && (
             <div className="space-y-2">
               <textarea className="field" placeholder="Note for tech / CEO (optional)" value={note} onChange={(ev) => setNote(ev.target.value)} />
-              {canApprove ? (
-                <button className="btn btn-primary w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Sent", note || undefined)}>
+              {canApprove ? (<>
+                {apiEnabled && <button className="btn btn-primary w-full justify-center" onClick={approveAndEmail}>
                   <Send size={15} />Approve &amp; email customer{failing ? ` (${failing} check${failing > 1 ? "s" : ""} failing)` : ""}
+                </button>}
+                <button className={clsx("btn w-full justify-center", !apiEnabled && "btn-primary")} onClick={() => s.setInvoiceStatus(inv.id, "Approved", note || undefined)}>
+                  <CheckCircle2 size={15} />{apiEnabled ? "Approve only" : "Approve"}{!apiEnabled && failing ? ` (${failing} check${failing > 1 ? "s" : ""} failing)` : ""}
                 </button>
-              ) : <p className="text-[12.5px] text-ink-3">Only the Coordination Manager or CEO can approve and send.</p>}
+              </>) : <p className="text-[12.5px] text-ink-3">Only the Coordination Manager or CEO can approve and send.</p>}
               <div className="grid grid-cols-2 gap-2">
                 <button className="btn justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Changes Reqd", note || "Changes requested")}><Undo2 size={15} />Changes</button>
                 <button className="btn justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Review Reqd", `Escalated to CEO${note ? `: ${note}` : ""}`)}><UserRoundCog size={15} />Ask CEO</button>
@@ -121,6 +129,17 @@ function Review({ inv }: { inv: Invoice }) {
               {c.poRequired && !w.po && <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "PO Requested", "PO requested from customer")}>Request PO from customer</button>}
             </div>
           )}
+          {inv.status === "Approved" && canApprove && (
+            <div className="space-y-2">
+              <p className="text-[12.5px] text-ink-2">Approved — not sent to the customer yet.</p>
+              {apiEnabled && <button className="btn btn-primary w-full justify-center" onClick={approveAndEmail}><Send size={15} />Email to customer</button>}
+              <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Sent", "Sent outside Plenum")}>Mark as sent (sent another way)</button>
+            </div>
+          )}
+          {canApprove && !inv.credit && ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved"].includes(inv.status) && (
+            <button className="btn btn-ghost w-full justify-center" style={{ color: "var(--danger)" }} onClick={cancelInvoice}><XCircle size={15} />Cancel invoice</button>
+          )}
+          {emailing && <InvoiceEmail w={w} invoiceId={inv.id} onClose={() => setEmailing(false)} onSent={() => s.setInvoiceStatus(inv.id, "Sent")} />}
           {inv.status === "Sent" && <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Paid")}>{inv.credit ? "Mark applied" : "Mark paid"}</button>}
           {!inv.credit && (inv.status === "Sent" || inv.status === "Paid") && canCredit && (
             <button className="btn w-full justify-center" onClick={() => { const id = s.createCredit(inv.id); whenSaved(() => { window.location.href = `/invoices?open=${id}`; }); }}>Raise credit note</button>
@@ -141,7 +160,7 @@ function InvoicesInner() {
   const [sel, setSel] = useState<number | null>(null);
   useEffect(() => { const o = params.get("open"); if (o) { setSel(Number(o)); setF("all"); } }, [params]);
 
-  const inQueue = (i: Invoice) => ["Draft", "Review Reqd", "Changes Reqd", "PO Requested"].includes(i.status);
+  const inQueue = (i: Invoice) => ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved"].includes(i.status);
   const list = s.invoices.filter((i) => (f === "all" ? true : f === "queue" ? inQueue(i) : i.status === f)).sort((a, b) => b.id - a.id);
   const current = s.invoices.find((i) => i.id === sel) ?? list[0];
 
