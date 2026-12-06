@@ -2,7 +2,8 @@
 import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ViewTracker } from "@/components/activity";
 import clsx from "clsx";
 import {
   LayoutDashboard, CalendarRange, ClipboardList, FileText, Receipt, ScrollText, Building2, Search, Plus,
@@ -257,6 +258,7 @@ export function Shell({ children }: { children: ReactNode }) {
   if (path === "/print" || path === "/labels" || path === "/portal" || isCustomer) return ready ? <>{children}</> : <div className="p-6 text-ink-3">Loading…</div>;
   return (
     <div className="min-h-screen flex">
+      <Suspense><ViewTracker /></Suspense>
       <aside className="hidden md:flex w-[220px] shrink-0 flex-col border-r border-line bg-surface sticky top-0 h-screen">
         <Link href="/" className="flex items-center gap-2.5 px-4 h-14 border-b border-line">
           <Logo />

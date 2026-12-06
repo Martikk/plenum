@@ -5,12 +5,12 @@
 import { deriveStatus, economics, etaLate, invoiceSubtotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
 import { MATERIAL_STATUSES } from "./types";
 import { TECH_ROLES } from "./types";
-import type { Building, Contract, Equipment, HistoryItem, Invoice, MaterialEntry, Org, Person, Procedure, Role, TimeEntry, TimeOff, WorkOrder } from "./types";
+import type { Building, Contract, Equipment, HistoryItem, Invoice, MaterialEntry, Org, Person, PriceItem, Procedure, Role, TimeEntry, TimeOff, WorkOrder } from "./types";
 
 export interface Ctx {
   workOrders: WorkOrder[]; invoices: Invoice[]; contracts: Contract[]; people: Person[]; buildings: Building[]; orgs: Org[]; equipment: Equipment[];
-  settings: { businessUnits?: string[]; quoteFollowUpDays?: number; zones?: string[] };
-  timeOff?: TimeOff[]; procedures?: Procedure[];
+  settings: { businessUnits?: string[]; quoteFollowUpDays?: number; zones?: string[]; equipmentTypes?: string[] };
+  timeOff?: TimeOff[]; procedures?: Procedure[]; priceBook?: PriceItem[];
 }
 type V = string | number | boolean | null | undefined;
 export type FieldType = "text" | "ids" | "select" | "date" | "num" | "bool";
@@ -477,6 +477,65 @@ const procs: Entity<ProcRow> = {
   ],
 };
 
+/* ---------------- Catalogs (GPP admin "Equipment Types", "Filter Definitions" / "Filter Types", "Belts") ---------------- */
+const active = (c: H) => c.equipment.filter((e) => e.status !== "Inactive");
+type ETypeRow = { id: number; name: string };
+const etypes: Entity<ETypeRow> = {
+  key: "etypes", label: "Equipment types", gpp: "Equipment Types", sort: "name",
+  rows: (c) => [...new Set([...(c.settings.equipmentTypes ?? []), ...c.equipment.map((e) => e.type)])].filter(Boolean).sort().map((name, i) => ({ id: i + 1, name })),
+  id: (x) => x.name,
+  fields: [
+    { key: "name", label: "Equip Type Name", type: "text", get: (x) => x.name },
+    { key: "proc", label: "Has a procedure", type: "bool", get: (x, c) => (c.procedures ?? []).some((p) => p.equipmentType === x.name) },
+    { key: "units", label: "Active units", type: "num", get: (x, c) => active(c).filter((e) => e.type === x.name).length },
+  ],
+  columns: [
+    { key: "name", label: "Equipment Type", get: (x) => x.name, href: (x) => `/search?e=equipment&f.type=${encodeURIComponent(x.name)}` },
+    { key: "units", label: "Active Units", get: (x, c) => active(c).filter((e) => e.type === x.name).length, kind: "num", sum: true },
+    { key: "proc", label: "Procedure", get: (x, c) => (c.procedures ?? []).find((p) => p.equipmentType === x.name)?.name ?? "" },
+    { key: "listed", label: "In Settings List", get: (x, c) => ((c.settings.equipmentTypes ?? []).includes(x.name) ? "Yes" : "No"), group: true },
+  ],
+};
+const usedFilters = (c: H, size?: string, type?: string) => active(c).reduce((a, e) => a + (e.filterItems ?? []).filter((f) => f.size === size && (!type || !f.type || f.type === type)).reduce((n, f) => n + f.qty, 0), 0);
+const filters: Entity<PriceItem> = {
+  key: "filters", label: "Filter definitions", gpp: "Filter Definitions", sort: "size",
+  rows: (c) => (c.priceBook ?? []).filter((p) => p.category === "filter"), id: (p) => p.id,
+  fields: [
+    { key: "ids", label: "Filter ID", type: "ids", get: (p) => p.id },
+    { key: "name", label: "Filter Name", type: "text", get: (p) => p.name },
+    { key: "size", label: "Filter Size", type: "text", get: (p) => p.size },
+    { key: "ftype", label: "Filter Type", type: "select", options: (c) => opt(uniq(c.priceBook?.filter((p) => p.category === "filter").map((p) => p.filterType) ?? [])), get: (p) => p.filterType },
+    { key: "cost", label: "Filter Cost", type: "num", get: (p) => p.unitCost },
+    { key: "vendor", label: "Vendor", type: "text", get: (p) => p.vendor },
+  ],
+  columns: [
+    { key: "id", label: "ID", get: (p) => p.id },
+    { key: "name", label: "Filter", get: (p) => p.name },
+    { key: "size", label: "Size", get: (p) => p.size ?? "" },
+    { key: "type", label: "Type", get: (p) => p.filterType ?? "", group: true },
+    { key: "cost", label: "Cost", get: (p) => p.unitCost, kind: "money" },
+    { key: "vendor", label: "Vendor", get: (p) => p.vendor ?? "", group: true },
+    { key: "used", label: "In Units (qty)", get: (p, c) => usedFilters(c, p.size, p.filterType), kind: "num", sum: true },
+  ],
+};
+const belts: Entity<PriceItem> = {
+  key: "belts", label: "Belts", gpp: "Belts", sort: "code",
+  rows: (c) => (c.priceBook ?? []).filter((p) => p.category === "belt"), id: (p) => p.id,
+  fields: [
+    { key: "ids", label: "Belt ID", type: "ids", get: (p) => p.id },
+    { key: "code", label: "Belt Name", type: "text", get: (p) => `${p.size ?? ""} ${p.name}` },
+    { key: "vendor", label: "Vendor", type: "text", get: (p) => p.vendor },
+  ],
+  columns: [
+    { key: "id", label: "ID", get: (p) => p.id },
+    { key: "code", label: "Belt", get: (p) => p.size ?? p.name },
+    { key: "name", label: "Description", get: (p) => p.name },
+    { key: "cost", label: "Cost", get: (p) => p.unitCost, kind: "money" },
+    { key: "vendor", label: "Vendor", get: (p) => p.vendor ?? "", group: true },
+    { key: "used", label: "In Units (qty)", get: (p, c) => active(c).reduce((a, e) => a + (e.beltItems ?? []).filter((b) => b.code === p.size).reduce((n, b) => n + b.qty, 0), 0), kind: "num", sum: true },
+  ],
+};
+
 /* ---------------- History (notes and changes on work orders) ---------------- */
 type NoteRow = { w: WorkOrder; h: HistoryItem };
 const note: Entity<NoteRow> = {
@@ -504,7 +563,7 @@ const note: Entity<NoteRow> = {
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const ENTITIES: Entity<any>[] = [wo, roles, time, material, invoice, equipment, building, org, person, contract, note, timeoff, procs];
+export const ENTITIES: Entity<any>[] = [wo, roles, time, material, invoice, equipment, building, org, person, contract, note, timeoff, procs, etypes, filters, belts];
 
 /* ---------------- Matching ---------------- */
 export type Filters = Record<string, string>;   // key → value; ranges use key.from / key.to

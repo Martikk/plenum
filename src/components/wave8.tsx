@@ -123,6 +123,29 @@ export function BillingPipeline() {
   );
 }
 
+/** Reports: open work by contract type with value to date (GPP Performance Insights "Work Order Backlog"). */
+export function WorkBacklog() {
+  const s = useStore(); const L = useLookups();
+  const open = s.workOrders.filter((w) => w.kind === "WO" && !w.closed && deriveStatus(w) !== "Complete");
+  const val = (ws: typeof open) => ws.reduce((a, w) => { const c = L.contract(w.contractId); return a + (c ? economics(w, c, s.people, s.invoices).actual.sell : 0); }, 0);
+  const ofType = (t: string) => open.filter((w) => L.contract(w.contractId)?.type === t);
+  const done = s.workOrders.filter((w) => w.kind === "WO" && w.billType === "Billable" && ["Complete", "Closed"].includes(deriveStatus(w)) && !s.invoices.some((i) => i.woId === w.id && i.status !== "Cancelled"));
+  const rows: [string, typeof open, string][] = [
+    ["Active Service", ofType("Service"), "/search?e=wo&f.ctype=Service&f.kind=WO"],
+    ["Active Maintenance", ofType("Maintenance"), "/search?e=wo&f.ctype=Maintenance&f.kind=WO"],
+    ["Active Install", ofType("Installation"), "/search?e=wo&f.ctype=Installation&f.kind=WO"],
+    ["Incomplete Service", ofType("Service").filter((w) => deriveStatus(w) === "Incomplete"), "/search?e=wo&f.ctype=Service&f.status=Incomplete"],
+    ["Completed, not invoiced", done, "/work-orders?f=Complete"],
+  ];
+  return (
+    <section className="card p-4" aria-label="Work order backlog">
+      <div className="flex items-baseline gap-2 mb-1"><h2 className="font-semibold">Work order backlog</h2><span className="text-[12px] text-ink-3">live</span><span className="ml-auto num text-[20px] font-semibold">{open.length}</span></div>
+      <p className="text-[12.5px] text-ink-3 mb-2">Open work orders by contract type, with time-and-materials value logged so far (before tax).</p>
+      <table className="tbl text-[13px]"><thead><tr><th>Backlog</th><th className="text-right">Work orders</th><th className="text-right">Value to date</th></tr></thead>
+        <tbody>{rows.map(([l, ws, href]) => <tr key={l}><td><Link className="text-primary" href={href}>{l}</Link></td><td className="text-right num">{ws.length}</td><td className="text-right num">{money(val(ws))}</td></tr>)}</tbody></table>
+    </section>);
+}
+
 /** Reports: preventive maintenance done on time, last six months. */
 export function PmHealth() {
   const s = useStore();

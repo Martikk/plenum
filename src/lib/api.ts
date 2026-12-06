@@ -369,6 +369,15 @@ export const importItems = (kind: string, items: { id: number }[]) =>
 export interface AuditRow { id: number; at: string; user_id: number | null; kind: string; entity_id: number; action: string; email: string | null }
 export const auditLog = () => call<AuditRow[]>("/api/audit");
 
+/** User activity search (GPP "Find > User Activity"). */
+export interface ActivityRow { id: number; at: string; kind: string; entity_id: number; action: string; email: string | null; role: string | null; user_name: string | null; activity: string; entity_name: string | null }
+export const activityLog = (q: Record<string, string>) =>
+  call<{ rows: ActivityRow[]; total: number; limit: number }>(`/api/activity?${new URLSearchParams(Object.entries(q).filter(([, v]) => v)).toString()}`);
+export const activityStats = (q: Record<string, string>) =>
+  call<{ who: string; kind: string; n: number }[]>(`/api/activity/stats?${new URLSearchParams(Object.entries(q).filter(([, v]) => v)).toString()}`);
+/** Opening a record card leaves a "Viewed" entry (the server keeps one per person per record every 10 minutes). */
+export const recordView = (kind: string, id: number) => call<{ ok: true }>("/api/activity/view", { method: "POST", body: JSON.stringify({ kind, id }) }).catch(() => undefined);
+
 export const mergeRecords = (kind: "org" | "building", keepId: number, dropId: number) =>
   call<{ ok: true; moved: number }>("/api/merge", { method: "POST", body: JSON.stringify({ kind, keepId, dropId }) });
 export interface Metrics { byUser: { email: string; n: number }[]; byKind: { kind: string; n: number }[]; byDay: { day: string; n: number }[]; logins: { email: string; last: string | null }[] }

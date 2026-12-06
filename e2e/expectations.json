@@ -442,5 +442,33 @@
   "^10 WO csv status column filled: true \\| rows 14$",
   "^11 history: Search History \\(n\\)$",
   "^12 modern again: Advanced search \\| register chips: 13$"
+ ],
+ "wave36-user-activity": [
+  "^2 views of building 101: 1 \\| by dispatch@plenum\\.demo \\| name: The Larchway$",
+  "^4 dispatcher API: 403$",
+  "^5 dispatcher screen: 1 \\| chip: 0$",
+  "^6 screen: Search User Activity \\(n\\) \\| filters: Entity Type: Entity ID: Entity Name: Activity Type: User: User Group: Date:$",
+  "^7 building 101: Search Results \\(1 to 2 of 2\\) \\| activities: Updated,Viewed \\| name link: true$",
+  "^8 dispatch views today: Search Results \\(1 to 1 of 1\\)$",
+  "^9 logins: true \\| csv: On Date,User,Email,Activity,Action,Screen,Entity Name,Entity ID \\| rows match: true$",
+  "^10 url: Login \\| axe: clean$"
+ ],
+ "wave37-classic-catalogs": [
+  "^1 equipment types: Search Equipment Types \\(n\\) \\| columns: Equipment Type,Active Units,Procedure,In Settings List$",
+  "^2 types with a procedure: true$",
+  "^3 filters: Search Filter Definitions \\(n\\) \\| true$",
+  "^4 belts: Search Belts \\(n\\) \\| true$",
+  "^5 stats: Search User Activity Stats \\| first/last column: Person / Total \\| has Building: true \\| total row: Total$",
+  "^6 backlog rows: Active Service \\| Active Maintenance \\| Active Install \\| Incomplete Service \\| Completed, not invoiced$",
+  "^7 price book: Search Price Book \\(n\\)$",
+  "^8 belts 2 found \\| cost saved: 12\\.34$",
+  "^9 item added: true$",
+  "^10 procedures: Search Procedure Setups \\(n\\) \\| has rows: true$",
+  "^11 saved: true \\| row steps/readings: 2/1$",
+  "^12 issues: Search Issues \\(n\\) \\| open by default: true$",
+  "^13 all issues: 4 found \\| card url: true$",
+  "^14 axe price book: clean \\| issues: clean$",
+  "^15 tech phone: procedures width true \\| no New procedure: true \\| issues width true$",
+  "^16 modern: Price book$"
  ]
 }

@@ -12,6 +12,7 @@ import { money } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { Field, PageHeader } from "@/components/ui";
 import { CROW, LayoutSwitch, useLayout } from "@/components/classic";
+import { ActivitySearch } from "@/components/activity";
 import { ENTITIES, groupRows, helpers, runSearch, type Column, type Entity, type Field as FDef, type Filters } from "@/lib/search-defs";
 
 type Saved = { name: string; qs: string };
@@ -31,7 +32,7 @@ function fmt(c: Column<unknown>, v: unknown) {
 
 function Control({ fd, f, set }: { fd: FDef<unknown>; f: Filters; set: (k: string, v: string) => void; }) {
   const s = useStore();
-  const ctx = { workOrders: s.workOrders, invoices: s.invoices, contracts: s.contracts, people: s.people, buildings: s.buildings, orgs: s.orgs, equipment: s.equipment, settings: s.settings };
+  const ctx = { workOrders: s.workOrders, invoices: s.invoices, contracts: s.contracts, people: s.people, buildings: s.buildings, orgs: s.orgs, equipment: s.equipment, settings: s.settings, timeOff: s.timeOff, procedures: s.procedures, priceBook: s.priceBook };
   const v = f[fd.key] ?? "";
   if (fd.type === "select") return <Field label={fd.label}><select className="field" value={v} onChange={(e) => set(fd.key, e.target.value)}><option value="">Any</option>{fd.options!(ctx).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>;
   if (fd.type === "bool") return <Field label={fd.label}><select className="field" value={v} onChange={(e) => set(fd.key, e.target.value)}><option value="">Any</option><option value="yes">Yes</option><option value="no">No</option></select></Field>;
@@ -47,7 +48,7 @@ function Control({ fd, f, set }: { fd: FDef<unknown>; f: Filters; set: (k: strin
 /** Classic (GPP) filter row: label on the left, field on the right; ranges as "from - to". */
 function ClassicControl({ fd, f, set }: { fd: FDef<unknown>; f: Filters; set: (k: string, v: string) => void; }) {
   const s = useStore();
-  const ctx = { workOrders: s.workOrders, invoices: s.invoices, contracts: s.contracts, people: s.people, buildings: s.buildings, orgs: s.orgs, equipment: s.equipment, settings: s.settings };
+  const ctx = { workOrders: s.workOrders, invoices: s.invoices, contracts: s.contracts, people: s.people, buildings: s.buildings, orgs: s.orgs, equipment: s.equipment, settings: s.settings, timeOff: s.timeOff, procedures: s.procedures, priceBook: s.priceBook };
   const id = `cf-${fd.key}`; const v = f[fd.key] ?? "";
   const range = fd.type === "date" || fd.type === "num";
   return (
@@ -119,8 +120,8 @@ function Search() {
   const auto = ent.history && (txt.length >= 3 || f.org || f.building)
     ? { q: txt.length >= 3 ? txt : undefined, orgId: f.org ? Number(f.org) : undefined, buildingId: f.building ? Number(f.building) : undefined, from: dateFrom, limit: 2000 } : null;
   const arch = useArchive(all && ent.history ? { from: dateFrom ?? "2000-01-01", ...(dateTo && ent.key === "wo" ? { to: dateTo } : {}), limit: 5000 } : auto);
-  const h = useMemo(() => helpers({ workOrders: s.workOrders, invoices: s.invoices, contracts: s.contracts, people: s.people, buildings: s.buildings, orgs: s.orgs, equipment: s.equipment, settings: s.settings, timeOff: s.timeOff }),
-    [s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.orgs, s.equipment, s.settings, s.timeOff]);
+  const h = useMemo(() => helpers({ workOrders: s.workOrders, invoices: s.invoices, contracts: s.contracts, people: s.people, buildings: s.buildings, orgs: s.orgs, equipment: s.equipment, settings: s.settings, timeOff: s.timeOff, procedures: s.procedures, priceBook: s.priceBook }),
+    [s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.orgs, s.equipment, s.settings, s.timeOff, s.procedures, s.priceBook]);
   const rows = useMemo(() => runSearch(ent, f, h, sort), [ent, f, h, sort]);
   const groups = useMemo(() => (groupBy && ent.columns.some((c) => c.key === groupBy) ? groupRows(ent, rows, groupBy, h) : null), [ent, rows, groupBy, h]);
   const sums = ent.columns.filter((c) => c.sum);
@@ -139,13 +140,14 @@ function Search() {
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-[22px] font-semibold">Search {ent.gpp ?? ent.label} <span className="text-primary num">({ent.rows(h).length.toLocaleString()})</span></h1>
           <label className="inline-flex items-center gap-1.5 text-[13.5px] ml-auto">Find
-            <select className="field !w-auto" value={ent.key} onChange={(e) => router.push(`/search?e=${e.target.value}`)}>{ENTITIES.map((x) => <option key={x.key} value={x.key}>{x.gpp ?? x.label}</option>)}</select></label>
+            <select className="field !w-auto" value={ent.key} onChange={(e) => router.push(`/search?e=${e.target.value}`)}>{ENTITIES.map((x) => <option key={x.key} value={x.key}>{x.gpp ?? x.label}</option>)}{officeCan("audit.view") && <option value="activity">User Activity</option>}</select></label>
           <LayoutSwitch layout="classic" setLayout={setLayout} className="" />
         </div>
       ) : <>
       <div className="flex items-start gap-3"><div className="flex-1"><PageHeader title="Advanced search" sub="Every register, every field. Combine filters, group the results into a report, select rows, export. The address bar keeps the search — bookmark it, share it or save it." /></div><LayoutSwitch layout="modern" setLayout={setLayout} className="mt-1" /></div>
       <nav className="flex gap-1.5 overflow-x-auto pb-1" aria-label="What to search">
         {ENTITIES.map((x) => <Link key={x.key} href={`/search?e=${x.key}`} className={clsx(CHIP, "whitespace-nowrap", x.key === ent.key ? "bg-primary-soft border-primary text-primary" : "border-line-strong text-ink-2 hover:bg-sunken")} aria-current={x.key === ent.key ? "page" : undefined}>{x.label}</Link>)}
+        {officeCan("audit.view") && <Link href="/search?e=activity" className={clsx(CHIP, "whitespace-nowrap border-line-strong text-ink-2 hover:bg-sunken")}>User activity</Link>}
       </nav></>}
 
       {(saved.length > 0 || active > 0) && (
@@ -246,4 +248,5 @@ function Search() {
     </div>
   );
 }
-export default function Page() { return <Suspense><Search /></Suspense>; }
+function Route() { return useSearchParams().get("e") === "activity" ? <ActivitySearch /> : <Search />; }
+export default function Page() { return <Suspense><Route /></Suspense>; }

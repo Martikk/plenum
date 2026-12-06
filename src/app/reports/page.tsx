@@ -13,7 +13,7 @@ import { downloadCSV } from "@/lib/csv";
 import { Avatar, Chip, PageHeader } from "@/components/ui";
 import { Trend } from "@/components/trend";
 import { ContractReport, PayrollExport } from "@/components/wave6";
-import { BillingPipeline, PmHealth } from "@/components/wave8";
+import { BillingPipeline, PmHealth, WorkBacklog } from "@/components/wave8";
 import { HoursStructure, KpiCompare, TechPerformance } from "@/components/wave9";
 import { ymd } from "@/lib/logic";
 
@@ -190,7 +190,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) {
           )}
         </Panel>
       </div>
-      <div className="grid lg:grid-cols-2 gap-4 items-start"><BillingPipeline /><PmHealth /></div>
+      <div className="grid lg:grid-cols-2 gap-4 items-start"><WorkBacklog /><BillingPipeline /><PmHealth /></div>
       <HoursStructure h={d.hours} />
       <TechPerformance rows={d.techs} />
       <ContractReport from={from} to={to} />

@@ -8,6 +8,17 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-06", title: "User activity log, catalogs and more Classic screens",
+    items: [
+      "User activity (like GPP's Find › User Activity): who created, changed, deleted or opened which record, and every login. Search by record type, ID or name, activity, person, user group and dates; CSV. Opening a record counts once per person every 10 minutes. Managers only.",
+      "User activity stats: a table of people × screens with totals for the same filters.",
+      "New Find registers: Equipment Types (with active units and their procedure), Filter Definitions and Belts (from the price book, with how many are fitted in active units).",
+      "Reports: Work order backlog — open work by contract type with the value logged so far, incomplete service and completed work not invoiced.",
+      "Classic layout for the Price book (edit costs in the grid, add items), Procedure setups and Issues (open issues first, every field searchable).",
+    ],
+    for: ["office", "management"],
+  },
+  {
     date: "2026-12-05", title: "Classic layout for Home, Schedule and Find",
     items: [
       "Home in the Classic (GPP) layout: tabs for Your Assignments, Roles in Pool, Roles On Hold, Cust Requests, Unassigned Orders and Technicians, each with its count, and the Company Notices grid.",

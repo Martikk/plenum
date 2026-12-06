@@ -8,6 +8,7 @@ import { useCan } from "@/lib/perms";
 import { fmtDate, ISSUE_OPEN, issueOrder, issueOverdue } from "@/lib/logic";
 import { Chip, Empty, Field, PageHeader } from "@/components/ui";
 import type { Issue, IssueKind, IssueSeverity, IssueStatus } from "@/lib/types";
+import { ClassicSearch, LayoutSwitch, useLayout } from "@/components/classic";
 
 const KINDS: IssueKind[] = ["Deficiency", "Customer complaint", "Warranty", "Internal"];
 const SEVS: IssueSeverity[] = ["Safety", "High", "Medium", "Low"];
@@ -24,6 +25,7 @@ function Issues() {
   const [st, setSt] = useState<"open" | "mine" | "closed" | "all">("open");
   const [bld, setBld] = useState(sp.get("building") ?? "");
   const me = PERSONAS[s.persona].personId;
+  const [layout, setLayout] = useLayout();
   if (isNew || id) {
     const i = s.issues.find((x) => x.id === id);
     if (!isNew && !i) return <Empty>Issue not found. <Link className="text-primary" href="/issues">All issues</Link></Empty>;
@@ -31,10 +33,38 @@ function Issues() {
   }
   const list = s.issues.filter((i) => (st === "all" || (st === "open" ? ISSUE_OPEN(i) : st === "closed" ? !ISSUE_OPEN(i) : ISSUE_OPEN(i) && (i.ownerId === me || i.reportedById === me))) && (!bld || String(i.buildingId) === bld)).sort(issueOrder);
   const open = s.issues.filter(ISSUE_OPEN);
+  if (layout === "classic") return (
+    <ClassicSearch title="Issues" setLayout={setLayout} rows={[...s.issues].sort(issueOrder)} rowKey={(i) => i.id} href={(i) => `/issues?id=${i.id}`}
+      initial={{ Open: "Yes", ...(sp.get("building") ? { Building: L.building(Number(sp.get("building")))?.name ?? "" } : {}) }}
+      actions={<Link className="btn btn-sm btn-primary" href="/issues?new=1"><Plus size={14} />Report issue</Link>}
+      fields={[
+        { label: "ID(s)", kind: "text", get: (i) => String(i.id) },
+        { label: "Title / Detail", kind: "text", get: (i) => `${i.title} ${i.detail ?? ""} ${i.resolution ?? ""}` },
+        { label: "Type", kind: "select", get: (i) => i.kind, options: KINDS },
+        { label: "Severity", kind: "select", get: (i) => i.severity, options: SEVS },
+        { label: "Status", kind: "select", get: (i) => i.status, options: STATUSES },
+        { label: "Open", kind: "select", get: (i) => (ISSUE_OPEN(i) ? "Yes" : "No"), options: ["Yes", "No"] },
+        { label: "Building", kind: "select", get: (i) => L.building(i.buildingId)?.name },
+        { label: "Owner", kind: "select", get: (i) => L.person(i.ownerId)?.name },
+        { label: "Reported By", kind: "text", get: (i) => i.reportedBy },
+        { label: "WO ID", kind: "text", get: (i) => `${i.woId ?? ""} ${i.quoteId ?? ""}` },
+      ]}
+      cols={[
+        { h: "ID", c: (i) => <Link className="num text-primary font-medium" href={`/issues?id=${i.id}`}>{i.id}</Link> },
+        { h: "Severity", c: (i) => <Sev s={i.severity} /> },
+        { h: "Issue", c: (i) => <><div className="font-medium">{i.title}</div>{i.detail && <div className="text-[12.5px] text-ink-2 line-clamp-2">{i.detail}</div>}</> },
+        { h: "Type", c: (i) => i.kind },
+        { h: "Building", c: (i) => L.building(i.buildingId)?.name },
+        { h: "WO", c: (i) => (i.woId ? <Link className="num text-primary" href={`/work-orders/view?id=${i.woId}`}>{i.woId}</Link> : "") },
+        { h: "Owner", c: (i) => L.person(i.ownerId)?.name ?? "Unassigned" },
+        { h: "Due", c: (i) => (i.due ? <span className="num" style={issueOverdue(i) ? { color: "var(--danger)" } : undefined}>{fmtDate(i.due + "T12:00")}</span> : "") },
+        { h: "Status", c: (i) => i.status },
+        { h: "Reported", c: (i) => <span className="num">{fmtDate(i.reportedAt)} · {i.reportedBy}</span> },
+      ]} />);
   return (
     <div className="space-y-4">
       <PageHeader title="Issues" sub="Deficiencies found on site, customer complaints, warranty and internal problems — tracked to a fix, or turned into a quote."
-        actions={<Link className="btn btn-primary" href="/issues?new=1"><Plus size={15} />Report issue</Link>} />
+        actions={<div className="flex items-center gap-2"><Link className="btn btn-primary" href="/issues?new=1"><Plus size={15} />Report issue</Link><LayoutSwitch layout="modern" setLayout={setLayout} className="" /></div>} />
       <div className="flex flex-wrap items-center gap-1.5">
         <Chip active={st === "open"} onClick={() => setSt("open")} count={open.length}>Open</Chip>
         <Chip active={st === "mine"} onClick={() => setSt("mine")}>Mine</Chip>

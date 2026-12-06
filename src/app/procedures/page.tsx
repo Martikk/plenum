@@ -6,6 +6,7 @@ import { useStore } from "@/lib/store";
 import { parseStep, PM_LIBRARY, procedureForType, specText } from "@/lib/logic";
 import { Field, PageHeader } from "@/components/ui";
 import type { Procedure } from "@/lib/types";
+import { ClassicSearch, LayoutSwitch, useLayout } from "@/components/classic";
 
 type Draft = Omit<Procedure, "id"> & { id?: number; text: string; aliasText: string };
 const blank = (type = ""): Draft => ({ name: type ? `${type} PM` : "", equipmentType: type, steps: [], text: "", aliasText: "" });
@@ -14,6 +15,7 @@ const blank = (type = ""): Draft => ({ name: type ? `${type} PM` : "", equipment
 function Procedures() {
   const s = useStore();
   const office = s.persona !== "tech";
+  const [layout, setLayout] = useLayout();
   const [edit, setEdit] = useState<Draft | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const wanted = useSearchParams().get("type");
@@ -23,14 +25,7 @@ function Procedures() {
   const missing = PM_LIBRARY.filter((x) => !procedureForType(s.procedures, x.equipmentType) && !(x.aliases ?? []).some((a) => procedureForType(s.procedures, a)));
   const units = (p: Procedure) => s.equipment.filter((e) => procedureForType(s.procedures, e.type)?.id === p.id).length;
 
-  return (
-    <div className="space-y-4 max-w-4xl">
-      <PageHeader title="Procedures" sub="Tasks per equipment type appear on every unit of that type in a work order (Tasks button); techs tick them off and enter readings on the phone. Procedures without a type are checklists you attach to a whole work order or PM profile."
-        actions={office ? <div className="flex flex-wrap gap-2">
-          {missing.length > 0 && <button className="btn" onClick={() => { missing.forEach((x) => s.saveProcedure({ ...x })); setMsg(`Added standard PM tasks for ${missing.length} equipment types.`); }}><Library size={15} />Add standard PM tasks ({missing.length} types)</button>}
-          <button className="btn btn-primary" onClick={() => setEdit(blank())}><Plus size={15} />New procedure</button></div> : undefined} />
-      {msg && <p role="status" className="text-[13px]" style={{ color: "var(--ok)" }}>{msg}</p>}
-      {edit && (
+  const editForm = edit && (
         <div className="card p-4 grid sm:grid-cols-2 gap-3">
           <Field label="Name *"><input className="field" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
           <Field label="For equipment type" hint="Leave empty for a checklist you attach to whole work orders."><input className="field" list="proc-types" value={edit.equipmentType ?? ""} onChange={(e) => setEdit({ ...edit, equipmentType: e.target.value })} />
@@ -48,7 +43,42 @@ function Procedures() {
             }}><Check size={14} />Save</button>
           </div>
         </div>
-      )}
+  );
+  if (layout === "classic") return (
+    <div className="space-y-4">
+      {editForm}
+      <ClassicSearch title="Procedure Setups" setLayout={setLayout} rows={[...s.procedures].sort((a, b) => b.id - a.id)} rowKey={(p) => p.id}
+        actions={office ? <>{missing.length > 0 && <button className="btn btn-sm" onClick={() => { missing.forEach((x) => s.saveProcedure({ ...x })); setMsg(`Added standard PM tasks for ${missing.length} equipment types.`); }}><Library size={14} />Add standard PM tasks</button>}
+          <button className="btn btn-sm btn-primary" onClick={() => setEdit(blank())}><Plus size={14} />New procedure</button></> : undefined}
+        fields={[
+          { label: "ID", kind: "text", get: (p) => String(p.id) },
+          { label: "Name", kind: "text", get: (p) => p.name },
+          { label: "Equipment Type", kind: "select", get: (p) => p.equipmentType ?? "(whole work order)" },
+          { label: "Step Text", kind: "text", get: (p) => p.steps.join(" ") },
+        ]}
+        cols={[
+          { h: "ID", c: (p) => <span className="num">{p.id}</span> },
+          { h: "Procedure Setups", c: (p) => p.name },
+          { h: "Equipment Type", c: (p) => <>{p.equipmentType ?? <span className="text-ink-3">whole work order</span>}{p.aliases?.length ? <div className="text-[12px] text-ink-3">also {p.aliases.join(", ")}</div> : null}</> },
+          { h: "Steps", right: true, c: (p) => p.steps.length },
+          { h: "Readings", right: true, c: (p) => p.steps.filter((x) => { const st = parseStep(x); return st.unit !== undefined || st.min != null || st.max != null; }).length },
+          { h: "Units", right: true, c: (p) => (p.equipmentType ? units(p) : "") },
+          { h: "Profiles", right: true, c: (p) => used(p.id) || "" },
+          ...(office ? [{ h: "Edit", c: (p: Procedure) => <span className="inline-flex gap-1">
+            <button className="btn btn-ghost btn-sm" aria-label={`Edit ${p.name}`} onClick={() => { setEdit({ ...p, text: p.steps.join("\n"), aliasText: (p.aliases ?? []).join(", ") }); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil size={13} /></button>
+            <button className="btn btn-ghost btn-sm" aria-label={`Delete ${p.name}`} onClick={() => confirm(`Delete ${p.name}?`) && s.removeProcedure(p.id)}><Trash2 size={13} /></button></span> }] : []),
+        ]}
+        extra={msg ? <p role="status" className="text-[13px]" style={{ color: "var(--ok)" }}>{msg}</p> : undefined} />
+    </div>);
+
+  return (
+    <div className="space-y-4 max-w-4xl">
+      <PageHeader title="Procedures" sub="Tasks per equipment type appear on every unit of that type in a work order (Tasks button); techs tick them off and enter readings on the phone. Procedures without a type are checklists you attach to a whole work order or PM profile."
+        actions={office ? <div className="flex flex-wrap gap-2">
+          {missing.length > 0 && <button className="btn" onClick={() => { missing.forEach((x) => s.saveProcedure({ ...x })); setMsg(`Added standard PM tasks for ${missing.length} equipment types.`); }}><Library size={15} />Add standard PM tasks ({missing.length} types)</button>}
+          <button className="btn btn-primary" onClick={() => setEdit(blank())}><Plus size={15} />New procedure</button><LayoutSwitch layout="modern" setLayout={setLayout} className="" /></div> : <LayoutSwitch layout="modern" setLayout={setLayout} className="" />} />
+      {msg && <p role="status" className="text-[13px]" style={{ color: "var(--ok)" }}>{msg}</p>}
+      {editForm}
       <div className="grid md:grid-cols-2 gap-4">
         {[...s.procedures].sort((a, b) => (a.equipmentType ?? "~").localeCompare(b.equipmentType ?? "~")).map((p) => (
           <section key={p.id} className="card p-4">
