@@ -384,3 +384,204 @@ URL pattern: `#?ptxUserType=M&ptxModule=<Module>&ptxAction=s&ptxSubAction=&ptxSu
 | Buildings & equipment | Admin › Filter Dimensions | field | ID, Filter Dimensions (609) | Admin › Configuration › Filter Dimensions |
 | Buildings & equipment | Admin › Filter Definitions | field | Filters by ID, Name, Size, Type; columns ID, Filter, Size, Type, Cost, Cost Override (~31k definitions; drives filter material cost) | Admin › Configuration › Filter Definitions |
 | Buildings & equipment | Admin › Equipment Refrigerant | field | ID, Equipment Refrigerants (20) | Admin › Configuration › Equipment Refrigerant |
+
+## Contracts & maintenance
+
+| Area | GPP screen › element | Kind | Behaviour | How to reach |
+|---|---|---|---|---|
+| Contracts & maintenance | Search Contracts › Contract ID, Business Unit, Contract Name, Building Name, Org Or C/O, Parent Org, Sales Rep | filter | Text / select | Find › Contracts |
+| Contracts & maintenance | Search Contracts › Contract Type / Service Type | filter | Installation, Maintenance, Service / 11 service types | Find › Contracts |
+| Contracts & maintenance | Search Contracts › Auto-Renew | filter | -, Yes, No | Find › Contracts |
+| Contracts & maintenance | Search Contracts › Start Date, End Date, Created Date | filter | Date ranges | Find › Contracts |
+| Contracts & maintenance | Search Contracts › Contacts, Account Issue, Locked rates, Rate Template, Credit Approved | filter | Has/Has No Contacts; Has/Has No Account Issue; Is/Is Not Locked; Is/Is Not Rate Template; Credit Approved/Not | Find › Contracts |
+| Contracts & maintenance | Search Contracts › Team Leader, Status | filter | Staff list; Active/Inactive | Find › Contracts |
+| Contracts & maintenance | Search Contracts › Report Options | output | Distinct Complex Count; Number of Contract Buildings | Find › Contracts |
+| Contracts & maintenance | Search Contracts › columns | column | ID, Contract, Customer, C/O Org, Building(s), Start, End, Status, Created | Find › Contracts |
+| Contracts & maintenance | Contract card › tabs | action | Main, Fees, Roles, Buildings, Quotes, Work Orders, Invoices, History & Files | Contract card |
+| Contracts & maintenance | Contract Main › Contract Name | field | RO, composed `<Type>-<Service> | <Customer> (<T-S>) | <Building>` | Contract card › Main |
+| Contracts & maintenance | Contract Main › Contract Name Suffix | field | "Overrides the building name in the contract name" | Contract card › Main |
+| Contracts & maintenance | Contract Main › Business Unit | field | **req** Allied / Island / Lower Mainland | Contract card › Main |
+| Contracts & maintenance | Contract Main › Customer | field | **req** org lookup; "Name of the company on the invoice" | Contract card › Main |
+| Contracts & maintenance | Contract Main › C/O Org | field | Lookup; "Name on the c/o field on the invoice" | Contract card › Main |
+| Contracts & maintenance | Contract Main › Contract Type / Service Type | field | Both **req** (3 types / 11 services). Type is locked once WOs exist (server rule) | Contract card › Main |
+| Contracts & maintenance | Contract Main › All-Inclusive | rule | Checkbox: "Sets newly generated maintenance run work orders to non-billable" | Contract card › Main |
+| Contracts & maintenance | Contract Main › PO Required | rule | Checkbox: "Determines if a PO is required on all created WOs under this contract" | Contract card › Main |
+| Contracts & maintenance | Contract Main › PO Default | rule | "This PO number will default into all created WOs under this contract" | Contract card › Main |
+| Contracts & maintenance | Contract Main › PO Note | rule | Textarea; "will appear next to the PO field on all created WOs under this contract" | Contract card › Main |
+| Contracts & maintenance | Contract Main › Locker | field | Select (zone/locker; feeds WO Zone) | Contract card › Main |
+| Contracts & maintenance | Contract Main › CC Expiry | rule | Year-month; "If a credit card expiry date is entered, it must be current for work orders to be saved" | Contract card › Main |
+| Contracts & maintenance | Contract Main › Credit Approved | field | Checkbox (also part of rate-template key) | Contract card › Main |
+| Contracts & maintenance | Contract Main › Note On Invoice | field | Textarea printed on invoices | Contract card › Main |
+| Contracts & maintenance | Contract Main › Invoice Procedure | field | Textarea: internal billing instructions | Contract card › Main |
+| Contracts & maintenance | Contract Main › Auto-Renew | field | -, Yes, No | Contract card › Main |
+| Contracts & maintenance | Contract Main › Internal | rule | Checkbox: "may be handled differently on various accounting exports" | Contract card › Main |
+| Contracts & maintenance | Contract Main › KPI Exclusion | rule | Checkbox: excluded from KPIs that respect this setting | Contract card › Main |
+| Contracts & maintenance | Contract Main › Account Issue | rule | Checkbox: shows an indication on WOs and advises to read notes; optionally deactivate contract / add Alert note | Contract card › Main |
+| Contracts & maintenance | Contract Main › Invoice Detail / Invoice Labour Detail / Invoice Material Detail | field | Checkboxes: default detail level printed on invoices (copied to invoice) | Contract card › Main |
+| Contracts & maintenance | Contract Main › Start Date | field | **req** date; End Date optional. "For informational purposes only. Contracts start and roll over unless made inactive." | Contract card › Main |
+| Contracts & maintenance | Contract Main › Status | field | Active / Inactive | Contract card › Main |
+| Contracts & maintenance | Contract Fees › Annual Fee | field | RO currency (sum of maintenance profile prices) | Contract card › Fees |
+| Contracts & maintenance | Contract Fees › Apprentice Rate, Journeyman Rate, Travel Rate | field | **req** currency ≥0 | Contract card › Fees |
+| Contracts & maintenance | Contract Fees › Travel Max Hrs | field | **req** 0–10 | Contract card › Fees |
+| Contracts & maintenance | Contract Fees › Response Time Hrs | field | **req** 0–48 | Contract card › Fees |
+| Contracts & maintenance | Contract Fees › Subtrade / Installation / Quote Markup | field | **req** multipliers 0–2 (Installation Markup RO unless installation contract) | Contract card › Fees |
+| Contracts & maintenance | Contract Fees › Pre-Authorization | field | **req** currency ≥0; shown on new WOs as "Pre-Authorized Amount" | Contract card › Fees |
+| Contracts & maintenance | Contract Fees › Lock Rates | rule | "Used to avoid changing rates in a sweep" (excluded from Set All Rates) | Contract card › Fees |
+| Contracts & maintenance | Contract Fees › Rates Template | rule | Use this contract as default rates for all newly created contracts of same type + service + credit approval. Only one template per combination. Without template new contracts default rates 0 and markups 1 | Contract card › Fees |
+| Contracts & maintenance | Contract Fees › Set All Rates | rule | On a template: copy its rates to ALL unlocked contracts of same type/service/credit approval (bulk rate change) | Contract card › Fees |
+| Contracts & maintenance | Rate inheritance | rule | On WO/quote creation the Fees tab is populated from the contract's Fees; later contract changes do not alter existing WOs | Help › Setting Contract Rates |
+| Contracts & maintenance | Contract Roles grid | column | ID, Role (10 roles), Person Assigned (lookup), Status, Date Created / Updated, WO Role (checkbox: auto-add to every new WO except maintenance-run WOs) | Contract card › Roles |
+| Contracts & maintenance | Contract Buildings grid | column | ID, Building, City, Prov, Unit, Street Num, Prefix, Street Name, Type, Suffix, Created; new row Building lookup | Contract card › Buildings |
+| Contracts & maintenance | Contract Quotes grid | column | ID, Quote, Type, Description, Sent, Urgency, Status, Created, Select (+ check all). "To create a quote statement, select completed quotes and use Action › Quote Statement" | Contract card › Quotes |
+| Contracts & maintenance | Contract Work Orders grid | column | ID, Work Order, Type, Description, Sent, Urgency, Status, Created | Contract card › Work Orders |
+| Contracts & maintenance | Contract Invoices grid | column | Inv #, Amount, Status, Select/Primary. "To create an invoice statement, select invoices and use Action › Invoice Statement. Select one primary invoice for the statement reference number" | Contract card › Invoices |
+| Contracts & maintenance | Contract card › Action menu | action | Refresh, Delete, Share This Screen, Lookup Building, Quote Statement, Invoice Statement, Set Quotes To Sent, Set Quotes To Approved, Set Invoices To Sent, Make Note, Add Procedure, Copy To New, Open In New Tab | Contract card › Action |
+| Contracts & maintenance | Contract › Quote Statement / Invoice Statement | output | Printable statement of selected quotes / invoices (email variants exist: "Email statement quote / invoice") — not generated (needs selection) | Contract card › Action |
+| Contracts & maintenance | Contract › Set Quotes To Sent / Approved, Set Invoices To Sent | action | Bulk status change for selected rows (write – not clicked) | Contract card › Action |
+| Contracts & maintenance | Contract budget (installation) | output | Server call "Con:display_budget" — installation contracts show budget / calculation fields (version log: "Added additional budget and calculation fields") — not visible on the sampled service contract | Contract card (installation) |
+| Contracts & maintenance | Search Maintenance Profiles › Profile ID, Business Unit, Contract ID, Contract Name, Organization, Contract Type, Service Type, Profile Name | filter | | Find › Maint Profiles |
+| Contracts & maintenance | Search Maintenance Profiles › Equipment Type, Primary / Apprentice / Additional Technician, Month, Start Date, Created Date, Status | filter | Tech selects show staff + booked hours; Month Jan–Dec; Active/Inactive | Find › Maint Profiles |
+| Contracts & maintenance | Search Maintenance Profiles › columns | column | ID, Profile, Contract, Start, Contract Status, Months, Hours, Price, Tech1, Tech2, Tech3, Filter Change, Created | Find › Maint Profiles |
+| Contracts & maintenance | Profile card › tabs | action | Main, Equipment, Months, Work Orders, History & Files | Profile card |
+| Contracts & maintenance | Profile Main › Profile, Contract | field | Both **req** (text / contract lookup) | Profile card › Main |
+| Contracts & maintenance | Profile Main › Price Per | field | **req** currency (price per visit) | Profile card › Main |
+| Contracts & maintenance | Profile Main › Total Hours | field | **req** 2decimal | Profile card › Main |
+| Contracts & maintenance | Profile Main › PO | field | Text, copied to generated WOs | Profile card › Main |
+| Contracts & maintenance | Profile Main › Invoice Only | rule | "Prevents entry of time and materials on WOs created from a maintenance run" | Profile card › Main |
+| Contracts & maintenance | Profile Main › Primary / Apprentice / Additional Tech + Hrs | field | Staff select + **req** hours each | Profile card › Main |
+| Contracts & maintenance | Profile Main › Instructions, Filter Order Instructions | field | Textareas copied to generated WOs / filter orders | Profile card › Main |
+| Contracts & maintenance | Profile Main › Filter Changed / Filter Changed By | rule | RO: date and person of a change that may have impacted the filter order count; checkbox "clear the filter change date/user" | Profile card › Main |
+| Contracts & maintenance | Profile Main › Profile Status | field | Active / Inactive | Profile card › Main |
+| Contracts & maintenance | Profile Equipment grid | column | ID, Equip, Bldg, Ref #, Incl (check all), Group, Order, Filters (check all), Belts (check all), Created, Updated, Status — equipment on the contract's buildings, ticked to include | Profile card › Equipment |
+| Contracts & maintenance | Profile Months grid | column | ID, Month, Day, Included, Previous WO. "Specify Last Day if you want the generated WOs to have this day as Due Date instead of the last day of the month" | Profile card › Months |
+| Contracts & maintenance | Profile Work Orders grid | column | ID, Work Order, Type, Description, Urgency, Status, Created | Profile card › Work Orders |
+| Contracts & maintenance | Profile card › Action menu | action | Refresh, Delete, Share This Screen, Make Note, Copy To New, Open In New Tab | Profile card › Action |
+| Contracts & maintenance | Maintenance Runs search | filter | Maintenance Run ID, Name, Business Unit, Year, Month, Created Date; columns ID, Maintenance Run, Year, Month, Created. A run generates PM WOs for all active profiles with that month ticked | Admin › Maintenance › Periodic Maintenance |
+| Contracts & maintenance | Maintenance Run › clear filter indicators | action | "This will clear all profile filter change indicators for all profiles under this maintenance run. Proceed?" (write) | Maintenance Run card › Action |
+| Contracts & maintenance | Maintenance Reports › Maintenance Premiums | output | Grid Contract, Annual Fee, Jan…Dec, Total with column totals; Export to Excel | Admin › Maintenance › Maintenance Reports |
+| Contracts & maintenance | Maintenance Reports › Maintenance Hours / Profiles | output | Profile, Tech, monthly hours, Total Hours; Show More / Show All | Admin › Maintenance Reports |
+| Contracts & maintenance | Maintenance Reports › Maintenance Hours / Techs | output | Hours per tech per month | Admin › Maintenance Reports |
+| Contracts & maintenance | Maintenance Reports › Maintenance Tracking | output | Year (2018–2026) + Month selects, Apply; columns WO Est, WO Act, Bldg, WO ID, <Month> Total | Admin › Maintenance Reports |
+| Contracts & maintenance | WO search › Maint Run (year/month) | filter | Finds WOs generated by a run | Find › Work Orders/Quotes |
+
+## Invoicing & billing
+
+| Area | GPP screen › element | Kind | Behaviour | How to reach |
+|---|---|---|---|---|
+| Invoicing & billing | Search Invoices › Invoice ID, Invoice/Credit, Business Unit, Contract Type, Service Type, WO ID | filter | Invoice vs Credit; others as WO search | Find › Invoices/Credits |
+| Invoicing & billing | Search Invoices › Customer, C/O Org, Parent Org, PO #, Accounting Code, Building, Location, Sales Rep | filter | Text | Find › Invoices/Credits |
+| Invoicing & billing | Search Invoices › Invoice Amount, Invoice Date, WO Closed Date | filter | Ranges | Find › Invoices/Credits |
+| Invoicing & billing | Search Invoices › Progress Billed, Credit Approved, Processed on CC | filter | Not/Progress Billed; Not Approved/Approved; Not Processed/Processed | Find › Invoices/Credits |
+| Invoicing & billing | Search Invoices › Uploaded | filter | Uploaded, Prepared for Reupload, Not Uploaded (accounting sync state) | Find › Invoices/Credits |
+| Invoicing & billing | Search Invoices › Status | filter | PO Required, Sent or Paid, Draft, Review Reqd, Changes Reqd, PO Requested, Approved, Sent, Cancelled, Paid | Find › Invoices/Credits |
+| Invoicing & billing | Search Invoices › columns | column | Invoice #, Business Unit, Client, Accnt Code, Parent, Contract Type, WO, Building/Location, PO #, Date, Invoice Sub Amount, GST, Invoice Incl GST, Status; footer Total Inv (sub / taxed) RO | Find › Invoices/Credits |
+| Invoicing & billing | Invoice card › tabs | action | Main, History & Files (n) | Invoice card |
+| Invoicing & billing | Invoice Main › Invoice/Credit | field | RO number/name | Invoice card |
+| Invoicing & billing | Invoice Main › Status | field | Draft, Review Reqd, Changes Reqd, PO Requested, Approved, Sent, Cancelled, Paid (approval workflow) | Invoice card |
+| Invoicing & billing | Invoice Main › Uploaded Date / Uploaded By | rule | RO. "Person who uploaded the invoice. If the uploaded date is empty, it indicates who prepared the invoice for reupload." | Invoice card |
+| Invoicing & billing | Invoice Main › Work Order | field | WO link | Invoice card |
+| Invoicing & billing | Invoice Main › Contract, Customer (**req**), Customer Acct Code, Business Unit Acct Code, Caller | field | RO, from WO/contract | Invoice card |
+| Invoicing & billing | Invoice Main › C/O Org, Contact, PO # | field | Editable lookups/text | Invoice card |
+| Invoicing & billing | Invoice Main › Invoice Date | field | **req** date | Invoice card |
+| Invoicing & billing | Invoice Main › Processed on CC | field | Checkbox (paid by credit card) | Invoice card |
+| Invoicing & billing | Invoice Main › Invoice Detail / Labour Detail / Material Detail | field | Checkboxes controlling printed detail (defaults from contract) | Invoice card |
+| Invoicing & billing | Invoice Main › Customer Request | field | Textarea copied from WO; printed | Invoice card |
+| Invoicing & billing | Invoice Main › Header Note | field | Textarea printed on invoice | Invoice card |
+| Invoicing & billing | Invoice line items grid | column | Item ID, Quantity (2decimal −10000…10000), Item (Labour, Parts, Per Agreement, Retainer, Truck Charge, Work Noted Above), Description, GST (checkbox), Extended Amount (**req** currency) | Invoice card › Main |
+| Invoicing & billing | Invoice totals | output | Sub Amount, Tax (GST), Total — RO, recalculated (server "Inv:getItemTax") | Invoice card › Main |
+| Invoicing & billing | GST rule | rule | GST 5% per line when GST ticked; printed "GST @ 5%" | Invoice / quote print |
+| Invoicing & billing | Invoice card › Action menu | action | Refresh, Share This Screen, Make Note, Upload (to accounting), Preview Invoice, Create PDF, Email Invoice, Copy To New, Open In New Tab | Invoice card › Action |
+| Invoicing & billing | Invoice History › mailto link + stored PDFs | output | History shows generated invoice PDFs (`Invoice_<id>_<date>_<hash>.pdf`) and an Email link pre-addressed to the invoice contact with subject "<BU> invoice #<id> <building>" | Invoice card › History & Files |
+| Invoicing & billing | Invoice Preview (InvPrint) | output | "INVOICE" banner; business-unit address, phone, email, web + logo; Customer (mailing address), Building(s); Invoice #, Date, Caller, Amount Due; Customer Request; Work Description; Equipment table (Equipment, Ref #, Tag #); line items; Amount Due | Invoice card › Action › Preview Invoice |
+| Invoicing & billing | Invoice Preview › Action | action | Refresh, Share This Screen, Edit Invoice/Credit, Email Invoice, Create PDF, Open In New Tab | Invoice preview › Action |
+| Invoicing & billing | Create Invoice from WO | action | WO › Action › Create Invoice (genInv) builds invoice from WO; Progress Bill checkbox keeps WO open for further invoices | WO card |
+| Invoicing & billing | Credits | rule | Credits are invoices of kind "Credit" (Invoice/Credit filter); "Credit Approved" flag | Find › Invoices/Credits |
+| Invoicing & billing | Invoice reminders | rule | History type "Invoice Reminder" — automatic reminder emails for unpaid invoices; suppressed for orgs with category "No Invoice Reminder" | Find › History |
+| Invoicing & billing | Invoice statement | output | Contract › select invoices › Action › Invoice Statement (primary invoice = statement reference) | Contract card |
+| Invoicing & billing | GP% margin alert | rule | WO search "GP% Margin" (≥40% / <40% / crossed above 40%) + "GP% Alerted Date"; automatic email alert when margin crosses the threshold (version log) | Find › Work Orders/Quotes |
+| Invoicing & billing | WIP | output | WO Fees › WIP, WIP with PST; Home Technicians › WIP $; WO search report "Total WIP" | WO card / Home |
+
+## Purchasing & price book
+
+| Area | GPP screen › element | Kind | Behaviour | How to reach |
+|---|---|---|---|---|
+| Purchasing & price book | Search Material Entries › ID(s), Business Unit, WO/Quote ID, Contract ID(s) | filter | | Find › Material Entries |
+| Purchasing & price book | Search Material Entries › Contract Type | filter | Service & Maint, Installation, Maintenance, Service | Find › Material Entries |
+| Purchasing & price book | Search Material Entries › Contract Service, Is Now QO/WO, Est/Actual | filter | 11 services; Work Order/Quote; Actual/Estimated | Find › Material Entries |
+| Purchasing & price book | Search Material Entries › Client, Part, Internal Note, Vendor, Vendor Invoice (+ vendor invoice date range) | filter | Text | Find › Material Entries |
+| Purchasing & price book | Search Material Entries › Type | filter | 14 material types (Equipment … Truck Stock from Stock) | Find › Material Entries |
+| Purchasing & price book | Search Material Entries › Acnt Recd | filter | Not Reconciled / Reconciled | Find › Material Entries |
+| Purchasing & price book | Search Material Entries › ETA Date, Created Date, Extended Cost | filter | Ranges | Find › Material Entries |
+| Purchasing & price book | Search Material Entries › Status | filter | In Process, Tech to Order, Taken from Truck, Tech to Pickup, Office to Order, Ordered-Tech, Ordered-Office, Tech Received, Office Received | Find › Material Entries |
+| Purchasing & price book | Search Material Entries › columns | column | ID, Org, Material, WO, Worker, Note, Date Recon'd, Qty, Unit Cost, Part Sell, Vendor, Supp Inv, Supp Inv Date, Created | Find › Material Entries |
+| Purchasing & price book | Material line (on WO) | field | See WO Materials rows: received/reconciled flag, worker, qty, part, type, vendor, internal note, pretax unit cost, PST exempt, override price, sell, vendor invoice + date, status, ETA | WO card › Materials |
+| Purchasing & price book | Material sell price rule | rule | Part Sell = cost × applicable markup (Subtrade Markup; Installation Markup overrides on install WOs; Quote Markup applies to labour only) unless "Override price?" ticked | WO card › Fees / Materials |
+| Purchasing & price book | PST on materials | rule | Cost with PST computed for non-exempt lines (WO Fees › Parts Cost with PST); PST Exempt checkbox per line | WO card |
+| Purchasing & price book | Parts counter | output | "Parts Required / Ordered / Received" shown as n/n/n on dashboards and WO status | Home / WO search |
+| Purchasing & price book | Vendors | rule | Vendors are Organizations with category Supplier and a Vendor Code | Org card |
+| Purchasing & price book | Filter price book | field | Filter Definitions (size × type) with Cost and Cost Override — the only catalogue with prices; no general parts price book seen | Admin › Configuration › Filter Definitions |
+| Purchasing & price book | Truck stock | rule | Material types "Truck Stock Purchased" / "Truck Stock from Stock" / "Taken from Truck" status — truck inventory tracked only as material line types, no stock levels seen | WO card › Materials |
+| Purchasing & price book | Export - Inventory Purchase | output | Filters Part ID, VISA (No VISA / VISA Only), Reconciled, Status; columns Part ID, Date, Description, Vendor ID, Contract ID, Currency, Inventory ID, Order Qty, Unit Cost, Ext Cost, Owner, Work Order, Bus Unit Code, Supplier Note, Invoice # | Admin › Accounting › Export - Inventory Purchase |
+| Purchasing & price book | Export - Inventory Receipt | output | Same filters; columns Part ID, Vendor ID, Recon Date, Inventory ID, Contract ID, Work Order, Bus Unit Code, Supplier Note, Invoice # | Admin › Accounting › Export - Inventory Receipt |
+| Purchasing & price book | QuickBooks Export - Bill | output | Filters Part ID, WO ID, Business Unit, Vendor/Supplier, Bill/Invoice No (Has/No Invoice); columns BillNo, Supplier, BillDate, DueDate, Terms, Location, Memo, Account, LineDescription, LineAmount, LineTaxCode | Admin › Accounting › QuickBooks Export - Bill |
+| Purchasing & price book | Export - Materials | output | Filters Part ID, WO ID, Business Unit; columns Part ID, Work Order, Contract ID, Date Closed, Qty, Cost + PST, PST Exempt, Sell, Overridden, Acct Code, Description, Biz Unit, Date Created | Admin › Accounting › Export - Materials |
+
+## Reports & KPIs
+
+| Area | GPP screen › element | Kind | Behaviour | How to reach |
+|---|---|---|---|---|
+| Reports & KPIs | Performance Insights › tabs | action | Summary Charts, KPIs | Admin › View › Performance Insights |
+| Reports & KPIs | Performance Insights › Business Dashboard | output | Charts: Revenue And Margin Trend (12 months, KPI 10/11), Billable Hours Mix Per Month (Service / Maintenance / Construction, KPI 14–16), Work Order Backlog (live, by service / maintenance / installation / completed-not-invoiced), Quote Pipeline (unsent, sent-unapproved, old unsent, pending proposals, close ratio, follow-up ratio), Invoice Pipeline (by status draft→paid), Technician Productivity (30-day billable productivity ranking + trend KPI 20; excludes KPI-excluded users/contracts), Service Quality (90-day callback rate KPI 12, lower is better), Maintenance Plan Health (planned jobs/hours by run month vs completed) | Admin › Performance Insights |
+| Reports & KPIs | Performance Insights › Demo checkbox | field | Shows demo data in the dashboard | Admin › Performance Insights |
+| Reports & KPIs | Performance Insights › GPP-AI Business Intelligence | action | AI narrative over the dashboard (metric "GPP-AI Business Insights") | Admin › Performance Insights |
+| Reports & KPIs | Performance Insights › status table | output | Columns Status, # Assigned to You, Total #, View — rows: Confirmation Request Is Late, Confirmation Received Is Late, Completed Quotes Not Sent, Quotes Sent No Followup, Active Maintenance WOs, Active Service WOs, Active Install WOs, Completed Work Orders, Invoice Draft, Invoice Review Required, Invoice Changes Required, Invoice Approved | Admin › Performance Insights |
+| Reports & KPIs | Performance Insights › KPIs grid | output | Columns KPI, Result, Date, Trend. 23 KPIs: Unapproved Sent Service Quotes - Dollars / - Hours, Unsent Service Quotes, Complete Service WOs Not Invoiced (count and $), Incomplete Service WOs, Unsent Complete Service Quotes Older Than 7 Days, Work In Process Service WOs, 30 Day Service Quote Accuracy, 30 Day Maintenance Quote Accuracy, Monthly Revenues, 30 Day Margin, 90 Day Callbacks, Monthly Billable Hours - Service / Construction / Maintenance / Total, 30 Day Quoted Service Work Closing Ratio, 30 Day Quote Follow-up Ratio, Pending Proposals, Productivity, Active Maintenance Contract Buildings, Active Maintenance Contract Complexes | Admin › Performance Insights › KPIs |
+| Reports & KPIs | KPI definitions (tooltips) | rule | All service KPIs exclude closed items and PM Proposals and ignore KPI-excluded contracts; quote accuracy = hours over/under estimate on WOs closed in last 30 days; "older than 7 days" threshold for unsent quotes | Admin › Performance Insights |
+| Reports & KPIs | KPI Logs search | output | KPI Type (23), Created Date; columns ID, KPI, Result, Created — KPIs logged periodically (history for trends) | Admin › View › KPI Logs |
+| Reports & KPIs | WO search › Report Options | output | Pull Through Report, Monthly Revenue Report, Quote Report, Total WIP, Total Est/Act Time, Average Times (over current WO filter) | Find › Work Orders/Quotes |
+| Reports & KPIs | Time Entries search › Report Options | output | Productivity Report, User Totals | Find › Time Entries |
+| Reports & KPIs | Contracts search › Report Options | output | Distinct Complex Count, Number of Contract Buildings | Find › Contracts |
+| Reports & KPIs | User Activity › Report Options | output | User Cloud - Frequency, Entity Cloud - Frequency (word clouds) | Find › User Activity |
+| Reports & KPIs | Search Time Entries › filters | filter | ID(s), Business Unit, Work vs Prep (Work Order Labour / Quote Prep), Actual vs Estimated, Quote vs WO, WO ID, Contract ID(s), Contract Type (incl. Service & Maint), Service Type, Bill Type (5), Organizations, Entry Type (7 time types), Billable (Not Internal/Internal), Entry Name, Time Note, Estimate Type, Work Date, Created Date, WO Status (Not Yet Complete … Closed) | Find › Time Entries |
+| Reports & KPIs | Search Time Entries › columns | column | ID, Org, WO, Worker, Type, Internal Note, Date, Hours, Created | Find › Time Entries |
+| Reports & KPIs | Sales Report | output | Columns Salesperson, Org Count, Orgs, WO Service, WO Maint, WO Install, Open Quotes, YTD, YTD Prior, Revenue; Export to Excel | Admin › Misc › Sales Report |
+| Reports & KPIs | Maintenance Reports | output | See Contracts & maintenance (Premiums, Hours/Profiles, Hours/Techs, Tracking) | Admin › Maintenance › Maintenance Reports |
+| Reports & KPIs | User Metrics search | output | Metric ID, Metric Type (24: Building Report, Entity Word Cloud, Equipment Report, GPP-AI Business Insights, GPP-AI IVY, GPP-AI Motiv Instructions, GPP-AI Priorities, GPP-AI Quoted Work, GPP-AI Summary of Quotes (+ for Equipment), GPP-AI Summary of Work Performed (+ for Equipment), GPP-AI Work Performed, Help Screen, Maintenance Work Order Report, Quote Analysis, Quote Report, Reminder, Time Summary, User Activity Screen, User Activity Stats Screen, User Word Cloud, View Performance Insights …), User, User Group, Metric Date; columns ID, Type, Date, Used By, Purged Within; report options Percentage Usage, Not Used By | Admin › View › User Metrics |
+| Reports & KPIs | Activity Statistics | output | Filters Entity Type (24), Entity ID, Entity Name, Activity Type (Created/Deleted/Updated/Viewed), Touched By, Touched Date; columns Person, Work Order, Org, Org Pos, Bldg, Doc, Time, Part, Invoice, User, Total (counts per user per entity) | Admin › View › Activity Statistics |
+| Reports & KPIs | Average / milestone times | rule | WO milestone timestamps (Quote Assigned/Responded/Complete/Sent/Approved, WO Assigned/Responded/Complete, Invoiced) feed "Average Times" report | WO card › Show More Dates |
+
+## Projects & issues
+
+| Area | GPP screen › element | Kind | Behaviour | How to reach |
+|---|---|---|---|---|
+| Projects & issues | Search Projects › Project ID, Project Name, Organization, Project Desc, Project Wiki, Assign To, Due Date, Created Date | filter | Text / ranges | Find › Projects |
+| Projects & issues | Search Projects › Status | filter | Draft, Hold, Started, Complete, Cancelled, Closed | Find › Projects |
+| Projects & issues | Search Projects › columns | column | ID, Project, Description, Organization, Assigned, Due Date, Status | Find › Projects |
+| Projects & issues | Project card › tabs | action | Main, Sub-Projects/Tasks, Wiki, Mind Map, History & Files | Project card |
+| Projects & issues | Project Main › Organization | field | Lookup. "Projects are a place to store Notes and upload files related to a special project. The linked Org would be your company or another company." | Project card › Main |
+| Projects & issues | Project Main › Project Name | field | **req** | Project card › Main |
+| Projects & issues | Project Main › Project Desc | field | Textarea + **Use Template** button | Project card › Main |
+| Projects & issues | Project Main › Date Due, Parent Project (lookup), Assigned To (person) | field | date / lookup | Project card › Main |
+| Projects & issues | Project Main › Status | field | Draft, Hold, Started, Complete, Cancelled, Closed | Project card › Main |
+| Projects & issues | Project Sub-Projects/Tasks grid | column | ID, Sub-Project, Description, Assigned, Date Due, Status, Date Created; new row creates a child project (task) | Project card › Sub-Projects/Tasks |
+| Projects & issues | Project Wiki | action | **Create Wiki** (wiki page per project; Action › Wiki Tips opens PDF help) | Project card › Wiki |
+| Projects & issues | Project Mind Map | action | **Create Mind Map** | Project card › Mind Map |
+| Projects & issues | Project card › Action menu | action | Refresh, Delete, Wiki Tips, Copy Project, Share This Screen, Make Note, Add Procedure, Copy To New, Open In New Tab | Project card › Action |
+| Projects & issues | Procedures search | filter | Proc ID, Proc Name, Entity Type, Entity ID, History Note (Has / Does not have + text), Created Date, Status (NotDone / Done); columns ID, Procedure Name, Entity Type, Entity, Created, By, Status | Find › Procedures |
+| Projects & issues | Add Procedure (any card) | action | Attaches a checklist "procedure" from Procedure Setup to the entity; Procedure Setup Validation defines required checks. No setups exist in test (0) | any card › Action › Add Procedure |
+| Projects & issues | Admin › Procedure Setup / Procedure Setup Validation | field | Search ID, Name; columns ID, Procedure Setups / Validations | Admin › Configuration |
+| Projects & issues | Issues | rule | Entity type "Issue", user group "Posted Issues Manager", feature "Issue Posting", client action "New Issue" — internal issue/ticket posting; no Issues menu visible to this user | (not exposed in menus) |
+| Projects & issues | Proposal generator (PM proposals) | rule | Quote with a Proposal Name becomes a PM Proposal; entity "Proposal Equipment"; "Email proposal" action exists in code; KPI "Pending Proposals" | Quote card › Fees |
+| Projects & issues | Quote card › Quote | field | RO quote name | Quote card › Main |
+| Projects & issues | Quote card › Convert to WO | rule | Select "Convert to Work Order" turns the quote into a WO on Save (roles assigned while quoting are ignored for WO status) | Quote card › Main |
+| Projects & issues | Quote card › Estimate | field | Select (blank / Estimate): "Select Estimate if the quote is only a non-binding estimate" | Quote card › Main |
+| Projects & issues | Quote card › Price Pending | field | Show Price / Price Pending: "Select Price Pending if the quote is unpriced" | Quote card › Main |
+| Projects & issues | Quote card › Internal Instructions | field | "What needs to be quoted on, as requested by the customer, not visible by the customer" | Quote card › Main |
+| Projects & issues | Quote card › Work Recommended / GPP-AI Quote | field | Textareas; customer-facing scope (printed) + AI rewrite | Quote card › Main |
+| Projects & issues | Quote card › Quote Revision | field | Letters only; "display on the printed quote the revision number A, B, C" | Quote card › Main |
+| Projects & issues | Quote card › Quote Disclaimer | field | blank / No Clause / Project Clause (terms block on print) | Quote card › Main |
+| Projects & issues | Quote card › Quote Reject Reason | field | 7 reasons (see WO search) | Quote card › Main |
+| Projects & issues | Quote card › Estimated time / materials | rule | Time rows without a date = estimated ("Estimated" placeholder); grids show estimated totals; Fees shows Estimate columns (Work Time, Work & Quote Time, Labour Cost/Sell, Parts Cost/Sell, Total Cost, Total Sell Calc, Sell Override (req currency when ticked), Total Sell + margin) | Quote card › Time / Fees |
+| Projects & issues | Quote card › Action menu | action | Refresh, Copy Quote, Delete, Share This Screen, Lookup Equip, Make Note, Add Procedure, Preview Quote, Create Worksheet PDF, Copy To New, Open In New Tab | Quote card › Action |
+| Projects & issues | Quote Preview (QuoPrint) | output | "<Contract type> Quote #", Urgency, Date, Caller; Work Recommended; per building: Equipment (type, Manufacturer, Model #, Serial #), Ref #, Tag #; Cost Details: Labour, Material, Subtotal, GST @ 5%, Quote Amount; footer "This quote is valid for 30 days. Approval … confirms the Addressee is the liable party for all invoices related to it."; BU name + quotes email; signature lines Acceptance (Customer) / Date. Actions: Create PDF, Email Quote | Quote card › Action › Preview Quote |
+| Projects & issues | Quote reminders / follow-ups | rule | Followed-up 1/2 dates; history type "Quote Reminder"; WO search "Quote Sent, No Followup (2)"; suppressed for orgs categorised "No Quote Reminder" | Quote card |
