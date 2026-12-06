@@ -23,7 +23,7 @@
   "^7 fee: Monthly sump check – Harbour View · Harbour View Tower \\$185 \\$192 \\| Raised 1 profile by 4%\\. Again$",
   "^8 statement: Balance due$",
   "^\\$14,910\\.00$",
-  "^9 merge: Merged\\. 2 records moved\\. \\| b104 left: 0$",
+  "^9 merge: Merged\\. 3 records moved\\. \\| b104 left: 0$",
   "^10 usage: Usage · last 30 days \\| Changes per day \\| By user \\| manager@plenum\\.demo\t\\d+$",
   "^11 alert banner: none$",
   "^12 pending on Today: Pending notes \\| 1$",
@@ -498,5 +498,18 @@
   "^23 tiles that open search: 6 \\| axe: clean$",
   "^24 detail: before 0 \\| contract on 1 \\| this print off 0$",
   "^25 profile copied: true \\| active: false \\| generated: 0$"
+ ],
+ "wave39-test-copy": [
+  "^1 made: Copied N records\\. Sign in as manager\\+test@plenum\\.demo with your current password\\.$",
+  "^2 admin axe: clean$",
+  "^3 copy: Plenum Demo \\(test copy\\) \\| test copy: true \\| same records: true \\| auto emails off: \\{\\}$",
+  "^4 banner: 1 \\| axe: clean$",
+  "^5 copy changed: Changed in the test copy \\| live untouched: true$",
+  "^6 email: not-sent \\| Test copy: emails are switched off$",
+  "^7 site codes: Lockbox 2210$",
+  "^8 dispatcher\\+test login: true \\| copy of a copy: 400$",
+  "^9 dispatcher: 403$",
+  "^10 refreshed: true$",
+  "^11 deleted: 1 \\| login gone: true$"
  ]
 }

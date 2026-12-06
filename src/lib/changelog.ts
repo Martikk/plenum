@@ -8,7 +8,7 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
-    date: "2026-12-06", title: "Merge more duplicates, encrypted notes, status emails",
+    date: "2026-12-06", title: "Merge more duplicates, encrypted notes, status emails, test copy, AI report analysis",
     items: [
       "Merge duplicate people, units and contracts (before: only organizations and buildings). Roles, time, maintenance profiles, tasks, time off and issues move to the record you keep; missing phone, email, serial and similar details are filled in from the duplicate.",
       "Encrypted notes on work orders: pick \"Encrypted\" in the note flag. The text is stored encrypted; only the author and people allowed to read private notes can open it, and every read goes into User activity.",
@@ -17,6 +17,8 @@ export const CHANGELOG: Release[] = [
       "Reports: the headline numbers open the work orders behind them.",
       "Contracts: \"Invoice Detail\" prints every invoice with the labour and material detail by default.",
       "Copy a unit, a contract or a maintenance profile.",
+      "Test copy (Admin): a separate copy of all your company's records to train on or try things in. You sign in to it as name+test@… with your usual password; emails and phone notifications never leave it, and nothing you change there touches live work. Refresh or delete it any time.",
+      "Reports: \"Analyze with AI\" writes a short analysis of the period against the previous one — what changed, what stands out, what to check. Only the report's totals are sent; it needs the assistant turned on in Settings.",
     ],
     for: ["office", "management"],
   },

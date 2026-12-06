@@ -16,6 +16,7 @@ import { ContractReport, PayrollExport } from "@/components/wave6";
 import { BillingPipeline, PmHealth, WorkBacklog } from "@/components/wave8";
 import { HoursStructure, KpiCompare, TechPerformance } from "@/components/wave9";
 import { ymd } from "@/lib/logic";
+import { ReportAssistant } from "@/components/assistant";
 
 type Range = 30 | 90 | 365 | "custom";
 
@@ -132,6 +133,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) {
         <Tile href={`${inPeriod}&f.kind=QO`} label="Quote win rate" value={sm.win == null ? "—" : `${(sm.win * 100).toFixed(0)}%`} sub="approved ÷ decided" />
       </div>
 
+      <ReportAssistant from={from} to={to} />
       <KpiCompare cur={sm} prev={d.prev} days={d.days} />
       <Trend monthly={d.monthly} />
       <HoursMix monthly={d.monthly} />

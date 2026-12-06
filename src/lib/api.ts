@@ -100,15 +100,14 @@ let applying = false;
 
 /** Bumped on every local save; a pull that raced a save is thrown away and done again, so it can't undo the edit. */
 let saveSeq = 0;
-export async function pull(attempt = 0): Promise<void> {
+export async function pull(background = false): Promise<void> {
   let data: Record<string, unknown>;
   const seq = saveSeq;
   try {
     data = await call<Record<string, unknown>>("/api/bootstrap");
-    if ((seq !== saveSeq || useSync.getState().pending > 0) && attempt < 3) {
-      for (let i = 0; i < 50 && useSync.getState().pending > 0; i++) await new Promise((r) => setTimeout(r, 100));
-      return pull(attempt + 1);
-    }
+    // The 30-second refresh skips a response that raced a local save (the next one picks the change up).
+    // Explicit pulls (after a merge, a conflict, sign-in) always apply.
+    if (background && (seq !== saveSeq || useSync.getState().pending > 0)) return;
   }
   catch (e) {
     // Offline at start: work from what this device already has.
@@ -333,7 +332,7 @@ export function startSync(onAuthRequired: () => void) {
   window.addEventListener("offline", () => useSync.getState().set({ offline: true }));
   setInterval(() => {
     if (document.visibilityState !== "visible" || useSync.getState().pending !== 0) return;
-    if (outboxSize()) flushOutbox().catch(() => {}); else pull().catch(() => {});
+    if (outboxSize()) flushOutbox().catch(() => {}); else pull(true).catch(() => {});
   }, 30000);
 }
 
@@ -483,6 +482,7 @@ export const sendEmail = (m: { kind: string; woId?: number; invoiceId?: number; 
 export interface AiStatus { configured: boolean; enabled: boolean; used: number; limit: number; model: string }
 export const aiStatus = () => call<AiStatus>("/api/ai/status");
 export const aiWorkOrder = (id: number, task: "summary" | "draft-work") => call<{ text: string }>(`/api/ai/wo/${id}`, { method: "POST", body: JSON.stringify({ task }) });
+export const aiReport = (from: string, to: string) => call<{ text: string; from: string; to: string }>("/api/ai/report", { method: "POST", body: JSON.stringify({ from, to }) });
 export const aiEquipment = (id: number) => call<{ text: string; workOrders: number }>(`/api/ai/equipment/${id}`, { method: "POST", body: "{}" });
 export const geocodeBuildings = (ids: number[]) => call<{ id: number; found: boolean; lat?: number; lng?: number; label?: string; error?: string }[]>("/api/geo/buildings", { method: "POST", body: JSON.stringify({ ids }) });
 export const autoMailPreview = () => call<{ provider: string; messages: { kind: string; woId?: number; to: string[]; subject: string; body: string }[] }>("/api/mail/auto/preview");
