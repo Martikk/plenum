@@ -15,7 +15,7 @@ Standard for every task (not repeated below):
 
 | Release | Theme | Tasks | Priority mix |
 |---|---|---|---|
-| R1 | Quick P1 wins | T-1 ✔, T-2, T-3, T-4, T-5, T-6, T-7, T-44, T-47 | P1 |
+| R1 | Quick P1 wins | T-1 ✔, T-2 ✔, T-3 ✔, T-4 ✔, T-5 ✔, T-6 ✔, T-7 ✔, T-44 ✔, T-47 ✔ (branch `claude/parity-r1`) | P1 |
 | R2 | Lone-worker safety and equipment on jobs | T-8, T-9, T-10 | P1 |
 | R3 | Usability blockers from the design review | T-45, T-46, T-48 | P1 |
 | R4 | Contract parties and billing routing | T-11, T-12, T-13, T-14 | P1 + P2 |
