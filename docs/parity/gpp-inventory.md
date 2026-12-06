@@ -33,13 +33,13 @@ URL pattern: `#?ptxUserType=M&ptxModule=<Module>&ptxAction=s&ptxSubAction=&ptxSu
 | Home | Your Active Assignments › Schedule button | action | Opens the Schedule calendar | Home |
 | Home | Your Active Assignments › WO Assignments Filter, Excel, CSV | filter | Client-side filter + export | Home |
 | Home | Status & Parts column › help | rule | Tooltip: "Parts Required / Parts Ordered / Parts Received"; "Part status is # of parts received, over # of parts the warehouse is handling, over the total # of parts" (rendered e.g. `0/0/1`) | Home |
-| Home | All Held Postings grid (Roles On Hold) › columns WO ID, Client, Address, Role / Skills, Sched End, Due Date, Status | column | Roles in status Holding/Posted awaiting a tech; Role/Skills lists required skills | Home › Roles On Hold |
+| Home | All Held Postings grid (Roles On Hold) › columns WO ID, Type, Client, Address, Role / Skills, Sched Start, Sched End, Due Date, Status, Assigned, Created | column | Roles in status Holding/Posted awaiting a tech; Role/Skills lists required skills | Home › Roles On Hold |
 | Home | All Held Postings › Held Postings Filter | filter | Client-side filter | Home › Roles On Hold |
 | Home | Roles in Pool section | column | Posted roles a technician may take (count shown on tab); same grid layout as Held Postings | Home › Roles in Pool |
 | Home | Cust Requests section | column | Work requested online by customers (portal), count on tab; grid empty in test | Home › Cust Requests |
 | Home | Unassigned Service/Install Work Orders (Max 200) grid › columns ID, Type, Client, Address, Due Date, Status, Assigned, Created | column | Max 200 rows; Type `(S-P-WO)` / `(S-P-QO)`; Client cell includes description; Status `Unasn` + parts counter; Assigned lists roles e.g. "Quoted By: <name> (Lead), Comp" | Home › Unassigned Orders |
 | Home | Unassigned Orders › filter, Excel, CSV | filter | Client-side filter + export | Home › Unassigned Orders |
-| Home | Technician Status grid › columns (status dot), Technician, Responded, Due, Location, Time Off Start/End, Hrs Load, WIP $ | column | Dot: Green (D) = Day Is Done, Amber (N) = Day Is Not Done, Black (V) = On Vacation | Home › Technicians |
+| Home | Technician Status grid › columns ID (status dot), Technician, Responded, Sched Start, Sched End, Due, Location, Time Off Start/End, Hrs Load, WIP $ | column | Dot: Green (D) = Day Is Done, Amber (N) = Day Is Not Done, Black (V) = On Vacation | Home › Technicians |
 | Home | Technician Status › Hrs Load | rule | "Estimated hours of incomplete quoted time. Updated hourly." | Home › Technicians |
 | Home | Technician Status › WIP $ | rule | "Estimated dollars not yet billed for. Updated hourly." | Home › Technicians |
 | Home | Technician Status › Technicians Filter | filter | Client-side filter | Home › Technicians |
@@ -189,3 +189,198 @@ URL pattern: `#?ptxUserType=M&ptxModule=<Module>&ptxAction=s&ptxSubAction=&ptxSu
 | Work orders & quotes | WO Action › Copy To New | action | Copies WO into a new record (write – not clicked) | WO card › Action |
 | Work orders & quotes | WO Action › Delete | action | Deletes WO (not clicked) | WO card › Action |
 | Work orders & quotes | Client actions found in code (other WO/quote menu items) | action | Preview Invoice / Invoice PDF, Generate Quote (`woquo`), Copy Quote, Carry files to new WO, All New (WO+quote) / All New no WO, Customer "open new" request, Inspection open, New Issue | WO/Quote card › Action (depends on state) |
+| Home | Search screens (all) › Action menu | action | Create New (WO search only), Share This Search (email link to the search), Save Search (stores criteria as Saved Search), Clear Parameters, Configure Your Screen (choose which filters show; saved per user), Show N Hidden Parameters, Open In New Tab | any Find screen › Action ▾ |
+| Home | Search screens (all) › date-range help | rule | Tooltip: Param1 only = ≥ value; Param2 only = ≤ value; both = between inclusive; equal values = exact day | any Find screen |
+| Home | Keyboard shortcuts | action | Alt Q quick-search menu, Alt S search menu, Alt N new menu, Alt A action menu; Ctrl Alt I Make Note; Ctrl Alt H refresh; Ctrl Alt O/P/W/E quick-search Org/Person/WO/Document; Ctrl Alt S (or J) save / run search; Ctrl Alt N create new from search; Ctrl Alt T open in new tab; Ctrl Alt A expand/collapse all; Ctrl Alt D duplicate record (Copy To New); Ctrl Alt U User Activity; Ctrl Alt C Schedule; Ctrl Alt L Time Summary; Ctrl Alt V Version log | Help Screen › Shortcut Keys |
+| Home | Find menu › magnifier icon per entity | action | Opens a quick-search prompt for that entity type | Find ▾ |
+| Home | Find menu › "+" per entity | action | Opens a blank "New" form (Work Orders/Quotes "+" has submenu Work Order / Quote). Available for WO/Quote, Organization, Person, Contract, Building, Equipment, Project, Time Off, Maint Profile. Not available for Invoices, Roles, Time, Material, Procedures, Saved Searches, User Activity, History | Find ▾ › + |
+| Home | New-record forms (common) | rule | Same layout as the existing card; header "New / <Entity> ● New"; the per-tab Save buttons read **Create**; nothing is stored until Create is pressed | Find ▾ › + |
+| Home | Help Screen › sections | output | System Help and Tips: Role Statuses, Shortcut Keys, Easy Date/Time Entry (Date, Datetime, Relative demo fields), Setting Reminders (Notes, Reminder Notes, Future Reminders, Entity Watches, Role Alerts, Company Notices), Security Tips, Misc Tips, Setting Contract Rates, General Tips, System Features, Data Diagram | Action › Help Screen |
+| Home | Help Screen › System Features checklist | field | Grid ID / Acknowledged (checkbox) / Feature / Description — "Track your learning by checking off each feature". 32 features: Entities, Consistent Screens, Universal History Log, Powerful Notes, Reminders, Tasks, Preset Notes, Quick Searching, Powerful Searching, Email Searches, Email Entities, Email Documents, Document Templates, Work Order Roles, Status Alerts, Copy-to-New, Move, Issue Posting, Flexible Security, Version Control, User Activity Log, Activity Statistics, User Metrics, Filtering and Sorting, All Platforms, Scheduling Calendar, Proposal Generator, Wikis, Vacation Management, Scheduled Maintenance, Role Management, Video Calling | Action › Help Screen |
+| Home | Help › Easy date entry | rule | Date fields accept typed shortcuts and relative values (demo fields "Try a date", "Try a date and time", "Try a relative to datetime field") | Action › Help Screen |
+| Home | Misc tips (documented behaviour) | rule | Undo a pending insert by clicking the green "New" indicator; undo a pending delete by clicking the trash can again; Ctrl+click / long-press to open in new tab; quick search `my`, `mine`, `.` = most recent entity you viewed | Action › Help Screen |
+
+## Dispatch/schedule
+
+| Area | GPP screen › element | Kind | Behaviour | How to reach |
+|---|---|---|---|---|
+| Dispatch/schedule | Schedule › calendar | output | Resource timeline (FullCalendar scheduler). Title shows current date; rows = resources grouped, each group collapsible (▼) | Action › Schedule (or Ctrl Alt C, or Home › Schedule) |
+| Dispatch/schedule | Schedule › resource groups | output | Numbered groups: 1) Stat Day (row "Stat Day"), 2) Other (row "Unassigned"), 3) Journeyman (one row per tech), 5) Staff | Action › Schedule |
+| Dispatch/schedule | Schedule › toolbar | action | today, ‹ ›, Refresh; views day / 7 days / week / month / list | Action › Schedule |
+| Dispatch/schedule | Schedule › colouring select | filter | Colour By WO# / Colour By City / Colour By Worker (WO colour can be set per WO via Schedule Colour) | Action › Schedule |
+| Dispatch/schedule | Schedule › time axis | output | Day view hourly columns 12am–11pm, visible window ~6am–11pm | Action › Schedule |
+| Dispatch/schedule | Schedule › event bar | output | One bar per scheduled role: "<WO#> <Worker> - <site address> <building> - <summary>"; spans Sched Start→End | Action › Schedule |
+| Dispatch/schedule | Schedule › drag/resize event | action | Moving an event writes new role dates (server call "Sched:setcalevent", blocked in read-only mode) — not inspected | Action › Schedule |
+| Dispatch/schedule | Stat days on schedule | rule | Statutory days (Admin › Statutory Days) are shown in the "Stat Day" resource row | Action › Schedule |
+| Dispatch/schedule | Assignments Map | output | Google map embedded above the Home dashboard with a pin per assignment building (titles = building names); Map/Satellite, full-screen, Street View, zoom; dashboard grids remain below | Action › Assignments Map |
+| Dispatch/schedule | WO Roles › schedule conflict check | rule | Client calls "WO:checkSchedConflict" when role dates are entered (warns of overlapping bookings) | WO card › Roles |
+| Dispatch/schedule | Search Roles screen › Role ID, Person/Role/Status (person + role select + status select) | filter | Status: Holding, Posted, Assigned, Declined, Responding, Incomplete, Complete; Role: same 10 roles as WO | Find › Roles Assigned |
+| Dispatch/schedule | Search Roles › Assigned | filter | Assigned / Not Assigned | Find › Roles Assigned |
+| Dispatch/schedule | Search Roles › While Quoting | filter | While Quoting / While Not Scheduled | Find › Roles Assigned |
+| Dispatch/schedule | Search Roles › Sched Start Date, Sched Range | filter | Date ranges (start in range; overlaps range) | Find › Roles Assigned |
+| Dispatch/schedule | Search Roles › Scheduled | filter | Scheduled / Not Scheduled | Find › Roles Assigned |
+| Dispatch/schedule | Search Roles › WO ID, WO/Quo Name, WO/Quote, Business Unit, Contract Type, Service Type, WO Desc, Role Instructions, Address, Bldg City, GPS, Client, Role Created Date | filter | Same semantics as WO search | Find › Roles Assigned |
+| Dispatch/schedule | Search Roles › WO/QO Status | filter | Confirmation Was Received, Confirmation Received Is Late, Confirmation Request Is Late, Not Closed, Unassigned, Assigned, Responding, Incomplete, Complete, Closed | Find › Roles Assigned |
+| Dispatch/schedule | Search Roles › columns | column | Role ID, WO ID, Person, Type, Client, Address, Sched Start, Sched End, Due Date, Role Status, Assigned, Others | Find › Roles Assigned |
+| Dispatch/schedule | Role status lifecycle (documented) | rule | Holding = not assigned, not posted; Posted = not assigned, posted to pool; Assigned = assigned to someone; Declined = assignee declined (must contact office); Responding = tech heading to / on site (mandatory to use); Incomplete = started, not finished; Complete = role's work done | Help Screen › Role Statuses |
+| Dispatch/schedule | Day Done | action | Precheck: if user is still Responding on a WO → "Please complete your work order before selecting Day Done." Otherwise confirm "Do you want inform the system that you are done for the day?" → registers Day Done (history type "Day Done Registered"; drives green D dot on Technician Status). Write — confirm not accepted | Action › Day Done |
+| Dispatch/schedule | Day-done / responding / WCB alerts | rule | History types "Alert: Day Done - Tech/Mgmt", "Alert: Responding - Tech/Mgmt", "Alert: WCB - Tech/Mgmt" exist: automatic emails to tech and management when day-done is missing, a tech stays Responding, or WCB (worker-safety check-in) is missed — thresholds not visible | Find › History › Type |
+| Dispatch/schedule | Search Time Off › Vac ID, Worker (staff list), Start Date, End Date, Vac Note, Created By, Created Date | filter | Ranges for dates | Find › Time Off |
+| Dispatch/schedule | Search Time Off › Status | filter | Requested, Withdrawn, Approved, Rejected | Find › Time Off |
+| Dispatch/schedule | Search Time Off › columns | column | ID, Time Off For Worker, Time Off Begin Date, Time Off End Date, Time Off Days, Note, Created, By, Status | Find › Time Off |
+| Dispatch/schedule | Time Off card › Time Off For Worker | field | **req** select (defaults to current user on new) | Find › Time Off › record / + |
+| Dispatch/schedule | Time Off card › Start / End Date | field | **req** dateTime. "Time is important. 00:00 is the start of that day. 23:59 is the end of the day." RO once processed | Time Off card |
+| Dispatch/schedule | Time Off card › Time Off Days | field | **req** integer | Time Off card |
+| Dispatch/schedule | Time Off card › Time Off Notes | field | Textarea | Time Off card |
+| Dispatch/schedule | Time Off card › Paid Date | field | date | Time Off card |
+| Dispatch/schedule | Time Off card › Skip Email Notice | field | Checkbox: suppress the email notice for this save only | Time Off card |
+| Dispatch/schedule | Time Off card › Status | field | RO text (Requested → Approved/Rejected/Withdrawn by a Vacation Manager group member) | Time Off card |
+| Dispatch/schedule | Time Off card › Action menu | action | Refresh, Share This Screen, Make Note, Send Email, Open In New Tab | Time Off card |
+| Dispatch/schedule | Admin › Posted Time Off | output | Same Time Off search, opened from Admin | Admin › View › Posted Time Off |
+| Dispatch/schedule | Admin › Statutory Days search › Stat Day ID, Stat Day Name, Start Date, End Date, Created By, Created Date | filter | Columns: ID, Stat Day, Stat Day Begin Date, Stat Day End Date, Created, By | Admin › View › Statutory Days |
+| Dispatch/schedule | Home › Technicians tab | output | Per-tech status (Day Done / Not Done / Vacation), responding WO, due, location, time off, hours load, WIP $ | Home › Technicians |
+
+## Technician mobile
+
+| Area | GPP screen › element | Kind | Behaviour | How to reach |
+|---|---|---|---|---|
+| Technician mobile | Responsive layout | output | No separate tech app: the same web app reflows at phone width. Header keeps logo, a desktop/mobile view toggle icon, Find, Action | any screen on a phone |
+| Technician mobile | Dashboard on phone | output | Home tabs become collapsible panels ("Your Assignments (8) ^"); grid rows render as stacked label/value cards with an **Open** button per row | Home on a phone |
+| Technician mobile | Floating buttons | action | Round "grid" FAB opens a jump list of sections/tabs; green FAB (window icon) for screen actions | any screen on a phone |
+| Technician mobile | WO card on phone | output | Tabs become stacked collapsible sections (Main ^ …) with full-width fields | WO card on a phone |
+| Technician mobile | Respond button | action | One-tap Respond on each assignment (sets role to Responding) | Home › Your Assignments |
+| Technician mobile | Responding / Day Done workflow | rule | Tech sets role Responding when en route/on site; marks Complete/Incomplete; selects Day Done at end of day (blocked while still Responding) | Home / Action › Day Done |
+| Technician mobile | Time entry | field | Tech enters time on WO Time tab (worker, date, hours, type, note) | WO card › Time |
+| Technician mobile | Material entry | field | Tech adds materials with status Tech to Order / Taken from Truck / Tech to Pickup etc. | WO card › Materials |
+| Technician mobile | Photos / files | action | History & Files › Upload Files / Show Images (camera upload on phone) | any card |
+| Technician mobile | Your Time Summary | output | Six panels: Time Entered Total This Day / Previous Day / This Week / Previous Week / This Month / Previous Month; each row User, Start, End, Total + list icon "Click to view time entries" | Action › Your Time Summary (Ctrl Alt L) |
+| Technician mobile | Person › Time Summary | output | Same summary for any person | Person card › Action › Time Summary |
+| Technician mobile | WO Main › GPP-AI work write-up | action | AI rewrite of tech's work-performed notes into customer-ready text (Title / Work Performed / Equipment Details template) | WO card › Main |
+
+## Customers/orgs/people
+
+| Area | GPP screen › element | Kind | Behaviour | How to reach |
+|---|---|---|---|---|
+| Customers/orgs/people | Search Organizations › Org ID, Org Name, Accounting Code, Vendor Code, Org Lineage, Parent Org | filter | Text | Find › Organizations |
+| Customers/orgs/people | Search Organizations › Type | filter | 32 categories: Association, Charitable Organization, Community Interest Company (CIC), Consortium, Consultant, Contractor, Cooperative (Co-op), Corporation, Customer, Educational Institution, Foundation, Franchise, Holding Company, Joint Venture, Limited Liability Company (LLC), No Invoice Reminder, No Quote Reminder, Non-Governmental Organization (NGO), Nonprofit Organization, Owner, Partnership, Private Company, Property Management Company, Public Company, Sole Proprietorship, Strata Unit, Subtrade, Supplier, Trade Organization, Trust, Union, Warehouse | Find › Organizations |
+| Customers/orgs/people | Search Organizations › Has Contract | filter | Installation / Maintenance / Service | Find › Organizations |
+| Customers/orgs/people | Search Organizations › City, Created Date, Duplicates | filter | City select; date range; "Duplicates" finds possible duplicate orgs | Find › Organizations |
+| Customers/orgs/people | Search Organizations › Status | filter | Active, Unlinkable, Inactive, Defunct | Find › Organizations |
+| Customers/orgs/people | Search Organizations › columns | column | ID, Organization, Short Name, Account Code, Parent, Lineage, Created, Address | Find › Organizations |
+| Customers/orgs/people | Org card › tabs | action | Main, Address, People, Sub-Orgs, Contracts, Buildings, Work Orders, Projects, Invoices, History & Files | Org card |
+| Customers/orgs/people | Org Main › Org Name / Org Name Short | field | Both **req** text | Org card › Main |
+| Customers/orgs/people | Org Main › Parent Org | field | Org lookup (hierarchy) | Org card › Main |
+| Customers/orgs/people | Org Main › Org Lineage | field | RO; "Lists parent organizations. Only updated upon saving each individual organization." | Org card › Main |
+| Customers/orgs/people | Org Main › Category | field | Multi-row select (same 32 categories); "No Invoice Reminder" / "No Quote Reminder" categories act as flags that suppress automatic reminders | Org card › Main |
+| Customers/orgs/people | Org Main › Accounting Code | field | Text; "Used to match accounting system customer code" | Org card › Main |
+| Customers/orgs/people | Org Main › Vendor Code | rule | "Used to match accounting system vendor code. You must assign Org Category as Supplier." | Org card › Main |
+| Customers/orgs/people | Org Main › Phone, Phone 2 | field | Text; "Prefix with + for international numbers. Use 'ext 123' for extensions." | Org card › Main |
+| Customers/orgs/people | Org Main › General Email | field | email format | Org card › Main |
+| Customers/orgs/people | Org Main › Web | field | Text | Org card › Main |
+| Customers/orgs/people | Org Main › Business Unit | rule | Checkbox: makes this org a business unit of your company ("Do NOT check this for customers nor parts suppliers") | Org card › Main |
+| Customers/orgs/people | Org Main › Business Unit Code | field | RO; "Used to identify business units when exporting to accounting" | Org card › Main |
+| Customers/orgs/people | Org Main › Status | field | Select Active, Unlinkable, Inactive, Defunct | Org card › Main |
+| Customers/orgs/people | Org Main › logo | rule | "To upload the company logo, click on the History & Files tab" (logo used on documents for business units) | Org card › Main |
+| Customers/orgs/people | Org Address › Mailing Address | field | Street 1, Street 2, City (select), Prov/State, Postal, Country | Org card › Address |
+| Customers/orgs/people | Org Address › Copy to Physical Address | action | Copies mailing to physical (client-side) | Org card › Address |
+| Customers/orgs/people | Org Address › Physical Address | field | Street 1, Street 2, City, Prov/State, Postal, Country | Org card › Address |
+| Customers/orgs/people | Org People grid › columns ID, Person, Position, Title, Status, Date Created | column | Org positions; new row: Person lookup, Position select (54 positions: Account Manager … Warehouse, incl. Property Manager, Strata Manager, Strata Council Member, Accounts Payable, Site Contact, Technician), Title text | Org card › People |
+| Customers/orgs/people | Org Sub-Orgs grid › ID, Org | column | Child organizations | Org card › Sub-Orgs |
+| Customers/orgs/people | Org Contracts grid › ID, Contract, Customer, C/O Org, Last WO, Status, Created | column | Contracts where org is customer or C/O | Org card › Contracts |
+| Customers/orgs/people | Org Buildings grid › ID, Bldg Name, City, Prov, Unit, Street Num, Prefix, Street Name, Type, Suffix, Created | column | Buildings linked via contracts | Org card › Buildings |
+| Customers/orgs/people | Org Work Orders grid › ID, Work Order, Type, Details, Building, Customer, C/O Org, Fee Quote, Urgency, Status, Created | column | WOs for the org | Org card › Work Orders |
+| Customers/orgs/people | Org Projects grid › ID, Project, Description, Status, Created | column | New row: Project, Description | Org card › Projects |
+| Customers/orgs/people | Org Invoices grid › Inv #, Date, Amount, Status | column | Invoices billed to org | Org card › Invoices |
+| Customers/orgs/people | Org card › Action menu | action | Refresh, Delete, Move (merge/re-parent records into another org – write), Share This Screen, Send Email, Make Note, Add Procedure, Open In New Tab | Org card › Action |
+| Customers/orgs/people | Search People › Person ID, Person Name | filter | Text | Find › People |
+| Customers/orgs/people | Search People › Category Is / Is Not | filter | Operator + category: Advisor, Consultant, Contractor, Customer, Employee - Staff Office, Employee - Technician, Owner, Supplier, Worker | Find › People |
+| Customers/orgs/people | Search People › Work Order Role | filter | Has WO Role / Has No WO Role | Find › People |
+| Customers/orgs/people | Search People › Org Position / Org / Org Type | filter | Position select (54) + org name + org type (32) | Find › People |
+| Customers/orgs/people | Search People › Bldg Position / Bldg | filter | Building position select (28: Assistant Operations Manager, Building Access, Building Manager, Building Operator, Care Taker, Care Taker-relief, Concierge, Engineer, Facilities Manager, General Manager, Hotel Manager, IT Manager, Invoice Contact, Maintenance Person, Office Administrator, Operations Manager, Owner, Project Manager, Property Manager, Property Manager Assistant, Quote Contact, Regional Property Manager, Resident Manager, Site Contact, Strata, Temporary Property Mgr., Tenant Contact, Vice President) + building name | Find › People |
+| Customers/orgs/people | Search People › Phone, Email | filter | Text | Find › People |
+| Customers/orgs/people | Search People › Skill | filter | 15 skills (see WO Roles) | Find › People |
+| Customers/orgs/people | Search People › Is User | filter | Has Active User Account / Has No Active User Account | Find › People |
+| Customers/orgs/people | Search People › Created Date, Duplicates, Team Leader | filter | Date range; duplicates; team leader (staff list) | Find › People |
+| Customers/orgs/people | Search People › columns | column | ID, Person, Email, Organization(s), Building(s), Quotes, WOs, Last Access, Created, Address | Find › People |
+| Customers/orgs/people | Person card › tabs | action | Main, Address, Positions, Reminder Notes, Active Assignments, IVY Career Goal, System Access, History & Files | Person card |
+| Customers/orgs/people | Person Main › Salutation, First Name (**req**), Last Name, Initials | field | Text | Person card › Main |
+| Customers/orgs/people | Person Main › Quotes / WOs | field | RO counters | Person card › Main |
+| Customers/orgs/people | Person Main › Category | field | Multi-row select (9 person categories) | Person card › Main |
+| Customers/orgs/people | Person Main › Employee # | rule | "For internal staff. Used to match accounting code for payroll." | Person card › Main |
+| Customers/orgs/people | Person Main › Direct Phone, Mobile, Main Phone | field | Text; + for international, 'ext 123' | Person card › Main |
+| Customers/orgs/people | Person Main › Email, Email2 | field | email format | Person card › Main |
+| Customers/orgs/people | Person Main › Email Signature | field | Textarea; "Only used for internal staff" (appended to emails sent from GPP) | Person card › Main |
+| Customers/orgs/people | Person Main › profile picture | rule | Upload via History & Files | Person card › Main |
+| Customers/orgs/people | Person Address › Street 1, Street 2, City, Prov/State, Postal, Country | field | Text / select | Person card › Address |
+| Customers/orgs/people | Person Positions › Organization Positions grid | column | ID, Org, Position, Title, Status, Date Created / Updated; new row: Org lookup, Position (54), Title | Person card › Positions |
+| Customers/orgs/people | Person Positions › Contract Roles grid | column | ID, Organization, Building(s), Contract, Role, Status, Date Created / Updated, Swap | Person card › Positions |
+| Customers/orgs/people | Person Positions › Building Positions grid | column | ID, Building, Position, Status, Date Created / Updated, Swap | Person card › Positions |
+| Customers/orgs/people | Person Positions › Swap (bulk hand-over) | action | Checkboxes "Swap all contract roles" / "Swap all building positions" + "Person to swap to" / "Position to swap to": moves roles/positions to another person on save (write) | Person card › Positions |
+| Customers/orgs/people | Person Reminder Notes grid | column | ID, Type, Entity, Note, Alert, Assigned, Display, Watch, By, Date | Person card › Reminder Notes |
+| Customers/orgs/people | Person Reminder Notes › Priorities | field | Textarea (personal priorities; feeds GPP-AI Priorities) | Person card › Reminder Notes |
+| Customers/orgs/people | Person Active Assignments | column | Same grid as Home "Your Active Assignments" for that person | Person card › Active Assignments |
+| Customers/orgs/people | Person IVY Career Goal | field | IVY Career Goal textarea + GPP-AI IVY textarea (AI-generated); used for GPP-AI motivation instructions on WOs | Person card › IVY Career Goal |
+| Customers/orgs/people | Person System Access › System Account Setup | permission | Grid of security group memberships (Group, Date). Account credentials not shown to this user | Person card › System Access |
+| Customers/orgs/people | Person card › Action menu | action | Refresh, Delete, Move, Share This Screen, Send Email, Make Note, Time Summary, Add Procedure, Email Person, Open In New Tab | Person card › Action |
+| Customers/orgs/people | Contact roles on contract (Invoice/Quote/Key/PO#/Property Contact, Copy To) | rule | Contract Roles flagged "WO Role" are auto-added to every new WO (except maintenance-run WOs); Key Contact on contract overrides building Property Manager default | Contract card › Roles |
+
+## Buildings & equipment
+
+| Area | GPP screen › element | Kind | Behaviour | How to reach |
+|---|---|---|---|---|
+| Buildings & equipment | Search Buildings › ID(s), Building Name, Bldg Desc, Street # (range), Street, City, Province | filter | Text / numeric range / select | Find › Buildings |
+| Buildings & equipment | Search Buildings › Org ID, Org, Org Lineage, Sales Rep | filter | Text | Find › Buildings |
+| Buildings & equipment | Search Buildings › Contract Business Unit, Contract Type, Contract Status | filter | BU (3), type (3), Active/Inactive | Find › Buildings |
+| Buildings & equipment | Search Buildings › Contacts | filter | Has Contacts / Has No Contacts | Find › Buildings |
+| Buildings & equipment | Search Buildings › GPS, Created Date, Duplicates | filter | Coordinate range, date range, duplicate finder | Find › Buildings |
+| Buildings & equipment | Search Buildings › columns | column | ID, Proximity, Bldg Name, Bldg Desc, City, Prov, Unit, Street#, Street, Org (Customer), Org (C/O) | Find › Buildings |
+| Buildings & equipment | Search Buildings › "Click to find nearby Bldgs." | action | Proximity search from a row | Find › Buildings |
+| Buildings & equipment | Building card › tabs | action | Main, Extra Addr, People, Equip, Contracts, Quotes, Work Orders, Invoices, History & Files | Building card |
+| Buildings & equipment | Building Main › Name, Parent Bldg (lookup), Addr Short (RO, composed), Bldg Desc | field | Text | Building card › Main |
+| Buildings & equipment | Building Main › Bldg Access | field | Textarea; "This will appear on work orders" | Building card › Main |
+| Buildings & equipment | Building Main › Keys Required | field | Checkbox: "Determines if a Key or an equipment is required to access the building" | Building card › Main |
+| Buildings & equipment | Building Main › Belts Included | field | Checkbox (belts included in maintenance) | Building card › Main |
+| Buildings & equipment | Building Main › City, Province, Unit, Street # (integer), Street Dir Prefix (E, N, NE, NW, S, SE, SW, W), Street, Street Type (48 types: Avenue, Street, Road, Drive, Boulevard, Crescent, Way, Place, Court, Lane …), Street Dir Suffix | field | Structured civic address | Building card › Main |
+| Buildings & equipment | Building Main › GPS Lat/Lon | rule | Decimal; "GPS coordinates will be set upon saving. To reset, clear the coordinates and Save again." **Reset** button | Building card › Main |
+| Buildings & equipment | Building Extra Addr grid | column | ID, Street #, Dir Prefix, Street Name, Street Type, Dir Suffix, Created — alternate civic addresses for one building | Building card › Extra Addr |
+| Buildings & equipment | Building People grid | column | ID, Person, Position (28 building positions), Phone, Email, Status, Date Created / Updated. Rule: Property Manager position defaults into new WOs if the person also has an org position tied to the building; contract Key Contact overrides | Building card › People |
+| Buildings & equipment | Building Equip grid | column | Filter box + Filter button; columns ID, Tag, Sort, Equipment Type, Ref #, Location, Area Served, Profiles, Created; new row: Tag (Mod11 check-digit validation), Sort (integer), Type (370) | Building card › Equip |
+| Buildings & equipment | Building Contracts grid | column | ID, Contract, Business Unit, Organization, Status, Created | Building card › Contracts |
+| Buildings & equipment | Building Quotes › Summary of Outstanding Quotes | field | GPP-AI generated summary textarea + grid ID, Quote, Type, Service, Description, Urgency, Status, Created | Building card › Quotes |
+| Buildings & equipment | Building Work Orders › Summary of Work Performed | field | GPP-AI summary + grid ID, Work Order, Type, Service, Description, Urgency, Status, Created; **Show All** | Building card › Work Orders |
+| Buildings & equipment | Building Invoices grid | column | Inv #, Amount, Status | Building card › Invoices |
+| Buildings & equipment | Building card › Action menu | action | Refresh, Delete, Move, Share This Screen, Print Report, Equipment List, Find Nearby Bldgs, Find Nearby Work Orders, Make Note, Add Procedure, Copy To New, Open In New Tab | Building card › Action |
+| Buildings & equipment | Building Print Report (BldgPrint) | output | Building report: Viewed By, Date Viewed, Work Recommended (open quotes), Work Performed (history), equipment table Equipment / Ref # / Tag / Equipment Type / Location / Area Served / Info. Actions: Create PDF, Email Bldg Report | Building card › Action › Print Report |
+| Buildings & equipment | Search Equipment › ID(s), Tag, Name, Quantity (range), Ref #, Location, Area, Manufacturer, Model, Serial # | filter | Text / range | Find › Equipment |
+| Buildings & equipment | Search Equipment › Equip Type | filter | 369 equipment types | Find › Equipment |
+| Buildings & equipment | Search Equipment › Filter Type / Filter Size | filter | 61 filter types (e.g. MERV 8–16, pleated, washable), 609 filter dimensions | Find › Equipment |
+| Buildings & equipment | Search Equipment › Refrigerant | filter | R-1234YF, R-1234ZE, R-134A, R-22, R-290, R-32, R-404A, R-407A, R-407C, R-407F, R-410A, R-417A, R-421A, R-422A, R-422D, R-438A, R-448A, R-600A, R-717, R-744 | Find › Equipment |
+| Buildings & equipment | Search Equipment › Building, Org, Created Date, Duplicate Serials, Status (Active/Inactive) | filter | | Find › Equipment |
+| Buildings & equipment | Search Equipment › columns | column | ID, Tag, Equipment, Type, Ref #, Location, Area Served, Mfg/Model/Serial, Building, Organization, Filters, Belts | Find › Equipment |
+| Buildings & equipment | Equipment card › tabs | action | Main, Filters, Belts, N Profiles, Quotes, Work Orders, History & Files | Equipment card |
+| Buildings & equipment | Equipment Main › Equip | field | RO composed name | Equipment card › Main |
+| Buildings & equipment | Equipment Main › Building | field | **req** lookup | Equipment card › Main |
+| Buildings & equipment | Equipment Main › Type | field | **req** select (369) | Equipment card › Main |
+| Buildings & equipment | Equipment Main › Tag | rule | Optional, Mod11 check-digit validated (physical QR/asset tag); **Fake Tag** button generates a placeholder tag | Equipment card › Main |
+| Buildings & equipment | Equipment Main › Ref #, Location, Area Served, Manufacturer, Model, Serial, Tonnage, Horse Power | field | Text | Equipment card › Main |
+| Buildings & equipment | Equipment Main › Refrigerant | field | Select (20) | Equipment card › Main |
+| Buildings & equipment | Equipment Main › Voltage | field | 115, 208/230, 24, 265, 460, 575 | Equipment card › Main |
+| Buildings & equipment | Equipment Main › Phase | field | 1, 3 | Equipment card › Main |
+| Buildings & equipment | Equipment Main › Economizer | field | No, Yes | Equipment card › Main |
+| Buildings & equipment | Equipment Main › Year Mfg | field | integer | Equipment card › Main |
+| Buildings & equipment | Equipment Main › Date Installed / Warranty Date | field | date; warranty = "Date the warranty expires" | Equipment card › Main |
+| Buildings & equipment | Equipment Main › Update Maintenance | rule | Checkbox: "Informs staff to update the maintenance profiles" | Equipment card › Main |
+| Buildings & equipment | Equipment Main › Status | field | Active / Inactive | Equipment card › Main |
+| Buildings & equipment | Equipment Filters grid | column | ID, Qty (integer), Filter Size (lookup), Filter Type, Filter Description | Equipment card › Filters |
+| Buildings & equipment | Equipment Belts grid | column | ID, Qty (integer), Belt Description (190 belt types) | Equipment card › Belts |
+| Buildings & equipment | Equipment Profiles grid | column | ID, Profile, Created (maintenance profiles including this unit) | Equipment card › Profiles |
+| Buildings & equipment | Equipment Quotes / Work Orders | column | GPP-AI "Summary of Quotes" / "Summary of Work Performed" + grids ID, Quote/Work Order, Type, Service, Description, Urgency, Status, Created | Equipment card |
+| Buildings & equipment | Equipment card › Action menu | action | Refresh, Delete, Share This Screen, Print Report, Make Note, Add Procedure, Copy To New, Open In New Tab | Equipment card › Action |
+| Buildings & equipment | Equipment Print Report (EquipPrint) | output | Viewed By, Date Viewed; table Ref #, Tag, Equipment Type, Location, Area Served, Manufacturer, Model, Serial Num, Refrigerant, Manufacture Year, Install Date, Filter Qty, Filter Dimension, Filter Type, Belt Qty, Belt Description. Action: Create PDF | Equipment card › Action › Print Report |
+| Buildings & equipment | Admin › Equipment List (customer equipment list) | output | Filters ID(s), Building ID, Building Name, Org, Manufacturer, Model, Cust Ref#, EquipType, Status; columns ID, Building, Organization, Type, Tag, Cust Ref, Location, Area Served, Unit, Serial, Year Mfg, Tonnage. Also opened from Building › Action › Equipment List | Admin › Misc › Equipment List |
+| Buildings & equipment | Admin › Equipment Types | field | Search ID, Name; columns ID, Equipment Type, Short Code (369 types; short code used in names like "Misc-Drainage") | Admin › Configuration › Equipment Types |
+| Buildings & equipment | Admin › Belt Types | field | ID, Belt (190) | Admin › Configuration › Belt Types |
+| Buildings & equipment | Admin › Filter Types | field | ID, Filter Types (61) | Admin › Configuration › Filter Types |
+| Buildings & equipment | Admin › Filter Dimensions | field | ID, Filter Dimensions (609) | Admin › Configuration › Filter Dimensions |
+| Buildings & equipment | Admin › Filter Definitions | field | Filters by ID, Name, Size, Type; columns ID, Filter, Size, Type, Cost, Cost Override (~31k definitions; drives filter material cost) | Admin › Configuration › Filter Definitions |
+| Buildings & equipment | Admin › Equipment Refrigerant | field | ID, Equipment Refrigerants (20) | Admin › Configuration › Equipment Refrigerant |
