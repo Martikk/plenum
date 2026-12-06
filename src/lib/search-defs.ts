@@ -73,6 +73,7 @@ const wo: Entity<WorkOrder> = {
     { key: "leader", label: "Team leader", type: "select", group: "People", options: staffOpts, get: (w) => w.roles.filter((r) => r.type === "Team Leader").map((r) => String(r.personId)) },
     { key: "unassigned", label: "Has unassigned tech role", type: "bool", group: "People", get: (w) => w.roles.some((r) => TECH_ROLES.includes(r.type) && !r.personId) },
     { key: "caller", label: "Caller", type: "text", group: "People", get: (w) => w.caller },
+    { key: "open", label: "Open (work not finished)", type: "bool", group: "Flags", get: (w) => { const x = status(w); return x !== "Complete" && x !== "Closed"; } },
     { key: "callback", label: "Callback", type: "bool", group: "Flags", get: (w) => !!w.callback },
     { key: "hold", label: "On hold", type: "bool", group: "Flags", get: (w) => !!w.onHold },
     { key: "pricePending", label: "Price pending", type: "bool", group: "Flags", get: (w) => !!w.pricePending },

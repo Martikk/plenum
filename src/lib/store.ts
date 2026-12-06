@@ -8,7 +8,7 @@ import type {
   QuoteStatus, Role, RoleStatus, RoleType, TimeEntry, WorkOrder,
 } from "./types";
 import { applySettings, lockedInvoiceChange, lockedTimeChange, bcStatHolidays, billing, deriveStatus, DEFAULT_SETTINGS, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
-import { planMerge } from "./merge";
+import { planMerge, type MergeKind } from "./merge";
 /** Append a rate-log entry when rates or markups changed. */
 function logRates(prev: Contract, next: Contract, by: string, note: string): Contract {
   const k = (c: Contract) => JSON.stringify([c.rates, c.materialMarkup, c.subtradeMarkup, c.installationMarkup, c.quoteMarkup]);
@@ -93,7 +93,7 @@ interface State extends Data {
   saveNotice: (n: Omit<Notice, "id" | "by" | "createdAt"> & { id?: number }) => void;
   removeNotice: (id: number) => void;
   /** Local (demo) merge; in API mode the server merges and the client re-pulls. */
-  mergeLocal: (kind: "org" | "building", keepId: number, dropId: number) => string | number;
+  mergeLocal: (kind: MergeKind, keepId: number, dropId: number) => string | number;
   saveTimeOff: (t: Omit<TimeOff, "id"> & { id?: number }) => void;
   removeTimeOff: (id: number) => void;
   requestTimeOff: (t: { personId: number; kind: TimeOff["kind"]; start: string; end: string; note?: string }) => void;
@@ -398,8 +398,11 @@ export const useStore = create<State>()(
           set((s) => ({
             orgs: upd(s.orgs, "org").filter((x) => !(kind === "org" && x.id === dropId)),
             buildings: upd(s.buildings, "building").filter((x) => !(kind === "building" && x.id === dropId)),
-            equipment: upd(s.equipment, "equipment"), people: upd(s.people, "person"), contracts: upd(s.contracts, "contract"),
+            equipment: upd(s.equipment, "equipment").filter((x) => !(kind === "equipment" && x.id === dropId)),
+            people: upd(s.people, "person").filter((x) => !(kind === "person" && x.id === dropId)),
+            contracts: upd(s.contracts, "contract").filter((x) => !(kind === "contract" && x.id === dropId)),
             workOrders: upd(s.workOrders, "wo"), profiles: upd(s.profiles, "profile"),
+            timeOff: upd(s.timeOff, "timeoff"), tasks: upd(s.tasks, "task"), dayDone: upd(s.dayDone, "daydone"), projects: upd(s.projects, "project"), issues: upd(s.issues, "issue"),
           }));
           return plan.changed.length;
         },

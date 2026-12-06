@@ -19,7 +19,11 @@ export interface CalcSettings {
   /** Business units (e.g. "HVAC Service", "Plumbing", "Projects"); contracts belong to one. */
   businessUnits?: string[];
   /** Automatic emails (sent only when an email provider is configured on the server). */
-  autoEmail?: { quoteFollowUp?: boolean; visitReminder?: boolean; weeklyReport?: boolean; weeklyTo?: string[] };
+  autoEmail?: { quoteFollowUp?: boolean; visitReminder?: boolean; weeklyReport?: boolean; weeklyTo?: string[];
+    /** Customer emails when a work order is scheduled and when the work is done (only for work orders opened after statusSince). */
+    statusEmails?: boolean; statusSince?: string;
+    /** Daily list of work orders nobody is assigned to after staleDays days. */
+    staleAlert?: boolean; staleTo?: string[]; staleDays?: number };
   /** Assistant features (summaries, drafts) — sends record text to the AI provider, so the company opts in. */
   aiEnabled?: boolean;
   /** Books closed through this date (YYYY-MM-DD): time and invoices dated on or before it can't change. */

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Check, Sparkles } from "lucide-react";
-import { aiEquipment, aiStatus, aiWorkOrder, apiEnabled, type AiStatus } from "@/lib/api";
+import { aiEquipment, aiReport, aiStatus, aiWorkOrder, apiEnabled, type AiStatus } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
 import type { WorkOrder } from "@/lib/types";
@@ -55,6 +55,30 @@ export function EquipmentAssistant({ id }: { id: number }) {
   );
 }
 
+/** On Reports: a short written analysis of the period against the previous one — what changed, outliers, what to check. */
+export function ReportAssistant({ from, to }: { from: string; to: string }) {
+  const ai = useAi();
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [out, setOut] = useState<{ key: string; text: string } | null>(null);
+  const key = `${from}|${to}`;
+  if (!ai.ready) return null;
+  const shown = out?.key === key ? out.text : null;   // a new period hides the old analysis
+  return (
+    <section className="card p-3" aria-label="Analysis of this period">
+      <div className="flex flex-wrap items-center gap-2">
+        <Sparkles size={14} className="text-ink-3" /><span className="font-semibold text-[14px] flex-1">Analysis of this period</span>
+        <button className="btn btn-sm" disabled={busy} onClick={async () => { setBusy(true); setErr(null); try { const r = await aiReport(from, to); setOut({ key, text: r.text }); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } }}>
+          <Sparkles size={13} />{busy ? "Working…" : shown ? "Analyze again" : "Analyze with AI"}</button>
+      </div>
+      {err && <p role="alert" className="mt-1 text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
+      {shown && <div className="mt-2 rounded-md border border-line p-2.5 text-[13.5px]">
+        <div className="whitespace-pre-wrap">{shown}</div>
+        <div className="mt-1.5 text-[12px] text-ink-3">AI-written from this report&apos;s numbers — check before acting on it.</div>
+      </div>}
+    </section>
+  );
+}
+
 /** Settings: switch the assistant on for the company (management), with what it sends where. */
 export function AssistantSettings() {
   const ai = useAi(); const s = useStore(); const can = useCan();
@@ -63,7 +87,7 @@ export function AssistantSettings() {
   return (
     <section className="card p-5 space-y-2" aria-labelledby="ai-h">
       <h2 id="ai-h" className="font-semibold flex items-center gap-1.5"><Sparkles size={15} />Assistant (AI)</h2>
-      <p className="text-[13px] text-ink-2">Summaries of a work order or a unit&apos;s history, and a draft of &quot;Work performed&quot; from the techs&apos; notes. To write them, the text of that record (notes, equipment, contact names) is sent to Anthropic&apos;s Claude API. Private management notes are only included for people who can read them. Mention this in your privacy policy before turning it on.</p>
+      <p className="text-[13px] text-ink-2">Summaries of a work order or a unit&apos;s history, a written analysis of a report period, and a draft of &quot;Work performed&quot; from the techs&apos; notes. To write them, the text of that record (notes, equipment, contact names) or the report&apos;s totals (customers, technicians, amounts) is sent to Anthropic&apos;s Claude API. Private management notes are only included for people who can read them. Mention this in your privacy policy before turning it on.</p>
       {!st.configured ? <p className="text-[13px]" style={{ color: "var(--warn)" }}>Not set up on the server: it needs an <code>ANTHROPIC_API_KEY</code>.</p> : (
         <div className="flex flex-wrap items-center gap-3">
           <label className="inline-flex items-center gap-2 text-[14px]"><input type="checkbox" checked={!!s.settings.aiEnabled} onChange={(e) => { s.setSettings({ ...s.settings, aiEnabled: e.target.checked }); setTimeout(ai.refresh, 1500); }} />Turn on the assistant for everyone on staff</label>

@@ -1,5 +1,6 @@
 "use client";
 /* People in the Classic (GamePlanPro) layout: search screen and person card. New contacts keep the modern form. */
+import { MergeInto } from "@/components/admin-tools";
 import Link from "next/link";
 import { useState } from "react";
 import { Check, Plus, UserRound } from "lucide-react";
@@ -55,7 +56,7 @@ export function ClassicPersonCard({ id, setLayout }: { id: number; setLayout: (l
   return <ClassicCard icon={UserRound} id={p.id} title={p.name} sub={[p.title, p.kind === "staff" ? p.group : L.org(p.orgId)?.name].filter(Boolean).join(" · ")} back={{ href: "/people", label: "People" }} sections="Person sections" setLayout={setLayout}
     tabs={[
       { key: "main", label: "Main", render: () => <PersonMain key={JSON.stringify(p)} p={p} /> },
-      { key: "active", label: "Active Assignments", count: active.length, render: () => <>{grid(active, "Active assignments")}{p.kind === "staff" && <div className="mt-4"><BulkHandoff personId={p.id} /></div>}</> },
+      { key: "active", label: "Active Assignments", count: active.length, render: () => <>{grid(active, "Active assignments")}{p.kind === "staff" && <div className="mt-4"><BulkHandoff personId={p.id} /></div>}{!p.anonymizedAt && <div className="mt-4"><MergeInto kind="person" keepId={p.id} /></div>}</> },
       { key: "past", label: "Past Assignments", count: past.length, render: () => grid(past, "Past assignments") },
       { key: "privacy", label: "Personal Information", render: () => <PrivacyPanel p={p} /> },
     ]} />;

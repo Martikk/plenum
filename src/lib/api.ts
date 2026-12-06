@@ -98,9 +98,17 @@ export function logout() {
 
 let applying = false;
 
-export async function pull() {
+/** Bumped on every local save; a pull that raced a save is thrown away and done again, so it can't undo the edit. */
+let saveSeq = 0;
+export async function pull(background = false): Promise<void> {
   let data: Record<string, unknown>;
-  try { data = await call<Record<string, unknown>>("/api/bootstrap"); }
+  const seq = saveSeq;
+  try {
+    data = await call<Record<string, unknown>>("/api/bootstrap");
+    // The 30-second refresh skips a response that raced a local save (the next one picks the change up).
+    // Explicit pulls (after a merge, a conflict, sign-in) always apply.
+    if (background && (seq !== saveSeq || useSync.getState().pending > 0)) return;
+  }
   catch (e) {
     // Offline at start: work from what this device already has.
     if ((e as ApiError).status === 0 && useStore.getState().workOrders.length) {
@@ -196,6 +204,7 @@ export const outboxSize = () => Object.keys(readOutbox()).length;
 /** Saves are queued per record so they reach the server in order; each one sends the latest local copy
  *  with the version it was based on. The server answers 409 if someone else saved in between. */
 function push(kind: PushKind, item: WorkOrder | Invoice | MaintProfile | object, id?: number) {
+  saveSeq++;
   const key = `${kind}:${id ?? ""}`;
   const coll = VERSIONED[kind];
   const s = useSync.getState();
@@ -323,7 +332,7 @@ export function startSync(onAuthRequired: () => void) {
   window.addEventListener("offline", () => useSync.getState().set({ offline: true }));
   setInterval(() => {
     if (document.visibilityState !== "visible" || useSync.getState().pending !== 0) return;
-    if (outboxSize()) flushOutbox().catch(() => {}); else pull().catch(() => {});
+    if (outboxSize()) flushOutbox().catch(() => {}); else pull(true).catch(() => {});
   }, 30000);
 }
 
@@ -378,7 +387,7 @@ export const activityStats = (q: Record<string, string>) =>
 /** Opening a record card leaves a "Viewed" entry (the server keeps one per person per record every 10 minutes). */
 export const recordView = (kind: string, id: number) => call<{ ok: true }>("/api/activity/view", { method: "POST", body: JSON.stringify({ kind, id }) }).catch(() => undefined);
 
-export const mergeRecords = (kind: "org" | "building", keepId: number, dropId: number) =>
+export const mergeRecords = (kind: import("./merge").MergeKind, keepId: number, dropId: number) =>
   call<{ ok: true; moved: number }>("/api/merge", { method: "POST", body: JSON.stringify({ kind, keepId, dropId }) });
 export interface Metrics { byUser: { email: string; n: number }[]; byKind: { kind: string; n: number }[]; byDay: { day: string; n: number }[]; logins: { email: string; last: string | null }[] }
 export const metrics = () => call<Metrics>("/api/metrics");
@@ -389,7 +398,11 @@ export interface AdminStatus { production: boolean; demoUsers: number; counts: {
 export const admin = {
   status: () => call<AdminStatus>("/api/admin/status"),
   goLive: (confirm: string) => call<{ ok: true }>("/api/admin/go-live", { method: "POST", body: JSON.stringify({ confirm }) }),
+  testCopy: () => call<{ copy: TestCopyInfo | null; inCopy: boolean }>("/api/admin/test-copy"),
+  makeTestCopy: () => call<{ ok: true; email: string; records: number; copy: TestCopyInfo }>("/api/admin/test-copy", { method: "POST" }),
+  deleteTestCopy: () => call<{ ok: true; removed: boolean }>("/api/admin/test-copy", { method: "DELETE" }),
 };
+export interface TestCopyInfo { name: string; createdAt: string; email: string | null }
 /** Clear the "must change password" flag on the stored user after a successful change. */
 export function passwordChanged() {
   const u = useSync.getState().user; if (!u) return;
@@ -425,7 +438,7 @@ export function ensureArchive(q: ArchiveQuery): Promise<{ added: number; truncat
 }
 
 /* ---------- Companies (multi-tenant) ---------- */
-export interface TenantInfo { id: number; name: string; slug: string; plan: string; status: string; trialEnds: string | null; seats: number | null; readOnly: boolean }
+export interface TenantInfo { id: number; name: string; slug: string; plan: string; status: string; trialEnds: string | null; seats: number | null; readOnly: boolean; testCopy?: boolean }
 export async function signup(f: { company: string; name: string; email: string; password: string }) {
   const r = await call<{ token: string; user: { email: string; role: Role; mustChange?: boolean } }>("/api/signup", { method: "POST", body: JSON.stringify(f) });
   setToken(r.token);
@@ -452,6 +465,8 @@ export function whenSaved(cb: () => void) {
 export const privacyExport = (personId: number) => call<Record<string, unknown>>(`/api/privacy/person/${personId}`);
 export const privacyAnonymize = (personId: number) => call<{ ok: true; accountsClosed: number; mentionsToReview: { woId: number; where: string; excerpt: string }[] }>(`/api/privacy/person/${personId}/anonymize`, { method: "POST" });
 export const whoAmI = () => call<{ person: { id: number; name: string } }>("/api/me");
+export const addEncryptedNote = (woId: number, text: string) => call<{ ok: true; item: import("./types").HistoryItem }>(`/api/secure/wo/${woId}/notes`, { method: "POST", body: JSON.stringify({ text }) });
+export const readEncryptedNote = (woId: number, noteId: number) => call<{ text: string }>(`/api/secure/wo/${woId}/notes/${noteId}`);
 export const secureCodes = (buildingId: number) => call<{ text: string; updatedAt?: string; updatedBy?: string | null }>(`/api/secure/building/${buildingId}`);
 export const saveSecureCodes = (buildingId: number, text: string) => call<{ ok: true; hasCodes: boolean; keySource: "env" | "db" }>(`/api/secure/building/${buildingId}`, { method: "PUT", body: JSON.stringify({ text }) });
 
@@ -467,6 +482,7 @@ export const sendEmail = (m: { kind: string; woId?: number; invoiceId?: number; 
 export interface AiStatus { configured: boolean; enabled: boolean; used: number; limit: number; model: string }
 export const aiStatus = () => call<AiStatus>("/api/ai/status");
 export const aiWorkOrder = (id: number, task: "summary" | "draft-work") => call<{ text: string }>(`/api/ai/wo/${id}`, { method: "POST", body: JSON.stringify({ task }) });
+export const aiReport = (from: string, to: string) => call<{ text: string; from: string; to: string }>("/api/ai/report", { method: "POST", body: JSON.stringify({ from, to }) });
 export const aiEquipment = (id: number) => call<{ text: string; workOrders: number }>(`/api/ai/equipment/${id}`, { method: "POST", body: "{}" });
 export const geocodeBuildings = (ids: number[]) => call<{ id: number; found: boolean; lat?: number; lng?: number; label?: string; error?: string }[]>("/api/geo/buildings", { method: "POST", body: JSON.stringify({ ids }) });
 export const autoMailPreview = () => call<{ provider: string; messages: { kind: string; woId?: number; to: string[]; subject: string; body: string }[] }>("/api/mail/auto/preview");

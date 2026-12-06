@@ -6,9 +6,11 @@ import { useStore } from "@/lib/store";
 import { apiEnabled, mergeRecords, metrics, pull, type Metrics } from "@/lib/api";
 import { fmtDateTime } from "@/lib/logic";
 import { Field } from "@/components/ui";
+import type { MergeKind } from "@/lib/merge";
 
-/** Merge a duplicate org/building into the one being viewed. Management only. */
-export function MergeInto({ kind, keepId, onDone }: { kind: "org" | "building"; keepId: number; onDone?: () => void }) {
+/** Merge a duplicate record (organization, building, person, unit or contract) into the one being viewed. Management only. */
+const KIND_NAME: Record<MergeKind, string> = { org: "organization", building: "building", person: "person", equipment: "unit", contract: "contract" };
+export function MergeInto({ kind, keepId, onDone }: { kind: MergeKind; keepId: number; onDone?: () => void }) {
   const s = useStore();
   const [open, setOpen] = useState(false);
   const [drop, setDrop] = useState<number | "">("");
@@ -16,11 +18,19 @@ export function MergeInto({ kind, keepId, onDone }: { kind: "org" | "building"; 
   const [msg, setMsg] = useState<string | null>(null);
   const can = useCan();
   if (!can("records.merge")) return null;
-  const keepBld = s.buildings.find((b) => b.id === keepId);
-  const options = kind === "org" ? s.orgs.filter((o) => o.id !== keepId) : s.buildings.filter((b) => b.id !== keepId && b.orgId === keepBld?.orgId);
-  const label = (id: number) => (kind === "org" ? s.orgs.find((o) => o.id === id)?.name : s.buildings.find((b) => b.id === id)?.name) ?? `#${id}`;
+  const list: { id: number; name: string }[] = (() => {
+    if (kind === "org") return s.orgs.filter((o) => o.id !== keepId);
+    if (kind === "building") { const k = s.buildings.find((b) => b.id === keepId); return s.buildings.filter((b) => b.id !== keepId && b.orgId === k?.orgId); }
+    if (kind === "person") { const k = s.people.find((p) => p.id === keepId); return s.people.filter((p) => p.id !== keepId && p.kind === k?.kind && (k?.kind === "staff" || p.orgId === k?.orgId) && !p.anonymizedAt); }
+    if (kind === "equipment") { const k = s.equipment.find((e) => e.id === keepId); return s.equipment.filter((e) => e.id !== keepId && e.buildingId === k?.buildingId).map((e) => ({ id: e.id, name: [e.tag, e.type, e.serial].filter(Boolean).join(" · ") })); }
+    const k = s.contracts.find((c) => c.id === keepId);
+    return s.contracts.filter((c) => c.id !== keepId && c.orgId === k?.orgId).map((c) => ({ id: c.id, name: `${c.type} · ${c.serviceType}${c.active ? "" : " (inactive)"}` }));
+  })();
+  const options = list;
+  const label = (id: number) => (id === keepId ? "this record" : list.find((o) => o.id === id)?.name) ?? `#${id}`;
+  const noun = KIND_NAME[kind];
   const go = async () => {
-    if (drop === "" || !confirm(`Merge "${label(drop)}" into "${label(keepId)}"? All its records move here and "${label(drop)}" is deleted. This cannot be undone.`)) return;
+    if (drop === "" || !confirm(`Merge "${label(drop)}" into ${label(keepId)}? Everything that points to it moves here and "${label(drop)}" is deleted. This cannot be undone.`)) return;
     setBusy(true); setMsg(null);
     try {
       let n: number;
@@ -32,7 +42,7 @@ export function MergeInto({ kind, keepId, onDone }: { kind: "org" | "building"; 
   if (!open) return <button className="btn btn-sm" onClick={() => setOpen(true)}><GitMerge size={13} />Merge duplicate</button>;
   return (
     <div className="flex flex-wrap items-end gap-2 mt-3 pt-3 border-t border-line">
-      <Field label={`Duplicate ${kind === "org" ? "organization" : "building"} to fold into this one`}>
+      <Field label={`Duplicate ${noun} to fold into this one`}>
         <select className="field min-w-64" value={drop} onChange={(e) => setDrop(e.target.value ? Number(e.target.value) : "")}>
           <option value="">Choose…</option>{options.map((o) => <option key={o.id} value={o.id}>{o.name} (#{o.id})</option>)}
         </select>
@@ -40,7 +50,7 @@ export function MergeInto({ kind, keepId, onDone }: { kind: "org" | "building"; 
       <button className="btn btn-primary" disabled={drop === "" || busy} onClick={go}><GitMerge size={14} />{busy ? "Merging…" : "Merge"}</button>
       <button className="btn" onClick={() => { setOpen(false); setMsg(null); }}>Close</button>
       {msg && <span className="text-[13px] text-ink-2">{msg}</span>}
-      {kind === "building" && !options.length && <span className="text-[12.5px] text-ink-3">No other buildings under the same organization.</span>}
+      {!options.length && <span className="text-[12.5px] text-ink-3">No other {noun} to merge here{kind === "org" || kind === "person" ? "" : " (same " + (kind === "equipment" ? "building" : "organization") + " only)"}.</span>}
     </div>
   );
 }

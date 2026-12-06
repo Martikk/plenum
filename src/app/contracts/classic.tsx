@@ -1,6 +1,8 @@
 "use client";
 /* Contracts in the Classic (GamePlanPro) layout: search screen and contract card (Main, Fees, Roles, Buildings,
  * Quotes, Work Orders, Invoices). Editing is management-only, as in the modern view. */
+import { CopyContract } from "@/components/copy-record";
+import { MergeInto } from "@/components/admin-tools";
 import Link from "next/link";
 import { useState } from "react";
 import { FileSignature, Plus, Save } from "lucide-react";
@@ -59,7 +61,7 @@ export function ClassicContractCard({ c, setLayout }: { c: Contract; setLayout: 
     back={{ href: "/contracts", label: "Contracts" }} sections="Contract sections" setLayout={setLayout}
     badges={<><span className="text-[12.5px] px-2 py-0.5 rounded-full bg-sunken">{c.active ? "Active" : "Inactive"}</span><span className="text-[12.5px] text-ink-2">Revenue <span className="num">{money(totals.sell)}</span></span><MarginMeter margin={gm} /></>}
     tabs={[
-      { key: "main", label: "Main", render: () => <><CardWarning c={c} /><ContractForm key={JSON.stringify(c)} c={c} part="main" /></> },
+      { key: "main", label: "Main", render: () => <><CardWarning c={c} /><ContractForm key={JSON.stringify(c)} c={c} part="main" /><div className="mt-4 flex flex-wrap items-start gap-2"><CopyContract c={c} className="btn btn-sm" /><MergeInto kind="contract" keepId={c.id} /></div></> },
       { key: "fees", label: "Fees", render: () => <div className="space-y-4"><ContractForm key={JSON.stringify(c)} c={c} part="fees" /><BudgetBar c={c} /><RateLog c={c} /></div> },
       { key: "roles", label: "Roles", count: c.defaultRolePersonIds.length, render: () => <CTable label="Default roles" empty="Nobody is added automatically." rows={c.defaultRolePersonIds.map((p) => L.person(p)).filter((p): p is NonNullable<typeof p> => !!p)} cols={[
         { h: "Person", c: (p) => <Link className="text-primary" href={`/people?id=${p.id}`}>{p.name}</Link> }, { h: "Title", c: (p) => p.title }, { h: "Added to", c: () => "Every new work order" }]} /> },
@@ -77,7 +79,7 @@ function ContractForm({ c, part }: { c: Contract; part: "main" | "fees" }) {
   const [msg, setMsg] = useState<string | null>(null);
   const dirty = JSON.stringify(d) !== JSON.stringify(c);
   const ratesOff = !mgmt || c.lockRates;
-  const box = (k: "allInclusive" | "poRequired" | "lockRates" | "ratesTemplate" | "active", label: string) => (
+  const box = (k: "allInclusive" | "poRequired" | "lockRates" | "ratesTemplate" | "active" | "invoiceDetail", label: string) => (
     <CRow label={label}><input type="checkbox" aria-label={label} className="mt-2.5" disabled={!mgmt} checked={!!d[k]} onChange={(e) => setD({ ...d, [k]: e.target.checked })} /></CRow>);
   const rate = (k: keyof Contract["rates"], label: string) => (
     <CRow label={label}><input aria-label={label} className="field num" disabled={ratesOff} defaultValue={d.rates[k]} onChange={(e) => { const n = num(e.target.value); if (n != null && n >= 0) setD({ ...d, rates: { ...d.rates, [k]: n } }); }} /></CRow>);
@@ -114,6 +116,7 @@ function ContractForm({ c, part }: { c: Contract; part: "main" | "fees" }) {
       <CRow label="Service Type"><RO>{c.serviceType}</RO></CRow>
       {box("allInclusive", "All-Inclusive")}
       {box("poRequired", "PO Required")}
+      {box("invoiceDetail", "Invoice Detail")}
       <CRow label="PO Default"><input aria-label="PO Default" className="field font-mono" disabled={!mgmt} value={d.poDefault ?? ""} onChange={(e) => setD({ ...d, poDefault: e.target.value || undefined })} /></CRow>
       <CRow label="PO Note" wide><textarea aria-label="PO Note" className="field min-h-16" disabled={!mgmt} value={d.poNote ?? ""} onChange={(e) => setD({ ...d, poNote: e.target.value || undefined })} /></CRow>
       <CRow label="Card on File" wide><div className="flex gap-2 flex-wrap">

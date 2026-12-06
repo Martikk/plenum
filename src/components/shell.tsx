@@ -309,6 +309,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <CloudOff size={14} />{sync.offline ? "No connection." : "Back online — sending changes…"}{sync.queued > 0 ? ` Changes to ${sync.queued} record${sync.queued === 1 ? "" : "s"} saved on this device${sync.offline ? " — they'll sync automatically when you're back online." : "."}` : " You can keep working; changes will sync when you're back online."}
           </div>
         )}
+        {sync.tenant?.testCopy && <div role="note" className="px-4 py-1.5 text-[13px] font-medium text-center" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Test copy of {sync.tenant.name.replace(/ \(test copy\)$/, "")} — changes here don&apos;t touch live work. Emails and phone notifications are switched off.</div>}
         <main className="flex-1 p-4 md:p-6 max-w-[1600px] w-full mx-auto">{ready ? children : <div className="text-ink-3">Loading…</div>}</main>
         {sync.notice && !sync.error && (
           <div className="fixed bottom-5 right-5 z-50 card shadow-pop px-4 py-3 flex items-start gap-2 max-w-md" role="status" style={{ background: "var(--ok-bg)", color: "var(--ok)", borderColor: "var(--ok)" }}>

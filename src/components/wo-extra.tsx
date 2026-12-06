@@ -6,13 +6,30 @@ import { useStore } from "@/lib/store";
 import { fmtDateTime, money } from "@/lib/logic";
 import { Field } from "@/components/ui";
 import type { HistoryItem, NoteFlag, WorkOrder } from "@/lib/types";
+import { readEncryptedNote } from "@/lib/api";
 
 export const FLAG_STYLE: Record<NoteFlag, { bg: string; fg: string; label: string }> = {
   Public: { bg: "var(--primary-soft)", fg: "var(--primary)", label: "Public · customer sees it" },
   Pending: { bg: "var(--warn-bg)", fg: "var(--warn)", label: "Pending" },
   Alert: { bg: "var(--danger-bg)", fg: "var(--danger)", label: "Alert" },
   Private: { bg: "var(--s-posted-bg)", fg: "var(--s-posted)", label: "Private · management only" },
+  Encrypted: { bg: "var(--s-holding-bg)", fg: "var(--s-holding)", label: "Encrypted" },
 };
+
+/** An encrypted note: the text stays on the server until someone allowed asks for it; it hides again after a minute. */
+export function EncryptedNote({ woId, h }: { woId: number; h: HistoryItem }) {
+  const [text, setText] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (text == null) return; const t = setTimeout(() => setText(null), 60_000); return () => clearTimeout(t); }, [text]);
+  if (text != null) return <span className="inline-flex flex-wrap items-baseline gap-2"><span className="whitespace-pre-wrap">{text}</span><button className="btn btn-sm btn-ghost" onClick={() => setText(null)}>Hide</button></span>;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <span className="text-ink-3">Encrypted note</span>
+      <button className="btn btn-sm" disabled={busy} aria-label={`Show encrypted note from ${h.by}`} onClick={async () => { setBusy(true); setErr(null); try { setText((await readEncryptedNote(woId, h.id)).text); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } }}>{busy ? "Opening…" : "Show"}</button>
+      {err && <span role="alert" className="text-[12.5px]" style={{ color: "var(--danger)" }}>{err}</span>}
+    </span>);
+}
 
 export function FlagChip({ h }: { h: HistoryItem }) {
   if (!h.flag) return null;

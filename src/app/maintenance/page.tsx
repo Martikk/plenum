@@ -1,4 +1,5 @@
 "use client";
+import { CopyProfile } from "@/components/copy-record";
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -122,7 +123,7 @@ function Maintenance({ layout, setLayout }: { layout: Layout; setLayout: (l: Lay
                   <td className="text-right num">{p.hours}</td>
                   <td>{t ? <span className="inline-flex items-center gap-1.5"><Avatar initials={t.initials} />{t.name.split(" ")[0]}</span> : <span className="text-ink-3">—</span>}</td>
                   <td className="text-[12.5px]">{!isDue ? <span className="text-ink-3">—</span> : done ? <span style={{ color: "var(--ok)" }}>Generated</span> : <span style={{ color: "var(--warn)" }}>Due</span>}</td>
-                  <td><input type="checkbox" checked={p.active} disabled={!office} onChange={(e) => s.updateProfile(p.id, { active: e.target.checked })} aria-label="Active" /></td>
+                  <td><span className="inline-flex items-center gap-2"><input type="checkbox" checked={p.active} disabled={!office} onChange={(e) => s.updateProfile(p.id, { active: e.target.checked })} aria-label="Active" /><CopyProfile p={p} className="btn btn-sm btn-ghost" /></span></td>
                 </tr>
               );
             })}
@@ -150,7 +151,7 @@ function ClassicProfileCard({ id, setLayout }: { id: number; setLayout: (l: Layo
   const eq = s.equipment.filter((e) => p.equipmentIds.includes(e.id));
   return <ClassicCard icon={CalendarClock} id={p.id} title={p.name} sub={b ? `[${b.address} ${b.city} ${b.name}]` : undefined} back={{ href: "/maintenance", label: "Maintenance profiles" }} sections="Profile sections" setLayout={setLayout}
     badges={<span className="text-[12.5px] px-2 py-0.5 rounded-full bg-sunken">{p.active ? "Active" : "Inactive"}</span>}
-    actions={office && !edit ? <button className="btn btn-sm" onClick={() => setEdit(true)}><Pencil size={13} />Edit</button> : undefined}
+    actions={office && !edit ? <><button className="btn btn-sm" onClick={() => setEdit(true)}><Pencil size={13} />Edit</button><CopyProfile p={p} /></> : undefined}
     tabs={[
       { key: "main", label: "Main", render: () => edit ? <ProfileEditor p={p} onClose={() => setEdit(false)} /> : (
         <div className="space-y-0.5">
