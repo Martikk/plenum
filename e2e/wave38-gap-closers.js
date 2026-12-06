@@ -114,6 +114,7 @@ async function signin(b, email) {
 
   // 19 status emails + unassigned alert: settings and preview
   // an unassigned work order opened four days ago
+  const aeBefore = (await boot(tok)).settings.autoEmail ?? {};
   const un = (await boot(tok)).workOrders.find((w) => w.id === 43030);
   await api(tok, '/api/work-orders/43030', { method: 'PUT', body: JSON.stringify({ ...un, createdAt: new Date(Date.now() - 4 * 864e5).toISOString() }) });
   await m.goto(B + '/settings'); await m.waitForTimeout(1500);
@@ -125,6 +126,8 @@ async function signin(b, email) {
   const pv = await (await api(tok, '/api/mail/auto/preview')).json();
   console.log('20 preview has unassigned alert:', pv.messages.some((x) => x.kind === 'auto-stale' && /unassigned for over 2 days/.test(x.subject)));
   console.log('21 settings axe:', (await axe(m)).join(',') || 'clean');
+  // leave automatic emails as they were (settings survive the demo reset between waves)
+  await api(tok, '/api/settings', { method: 'PUT', body: JSON.stringify({ ...(await boot(tok)).settings, autoEmail: aeBefore }) });
 
   // 22 KPI tile opens the records
   await m.goto(B + '/reports'); await m.waitForTimeout(2500);
