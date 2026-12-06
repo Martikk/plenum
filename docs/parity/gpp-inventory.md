@@ -29,7 +29,7 @@ URL pattern: `#?ptxUserType=M&ptxModule=<Module>&ptxAction=s&ptxSubAction=&ptxSu
 | Home | Company Notices › Alerts Filter | filter | Client-side text filter over the grid | Home |
 | Home | Company Notices › Excel / CSV icons | output | Export grid | Home |
 | Home | Your Active Assignments grid › columns WO ID/Status, Bldg Name/Location, Sched Start, Est/Worked, Type, City, Other Techs, Team Leader, Status & Parts, Assigned, Created | column | Grouped by contract type rows ("Service Work Orders", "Installation Work Orders", …). Bldg cell shows Location + Summary (truncated customer request). Est/Worked = estimated vs worked hours + "Left". Type = `Service-Plumbing (S-P-WO)` | Home › Your Assignments |
-| Home | Your Active Assignments › Respond button per row | action | Sets the user's role on that WO to Responding (write – not clicked) | Home › Your Assignments |
+| Home | Your Active Assignments › Respond button per row | action | Responds to the assignment (expected to set the role to Responding; write – not clicked) | Home › Your Assignments |
 | Home | Your Active Assignments › Schedule button | action | Opens the Schedule calendar | Home |
 | Home | Your Active Assignments › WO Assignments Filter, Excel, CSV | filter | Client-side filter + export | Home |
 | Home | Status & Parts column › help | rule | Tooltip: "Parts Required / Parts Ordered / Parts Received"; "Part status is # of parts received, over # of parts the warehouse is handling, over the total # of parts" (rendered e.g. `0/0/1`) | Home |
@@ -50,6 +50,16 @@ URL pattern: `#?ptxUserType=M&ptxModule=<Module>&ptxAction=s&ptxSubAction=&ptxSu
 | Home | Action › Ask Ucora | action | Modal "Ask Ucora" (vendor AI/help assistant), Close | Action ▾ |
 | Home | Action › Open In New Tab / Refresh | action | Duplicate current screen in a browser tab / reload entity (warns if unsaved changes) | Action ▾ |
 | Home | Unsaved-changes guard | rule | Navigation actions call "check if dirty" and warn before leaving a modified form | all cards |
+| Home | Search screens (all) › Action menu | action | Create New (WO search only), Share This Search (email link to the search), Save Search (stores criteria as Saved Search), Clear Parameters, Configure Your Screen (choose which filters show; saved per user), Show N Hidden Parameters, Open In New Tab | any Find screen › Action ▾ |
+| Home | Search screens (all) › date-range help | rule | Tooltip: Param1 only = ≥ value; Param2 only = ≤ value; both = between inclusive; equal values = exact day | any Find screen |
+| Home | Keyboard shortcuts | action | Alt Q quick-search menu, Alt S search menu, Alt N new menu, Alt A action menu; Ctrl Alt I Make Note; Ctrl Alt H refresh; Ctrl Alt O/P/W/E quick-search Org/Person/WO/Document; Ctrl Alt S (or J) save / run search; Ctrl Alt N create new from search; Ctrl Alt T open in new tab; Ctrl Alt A expand/collapse all; Ctrl Alt D duplicate record (Copy To New); Ctrl Alt U User Activity; Ctrl Alt C Schedule; Ctrl Alt L Time Summary; Ctrl Alt V Version log | Help Screen › Shortcut Keys |
+| Home | Find menu › magnifier icon per entity | action | Opens a quick-search prompt for that entity type | Find ▾ |
+| Home | Find menu › "+" per entity | action | Opens a blank "New" form (Work Orders/Quotes "+" has submenu Work Order / Quote). Available for WO/Quote, Organization, Person, Contract, Building, Equipment, Project, Time Off, Maint Profile. Not available for Invoices, Roles, Time, Material, Procedures, Saved Searches, User Activity, History | Find ▾ › + |
+| Home | New-record forms (common) | rule | Same layout as the existing card; header "New / <Entity> ● New"; the per-tab Save buttons read **Create**; nothing is stored until Create is pressed | Find ▾ › + |
+| Home | Help Screen › sections | output | System Help and Tips: Role Statuses, Shortcut Keys, Easy Date/Time Entry (Date, Datetime, Relative demo fields), Setting Reminders (Notes, Reminder Notes, Future Reminders, Entity Watches, Role Alerts, Company Notices), Security Tips, Misc Tips, Setting Contract Rates, General Tips, System Features, Data Diagram | Action › Help Screen |
+| Home | Help Screen › System Features checklist | field | Grid ID / Acknowledged (checkbox) / Feature / Description — "Track your learning by checking off each feature". 32 features: Entities, Consistent Screens, Universal History Log, Powerful Notes, Reminders, Tasks, Preset Notes, Quick Searching, Powerful Searching, Email Searches, Email Entities, Email Documents, Document Templates, Work Order Roles, Status Alerts, Copy-to-New, Move, Issue Posting, Flexible Security, Version Control, User Activity Log, Activity Statistics, User Metrics, Filtering and Sorting, All Platforms, Scheduling Calendar, Proposal Generator, Wikis, Vacation Management, Scheduled Maintenance, Role Management, Video Calling | Action › Help Screen |
+| Home | Help › Easy date entry | rule | Date fields accept typed shortcuts and relative values (demo fields "Try a date", "Try a date and time", "Try a relative to datetime field") | Action › Help Screen |
+| Home | Misc tips (documented behaviour) | rule | Undo a pending insert by clicking the green "New" indicator; undo a pending delete by clicking the trash can again; Ctrl+click / long-press to open in new tab; quick search `my`, `mine`, `.` = most recent entity you viewed | Action › Help Screen |
 
 ## Work orders & quotes
 
@@ -189,16 +199,6 @@ URL pattern: `#?ptxUserType=M&ptxModule=<Module>&ptxAction=s&ptxSubAction=&ptxSu
 | Work orders & quotes | WO Action › Copy To New | action | Copies WO into a new record (write – not clicked) | WO card › Action |
 | Work orders & quotes | WO Action › Delete | action | Deletes WO (not clicked) | WO card › Action |
 | Work orders & quotes | Client actions found in code (other WO/quote menu items) | action | Preview Invoice / Invoice PDF, Generate Quote (`woquo`), Copy Quote, Carry files to new WO, All New (WO+quote) / All New no WO, Customer "open new" request, Inspection open, New Issue | WO/Quote card › Action (depends on state) |
-| Home | Search screens (all) › Action menu | action | Create New (WO search only), Share This Search (email link to the search), Save Search (stores criteria as Saved Search), Clear Parameters, Configure Your Screen (choose which filters show; saved per user), Show N Hidden Parameters, Open In New Tab | any Find screen › Action ▾ |
-| Home | Search screens (all) › date-range help | rule | Tooltip: Param1 only = ≥ value; Param2 only = ≤ value; both = between inclusive; equal values = exact day | any Find screen |
-| Home | Keyboard shortcuts | action | Alt Q quick-search menu, Alt S search menu, Alt N new menu, Alt A action menu; Ctrl Alt I Make Note; Ctrl Alt H refresh; Ctrl Alt O/P/W/E quick-search Org/Person/WO/Document; Ctrl Alt S (or J) save / run search; Ctrl Alt N create new from search; Ctrl Alt T open in new tab; Ctrl Alt A expand/collapse all; Ctrl Alt D duplicate record (Copy To New); Ctrl Alt U User Activity; Ctrl Alt C Schedule; Ctrl Alt L Time Summary; Ctrl Alt V Version log | Help Screen › Shortcut Keys |
-| Home | Find menu › magnifier icon per entity | action | Opens a quick-search prompt for that entity type | Find ▾ |
-| Home | Find menu › "+" per entity | action | Opens a blank "New" form (Work Orders/Quotes "+" has submenu Work Order / Quote). Available for WO/Quote, Organization, Person, Contract, Building, Equipment, Project, Time Off, Maint Profile. Not available for Invoices, Roles, Time, Material, Procedures, Saved Searches, User Activity, History | Find ▾ › + |
-| Home | New-record forms (common) | rule | Same layout as the existing card; header "New / <Entity> ● New"; the per-tab Save buttons read **Create**; nothing is stored until Create is pressed | Find ▾ › + |
-| Home | Help Screen › sections | output | System Help and Tips: Role Statuses, Shortcut Keys, Easy Date/Time Entry (Date, Datetime, Relative demo fields), Setting Reminders (Notes, Reminder Notes, Future Reminders, Entity Watches, Role Alerts, Company Notices), Security Tips, Misc Tips, Setting Contract Rates, General Tips, System Features, Data Diagram | Action › Help Screen |
-| Home | Help Screen › System Features checklist | field | Grid ID / Acknowledged (checkbox) / Feature / Description — "Track your learning by checking off each feature". 32 features: Entities, Consistent Screens, Universal History Log, Powerful Notes, Reminders, Tasks, Preset Notes, Quick Searching, Powerful Searching, Email Searches, Email Entities, Email Documents, Document Templates, Work Order Roles, Status Alerts, Copy-to-New, Move, Issue Posting, Flexible Security, Version Control, User Activity Log, Activity Statistics, User Metrics, Filtering and Sorting, All Platforms, Scheduling Calendar, Proposal Generator, Wikis, Vacation Management, Scheduled Maintenance, Role Management, Video Calling | Action › Help Screen |
-| Home | Help › Easy date entry | rule | Date fields accept typed shortcuts and relative values (demo fields "Try a date", "Try a date and time", "Try a relative to datetime field") | Action › Help Screen |
-| Home | Misc tips (documented behaviour) | rule | Undo a pending insert by clicking the green "New" indicator; undo a pending delete by clicking the trash can again; Ctrl+click / long-press to open in new tab; quick search `my`, `mine`, `.` = most recent entity you viewed | Action › Help Screen |
 
 ## Dispatch/schedule
 
@@ -223,7 +223,7 @@ URL pattern: `#?ptxUserType=M&ptxModule=<Module>&ptxAction=s&ptxSubAction=&ptxSu
 | Dispatch/schedule | Search Roles › WO/QO Status | filter | Confirmation Was Received, Confirmation Received Is Late, Confirmation Request Is Late, Not Closed, Unassigned, Assigned, Responding, Incomplete, Complete, Closed | Find › Roles Assigned |
 | Dispatch/schedule | Search Roles › columns | column | Role ID, WO ID, Person, Type, Client, Address, Sched Start, Sched End, Due Date, Role Status, Assigned, Others | Find › Roles Assigned |
 | Dispatch/schedule | Role status lifecycle (documented) | rule | Holding = not assigned, not posted; Posted = not assigned, posted to pool; Assigned = assigned to someone; Declined = assignee declined (must contact office); Responding = tech heading to / on site (mandatory to use); Incomplete = started, not finished; Complete = role's work done | Help Screen › Role Statuses |
-| Dispatch/schedule | Day Done | action | Precheck: if user is still Responding on a WO → "Please complete your work order before selecting Day Done." Otherwise confirm "Do you want inform the system that you are done for the day?" → registers Day Done (history type "Day Done Registered"; drives green D dot on Technician Status). Write — confirm not accepted | Action › Day Done |
+| Dispatch/schedule | Day Done | action | Precheck: if user is still Responding on a WO → "Please complete your work order before selecting Day Done." Otherwise confirm "Do you want inform the system that you are done for the day?" → registers Day Done (history type "Day Done Registered"; presumably the green "D" dot on Technician Status). Write — not run | Action › Day Done |
 | Dispatch/schedule | Day-done / responding / WCB alerts | rule | History types "Alert: Day Done - Tech/Mgmt", "Alert: Responding - Tech/Mgmt", "Alert: WCB - Tech/Mgmt" exist: automatic emails to tech and management when day-done is missing, a tech stays Responding, or WCB (worker-safety check-in) is missed — thresholds not visible | Find › History › Type |
 | Dispatch/schedule | Search Time Off › Vac ID, Worker (staff list), Start Date, End Date, Vac Note, Created By, Created Date | filter | Ranges for dates | Find › Time Off |
 | Dispatch/schedule | Search Time Off › Status | filter | Requested, Withdrawn, Approved, Rejected | Find › Time Off |
@@ -271,7 +271,7 @@ URL pattern: `#?ptxUserType=M&ptxModule=<Module>&ptxAction=s&ptxSubAction=&ptxSu
 | Customers/orgs/people | Org Main › Org Name / Org Name Short | field | Both **req** text | Org card › Main |
 | Customers/orgs/people | Org Main › Parent Org | field | Org lookup (hierarchy) | Org card › Main |
 | Customers/orgs/people | Org Main › Org Lineage | field | RO; "Lists parent organizations. Only updated upon saving each individual organization." | Org card › Main |
-| Customers/orgs/people | Org Main › Category | field | Multi-row select (same 32 categories); "No Invoice Reminder" / "No Quote Reminder" categories act as flags that suppress automatic reminders | Org card › Main |
+| Customers/orgs/people | Org Main › Category | field | Multi-row select (same 32 categories); "No Invoice Reminder" / "No Quote Reminder" categories act as flags (by name: suppress automatic invoice / quote reminders) | Org card › Main |
 | Customers/orgs/people | Org Main › Accounting Code | field | Text; "Used to match accounting system customer code" | Org card › Main |
 | Customers/orgs/people | Org Main › Vendor Code | rule | "Used to match accounting system vendor code. You must assign Org Category as Supplier." | Org card › Main |
 | Customers/orgs/people | Org Main › Phone, Phone 2 | field | Text; "Prefix with + for international numbers. Use 'ext 123' for extensions." | Org card › Main |
@@ -291,7 +291,7 @@ URL pattern: `#?ptxUserType=M&ptxModule=<Module>&ptxAction=s&ptxSubAction=&ptxSu
 | Customers/orgs/people | Org Work Orders grid › ID, Work Order, Type, Details, Building, Customer, C/O Org, Fee Quote, Urgency, Status, Created | column | WOs for the org | Org card › Work Orders |
 | Customers/orgs/people | Org Projects grid › ID, Project, Description, Status, Created | column | New row: Project, Description | Org card › Projects |
 | Customers/orgs/people | Org Invoices grid › Inv #, Date, Amount, Status | column | Invoices billed to org | Org card › Invoices |
-| Customers/orgs/people | Org card › Action menu | action | Refresh, Delete, Move (merge/re-parent records into another org – write), Share This Screen, Send Email, Make Note, Add Procedure, Open In New Tab | Org card › Action |
+| Customers/orgs/people | Org card › Action menu | action | Refresh, Delete, Move (exact effect not inspected; write), Share This Screen, Send Email, Make Note, Add Procedure, Open In New Tab | Org card › Action |
 | Customers/orgs/people | Search People › Person ID, Person Name | filter | Text | Find › People |
 | Customers/orgs/people | Search People › Category Is / Is Not | filter | Operator + category: Advisor, Consultant, Contractor, Customer, Employee - Staff Office, Employee - Technician, Owner, Supplier, Worker | Find › People |
 | Customers/orgs/people | Search People › Work Order Role | filter | Has WO Role / Has No WO Role | Find › People |
@@ -403,7 +403,7 @@ URL pattern: `#?ptxUserType=M&ptxModule=<Module>&ptxAction=s&ptxSubAction=&ptxSu
 | Contracts & maintenance | Contract Main › Business Unit | field | **req** Allied / Island / Lower Mainland | Contract card › Main |
 | Contracts & maintenance | Contract Main › Customer | field | **req** org lookup; "Name of the company on the invoice" | Contract card › Main |
 | Contracts & maintenance | Contract Main › C/O Org | field | Lookup; "Name on the c/o field on the invoice" | Contract card › Main |
-| Contracts & maintenance | Contract Main › Contract Type / Service Type | field | Both **req** (3 types / 11 services). Type is locked once WOs exist (server rule) | Contract card › Main |
+| Contracts & maintenance | Contract Main › Contract Type / Service Type | field | Both **req** (3 types / 11 services) | Contract card › Main |
 | Contracts & maintenance | Contract Main › All-Inclusive | rule | Checkbox: "Sets newly generated maintenance run work orders to non-billable" | Contract card › Main |
 | Contracts & maintenance | Contract Main › PO Required | rule | Checkbox: "Determines if a PO is required on all created WOs under this contract" | Contract card › Main |
 | Contracts & maintenance | Contract Main › PO Default | rule | "This PO number will default into all created WOs under this contract" | Contract card › Main |
@@ -420,16 +420,16 @@ URL pattern: `#?ptxUserType=M&ptxModule=<Module>&ptxAction=s&ptxSubAction=&ptxSu
 | Contracts & maintenance | Contract Main › Invoice Detail / Invoice Labour Detail / Invoice Material Detail | field | Checkboxes: default detail level printed on invoices (copied to invoice) | Contract card › Main |
 | Contracts & maintenance | Contract Main › Start Date | field | **req** date; End Date optional. "For informational purposes only. Contracts start and roll over unless made inactive." | Contract card › Main |
 | Contracts & maintenance | Contract Main › Status | field | Active / Inactive | Contract card › Main |
-| Contracts & maintenance | Contract Fees › Annual Fee | field | RO currency (sum of maintenance profile prices) | Contract card › Fees |
+| Contracts & maintenance | Contract Fees › Annual Fee | field | RO currency (calculated; likely from maintenance profiles) | Contract card › Fees |
 | Contracts & maintenance | Contract Fees › Apprentice Rate, Journeyman Rate, Travel Rate | field | **req** currency ≥0 | Contract card › Fees |
 | Contracts & maintenance | Contract Fees › Travel Max Hrs | field | **req** 0–10 | Contract card › Fees |
 | Contracts & maintenance | Contract Fees › Response Time Hrs | field | **req** 0–48 | Contract card › Fees |
-| Contracts & maintenance | Contract Fees › Subtrade / Installation / Quote Markup | field | **req** multipliers 0–2 (Installation Markup RO unless installation contract) | Contract card › Fees |
+| Contracts & maintenance | Contract Fees › Subtrade / Installation / Quote Markup | field | **req** multipliers 0–2 (Installation Markup was RO on the sampled service contract) | Contract card › Fees |
 | Contracts & maintenance | Contract Fees › Pre-Authorization | field | **req** currency ≥0; shown on new WOs as "Pre-Authorized Amount" | Contract card › Fees |
 | Contracts & maintenance | Contract Fees › Lock Rates | rule | "Used to avoid changing rates in a sweep" (excluded from Set All Rates) | Contract card › Fees |
 | Contracts & maintenance | Contract Fees › Rates Template | rule | Use this contract as default rates for all newly created contracts of same type + service + credit approval. Only one template per combination. Without template new contracts default rates 0 and markups 1 | Contract card › Fees |
 | Contracts & maintenance | Contract Fees › Set All Rates | rule | On a template: copy its rates to ALL unlocked contracts of same type/service/credit approval (bulk rate change) | Contract card › Fees |
-| Contracts & maintenance | Rate inheritance | rule | On WO/quote creation the Fees tab is populated from the contract's Fees; later contract changes do not alter existing WOs | Help › Setting Contract Rates |
+| Contracts & maintenance | Rate inheritance | rule | "Upon creation of a QO/WO, the system populates the fields in the Fees tab with the values specified in the associated contract's Fee tab"; WO rates are then editable per WO | Help › Setting Contract Rates |
 | Contracts & maintenance | Contract Roles grid | column | ID, Role (10 roles), Person Assigned (lookup), Status, Date Created / Updated, WO Role (checkbox: auto-add to every new WO except maintenance-run WOs) | Contract card › Roles |
 | Contracts & maintenance | Contract Buildings grid | column | ID, Building, City, Prov, Unit, Street Num, Prefix, Street Name, Type, Suffix, Created; new row Building lookup | Contract card › Buildings |
 | Contracts & maintenance | Contract Quotes grid | column | ID, Quote, Type, Description, Sent, Urgency, Status, Created, Select (+ check all). "To create a quote statement, select completed quotes and use Action › Quote Statement" | Contract card › Quotes |
@@ -456,7 +456,7 @@ URL pattern: `#?ptxUserType=M&ptxModule=<Module>&ptxAction=s&ptxSubAction=&ptxSu
 | Contracts & maintenance | Profile Months grid | column | ID, Month, Day, Included, Previous WO. "Specify Last Day if you want the generated WOs to have this day as Due Date instead of the last day of the month" | Profile card › Months |
 | Contracts & maintenance | Profile Work Orders grid | column | ID, Work Order, Type, Description, Urgency, Status, Created | Profile card › Work Orders |
 | Contracts & maintenance | Profile card › Action menu | action | Refresh, Delete, Share This Screen, Make Note, Copy To New, Open In New Tab | Profile card › Action |
-| Contracts & maintenance | Maintenance Runs search | filter | Maintenance Run ID, Name, Business Unit, Year, Month, Created Date; columns ID, Maintenance Run, Year, Month, Created. A run generates PM WOs for all active profiles with that month ticked | Admin › Maintenance › Periodic Maintenance |
+| Contracts & maintenance | Maintenance Runs search | filter | Maintenance Run ID, Name, Business Unit, Year, Month, Created Date; columns ID, Maintenance Run, Year, Month, Created. A run (per BU/year/month) generates the PM WOs for profiles with that month included (run creation not inspected) | Admin › Maintenance › Periodic Maintenance |
 | Contracts & maintenance | Maintenance Run › clear filter indicators | action | "This will clear all profile filter change indicators for all profiles under this maintenance run. Proceed?" (write) | Maintenance Run card › Action |
 | Contracts & maintenance | Maintenance Reports › Maintenance Premiums | output | Grid Contract, Annual Fee, Jan…Dec, Total with column totals; Export to Excel | Admin › Maintenance › Maintenance Reports |
 | Contracts & maintenance | Maintenance Reports › Maintenance Hours / Profiles | output | Profile, Tech, monthly hours, Total Hours; Show More / Show All | Admin › Maintenance Reports |
@@ -585,3 +585,138 @@ URL pattern: `#?ptxUserType=M&ptxModule=<Module>&ptxAction=s&ptxSubAction=&ptxSu
 | Projects & issues | Quote card › Action menu | action | Refresh, Copy Quote, Delete, Share This Screen, Lookup Equip, Make Note, Add Procedure, Preview Quote, Create Worksheet PDF, Copy To New, Open In New Tab | Quote card › Action |
 | Projects & issues | Quote Preview (QuoPrint) | output | "<Contract type> Quote #", Urgency, Date, Caller; Work Recommended; per building: Equipment (type, Manufacturer, Model #, Serial #), Ref #, Tag #; Cost Details: Labour, Material, Subtotal, GST @ 5%, Quote Amount; footer "This quote is valid for 30 days. Approval … confirms the Addressee is the liable party for all invoices related to it."; BU name + quotes email; signature lines Acceptance (Customer) / Date. Actions: Create PDF, Email Quote | Quote card › Action › Preview Quote |
 | Projects & issues | Quote reminders / follow-ups | rule | Followed-up 1/2 dates; history type "Quote Reminder"; WO search "Quote Sent, No Followup (2)"; suppressed for orgs categorised "No Quote Reminder" | Quote card |
+
+## Portal
+
+| Area | GPP screen › element | Kind | Behaviour | How to reach |
+|---|---|---|---|---|
+| Portal | Customer login | permission | Customers log in to the same GPP site (user group "Customer"); no customer account was available, so portal screens were not seen. Guest users land on "GuestMain" with the login dialog | Landing page |
+| Portal | Customer visibility of WO request | rule | "Customer Request … is always visible by the customer, even before completion"; Internal Instructions are not | WO card › Main |
+| Portal | Customer visibility of quotes | rule | "Quotes with a Quote Sent date are visible by customers when they log in" | WO/Quote card › Show More Dates |
+| Portal | Public notes | rule | Notes flagged Public are visible to customers who log in | Make Note › Public |
+| Portal | Online requests | output | WOs created by customers online: Home tab "Cust Requests (n)", WO filter "Requested Online", client action "custopennew" (customer opens a new request) | Home / Find › Work Orders/Quotes |
+| Portal | Portal equipment list PDF | output | Version log: "Added 'Create PDF' to Equipment list in Customer Portal" | (customer portal) |
+| Portal | Portal link in emails | output | Report emails end with "For complete building and/or equipment details: please login to our online portal." | Email Work/Maintenance Report |
+| Portal | Schedule confirmation | rule | Request Confirmation on a role asks the customer to confirm the scheduled date; statuses Confirmation Was Received / Received Is Late / Request Is Late | WO card › Roles |
+
+## Email & notifications
+
+| Area | GPP screen › element | Kind | Behaviour | How to reach |
+|---|---|---|---|---|
+| Email & notifications | Email dialog (Send Email / Email Invoice / Email Quote / Email Bldg Report …) | field | Fields: To, Cc, Bcc, Subject, Preset (note presets), Email Body, Attach Files (picker of entity files); buttons Send / Cancel. Sent email is logged as History type "Email Sent" | Org/Person/Time Off card › Action › Send Email; Invoice › Email Invoice; Quote preview › Email Quote; Building report › Email Bldg Report |
+| Email & notifications | Email document kinds | output | Attachments generated as "PDF of Work Report", "PDF of Maintenance Report", "PDF of Quote", "PDF of Invoice", "PDF of Quote Statement", "PDF of Invoice Statement", "PDF of Building Report", "PDF of Proposal" | client email presets |
+| Email & notifications | Email Person | action | Opens email to the person | Person card › Action › Email Person |
+| Email & notifications | Share This Screen / Share This Search | action | Creates a short link and emails it | any card or search › Action |
+| Email & notifications | Note email (TO) | action | Make Note › Email (TO) staff list: emails the note to each selected user on Save | any card › Make Note |
+| Email & notifications | Role Alerts | rule | Per-role alert: email if status not reached by date, or when reached (no date); recipient blank = self, "." = assignee, or any person (may include customers) | WO card › Roles |
+| Email & notifications | Reminder Notes | rule | Reminder flag puts the note on the user's main screen; "Assign To" places it on another user's list (only creator can remove) | Make Note |
+| Email & notifications | Future Reminders | rule | "Only On" date/time: note appears in Reminder Notes after that time and an email reminder is sent then | Make Note |
+| Email & notifications | Entity Watches | rule | Reminder note + Watch checkbox: email when someone else saves the entity; max 1 email per 24 h; reset icon on main screen | Make Note / Person › Reminder Notes |
+| Email & notifications | Company Notices | rule | Notes on the company org (ID #2) flagged Pending or Alert show on every employee's home screen; remove by unflagging/deleting | Home |
+| Email & notifications | Pending / Alert notes | rule | Pending notes float to top + indicator on History tab; Alert notes at very top + red indicator | any card › History & Files |
+| Email & notifications | Encrypted notes | rule | Client supports encrypted note bodies (prefix "~~~ENCRYPTED NOTE~~~") | History notes |
+| Email & notifications | Time Off email notice | rule | Saving time off sends email notices unless "Skip Email Notice" is ticked for that save | Time Off card |
+| Email & notifications | Automatic alerts | rule | History types: Alert: Responding (tech/mgmt), Alert: WCB (tech/mgmt), Alert: Day Done (tech/mgmt), Invoice Reminder, Quote Reminder; version log mentions automatic emails for GP% margin crossings and for quoted/converted work | Find › History |
+| Email & notifications | Send Test Email To/From Current User | action | Sends a test email (write – not run) | Admin › Options |
+| Email & notifications | Email signature | field | Person › Email Signature used for staff emails | Person card › Main |
+| Email & notifications | Note presets | field | Preset select in Make Note / Email dialogs (preset texts; feature "Preset Notes") | Make Note |
+
+## Settings
+
+| Area | GPP screen › element | Kind | Behaviour | How to reach |
+|---|---|---|---|---|
+| Settings | Business units | field | Orgs flagged "Business Unit" with BU code: Allied, Island, Lower Mainland; BU drives document headers (address/phone/logo) and accounting exports | Org card › Main |
+| Settings | Contract types | field | Installation, Maintenance, Service (fixed list) | Contract card |
+| Settings | Service types | field | Consult, Controls, Fleet, HVAC, Hydronics, Meetings, Piping, Plumbing, Standby, Tools, Training | Contract card |
+| Settings | Type codes | rule | WO/contract code `(<Contract type letter>-<Service letter>-<WO/QO>)`, e.g. S-P-WO, I-Y-WO, S-H-QO | WO card header |
+| Settings | Cities list | field | 34 cities (select) used by buildings, orgs, people | Building / Org card |
+| Settings | Street types / directions | field | 48 street types; E, N, NE, NW, S, SE, SW, W | Building card |
+| Settings | Org categories (32), person categories (9), org positions (54), building positions (28) | field | Fixed lookups (no edit screen found in Admin for this user) | Org / Person / Building cards |
+| Settings | Skills (15) | field | Used on role requirements and people | WO Roles / People search |
+| Settings | Time entry types (7) | field | Regular, OT 1.5, OT 2.0, Call Out 1.5, Call Out 2.0 (first 8 / over 8), OT 1.5 Accounting Use only | WO card › Time |
+| Settings | Material types (14) and material statuses (8 + In Process) | field | See Purchasing | WO card › Materials |
+| Settings | Invoice item types (6) | field | Labour, Parts, Per Agreement, Retainer, Truck Charge, Work Noted Above | Invoice card |
+| Settings | Quote reject reasons (7), quote disclaimers (No Clause, Project Clause), urgency (High/Medium/Low) | field | | Quote card |
+| Settings | Equipment reference lists | field | Equipment Types (369, with short code), Belts (190), Filter Types (61), Filter Dimensions (609), Filter Definitions (cost), Refrigerants (20), Voltage, Phase, Economizer | Admin › Configuration |
+| Settings | Procedure setups | field | Procedure Setup + Validation lists (empty in test) | Admin › Configuration |
+| Settings | Statutory days | field | Stat day list (name, begin, end) shown on schedule | Admin › View › Statutory Days |
+| Settings | Saved Searches | field | Search ID, Name, Description, Link, Created Date; columns ID, Search Name, Search Link, Search Type, Search Desc, Shortcut, User, Created (searches saved via Action › Save Search; shortcut available) | Find › Saved Searches |
+| Settings | Configure Your Screen | field | Per-user choice of visible search filters ("Show N Hidden Parameters" reveals hidden ones) | search › Action |
+| Settings | Remove all Cookies | action | Clears local cookies (remember-me etc.) | Admin › Options |
+| Settings | Speed Test / Ucora Corporation / Email Ucora | output | External links (speed test, vendor site, vendor support mailto) | Admin › Options |
+| Settings | Rate templates | rule | One template contract per type/service/credit-approval sets default rates for new contracts | Contract card › Fees |
+| Settings | GP% threshold | rule | 40% margin threshold in WO search (fixed in this build) | Find › Work Orders/Quotes |
+| Settings | PST / GST | rule | GST 5% on invoice/quote lines; PST applied to material cost unless PST Exempt (rate not displayed) | WO / Invoice |
+
+## Admin & security
+
+| Area | GPP screen › element | Kind | Behaviour | How to reach |
+|---|---|---|---|---|
+| Admin & security | Admin Utilities › header | output | "Admin Utilities — System Ver 8.280, Client Ver 5380, Client Lib 13"; Search Utilities… filter box | Action › Admin Screen |
+| Admin & security | Admin Utilities › sections | action | View (Performance Insights, User Activity, Activity Statistics, User Metrics, KPI Logs, Statutory Days, Posted Time Off, Version Change Log, Help/Tips); Maintenance (Periodic Maintenance, Maintenance Reports); Accounting (QuickBooks Export - Invoice / - Bill, Export - Contract / Work Orders / Inventory Purchase / Inventory Receipt / Invoice / Payroll (Transactions) / Payroll (Service) / Payroll / Materials); Configuration (Equipment Types, Belt Types, Filter Types, Filter Dimensions, Filter Definitions, Equipment Refrigerant, Procedure Setup, Procedure Setup Validation); Misc (Equipment List, Sales Report); Options (Change Your Password, Send Test Email, Speed Test, Ucora Corporation, Remove all Cookies, Email Ucora) | Action › Admin Screen |
+| Admin & security | Security groups | permission | 17 user groups: Accounting Clerk, Contractor, Customer, Estimator, Field Leader, Guest, Instructor, Invoicing, Manager, Office Staff, Posted Issues Manager, Programmer, Safety Manager, System, System Admin, Technician, Vacation Manager. Membership shown on Person › System Access (Group, Date) | Find › User Activity › User Group; Person card |
+| Admin & security | Permission effects observed | permission | Login message "You must log in and have adequate permissions"; this account sees Admin but not user-account credentials or group editing; Issues not exposed; Vacation Manager approves time off; Invoicing/Accounting groups drive invoice workflow | various |
+| Admin & security | Change Your Password | field | Dialog: Username + Change Password / Cancel (result not inspected) | Admin › Options |
+| Admin & security | Login › Forgot Password? | action | Password reset by username/email | Login dialog |
+| Admin & security | Remember Me | rule | Persistent login cookie (help icon warns about saved-password risk; Security Tips) | Login dialog |
+| Admin & security | Read-only mode | permission | Client has a built-in read-only mode ("Read-only mode is enabled. Changes are not allowed.") blocking insert/update/delete and non-allow-listed executes; session flag "EnableReadOnly" | system |
+| Admin & security | Search User Activity › Entity Type, Entity ID, Entity Name, Activity Type, User, User Group, Date | filter | Entity types (24): Building, Building Position, Contract, Doc Template, Document, Equipment, Equipment Type, Invoice, Issue, Maintenance Run, Org Position, Organization, Part, Person, Procedure, Profile, Project, Proposal Equipment, Skill, Time, Time Off, TimePartClass, User, Work Order; Activity: Created, Deleted, Updated, Viewed | Find › User Activity (Ctrl Alt U) |
+| Admin & security | Search User Activity › columns | column | On Date, User, Activity, Screen, Entity Name, Entity ID | Find › User Activity |
+| Admin & security | Search History › ID, Entity Type, Entity ID, Type (16 history types), Text, File Name, Access (Private/Public), Alert, Pending, Reminder, Created/Updated By, Created/Updated Date | filter | Universal audit/notes log across all entities | Find › History |
+| Admin & security | Search History › columns | column | ID, Screen, Entity, Type, File, Note, Access, Alert, Pending, Created, By | Find › History |
+| Admin & security | Change history | rule | History type "Change" records edits on the entity (visible in History & Files, filterable) | any card |
+| Admin & security | Version Change Log | output | Search Version ID, Title, Desc, Reviewer, Created Date; columns ID, Version, Title, Description, Note, Date, Reviewer, Tested, Tested By, Tested Date; per-row note, reviewer select and Approved checkbox (release sign-off) | Admin › View › Version Change Log |
+| Admin & security | Delete / Move | permission | Delete on most cards; Move on Org/Person/Building (exact effect not inspected). "Duplicates" filters on Org/People/Buildings/Equipment searches list likely duplicates | card › Action |
+| Admin & security | Activity ticker on Home | output | "N minutes ago, <user> viewed <entity>" — exposes user activity to the user | Home |
+
+## Import/export
+
+| Area | GPP screen › element | Kind | Behaviour | How to reach |
+|---|---|---|---|---|
+| Import/export | Grid export | output | Excel and CSV icons on every search grid and dashboard grid; "Export to Excel" on reports | all searches / Home / reports |
+| Import/export | QuickBooks Export - Invoice | output | Filters Invoice ID, Invoice/Credit, Contract ID, WO ID, Business Unit, Contract Type, Service Type, Progress Billed, Uploaded, Status; columns InvoiceNo, Customer, InvoiceDate, DueDate, Terms, Service Date, Location, Memo, Item, ItemDescription, ItemQuantity, ItemRate, ItemAmount, ItemTaxCode, ItemTaxAmount (QuickBooks IIF/CSV layout) | Admin › Accounting |
+| Import/export | Invoice upload state | rule | Invoices carry Uploaded date/by; "Prepared for Reupload" state; invoice Action › Upload sends to accounting (write – not run) | Invoice card |
+| Import/export | Export - Contract | output | Filters Contract ID, Status; columns Con ID, Customer Code, Description, Building Name, Date Updated, Contract Start, Bus Unit Code | Admin › Accounting |
+| Import/export | Export - Work Orders | output | Filters WO ID, Contract ID, Contract Status; columns Con ID, WO ID, Description, Created, Closed, Bus Unit Code, Contract Type, Service, Bill Type, Contracted, Quoted | Admin › Accounting |
+| Import/export | Export - Invoice (generic) | output | Filters Invoice ID, Contract ID, WO ID, Business Unit, Contract Type, Service Type, Progress Billed; columns Type, Invoice, Invoice Date, Description, Customer ID, Contract ID, Unit Price, Ext Price, Tax Amount, Bus Unit Code, Progress Bill, WO ID, Customer Order No, Invoice Total, Account | Admin › Accounting |
+| Import/export | Export - Payroll (Transactions) | output | Filters Time ID, WO ID; columns Date, WO ID, Contract ID, Quantity, Amount, Bus Unit Code | Admin › Accounting |
+| Import/export | Export - Payroll (Service) | output | Filters Time ID, WO ID; columns Last Name, First Name, Person Code, Time ID, Date, Hours, Payroll Code | Admin › Accounting |
+| Import/export | Export - Payroll | output | Filters Employee Num, Worker, WO ID, Business Unit; columns Time ID, Person ID, Emp #, Person, Work Date, WO, Contract, Hours, Rate, Earning, Type, Note, Bus Unit | Admin › Accounting |
+| Import/export | Export - Inventory Purchase / Receipt, QuickBooks Bill, Export - Materials | output | See Purchasing & price book | Admin › Accounting |
+| Import/export | Import (data loads) | rule | Server routes "ImportData:getallorginfo / personinfo / bldginfo / equipinfo / historyinfo" and WO filter "Import Processed" show a bulk import facility; no import screen visible to this user | (not exposed) |
+| Import/export | PDF generation | output | Create PDF on invoice, quote, building report, equipment report, work report; Create Worksheet PDF on quotes (equipment worksheet); generated PDFs are stored in History & Files | print previews › Action |
+| Import/export | Files | action | Upload Files / Show Images / Select Images on every card; files listed in History & Files with Access/Alert/Pending flags | any card |
+
+## Not inspected
+
+Read-only rule: nothing was saved, sent, generated or deleted. A network-level guard in the test harness rejected every insert/update/delete call and every non-read "execute" call (one attempt was intercepted: *Share This Screen* tries to create a short link).
+
+| Item | Reason |
+|---|---|
+| Customer portal screens (customer login, request form, customer WO/quote/invoice views) | No customer account available; only staff login used |
+| Technician-only user experience (group "Technician" menus/permissions) | Only one staff account (office role) available; mobile view inspected via phone emulation of the same account |
+| Day Done | Registers end of day (write); behaviour taken from client code and help text |
+| Respond / Complete All / Clear Assignee / Delete Role / Request Confirmation | Write actions on roles |
+| Schedule drag-and-drop and event click-through | Moving an event writes role dates |
+| Create Invoice, Copy To New, Copy Quote, Convert to WO, Delete, Move | Write actions |
+| Share This Screen / Share This Search | Creates a short link on the server (write) — blocked |
+| Send Email / Email Invoice / Email Quote / Email Bldg Report | Composer dialog inspected; Send not pressed |
+| Create PDF / Create Worksheet PDF / Upload (invoice to accounting) | Generate and store files or change upload state |
+| Quote Statement / Invoice Statement, Set Quotes To Sent/Approved, Set Invoices To Sent | Need row selection; bulk status writes |
+| Save Search, Configure Your Screen, Clear Parameters persistence | Save user search configuration (write) |
+| Make Note save, Add Procedure | Dialog fields inspected (Make Note); Add Procedure opened no dialog (no procedure setups exist in test) |
+| Admin › Send Test Email, Change Your Password (submit), Remove all Cookies | Send email / change credentials / clear session |
+| Admin › Accounting exports — actual export file and any "mark as uploaded" step | Only filter screens and grid columns inspected; no export run |
+| Maintenance Run card (generate WOs, clear filter indicators) | Run generation and indicator clearing are writes; only search screen and reports inspected |
+| Person › System Access (username/password, group assignment) | Not shown to this account beyond the group list |
+| Issues (Issue posting), Documents / Doc Templates, Proposal generator, Wiki and Mind Map contents | No menu entry visible to this account (Issues, Docs) or not created in test (wiki/mind map) |
+| Project Use Template, Copy Project | Write actions |
+| Equipment "Fake Tag", building GPS Reset, Swap roles/positions | Change data on save |
+| GPP-AI actions (Work, Quote, IVY, Motiv Instructions, Business Intelligence, summaries) | Each run calls the AI and stores the result on the record |
+| Print Report on a WO without equipment (blocked by validation) | Inspected on a WO that had equipment |
+| Invoice/Credit card for a Credit | No credit opened; structure assumed identical to invoice |
+| Roles, Time and Material entries as standalone cards | Edited inline on the WO; only search screens inspected |
+| Procedures card, Saved Search card | No records in test |
+| Quick-search prompts (magnifier icons, Alt Q / Ctrl Alt O/P/W/E) | Not opened individually |
+| Org/Person "Move", building/equipment "Copy To New" dialogs | Write flows |
+| Help › Data Diagram, on-screen intro tour | Not opened |
