@@ -1,0 +1,407 @@
+# GPP parity backlog
+
+Built from `gpp-vs-plenum.csv` (row IDs `M-nnn`) and `design-review.md` (`D-n`). Every ✗/◐ row at P1 or P2 is covered
+by a task below. Releases are about one week of work each, P1 first; a user flow is never split across releases.
+
+Effort: S ≤ 1 day · M 2–4 days · L ≥ 1 week. Owner: dev · design · both.
+
+Standard for every task (not repeated below):
+- Server checks the same permission the UI hides behind; a UI-hidden action returns 403 from the API for roles without it.
+- Works at 375 px (no horizontal scroll, touch targets ≥ 44 px), keyboard-reachable, axe clean (WCAG 2.1 AA).
+- Changelog entry in `src/lib/changelog.ts`; matrix rows updated to ✅/≈ with the commit.
+- Demo data stays fictional.
+
+## Release plan
+
+| Release | Theme | Tasks | Priority mix |
+|---|---|---|---|
+| R1 | Quick P1 wins | T-1 ✔, T-2, T-3, T-4, T-5, T-6, T-7 | P1 |
+| R2 | Lone-worker safety and equipment on jobs | T-8, T-9, T-10 | P1 |
+| R3 | Contract parties and billing routing | T-11, T-12, T-13, T-14 | P1 + P2 |
+| R4 | Accounting exports (QuickBooks, payroll) | T-15, T-16, T-17, T-18 | P1 |
+| R5 | Sign-in, roles, business units | T-19, T-20, T-21, T-22 | P1 + P2 |
+| R6 | Email and documents | T-23, T-24, T-25 | P1 + P2 |
+| R7 | Invoice and quote detail, milestones, reports | T-26, T-27 | P2 |
+| R8 | Work order editing and materials | T-28, T-29, T-30 | P2 |
+| R9 | Technician phone and home screen | T-31, T-32, T-33 | P2 |
+| R10 | Customer, building and equipment records | T-34 … T-42 | P2 |
+| R11 | Design pass (from design review) | T-43 + D-tasks | P2 |
+
+Cut-over gate: R1–R6 done = every P1 row closed. GPP can then run read-only in parallel while R7+ ship.
+
+---
+
+## R1 — Quick P1 wins
+
+### T-1 Make "Approve & email" send the invoice, and add cancel / mark sent  ✔ done on `claude/parity-t1`
+Invoicing & billing · P1 · Effort S · Owner: both
+Why: GPP approves and uploads/sends in one step; Plenum's "Approve & email" only changed status, so customers never got
+the invoice (matrix invoice approve/send/cancel rows, now ✅).
+What: `src/app/invoices/page.tsx`, `src/components/email.tsx` (`InvoiceEmail`, `Composer` `initial`/`onSent`).
+Approve & email → status Approved → email composer prefilled with the invoice → status Sent only when the mail service
+reports sent. "Approve only", "Email to customer", "Mark as sent (sent another way)", "Cancel invoice" with confirm.
+Approved invoices stay in the review queue until sent.
+Acceptance criteria:
+- [x] Approve & email opens the composer with the invoice attached as the document kind; on send the invoice is Sent.
+- [x] A failed send leaves it Approved with an error shown.
+- [x] Approved invoices show "not sent to the customer yet" and stay in the queue.
+- [x] Cancel asks for confirmation; only Draft/Review/Changes/PO Requested/Approved can be cancelled.
+- [x] Dispatcher (no `invoices.approve`) sees no approve buttons and the API returns 403.
+Tests: e2e `wave41-invoice-approve-send.js` (9 steps); full regression 38/38 waves green.
+
+### T-2 Add a "New building" form
+Buildings & equipment · P1 · Effort S · Owner: both
+Why: M-384, M-103 — a new customer site can only be created by CSV import (admin only), so office staff can't book the
+first job at a new building.
+What: "New building" button on `src/app/buildings/page.tsx` and in Classic (`classic.tsx`), plus "+ new building" in
+the new-WO building picker. Fields: name (required), org (required), street, city, access notes, keys, zone. Calls
+`saveRecord('building')` → `PUT /api/records/building/:id` (already creates; needs `office.records`).
+Acceptance criteria:
+- [ ] Office user creates a building from the list and from the new-WO form; it is selected in the WO afterwards.
+- [ ] Name and org required, inline errors announced to screen readers.
+- [ ] Technician and customer roles don't see the button; API returns 403 for them.
+Tests: e2e wave (create from list, create inline from new WO, tech 403).
+
+### T-3 Let office staff add and remove buildings on an existing contract
+Contracts & maintenance · P1 · Effort S · Owner: dev
+Why: M-427 — buildings are only chosen at contract creation; re-importing the CSV resets rates and roles.
+What: editable Buildings tab in `src/components/contract-tools.tsx` / Classic contract card; `PUT /api/contracts/:id`
+(already validates ≥ 1 building in `rules.ts checkContract`).
+Acceptance criteria:
+- [ ] Add (building lookup limited to the contract's org and its children) and remove; last building can't be removed.
+- [ ] Existing WOs keep their contract; rates and roles unchanged.
+- [ ] Needs `contracts.edit`; others read-only, API 403.
+Tests: unit for `checkContract`; e2e step in the contract wave.
+
+### T-4 Let the office set a lump-sum quote price
+Work orders & quotes · P1 · Effort S · Owner: both
+Why: M-170 — GPP's Sell Override; `quotedSellOverride` is already used by print and email but nothing sets it.
+What: "Quoted price (override)" field on the quote pricing panel and Classic Fees tab; shows calculated vs override and
+the margin at the override price. Locked once the quote is Approved.
+Acceptance criteria:
+- [ ] Setting it changes the quote PDF, email and portal totals; clearing it returns to calculated.
+- [ ] Margin warning uses the override price.
+- [ ] Needs `quotes.send`; API rejects for other roles and after approval.
+Tests: unit (quote total with override); e2e step in a quote wave.
+
+### T-5 Extend the schedule board to 24 hours
+Dispatch/schedule · P1 · Effort S · Owner: both
+Why: M-200 — `START_H`/`END_H` in `src/app/dispatch/page.tsx` stop at 06:00–20:00, so night call-outs can't be scheduled.
+What: 0–24 axis, default scroll to 06:00, compact off-hours band; drag/drop and resize work across the full day.
+Acceptance criteria:
+- [ ] A 22:00–01:00 call-out can be placed and is shown on both days.
+- [ ] Default view still opens at 06:00; keyboard move works outside business hours.
+Tests: e2e step in the dispatch wave.
+
+### T-6 Add GPP's missing service types
+Contracts & maintenance · P1 · Effort S · Owner: dev
+Why: M-399 — only 6 of 11 service types exist; the contract importer rejects the rest, blocking migration.
+What: extend the list in settings/types, importer mapping, filters and reports.
+Acceptance criteria:
+- [ ] Importing a contract with each of GPP's 11 service types succeeds.
+- [ ] Settings shows them; reports group by them.
+Tests: unit on the importer; integration import test.
+
+### T-7 Show the quote's own expiry instead of "Valid 30 days"
+Portal · P2 (bug) · Effort S · Owner: dev
+Why: M-612 — `src/app/portal/page.tsx:70` and `src/app/print/page.tsx:159` hard-code "Valid 30 days." while the server
+expires quotes by `validUntil` (`portal.ts isExpired`).
+What: render "Valid until <date>" from `validUntil` (fallback `settings.quoteValidDays`).
+Acceptance criteria:
+- [ ] Portal and printed quote show the same date the server uses to expire it.
+Tests: e2e step (quote with a 14-day validity shows that date in portal and print).
+
+## R2 — Lone-worker safety and equipment on jobs
+
+### T-8 Send day-done, still-responding and check-in alerts from the server
+Dispatch/schedule · Email & notifications · P1 · Effort M · Owner: dev
+Why: M-216, M-636, M-215, M-241, M-138, M-628 — alerts exist only in an open office browser (`src/components/wave8.tsx`);
+WorkSafeBC working-alone check-ins need them evenings and weekends. Day Done isn't blocked while a role is Responding.
+What: job in `plenum-api/src/automail.ts` (every 15 min): Responding > N h with no activity, day not closed by X,
+"not safe" day-done → push + email to tech and an escalation list (Settings). Block Day Done while the tech has a role in
+Responding. Generic role alert (`remindIfNotStatus`: status, by, to[]) with UI on the WO role.
+Acceptance criteria:
+- [ ] With no browser open, a stale Responding role produces one alert per interval to tech and escalation list.
+- [ ] Day Done is refused (UI and API) while Responding, with the job named.
+- [ ] Role alert fires once when the status isn't reached by the time set.
+- [ ] Escalation list editable with `settings.edit` only.
+Tests: integration (job with fake clock, mailer mock); unit for rules; e2e wave for Day Done block and role alert UI.
+
+### T-9 Let techs and office add equipment to a work order after it's created
+Work orders & quotes · P1 · Effort S–M · Owner: both
+Why: M-143, M-176 — `equipmentIds` is fixed at creation; techs find untagged units on site.
+What: "Add unit" on the WO Equipment section (modern + Classic + `/my` job): pick from the building's units or create a
+new one inline (type, make, model, serial, tag); remove a unit that has no time/material lines.
+Acceptance criteria:
+- [ ] Tech adds an existing unit and creates a new one from the phone; both appear on the building.
+- [ ] Removing a unit with lines is refused with the reason.
+- [ ] Works offline-queued like other tech edits.
+Tests: unit (rules), e2e wave on 375 px.
+
+### T-10 Make maintenance profiles hold equipment, techs, PO and instructions
+Contracts & maintenance · P1 · Effort M · Owner: both
+Why: M-448, M-442, M-444, M-445 — a profile made in the UI generates PM work orders with no units, one tech, no PO, so
+"Filters to order" misses them.
+What: `src/components/maint-extra.tsx` `ProfileEditor`: units grid (include, group, order, filters, belts), primary /
+apprentice / additional techs with hours, PO (fallback to contract PO default), instructions and filter-order
+instructions; `generatePM` in `src/lib/store.ts` copies them; importer gains a profile kind.
+Acceptance criteria:
+- [ ] Generated PM WOs carry the profile's units, all techs, PO and instructions.
+- [ ] Filters to order includes those units.
+Tests: unit on `generatePM`; e2e in the maintenance wave.
+
+## R3 — Contract parties and billing routing
+
+### T-11 Edit contract contact roles with their type
+Contracts & maintenance · Customers · P1 · Effort M · Owner: both
+Why: M-426, M-312 — roles grid is read-only; every default person becomes "Property Contact" on new WOs and is also added
+to PM WOs (GPP excludes), so invoice and quote contacts are wrong.
+What: model `{personId, roleType, status, addToNewWOs}` replacing `defaultRolePersonIds` (migration keeps existing as
+Property Contact); editor on the contract card; WO creation and PM generation honour type and flag; email recipients
+pick Invoice/Quote Contact.
+Acceptance criteria:
+- [ ] Invoice Contact is preselected in the invoice email; Quote Contact in the quote email.
+- [ ] PM WOs don't receive contacts unless flagged.
+- [ ] CSV import keeps roles instead of resetting them.
+Tests: integration (migration), unit, e2e step.
+
+### T-12 Add a care-of organisation to contracts, work orders and invoices
+Contracts · Invoicing · P1 · Effort M · Owner: both
+Why: M-398, M-122, M-487, M-471 — "Strata Plan X c/o management company" invoices can't be produced.
+What: `coOrgId` on contract, copied to WO and invoice; printed in the invoice parties block; used as QuickBooks customer
+when set; invoice register filter.
+Acceptance criteria:
+- [ ] Invoice print shows "Org c/o CoOrg" and the c/o address.
+- [ ] Changing it on the WO before invoicing updates the draft invoice.
+Tests: unit (print data), e2e step.
+
+### T-13 Add a pre-authorized amount per work order
+Contracts & maintenance · P1 · Effort M · Owner: both
+Why: M-421 — techs can't see the spending limit before doing extra work.
+What: `contract.preAuth` copied to new WOs, editable on the WO; shown on the tech job screen; warning when time +
+materials pass it.
+Acceptance criteria:
+- [ ] Tech sees the limit on `/my`; office sees "over pre-auth by $X" on the WO.
+Tests: unit, e2e step.
+
+### T-14 Add invoice note, invoice procedure and credit hold to contracts
+Contracts & maintenance · P2 · Effort S · Owner: both
+Why: M-407, M-408, M-412.
+What: `invoiceNote` printed on invoices, `invoiceProcedure` shown in invoice review, `accountIssue` + note banner on
+new-WO, WO view and dispatch.
+Acceptance criteria:
+- [ ] Each field shows in the place listed; banner announced to screen readers.
+Tests: e2e step.
+
+## R4 — Accounting exports
+
+### T-15 Track which invoices went to QuickBooks and include credit notes
+Import/export · Invoicing · P1 · Effort M · Owner: dev
+Why: M-712, M-713, M-498, M-478, M-484 — re-exporting a period imports invoices twice; credit notes are keyed by hand.
+What: `exportedAt/By` and re-export flag on invoices; export stamps them, includes credit notes, skips exported unless
+"include re-export"; register filter "Not yet in QuickBooks"; card shows exported date/by and "Prepare for re-export";
+lines of an exported invoice frozen in `rules.ts`; audit entry.
+Acceptance criteria:
+- [ ] Exporting the same range twice yields an empty second file.
+- [ ] Credit notes export as negative invoices/credit memos in the QuickBooks format.
+- [ ] Only `invoices.approve` can prepare a re-export.
+Tests: unit (export builder), integration (stamping), e2e wave.
+
+### T-16 Let the office change the invoice date before it's sent
+Invoicing & billing · P1 · Effort S · Owner: dev
+Why: M-490.
+What: editable date while Draft/Review/Changes/Approved; server re-checks `booksClosedThrough` (`logic.ts`).
+Acceptance criteria:
+- [ ] A date inside closed books is refused by UI and API.
+Tests: unit, integration.
+
+### T-17 Complete the payroll exports
+Import/export · P1 · Effort M · Owner: dev
+Why: M-719, M-718, M-296, M-660, M-717.
+What: `employeeNo` on staff; time type → payroll code map in Settings (incl. OT 1.5 accounting-use and call-out
+first-8/over-8 variants); payroll export columns Emp #, rate, earning, BU, time ID; worker/BU filters; pay-period presets;
+labour job-cost export (hours × cost rate) once cost rates are confirmed (spec-notes Q2).
+Acceptance criteria:
+- [ ] Export for a pay period matches the GPP column layout.
+Tests: unit (export builder), e2e download check.
+
+### T-18 Make suppliers organisations with vendor codes
+Purchasing & price book · Customers · P1 · Effort M · Owner: both
+Why: M-533, M-263 — QuickBooks bill import needs vendor names that match exactly.
+What: `vendorCode` on Org; supplier picker on material lines (`vendorOrgId`), free text kept as fallback; migration
+matches existing free-text suppliers.
+Acceptance criteria:
+- [ ] Bills export uses the vendor code/name from the org.
+Tests: integration (migration), unit.
+
+## R5 — Sign-in, roles, business units
+
+### T-19 Add self-service password reset
+Admin & security · P1 · Effort M · Owner: both
+Why: M-687, M-007.
+What: `POST /api/auth/forgot` (rate-limited, same response for unknown emails), token table with expiry, email via
+`mailer.ts`, `POST /api/auth/reset`; "Forgot password?" on login.
+Acceptance criteria:
+- [ ] Token single-use, expires in 1 h; old sessions revoked on reset.
+- [ ] No account enumeration (timing and message identical).
+Tests: integration, e2e wave.
+
+### T-20 Add "Keep me signed in on this device"
+Admin & security · P2 · Effort M · Owner: dev
+Why: M-688 — techs sign in every day.
+What: 30-day refresh token, revocable per device from the user's profile and by admins.
+Acceptance criteria:
+- [ ] Revoking a device signs it out on next request.
+Tests: integration.
+
+### T-21 Map GPP security groups to Plenum roles and fix permission mismatches
+Admin & security · P1 · Effort M · Owner: both
+Why: M-684 — 17 GPP groups; no separate time-off approval, issues/safety manager or contractor role. Known mismatch:
+access groups are shown with `users.manage` but saving needs `settings.edit` (403). Agent-reported, to verify: knowledge
+base and notices gated by role in the UI but `office.records` on the server.
+What: written mapping table (`docs/parity/roles-mapping.md`), new perms `timeoff.approve`, `issues.manage`, contractor
+role; align every UI gate with its API permission (one shared list).
+Acceptance criteria:
+- [ ] For each GPP group there is a Plenum role/group that gives the same access.
+- [ ] A scripted check finds no UI action whose API permission differs.
+Tests: unit (perm table), e2e per role.
+
+### T-22 Give business units their own letterhead and codes
+Settings · P1 · Effort M · Owner: both
+Why: M-652, M-725, M-504.
+What: business units become `{name, code, address, phone, email, logo, gstNo}`; contract BU picks the header on quote,
+invoice and statement print; export codes per BU.
+Acceptance criteria:
+- [ ] An Island contract's invoice prints the Island header.
+Tests: integration (migration), e2e print check.
+
+## R6 — Email and documents
+
+### T-23 Add Cc/Bcc, presets and attachments to the email composer
+Email & notifications · P1 · Effort M · Owner: both
+Why: M-623.
+What: Cc/Bcc (mailer already supports cc), note presets, file attachments (WO files + upload; size limit) via
+Postmark/Resend; composer available on org, person, building and invoice list.
+Acceptance criteria:
+- [ ] Attachment over the limit is refused with the size shown.
+Tests: unit (mailer payload), e2e wave with mail mock.
+
+### T-24 Render PDFs on the server and keep a copy of every sent invoice
+Email & notifications · Import/export · P1 · Effort L · Owner: dev
+Why: M-624, M-503, M-721 — emails carry links, not PDFs; no record of what the customer received.
+What: headless render of the print routes; attach PDF to quote/invoice/statement/work report emails; store under WO files.
+Acceptance criteria:
+- [ ] Sent invoice email has the PDF; WO files list it with the send date.
+Tests: integration (render), e2e.
+
+### T-25 Send unpaid-invoice reminders and respect opt-outs
+Email & notifications · P2 · Effort S–M · Owner: dev
+Why: M-508, M-637, M-638, M-607.
+What: `automail.ts` invoice reminder (Sent, unpaid, past terms, once per N days); org flags `noInvoiceReminder`,
+`noQuoteReminder`; second quote follow-up.
+Acceptance criteria:
+- [ ] Flagged orgs get no reminders; each invoice reminded at most once per interval.
+Tests: integration with fake clock.
+
+## R7 — Invoice and quote detail, milestones, reports
+
+### T-26 Add quantity, rate and per-line GST to invoice lines, plus header note and card payment
+Invoicing & billing · P2 · Effort M · Owner: both
+Why: M-495, M-497, M-494, M-493, M-491, M-477.
+What: qty × rate lines with per-line GST flag; header note; customer request printed; paid-by-card flag and filter.
+Acceptance criteria:
+- [ ] Totals and GST match a GPP sample (fictional numbers).
+Tests: unit (totals), e2e.
+
+### T-27 Record work-order and quote milestones and use them in reports
+Work orders & quotes · Reports · P2 · Effort M · Owner: dev
+Why: M-080, M-081, M-083, M-119, M-125, M-126, M-128, M-601, M-603, M-091, M-556, M-562, M-511, M-715.
+What: first-time stamps (assigned, responded, completed, invoiced, closed; quote assigned/sent/approved + by), backfill
+from history; quote revision letter and decline reason (portal decline select); reports: pull-through, average times,
+WIP and est/actual totals, WO export columns.
+Acceptance criteria:
+- [ ] Backfill reproduces stamps from history for demo data.
+Tests: unit, integration (backfill), e2e on reports.
+
+## R8 — Work order editing and materials
+
+### T-28 Allow changing building/contract on a WO, rate overrides, void, and quote-from-WO
+Work orders & quotes · P2 · Effort M · Owner: both
+Why: M-103, M-106, M-164, M-180, M-181.
+Acceptance criteria:
+- [ ] Building/contract change allowed only while no invoice exists; rates re-priced.
+- [ ] Void needs a reason, hides the WO from lists, keeps it in audit.
+Tests: unit (rules), e2e.
+
+### T-29 Complete material lines: worker, internal note, PST exempt, manual price
+Work orders & quotes · Purchasing · P2 · Effort S · Owner: both
+Why: M-145, M-152, M-153, M-529.
+Tests: unit (costing), e2e.
+
+### T-30 Edit role instructions and undo removals
+Work orders & quotes · Home · P2 · Effort S · Owner: both
+Why: M-134, M-044.
+What: instruction textarea on role add/edit; "Undo" toast after removing a role, material or time line.
+Tests: e2e.
+
+## R9 — Technician phone and home screen
+
+### T-31 Let techs log past-day time with a note and see their own hours
+Technician mobile · P2 · Effort S · Owner: both
+Why: M-242, M-245.
+What: `/my` time entry with date (last 7 days), type, note; "My hours" (day/week/month, previous periods).
+Tests: e2e at 375 px.
+
+### T-32 Attach files to company notices and notify chosen staff from a note
+Home · Email & notifications · P2 · Effort S–M · Owner: both
+Why: M-010, M-030, M-627.
+Tests: e2e.
+
+### T-33 Combine technician status on Home and widen quick search
+Home · P2 · Effort S–M · Owner: both
+Why: M-024, M-002 — one status grid with a status dot; Find covers orgs, people and equipment tags.
+Tests: e2e.
+
+## R10 — Customer, building and equipment records
+
+### T-34 Add organisation status, categories and structured address
+Customers/orgs/people · P2 · Effort M · Owner: both
+Why: M-269, M-255, M-261, M-271. Inactive/defunct orgs hidden from pickers.
+
+### T-35 Support people at several organisations, building positions and hand-over
+Customers/orgs/people · Buildings · P2 · Effort M–L · Owner: both
+Why: M-274, M-302, M-333, M-305, M-297, M-296, M-696 (positions model, mobile + second phone, duplicates and move).
+
+### T-36 Add files and history to orgs, buildings, equipment, contracts, projects and invoices
+Cross-area · P2 · Effort M · Owner: dev
+Why: M-257, M-325, M-347, M-393, M-580, M-722, M-692.
+
+### T-37 Complete equipment reference data and building reports
+Buildings & equipment · Settings · P2 · Effort M · Owner: both
+Why: M-353, M-358, M-664, M-334, M-340 (refrigerants, warranty date, reference lists, building equipment grid, building
+report print/email).
+
+### T-38 Add search and filters to the contract list and contract statements
+Contracts & maintenance · P2 · Effort S–M · Why: M-385, M-432.
+
+### T-39 Add filters, columns and totals to the invoice register
+Invoicing & billing · P2 · Effort S · Why: M-472, M-480.
+
+### T-40 Show equipment in the portal and let customers confirm visits
+Portal · P2 · Effort M · Why: M-615, M-617.
+
+### T-41 Align skills with GPP
+Settings · P2 · Effort S · Why: M-659.
+
+### T-42 Add status, type and created columns to the org work-order grid
+Customers/orgs/people · P2 · Effort S · Why: M-278.
+
+## R11 — Design pass
+
+### T-43 Apply design-review recommendations
+Cross-area · P2 · Owner: design → both
+Why / What: see `design-review.md`; each recommendation there is a `D-n` item with acceptance criteria. Items that touch
+a flow above ship with that flow's release instead.
+
+Acceptance criteria and tests for R10 tasks are written in full when the release is planned; the matrix rows listed hold
+the GPP behaviour to match.
