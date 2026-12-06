@@ -13,7 +13,8 @@ import type { Person, Role, WorkOrder } from "@/lib/types";
 import { blockTone, ColorLegend, COLOR_OPTIONS, useBalance, type ColorKeys, type ColorMode } from "@/components/wave9";
 import { LayoutSwitch, useLayout } from "@/components/classic";
 
-const START_H = 6, END_H = 20, SPAN = END_H - START_H;
+// Full day so evening and night call-outs fit; the board opens scrolled to DEFAULT_H.
+const START_H = 0, END_H = 24, SPAN = END_H - START_H, DEFAULT_H = 6;
 const ROW_H = 56;
 
 type Drag = { woId: number; roleId: number; durMin: number };
@@ -281,10 +282,11 @@ export default function Dispatch() {
             </table>
           </section>
         ) : (
-        <section className="card overflow-x-auto">
-          <div className="min-w-[900px]">
+        <section className="card overflow-x-auto" aria-label="Schedule board, 24 hours"
+          ref={(el) => { if (el && !el.dataset.scrolled) { el.scrollLeft = ((el.scrollWidth - 208) * (DEFAULT_H - START_H)) / SPAN; el.dataset.scrolled = "1"; } }}>
+          <div className="min-w-[1900px]">
             <div className="flex border-b border-line sticky top-0 bg-surface z-10">
-              <div className="w-52 shrink-0 px-3 h-10 flex items-center label">{classic ? "Resource" : "Technician"}</div>
+              <div className="w-52 shrink-0 px-3 h-10 flex items-center label sticky left-0 z-20 bg-surface">{classic ? "Resource" : "Technician"}</div>
               <div className="flex-1 relative h-10">
                 {Array.from({ length: SPAN }).map((_, i) => (
                   <span key={i} className="absolute top-0 h-full border-l border-line pl-1.5 pt-2.5 text-[11.5px] text-ink-3 num" style={{ left: `${(i / SPAN) * 100}%` }}>
@@ -306,7 +308,7 @@ export default function Dispatch() {
                   const off = offOn(s.timeOff, p.id, ymd(day));
                   return (
                     <div key={p.id} className="flex border-b border-line last:border-0" style={{ height: ROW_H }}>
-                      <div className="w-52 shrink-0 px-3 flex items-center gap-2 border-r border-line">
+                      <div className="w-52 shrink-0 px-3 flex items-center gap-2 border-r border-line sticky left-0 z-20 bg-surface">
                         <Avatar initials={p.initials} size={26} />
                         <div className="min-w-0">
                           <div className="font-medium truncate flex items-center gap-1">{p.name}{!allowed && drag && <Lock size={11} className="text-ink-3" />}</div>

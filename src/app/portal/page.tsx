@@ -67,7 +67,7 @@ function QuoteCard({ q, gst, canDecide, onDone }: { q: PortalData["quotes"][numb
         {q.lines.map((l, i) => <tr key={i} className="border-b border-line"><td className="py-1.5">{l.description}</td><td className="text-right num">{money2(l.amount)}</td></tr>)}
       </tbody></table>
       <Totals sub={q.subtotal} gst={gst} />
-      <p className="text-[12px] text-ink-3 mt-2">{q.estimate ? "Estimate: final price based on time and materials." : "Firm price for the scope above."} Valid 30 days.</p>
+      <p className="text-[12px] text-ink-3 mt-2">{q.estimate ? "Estimate: final price based on time and materials." : "Firm price for the scope above."}{q.validUntil ? ` Valid until ${fmtDate(q.validUntil)}.` : ""}</p>
       {q.status === "Sent" && canDecide && (
         <div className="mt-4 pt-4 border-t border-line grid sm:grid-cols-[1fr_1fr_auto] gap-2 items-end no-print">
           <label><span className="label">Your full name</span><input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></label>

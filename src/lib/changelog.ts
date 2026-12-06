@@ -8,6 +8,19 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-07", title: "New buildings, contract buildings, quote price, 24-hour schedule",
+    items: [
+      "New building: add a site from Buildings or straight from the New work order form.",
+      "Contracts: add or remove buildings on an existing contract (Buildings section / tab). Open work orders keep their contract.",
+      "Quotes: set a lump-sum \"Quoted price\" instead of the calculated one; the PDF, email and portal show it, with the margin at that price. Locked once the quote is approved.",
+      "Schedule board covers the whole day, so evening and night call-outs fit; it still opens at 06:00.",
+      "New contracts can use all 11 service types (Fleet, Meetings, Standby, Tools, Training added).",
+      "Quotes show their own \"Valid until\" date instead of a fixed 30 days.",
+      "\"Create invoice\" on a work order now builds the invoice from the job (not a blank $0 one) and opens it; if a draft already exists the button opens that draft.",
+      "Keyboard: a \"Skip to content\" link is the first Tab stop on every page.",
+    ],
+  },
+  {
     date: "2026-12-06", title: "Invoices: approve, email, mark sent, cancel",
     items: [
       "\"Approve & email customer\" now opens the email with the invoice filled in. The invoice is marked Sent only when the email actually goes out; until then it stays Approved and in the review queue.",

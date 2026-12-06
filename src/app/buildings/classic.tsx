@@ -12,12 +12,13 @@ import { SiteCodes } from "@/components/site-codes";
 import { MergeInto } from "@/components/admin-tools";
 import { ClassicCard, ClassicSearch, CRow, RO, type Layout } from "@/components/classic";
 import { ContractGrid, EquipGrid, InvGrid, PeopleGrid, WoGrid } from "@/components/classic-records";
-import { SiteZone } from "@/components/building-ui";
+import { NewBuildingButton, SiteZone } from "@/components/building-ui";
+import { useRouter } from "next/navigation";
 
 export function ClassicBuildingSearch({ setLayout }: { setLayout: (l: Layout) => void }) {
-  const s = useStore(); const L = useLookups();
+  const s = useStore(); const L = useLookups(); const router = useRouter();
   return <ClassicSearch title="Buildings" setLayout={setLayout} rows={[...s.buildings].sort((a, b) => b.id - a.id)} rowKey={(b) => b.id} href={(b) => `/buildings?id=${b.id}`}
-    actions={<Link href="/map" className="btn btn-sm"><MapPin size={13} />Map</Link>}
+    actions={<><NewBuildingButton small onCreated={(id) => router.push(`/buildings?id=${id}`)} /><Link href="/map" className="btn btn-sm"><MapPin size={13} />Map</Link></>}
     fields={[
       { label: "ID(s)", kind: "text", get: (b) => String(b.id) },
       { label: "Building Name", kind: "text", get: (b) => b.name },

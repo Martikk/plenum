@@ -118,7 +118,7 @@ function WODetail() {
             {canNote("office.records") && <button className="btn" onClick={() => s.toggleHold(w.id)}><PauseCircle size={15} />{w.onHold ? "Release hold" : "Hold"}</button>}
             {!isQ && canNote("schedule.others") && <button className="btn" onClick={() => s.completeAllRoles(w.id)}><CheckCheck size={15} />Complete all</button>}
             <CloseJob w={w} c={c} />
-            {!isQ && !w.closed && canNote("invoices.edit") && <button className="btn btn-primary" onClick={() => { s.createInvoice(w.id); setTab("invoices"); }}><Receipt size={15} />Create invoice</button>}
+            {!isQ && !w.closed && canNote("invoices.edit") && <InvoiceButton w={w} />}
           </div>
         </div>
 
@@ -270,11 +270,40 @@ function QuoteFlow({ w }: { w: WorkOrder }) {
         {!canSend && (cur === "Draft" || cur === "Pricing") && <span className="text-[12.5px] text-ink-3">Only senior techs and office can send quotes.</span>}
         {canSend && missing > 0 && cur === "Draft" && <span className="text-[12.5px]" style={{ color: "var(--warn)" }}>{missing} material cost(s) missing — request pricing or fill them in.</span>}
       </div>
+      {canSend && cur !== "Approved" && cur !== "Declined" && <QuotedPrice w={w} />}
       {w.pricingAlertAt && cur === "Pricing" && (
         <p className={clsx("mt-3 text-[12.5px]")} style={{ color: new Date(w.pricingAlertAt) < new Date() ? "var(--danger)" : "var(--text-3)" }}>
           Tech status alert fires {fmtDateTime(w.pricingAlertAt)} if pricing isn't done.
         </p>
       )}
+    </div>
+  );
+}
+
+/** GPP "Sell Override": a lump-sum price for the quote instead of the calculated one (print, email and portal use it). */
+function QuotedPrice({ w }: { w: WorkOrder }) {
+  const s = useStore(); const L = useLookups(); const c = L.contract(w.contractId)!;
+  const calc = economics({ ...w, quotedSellOverride: undefined }, c, s.people, s.invoices).quote;
+  const e = economics(w, c, s.people, s.invoices).quote;
+  const [v, setV] = useState(w.quotedSellOverride != null ? String(w.quotedSellOverride) : "");
+  const [err, setErr] = useState("");
+  const save = () => {
+    const t = v.replace(/[$,\s]/g, "");
+    if (t === "") { setErr(""); if (w.quotedSellOverride != null) s.updateWO(w.id, { quotedSellOverride: undefined }); return; }
+    const n = Number(t);
+    if (!isFinite(n) || n < 0) { setErr("Enter an amount, e.g. 4850"); return; }
+    setErr(""); const r = Math.round(n * 100) / 100;
+    if (r !== w.quotedSellOverride) s.updateWO(w.id, { quotedSellOverride: r });
+  };
+  return (
+    <div className="mt-3 pt-3 border-t border-line flex flex-wrap items-end gap-3">
+      <label className="block"><span className="label">Quoted price (override)</span>
+        <input className="field mt-1 !w-36 num" inputMode="decimal" value={v} placeholder={money2(calc.sell)} aria-describedby="qp-help" aria-invalid={!!err}
+          onChange={(ev) => setV(ev.target.value)} onBlur={save} onKeyDown={(ev) => { if (ev.key === "Enter") save(); }} /></label>
+      <p id="qp-help" className="text-[12.5px] text-ink-3 pb-1.5">
+        Calculated {money2(calc.sell)}.{w.quotedSellOverride != null ? <> Customer sees {money2(w.quotedSellOverride)}{e.margin != null ? ` · margin ${(e.margin * 100).toFixed(0)}%` : ""}. <button className="text-primary underline" onClick={() => { setV(""); s.updateWO(w.id, { quotedSellOverride: undefined }); }}>Use calculated</button></> : " Leave empty to quote the calculated price."}
+      </p>
+      {err && <p role="alert" className="text-[12.5px] pb-1.5" style={{ color: "var(--danger)" }}>{err}</p>}
     </div>
   );
 }
@@ -515,6 +544,15 @@ function Time({ w }: { w: WorkOrder }) {
   );
 }
 
+/** Header invoice action: opens the WO's draft if one is open, else builds the final invoice from time and materials. */
+const OPEN_INVOICE = ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved"];
+function InvoiceButton({ w, small }: { w: WorkOrder; small?: boolean }) {
+  const s = useStore(); const router = useRouter();
+  const open = s.invoices.find((i) => i.woId === w.id && OPEN_INVOICE.includes(i.status));
+  const go = () => router.push(`/invoices?open=${open ? open.id : s.createFinalInvoice(w.id)}`);
+  return <button className={`btn btn-primary${small ? " btn-sm" : ""}`} onClick={go}><Receipt size={small ? 14 : 15} />{open ? `Open invoice ${open.id}` : "Create invoice"}</button>;
+}
+
 function Billing({ w }: { w: WorkOrder }) {
   const s = useStore(); const L = useLookups(); const router = useRouter();
   const c = L.contract(w.contractId)!;
@@ -654,7 +692,7 @@ function ClassicWO({ w, since, setLayout }: { w: WorkOrder; since?: string | nul
           <EmailButton w={w} />
           {can("office.records") && <button className="btn btn-sm" onClick={() => { const id = s.copyWO(w.id); router.push(`/work-orders/view?id=${id}`); }}><Copy size={14} />Copy</button>}
           <CloseJob w={w} c={c} />
-          {!isQ && !w.closed && can("invoices.edit") && <button className="btn btn-sm btn-primary" onClick={() => { s.createInvoice(w.id); setAll(false); setTab("invoices"); }}><Receipt size={14} />Create invoice</button>}
+          {!isQ && !w.closed && can("invoices.edit") && <InvoiceButton w={w} small />}
         </div>
       </div>
       {/* GPP-style tab bar: equal cells across the full width, expand-all at the end */}

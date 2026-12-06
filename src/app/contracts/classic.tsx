@@ -11,7 +11,7 @@ import { useCan } from "@/lib/perms";
 import { economics, fmtDate, money, pct, typeCode } from "@/lib/logic";
 import type { Contract } from "@/lib/types";
 import { MarginMeter } from "@/components/ui";
-import { NewContract } from "@/components/contract-tools";
+import { ContractBuildings, NewContract } from "@/components/contract-tools";
 import { RateLog } from "@/components/wave6";
 import { BudgetBar } from "@/components/wave8";
 import { CardWarning } from "@/components/wave9";
@@ -65,8 +65,7 @@ export function ClassicContractCard({ c, setLayout }: { c: Contract; setLayout: 
       { key: "fees", label: "Fees", render: () => <div className="space-y-4"><ContractForm key={JSON.stringify(c)} c={c} part="fees" /><BudgetBar c={c} /><RateLog c={c} /></div> },
       { key: "roles", label: "Roles", count: c.defaultRolePersonIds.length, render: () => <CTable label="Default roles" empty="Nobody is added automatically." rows={c.defaultRolePersonIds.map((p) => L.person(p)).filter((p): p is NonNullable<typeof p> => !!p)} cols={[
         { h: "Person", c: (p) => <Link className="text-primary" href={`/people?id=${p.id}`}>{p.name}</Link> }, { h: "Title", c: (p) => p.title }, { h: "Added to", c: () => "Every new work order" }]} /> },
-      { key: "buildings", label: "Buildings", count: c.buildingIds.length, render: () => <CTable label="Buildings" empty="No buildings." rows={c.buildingIds.map((b) => L.building(b)).filter((b): b is NonNullable<typeof b> => !!b)} cols={[
-        { h: "ID", c: (b) => <Link className="num text-primary font-medium" href={`/buildings?id=${b.id}`}>{b.id}</Link> }, { h: "Bldg Name", c: (b) => b.name }, { h: "Street", c: (b) => b.address }, { h: "City", c: (b) => b.city }]} /> },
+      { key: "buildings", label: "Buildings", count: c.buildingIds.length, render: () => <ContractBuildings c={c} /> },
       { key: "quotes", label: "Quotes", count: wos.filter((w) => w.kind === "QO").length, render: () => <WoGrid rows={wos.filter((w) => w.kind === "QO")} label="Quotes" empty="No quotes." /> },
       { key: "wos", label: "Work Orders", count: wos.filter((w) => w.kind === "WO").length, render: () => <WoGrid rows={wos.filter((w) => w.kind === "WO")} label="Work orders" empty="No work orders." /> },
       { key: "invoices", label: "Invoices", count: invs.length, render: () => <InvGrid rows={invs} label="Invoices" /> },

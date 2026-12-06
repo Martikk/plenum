@@ -258,6 +258,7 @@ export function Shell({ children }: { children: ReactNode }) {
   if (path === "/print" || path === "/labels" || path === "/portal" || isCustomer) return ready ? <>{children}</> : <div className="p-6 text-ink-3">Loading…</div>;
   return (
     <div className="min-h-screen flex">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 btn btn-primary">Skip to content</a>
       <Suspense><ViewTracker /></Suspense>
       <aside className="hidden md:flex w-[220px] shrink-0 flex-col border-r border-line bg-surface sticky top-0 h-screen">
         <Link href="/" className="flex items-center gap-2.5 px-4 h-14 border-b border-line">
@@ -287,7 +288,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="h-14 sticky top-0 z-30 bg-surface/90 backdrop-blur border-b border-line flex items-center gap-2 sm:gap-3 px-2 sm:px-4">
-          <Link href="/" className="md:hidden"><Logo /></Link>
+          <Link href="/" className="md:hidden" aria-label="Plenum home"><Logo /></Link>
           <CommandSearch />
           <div className="flex-1" />
           <Link href="/quotes/new" className="btn btn-primary !px-2.5 sm:!px-3" aria-label="New quote"><Plus size={16} /><span className="hidden sm:inline">New quote</span></Link>
@@ -310,7 +311,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         )}
         {sync.tenant?.testCopy && <div role="note" className="px-4 py-1.5 text-[13px] font-medium text-center" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Test copy of {sync.tenant.name.replace(/ \(test copy\)$/, "")} — changes here don&apos;t touch live work. Emails and phone notifications are switched off.</div>}
-        <main className="flex-1 p-4 md:p-6 max-w-[1600px] w-full mx-auto">{ready ? children : <div className="text-ink-3">Loading…</div>}</main>
+        <main id="main" tabIndex={-1} className="flex-1 p-4 md:p-6 max-w-[1600px] w-full mx-auto focus:outline-none">{ready ? children : <div className="text-ink-3">Loading…</div>}</main>
         {sync.notice && !sync.error && (
           <div className="fixed bottom-5 right-5 z-50 card shadow-pop px-4 py-3 flex items-start gap-2 max-w-md" role="status" style={{ background: "var(--ok-bg)", color: "var(--ok)", borderColor: "var(--ok)" }}>
             <span className="font-medium flex-1">{sync.notice}</span>

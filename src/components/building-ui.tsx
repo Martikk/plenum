@@ -1,6 +1,6 @@
 "use client";
-import { Check, MapPin, Pencil } from "lucide-react";
-import { useState } from "react";
+import { Building2, Check, MapPin, Pencil, X } from "lucide-react";
+import { useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { hasPos, parseLatLng } from "@/lib/logic";
 import { useCan } from "@/lib/perms";
@@ -54,4 +54,55 @@ export function LocateAll() {
     }}><MapPin size={13} />{busy ? "Locating…" : `Locate ${missing.length} without a position`}</button>}
     {msg && <span role="status" className="text-[12.5px] text-ink-3">{msg}</span>}
   </>);
+}
+
+/** "New building" (GPP Find › Buildings › +): office staff add a site; onCreated gets the new id. */
+export function NewBuildingButton({ onCreated, orgId, small }: { onCreated?: (id: number) => void; orgId?: number; small?: boolean }) {
+  const s = useStore(); const can = useCan(); const ref = useRef<HTMLDialogElement>(null);
+  const blank = { name: "", orgId: orgId ? String(orgId) : "", address: "", city: "", zone: "", access: "", keysRequired: false };
+  const [f, setF] = useState(blank); const [err, setErr] = useState<Record<string, string>>({});
+  if (!can("office.records")) return null;
+  const open = () => { setF(blank); setErr({}); ref.current?.showModal(); };
+  const close = () => ref.current?.close();
+  const save = () => {
+    const e: Record<string, string> = {};
+    if (!f.name.trim()) e.name = "Enter the building name";
+    if (!f.orgId) e.orgId = "Pick the customer";
+    if (s.buildings.some((b) => b.name.trim().toLowerCase() === f.name.trim().toLowerCase() && String(b.orgId) === f.orgId)) e.name = "This customer already has a building with that name";
+    setErr(e); if (Object.keys(e).length) return;
+    const id = s.saveRecord("building", { name: f.name.trim(), orgId: Number(f.orgId), address: f.address.trim(), city: f.city.trim(),
+      ...(f.zone ? { zone: f.zone } : {}), ...(f.access.trim() ? { access: f.access.trim() } : {}), keysRequired: f.keysRequired });
+    close(); onCreated?.(id);
+  };
+  const fld = (k: "name" | "address" | "city", label: string, req?: boolean) => (
+    <label className="block"><span className="label">{label}{req ? " *" : ""}</span>
+      <input className="field mt-1" value={f[k]} onChange={(ev) => setF({ ...f, [k]: ev.target.value })} aria-invalid={!!err[k]} aria-describedby={err[k] ? `nb-${k}-err` : undefined} required={req} />
+      {err[k] && <span id={`nb-${k}-err`} role="alert" className="text-[12.5px]" style={{ color: "var(--danger)" }}>{err[k]}</span>}</label>);
+  return (
+    <>
+      <button type="button" className={`btn${small ? " btn-sm" : ""}`} onClick={open}><Building2 size={small ? 13 : 15} />New building</button>
+      <dialog ref={ref} aria-labelledby="nb-h" className="card p-0 w-[min(520px,calc(100vw-32px))] backdrop:bg-black/30 text-ink m-auto"
+        onClick={(e) => { if (e.target === ref.current) close(); }}>
+        <form method="dialog" noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
+          <div className="flex items-center px-5 h-12 border-b border-line"><h2 id="nb-h" className="font-semibold flex-1">New building</h2>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={close} aria-label="Close"><X size={14} /></button></div>
+          <div className="p-5 grid sm:grid-cols-2 gap-3">
+            <div className="sm:col-span-2">{fld("name", "Building name", true)}</div>
+            <label className="block sm:col-span-2"><span className="label">Customer *</span>
+              <select className="field mt-1" value={f.orgId} onChange={(ev) => setF({ ...f, orgId: ev.target.value })} aria-invalid={!!err.orgId} aria-describedby={err.orgId ? "nb-org-err" : undefined} required>
+                <option value="">Choose…</option>{[...s.orgs].sort((a, b) => a.name.localeCompare(b.name)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+              {err.orgId && <span id="nb-org-err" role="alert" className="text-[12.5px]" style={{ color: "var(--danger)" }}>{err.orgId}</span>}</label>
+            {fld("address", "Street address")}
+            {fld("city", "City")}
+            <label className="block"><span className="label">Zone</span>
+              <select className="field mt-1" value={f.zone} onChange={(ev) => setF({ ...f, zone: ev.target.value })}><option value="">None</option>{(s.settings.zones ?? []).map((z) => <option key={z}>{z}</option>)}</select></label>
+            <label className="flex items-center gap-2 self-end pb-2"><input type="checkbox" checked={f.keysRequired} onChange={(ev) => setF({ ...f, keysRequired: ev.target.checked })} />Keys required</label>
+            <label className="block sm:col-span-2"><span className="label">Access notes</span>
+              <textarea className="field mt-1 min-h-16" value={f.access} onChange={(ev) => setF({ ...f, access: ev.target.value })} placeholder="Parking, entry, who to call" /></label>
+          </div>
+          <div className="px-5 pb-5 flex justify-end gap-2"><button type="button" className="btn" onClick={close}>Cancel</button><button type="submit" className="btn btn-primary">Create building</button></div>
+        </form>
+      </dialog>
+    </>
+  );
 }

@@ -6,7 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { LayoutSwitch, useLayout, type Layout } from "@/components/classic";
 import { ClassicBuildingCard, ClassicBuildingSearch } from "./classic";
-import { LocateAll, SiteZone } from "@/components/building-ui";
+import { LocateAll, NewBuildingButton, SiteZone } from "@/components/building-ui";
 import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, fmtDate } from "@/lib/logic";
 import { PageHeader, WOStatusBadge } from "@/components/ui";
@@ -33,7 +33,7 @@ function Buildings({ layout, setLayout, id }: { layout: Layout; setLayout: (l: L
   const list = s.buildings.filter((b) => (!org || String(b.orgId) === org) && (!zone || (zone === "-" ? !b.zone : b.zone === zone)) && (!qq || `${b.name} ${b.address} ${b.city} ${L.org(b.orgId)?.name ?? ""} ${b.access ?? ""}`.toLowerCase().includes(qq)));
   return (
     <div>
-      <PageHeader title="Buildings" sub="Sites, access notes, equipment and recent work." actions={<LayoutSwitch layout={layout} setLayout={setLayout} className="" />} />
+      <PageHeader title="Buildings" sub="Sites, access notes, equipment and recent work." actions={<><NewBuildingButton onCreated={(nid) => { setQ(""); setOrg(""); setZone(""); setTimeout(() => document.getElementById(`b${nid}`)?.scrollIntoView({ block: "center" }), 50); }} /><LayoutSwitch layout={layout} setLayout={setLayout} className="" /></>} />
       <div className="card p-3 mb-4 flex flex-wrap gap-2 items-center">
         <div className="relative flex-1 min-w-56 max-w-md"><Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" /><input className="field !pl-8" placeholder="Name, address, city, customer, access notes" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <select className="field !w-auto" value={org} onChange={(e) => setOrg(e.target.value)} aria-label="Customer"><option value="">All customers</option>{s.orgs.filter((o) => s.buildings.some((b) => b.orgId === o.id)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>

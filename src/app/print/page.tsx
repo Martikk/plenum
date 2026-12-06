@@ -156,7 +156,7 @@ function Doc() {
           <tbody>{lines.map((l, i) => <tr key={i} className="border-b border-line"><td className="py-1.5">{l.d}</td><td className="text-right num">{money2(l.a)}</td></tr>)}</tbody>
         </table>
         <Totals sub={sub} />
-        <p className="mt-6 text-[12px] text-ink-2">{w.estimate === "Estimate" ? "This is a non-binding estimate; final price is based on time and materials." : "Firm price for the scope above."} {dt.terms ? "" : "Valid 30 days. Work outside the scope above is billed at contract rates."}</p>
+        <p className="mt-6 text-[12px] text-ink-2">{w.estimate === "Estimate" ? "This is a non-binding estimate; final price is based on time and materials." : "Firm price for the scope above."} {w.validUntil ? `Valid until ${fmtDate(w.validUntil)}. ` : ""}{dt.terms ? "" : "Work outside the scope above is billed at contract rates."}</p>
         <div className="mt-4"><DocSlotText text={dt.exclusions} label="Exclusions" /><DocSlotText text={dt.terms} label="Terms" /><DocSlotText text={dt.closing} /></div>
         <div className="grid grid-cols-2 gap-10 mt-14 text-[12px]">
           <div className="border-t border-ink pt-1">Accepted by (name, signature)</div>

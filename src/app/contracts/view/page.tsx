@@ -8,7 +8,7 @@ import { ArrowLeft } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, money, typeCode } from "@/lib/logic";
 import { Empty, MarginMeter, QuoteStatusBadge, WOStatusBadge } from "@/components/ui";
-import { ContractEditor } from "@/components/contract-tools";
+import { ContractBuildings, ContractEditor } from "@/components/contract-tools";
 import { RateLog } from "@/components/wave6";
 import { BudgetBar } from "@/components/wave8";
 import { CardWarning } from "@/components/wave9";
@@ -51,6 +51,7 @@ function ContractDetail() {
         </div>
       </div>
 
+      <section className="card p-4 mb-4" aria-labelledby="cb-h"><h2 id="cb-h" className="font-semibold mb-2">Buildings</h2><ContractBuildings c={c} /></section>
       <ContractEditor key={JSON.stringify(c)} c={c} />
       <BudgetBar c={c} />
       <RateLog c={c} />

@@ -532,5 +532,19 @@
   "^7 marked sent: Sent \\| Sent outside Plenum$",
   "^8 cancelled: Cancelled \\| panel axe: clean$",
   "^9 dispatcher: 0 0 \\| server: 403$"
+ ],
+ "wave42-parity-r1": [
+  "^1 skip link: Skip to content → main$",
+  "^2 empty: \\[ 'Enter the building name', 'Pick the customer' \\] \\| axe: clean$",
+  "^3 created: true \\| synced: true 3 Burnaby$",
+  "^4 inline selected: true$",
+  "^5 added: 108,103 \\| axe: clean$",
+  "^6 removed: 108 \\| dispatcher: 403$",
+  "^7 override: 4850 \\| shown: 1$",
+  "^8 pdf uses it: true \\| no \"Valid 30 days\": true \\| customer: 403$",
+  "^9 valid until: true$",
+  "^10 board: 1 1 \\| scrolled: true$",
+  "^11 service types: 11$",
+  "^12 invoice: \\d+ Total contract value \\| button now: true$"
  ]
 }

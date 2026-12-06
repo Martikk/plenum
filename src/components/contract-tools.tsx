@@ -2,11 +2,13 @@
 import { useCan } from "@/lib/perms";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Percent, Plus, Save } from "lucide-react";
+import Link from "next/link";
+import { Copy, Percent, Plus, Save, X } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { money, pct } from "@/lib/logic";
 import { Field } from "@/components/ui";
 import type { Contract, ContractType, ServiceType } from "@/lib/types";
+import { SERVICE_TYPES } from "@/lib/types";
 
 export const isMgmt = (p: string) => p === "manager" || p === "ceo";
 export function CanEditContracts({ children }: { children: React.ReactNode }) { const can = useCan(); return can("contracts.edit") ? <>{children}</> : null; }
@@ -103,7 +105,7 @@ function ApplyTemplate({ c }: { c: Contract }) {
 }
 
 const TYPES: ContractType[] = ["Service", "Maintenance", "Installation"];
-const SERVICES: ServiceType[] = ["HVAC", "Plumbing", "Controls", "Hydronics", "Piping", "Consult"];
+const SERVICES = SERVICE_TYPES;
 
 export function NewContract({ onClose }: { onClose: () => void }) {
   const s = useStore(); const router = useRouter();
@@ -166,5 +168,36 @@ export function FeeIncrease() {
           <button className="btn" disabled={!(pctN > 0 && pctN <= 50) || !rows.some((x) => !locked(x.contractId))} onClick={() => { if (confirm(`Raise fixed PM prices by ${pctN}%?`)) setDone(s.raisePmFees(pctN / 100)); }}>Apply increase</button>
         </div></>}
     </section>
+  );
+}
+
+/** Buildings a contract covers (GPP Contract › Buildings grid): editable after creation for contracts.edit; existing WOs keep their contract. */
+export function ContractBuildings({ c }: { c: Contract }) {
+  const s = useStore(); const L = useLookups(); const can = useCan(); const edit = can("contracts.edit");
+  const [pick, setPick] = useState(""); const [msg, setMsg] = useState("");
+  const family = new Set([c.orgId, ...s.orgs.filter((o) => o.parentId === c.orgId).map((o) => o.id)]);
+  const options = s.buildings.filter((b) => family.has(b.orgId) && !c.buildingIds.includes(b.id)).sort((a, b) => a.name.localeCompare(b.name));
+  const save = (ids: number[], note: string) => { s.saveContract({ ...c, buildingIds: ids }); setMsg(note); };
+  const openWOs = (bid: number) => s.workOrders.filter((w) => w.contractId === c.id && w.buildingId === bid && !w.closed).length;
+  return (
+    <div>
+      <table className="tbl"><caption className="sr-only">Buildings on this contract</caption>
+        <thead><tr><th>ID</th><th>Building</th><th>Street</th><th>City</th>{edit && <th><span className="sr-only">Remove</span></th>}</tr></thead>
+        <tbody>{c.buildingIds.map((id) => { const b = L.building(id); if (!b) return null; const n = openWOs(id); return (
+          <tr key={id}><td className="num">{id}</td><td><Link className="text-primary" href={`/buildings?id=${id}`}>{b.name}</Link></td><td>{b.address}</td><td>{b.city}</td>
+            {edit && <td className="text-right"><button className="btn btn-ghost btn-sm" disabled={c.buildingIds.length <= 1} title={c.buildingIds.length <= 1 ? "A contract needs at least one building" : undefined}
+              aria-label={`Remove ${b.name} from this contract`}
+              onClick={() => { if (n && !window.confirm(`${b.name} has ${n} open work order(s) on this contract. They keep the contract. Remove the building?`)) return; save(c.buildingIds.filter((x) => x !== id), `Removed ${b.name}.`); }}><X size={13} />Remove</button></td>}
+          </tr>); })}</tbody></table>
+      {edit && (
+        <div className="mt-3 flex flex-wrap gap-2 items-end">
+          <label className="block"><span className="label">Add building</span>
+            <select className="field mt-1 !w-auto" value={pick} onChange={(e) => setPick(e.target.value)}>
+              <option value="">{options.length ? "Choose…" : "No other buildings for this customer"}</option>{options.map((b) => <option key={b.id} value={b.id}>{b.name} — {b.address}</option>)}</select></label>
+          <button className="btn btn-sm" disabled={!pick} onClick={() => { const b = L.building(Number(pick)); save([...c.buildingIds, Number(pick)], `Added ${b?.name}.`); setPick(""); }}><Plus size={13} />Add</button>
+          {msg && <span role="status" className="text-[12.5px] text-ink-3 pb-1.5">{msg}</span>}
+        </div>
+      )}
+    </div>
   );
 }

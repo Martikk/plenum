@@ -1,4 +1,5 @@
 "use client";
+import { NewBuildingButton } from "@/components/building-ui";
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
@@ -48,8 +49,9 @@ function NewWO() {
       <div className="grid lg:grid-cols-[1fr_340px] gap-4 items-start">
         <div className="card p-5 space-y-4">
           <div className="grid md:grid-cols-2 gap-4">
-            <Field label="Building"><select className="field" value={buildingId} onChange={(e) => { setBuildingId(Number(e.target.value)); setContractId(""); setEquipIds([]); }}>
-              {s.buildings.map((x) => <option key={x.id} value={x.id}>{x.name} — {x.address}, {x.city}</option>)}</select></Field>
+            <Field label="Building"><div className="flex gap-2"><select className="field" value={buildingId} onChange={(e) => { setBuildingId(Number(e.target.value)); setContractId(""); setEquipIds([]); }}>
+              {s.buildings.map((x) => <option key={x.id} value={x.id}>{x.name} — {x.address}, {x.city}</option>)}</select>
+              <NewBuildingButton small onCreated={(nid) => { setBuildingId(nid); setContractId(""); setEquipIds([]); }} /></div></Field>
             <Field label="Contract" hint={!contracts.length ? "No active contract on this building — add one first" : undefined}><select className="field" value={c?.id ?? ""} onChange={(e) => setContractId(Number(e.target.value))}>
               {contracts.map((x) => <option key={x.id} value={x.id}>{x.type}-{x.serviceType} · #{x.id}</option>)}</select></Field>
           </div>

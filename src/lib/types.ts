@@ -2,6 +2,8 @@ export type ContractType = "Installation" | "Maintenance" | "Service";
 export type ServiceType =
   | "Consult" | "Controls" | "Fleet" | "HVAC" | "Hydronics" | "Meetings"
   | "Piping" | "Plumbing" | "Standby" | "Tools" | "Training";
+/** GPP's 11 service types, most used first (the order of the new-contract select). */
+export const SERVICE_TYPES: ServiceType[] = ["HVAC", "Plumbing", "Controls", "Hydronics", "Piping", "Consult", "Fleet", "Meetings", "Standby", "Tools", "Training"];
 
 export type BillType =
   | "Billable"
