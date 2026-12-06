@@ -193,7 +193,7 @@
   "^11 saved procedures: 17 \\| PRV alias saved: true$"
  ],
  "wave19-search": [
-  "^1 registers: 13 \\| Work orders & quotes, Roles assigned, Time entries, Material entries, Invoices & credits, Equipment, Buildings, Organizations, People, Contracts, History & notes, Time off, Procedures \\| WO filters: true$",
+  "^1 registers: 17 \\| Work orders & quotes, Roles assigned, Time entries, Material entries, Invoices & credits, Equipment, Buildings, Organizations, People, Contracts, History & notes, Time off, Procedures, Equipment types, Filter definitions, Belts, User activity \\| WO filters: true$",
   "^2 legacy link: 752 results$",
   "^3 service\\+high: 5 results$",
   "^4 text thermostat: 1,999 results$",
@@ -432,7 +432,7 @@
  ],
  "wave35-classic-find": [
   "^2 time off: Search Time Off \\(7\\) \\| Search Results \\(1 to 7 of 7\\) \\| filters: Vac ID: Worker: Start Date: End Date: Type: Vac Note: Created By: Created Date: Status:$",
-  "^3 find registers: Work Orders & Quotes / Roles / Time Entries / Material Entries / Invoices/Credits / Equipment / Buildings / Organizations / People / Contracts / History / Time Off / Procedures$",
+  "^3 find registers: Work Orders & Quotes / Roles / Time Entries / Material Entries / Invoices/Credits / Equipment / Buildings / Organizations / People / Contracts / History / Time Off / Procedures / Equipment Types / Filter Definitions / Belts / User Activity$",
   "^4 requested: Search Results \\(1 to 1 of 1\\) \\| columns: ID,Time Off For Worker,Type,Time Off Begin Date ↓,Time Off End Date,Time Off Days,Note,Created,By,Status$",
   "^5 procedures: Search Procedures \\(1\\) \\| Search Results \\(1 to 1 of 1\\) \\| row: Boiler PM \\(commercial\\) · Work Order · WO \\d+$",
   "^6 done ones: Search Results \\(0 to 0 of 0\\)$",
@@ -441,7 +441,7 @@
   "^9 buildings csv: ID,Bldg Name,Street \\| rows 3 = found 3$",
   "^10 WO csv status column filled: true \\| rows 14$",
   "^11 history: Search History \\(n\\)$",
-  "^12 modern again: Advanced search \\| register chips: 13$"
+  "^12 modern again: Advanced search \\| register chips: 17$"
  ],
  "wave36-user-activity": [
   "^2 views of building 101: 1 \\| by dispatch@plenum\\.demo \\| name: The Larchway$",
@@ -469,6 +469,7 @@
   "^13 all issues: 4 found \\| card url: true$",
   "^14 axe price book: clean \\| issues: clean$",
   "^15 tech phone: procedures width true \\| no New procedure: true \\| issues width true$",
-  "^16 modern: Price book$"
+  "^16 modern: Price book$",
+  "^17 hours mix: 12 months \\| columns: Month,Service,Maintenance,Install,Total \\| footer: 12 months$"
  ]
 }

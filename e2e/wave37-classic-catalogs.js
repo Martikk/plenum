@@ -81,5 +81,9 @@ async function signin(b, email, opts = {}) {
   await m.goto(B + '/pricebook'); await m.waitForTimeout(1500);
   await m.getByRole('group', { name: 'Page layout' }).getByRole('button', { name: 'Modern' }).click(); await m.waitForTimeout(400);
   console.log('16 modern:', await m.locator('h1').first().innerText());
+  // 17 reports: billable hours by month, 12 months split service / maintenance / install
+  await m.goto(B + '/reports'); await m.waitForTimeout(2500);
+  const hm = m.getByRole('region', { name: 'Billable hours by month' });
+  console.log('17 hours mix:', await hm.locator('tbody tr').count(), 'months | columns:', (await hm.locator('thead th').allInnerTexts()).slice(0, 5).join(','), '| footer:', await hm.locator('tfoot td').first().innerText());
   await b.close();
 })();

@@ -140,7 +140,7 @@ export function WorkBacklog() {
   return (
     <section className="card p-4" aria-label="Work order backlog">
       <div className="flex items-baseline gap-2 mb-1"><h2 className="font-semibold">Work order backlog</h2><span className="text-[12px] text-ink-3">live</span><span className="ml-auto num text-[20px] font-semibold">{open.length}</span></div>
-      <p className="text-[12.5px] text-ink-3 mb-2">Open work orders by contract type, with time-and-materials value logged so far (before tax).</p>
+      <p className="text-[12.5px] text-ink-3 mb-2">Open work orders split into service, maintenance and install, with time-and-materials value logged so far (before tax).</p>
       <table className="tbl text-[13px]"><thead><tr><th>Backlog</th><th className="text-right">Work orders</th><th className="text-right">Value to date</th></tr></thead>
         <tbody>{rows.map(([l, ws, href]) => <tr key={l}><td><Link className="text-primary" href={href}>{l}</Link></td><td className="text-right num">{ws.length}</td><td className="text-right num">{money(val(ws))}</td></tr>)}</tbody></table>
     </section>);

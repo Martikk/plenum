@@ -81,7 +81,7 @@ export function HoursMix({ monthly }: { monthly: ReportData["monthly"] }) {
   return (
     <section className="card p-4" aria-label="Billable hours by month">
       <h2 className="font-semibold">Billable hours by month</h2>
-      <p className="text-[12.5px] text-ink-3 mb-2">Hours on billable work orders by the date they were logged, split by contract type.</p>
+      <p className="text-[12.5px] text-ink-3 mb-2">Hours on billable work orders by the date they were logged, split into service, maintenance and install.</p>
       <div className="flex flex-wrap gap-3 text-[12px] mb-2">{TYPES.map(([t, c]) => <span key={t} className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm" style={{ background: c }} aria-hidden />{t}</span>)}</div>
       <div className="overflow-x-auto">
         <table className="tbl text-[13px]">
