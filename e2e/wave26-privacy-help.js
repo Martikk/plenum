@@ -29,11 +29,11 @@ const ymd = (d) => d.toISOString().slice(0, 10);
   const r = w.roles.find((x) => x.type === 'Primary Tech');
   const st = new Date(r.start), en = new Date(r.end);
   console.log('1 scheduled by keyboard:', r.personId === 2, ymd(st) === ymd(day) || st.toISOString().slice(0, 10) === ymd(day), st.getHours() + ':' + String(st.getMinutes()).padStart(2, '0'), (en - st) / 36e5 + 'h', '| backlog card gone:', await d.locator('aside .card').filter({ hasText: '#43030' }).count() === 0);
-  // 2 out-of-hours start is refused with a message
+  // 2 a start past the end of the 24-hour board is refused with a message (night starts like 05:00 are allowed since R1)
   const c2 = d.locator('aside .card').first(); await c2.getByRole('button', { name: 'Schedule…' }).click();
   const f2 = d.getByRole('form', { name: /^Schedule #/ });
-  await f2.getByLabel('Technician').selectOption({ index: 1 }); await f2.getByLabel('Start').fill('05:00'); await f2.getByRole('button', { name: 'Schedule', exact: true }).click(); await d.waitForTimeout(400);
-  console.log('2 early start refused:', await d.getByText(/Pick a start between 6:00 and 19:30/).count());
+  await f2.getByLabel('Technician').selectOption({ index: 1 }); await f2.getByLabel('Start').fill('23:45'); await f2.getByRole('button', { name: 'Schedule', exact: true }).click(); await d.waitForTimeout(400);
+  console.log('2 early start refused:', await d.getByText(/Pick a start between 0:00 and 23:30/).count());
   // 3 help: guide for the persona, tabs
   await d.goto(B + '/help'); await d.waitForTimeout(1200);
   console.log('3 help default tab:', await d.getByRole('tab', { selected: true }).innerText(), '| first task:', await d.locator('#guide h2').first().innerText());

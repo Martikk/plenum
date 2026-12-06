@@ -60,9 +60,10 @@ export function LocateAll() {
 export function NewBuildingButton({ onCreated, orgId, small }: { onCreated?: (id: number) => void; orgId?: number; small?: boolean }) {
   const s = useStore(); const can = useCan(); const ref = useRef<HTMLDialogElement>(null);
   const blank = { name: "", orgId: orgId ? String(orgId) : "", address: "", city: "", zone: "", access: "", keysRequired: false };
-  const [f, setF] = useState(blank); const [err, setErr] = useState<Record<string, string>>({});
+  const [f, setF] = useState(blank); const [err, setErr] = useState<Record<string, string>>({}); const [isOpen, setOpen] = useState(false);
   if (!can("office.records")) return null;
-  const open = () => { setF(blank); setErr({}); ref.current?.showModal(); };
+  // The form is only rendered while open so its labels (City, Zone…) don't clash with the page's own filters.
+  const open = () => { setF(blank); setErr({}); setOpen(true); ref.current?.showModal(); };
   const close = () => ref.current?.close();
   const save = () => {
     const e: Record<string, string> = {};
@@ -82,8 +83,8 @@ export function NewBuildingButton({ onCreated, orgId, small }: { onCreated?: (id
     <>
       <button type="button" className={`btn${small ? " btn-sm" : ""}`} onClick={open}><Building2 size={small ? 13 : 15} />New building</button>
       <dialog ref={ref} aria-labelledby="nb-h" className="card p-0 w-[min(520px,calc(100vw-32px))] backdrop:bg-black/30 text-ink m-auto"
-        onClick={(e) => { if (e.target === ref.current) close(); }}>
-        <form method="dialog" noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
+        onClick={(e) => { if (e.target === ref.current) close(); }} onClose={() => setOpen(false)}>
+        {isOpen && <form method="dialog" noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
           <div className="flex items-center px-5 h-12 border-b border-line"><h2 id="nb-h" className="font-semibold flex-1">New building</h2>
             <button type="button" className="btn btn-ghost btn-sm" onClick={close} aria-label="Close"><X size={14} /></button></div>
           <div className="p-5 grid sm:grid-cols-2 gap-3">
@@ -101,7 +102,7 @@ export function NewBuildingButton({ onCreated, orgId, small }: { onCreated?: (id
               <textarea className="field mt-1 min-h-16" value={f.access} onChange={(ev) => setF({ ...f, access: ev.target.value })} placeholder="Parking, entry, who to call" /></label>
           </div>
           <div className="px-5 pb-5 flex justify-end gap-2"><button type="button" className="btn" onClick={close}>Cancel</button><button type="submit" className="btn btn-primary">Create building</button></div>
-        </form>
+        </form>}
       </dialog>
     </>
   );
