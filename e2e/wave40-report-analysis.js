@@ -12,6 +12,8 @@ const B = 'http://localhost:3000'; const API = 'http://localhost:4000'; const AP
 const axe = async (p) => { await p.addScriptTag({ content: AXE }); return p.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })).violations.map((v) => v.id)); };
 const login = async (email) => (await (await fetch(API + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: 'plenum-demo' }) })).json()).token;
 const H = (t) => ({ authorization: 'Bearer ' + t, 'content-type': 'application/json' });
+// The API checkout: API_DIR in CI (web/ sits inside it), else the sibling folder next to this repo.
+const API_DIR = process.env.API_DIR || require('path').resolve(__dirname, '../../plenum-api');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
@@ -26,8 +28,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     });
   });
   await new Promise((r) => mock.listen(4599, r));
-  const api2 = spawn('node', ['dist/server.js'], { cwd: '/home/user/plenum-api', env: { ...process.env, PORT: '4001', ANTHROPIC_BASE_URL: 'http://127.0.0.1:4599', ANTHROPIC_API_KEY: 'test-key',
-    DATABASE_URL: 'postgres://plenum_app:plenum_app@localhost:5432/plenum_app', DEMO_PASSWORD: 'plenum-demo', PLATFORM_ADMINS: 'owner@platform.example', SIGNUP_LIMIT: '1000' }, stdio: 'ignore' });
+  const api2 = spawn('node', ['dist/server.js'], { cwd: API_DIR, env: { ...process.env, PORT: '4001', ANTHROPIC_BASE_URL: 'http://127.0.0.1:4599', ANTHROPIC_API_KEY: 'test-key',
+    DATABASE_URL: process.env.PGURL || 'postgres://plenum_app:plenum_app@localhost:5432/plenum_app', DEMO_PASSWORD: 'plenum-demo', PLATFORM_ADMINS: 'owner@platform.example', SIGNUP_LIMIT: '1000' }, stdio: 'ignore' });
   for (let i = 0; i < 40; i++) { try { await fetch(API2 + '/api/ai/status'); break; } catch { /* starting */ } await sleep(500); }
 
   const tok = await login('manager@plenum.demo');
