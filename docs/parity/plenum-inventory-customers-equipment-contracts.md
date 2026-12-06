@@ -376,3 +376,76 @@ Read-only code inventory for parity comparison against GamePlanPro. Source: `/ho
 | Contracts | Contract card (Classic) › Buildings tab | column | ID, Bldg Name, Street, City; read-only | src/app/contracts/classic.tsx |
 | Contracts | Contract card (Classic) › Quotes / Work Orders / Invoices tabs | column | WoGrid / InvGrid | src/app/contracts/classic.tsx |
 | Contracts | Contract buildings after creation | rule | No UI to add/remove buildings on an existing contract (unclear; possibly import or merge only) | contract-tools.tsx, classic.tsx |
+
+## Maintenance profiles & PM generation (`/maintenance`)
+
+| Area | Plenum screen › element | Kind (field/column/filter/action/rule/output/permission) | Behaviour | File / API route |
+|---|---|---|---|---|
+| Maintenance | Maintenance › permission | permission | Client: New profile / Generate / Edit / Active toggle gated on `persona !== "tech"`. Server PUT `/api/profiles/:id` requires `office.records`; changing `price` on an existing profile requires `maintenance.fees` | src/app/maintenance/page.tsx; server.ts `PUT /api/profiles/:id` |
+| Maintenance | Profile save | rule | Profiles pushed via PUT `/api/profiles/:id`; server validates price number 0–1,000,000 and months integers 1–12 | src/lib/api.ts; server.ts |
+| Maintenance | Maintenance › Period | filter | Month picker (YYYY-MM), default current month; drives due/generated status, report and filters list | src/app/maintenance/page.tsx |
+| Maintenance | Maintenance › due summary | output | "{n} profile(s) due in {Mon} · {n} not generated yet" | src/app/maintenance/page.tsx |
+| Maintenance | Maintenance › Generate N work orders | action | Non-tech; disabled if none pending; no confirm; result "Created N work order(s): #… · open dispatch" | src/app/maintenance/page.tsx; store `generatePM` |
+| Maintenance | PM generation › selection | rule | Active profiles whose months include the period month and whose `generated` list lacks the period; profile marked generated for YYYY-MM (one run per month) | src/lib/store.ts `generatePM` |
+| Maintenance | PM generation › WO fields | rule | New WO: kind WO, name "{building}-{id}-WO", contract/building/org from profile, equipment = profile units, due = YYYY-MM-28 (Feb) else -30, urgency Low, billType "Non-Billable All-Inclusive" if contract All-Inclusive else Billable, estimate Firm Price, request "PM: {name}. {description}", internal instructions "Generated from maintenance profile #id for YYYY-MM", history note | src/lib/store.ts `generatePM` |
+| Maintenance | PM generation › roles | rule | Primary Tech = profile's first tech (status Assigned) or unassigned (Holding); contract default people added as Property Contact (Assigned) | src/lib/store.ts |
+| Maintenance | PM generation › quoted time | rule | Quoted time line Regular, profile hours, for first tech (only if a tech set) | src/lib/store.ts |
+| Maintenance | PM generation › checklist | rule | Attaches the profile's procedure steps as a checklist | src/lib/store.ts |
+| Maintenance | PM generation › invoice-only | rule | WO flagged invoiceOnly (server blocks adding time/materials); Draft invoice created with one "Per Agreement" line "{name} (YYYY-MM)" at profile price | src/lib/store.ts; rules.ts `checkWorkOrder`; PUT `/api/invoices/:id` |
+| Maintenance | PM generation › API | rule | New WOs pushed as PUT `/api/work-orders/:id` (client-assigned ids); subject to `checkWorkOrder` | src/lib/api.ts; server.ts |
+| Maintenance | Profile list (modern) › columns | column | Profile (name button opens editor; sub-line "Invoice-only $x · procedure · description"), Contract · building, Months (12 letter strip), Hours, Tech (first tech), {period month} (— / Generated / Due), Active (checkbox + Copy) | src/app/maintenance/page.tsx |
+| Maintenance | Profile list › inactive rows | rule | Inactive profiles shown dimmed; no filters, sort or paging (store order) | src/app/maintenance/page.tsx |
+| Maintenance | Profile list › Active checkbox | action | Toggle active immediately; disabled for tech | PUT `/api/profiles/:id` |
+| Maintenance | Profile list › Copy | action | `office.records`; new profile "{name} (copy)", inactive, generated cleared; no confirm | src/components/copy-record.tsx `CopyProfile` |
+| Maintenance | New profile › Name | field | Text, placeholder "e.g. Annual boiler cleaning"; required | src/app/maintenance/page.tsx |
+| Maintenance | New profile › Hours per visit | field | Number step 0.5; default 2 | src/app/maintenance/page.tsx |
+| Maintenance | New profile › Contract | field | Select all contracts "{type}-{service} \| {org}"; default first; resets building | src/app/maintenance/page.tsx |
+| Maintenance | New profile › Building | field | Select from the contract's buildings | src/app/maintenance/page.tsx |
+| Maintenance | New profile › Preferred tech | field | Select "— unassigned —" + non-office staff | src/app/maintenance/page.tsx |
+| Maintenance | New profile › Months | field | 12 month chips (multi); ≥1 required | src/app/maintenance/page.tsx |
+| Maintenance | New profile › Scope | field | Textarea (description) | src/app/maintenance/page.tsx |
+| Maintenance | New profile › Save profile / Cancel | action | Creates active profile id = max(700, ids)+1, no equipment, no price/procedure | store `addProfile`; PUT `/api/profiles/:id` |
+| Maintenance | Profile editor › Name | field | Text; required | src/components/maint-extra.tsx `ProfileEditor` |
+| Maintenance | Profile editor › Hours per visit | field | Number step 0.5 | maint-extra.tsx |
+| Maintenance | Profile editor › Preferred tech | field | Select; replaces tech list with one tech | maint-extra.tsx |
+| Maintenance | Profile editor › Procedure | field | Select "— none —" + procedures | maint-extra.tsx |
+| Maintenance | Profile editor › Invoice-only (fixed price) | field | Checkbox; requires price when on | maint-extra.tsx |
+| Maintenance | Profile editor › Price per visit (CAD) | field | Number step 0.01; hint "Billed at this price" or "Maintenance fee per visit (Reports → Maintenance premiums)"; change needs `maintenance.fees` (server) | maint-extra.tsx; server.ts |
+| Maintenance | Profile editor › Months | field | 12 toggle buttons; ≥1 required | maint-extra.tsx |
+| Maintenance | Profile editor › Save / Cancel / Close | action | Save disabled if no name, no months, or invoice-only without price | PUT `/api/profiles/:id` |
+| Maintenance | Profile equipment list | rule | No UI found to add/remove units on a profile (set via PM proposal or import; unclear) | maint-extra.tsx; store `proposalToProfile` |
+| Maintenance | Create maintenance profile (from approved PM proposal) | rule | On a WO with approved PM proposal: profile "PM – {building}", months/hours/price/procedure from proposal, units = WO units, invoice-only, active; closes the WO | src/app/work-orders/view/page.tsx; store `proposalToProfile` |
+| Maintenance | Maintenance report · {Mon YYYY} | output | Summary "{done} of {planned} planned visits done · $x fixed-price billing"; columns Profile (+Invoice-only price), Generated, Work orders (links), Checklist (ticked/total), Status (Inactive / Done / In progress / Not generated) | src/components/maint-extra.tsx `MaintReport` |
+| Maintenance | Filters to order · {Mon} | output | Filters on active units of active profiles due in month, grouped by size+type; columns Size, Type, Qty, Unit cost ("not in catalog"), Ext., Units; footer Total + "N sizes not in the price book" | maint-extra.tsx `FiltersToOrder` |
+| Maintenance | Filters to order › CSV | output | File "filters-YYYY-MM": Size, Type, Qty, Unit cost, Ext cost, Units | maint-extra.tsx |
+| Maintenance | Maintenance fee increase | action | `maintenance.fees`; table Profile / Now / After for active invoice-only priced profiles (locked contracts greyed); "Increase %" default 4, must be >0 and ≤50; "Apply increase" confirm "Raise fixed PM prices by N%?"; rounds to cents; skips rate-locked contracts; "Raised N profiles by N%." / "Again" | src/components/contract-tools.tsx `FeeIncrease`; store `raisePmFees`; PUT `/api/profiles/:id` |
+| Maintenance | Profile search (Classic) › filters | filter | Profile ID, Profile, Contract ID, Organization, Building, Month (select Jan–Dec; matches any profile month), Tech (first tech), Status (Active/Inactive) | src/app/maintenance/page.tsx |
+| Maintenance | Profile search (Classic) › columns | column | ID, Profile, Contract (link), Building, Months, Hours, Price, Tech1, Tech2, Status; newest first; CSV/paging via ClassicSearch | src/app/maintenance/page.tsx |
+| Maintenance | Profile search (Classic) › New profile | action | Non-tech; same New profile form; Period/Generate panel, report, filters, fee increase also shown below | src/app/maintenance/page.tsx |
+| Maintenance | Profile card (Classic) › header | output | Name, "[address city building]", Active/Inactive badge; Edit + Copy (non-tech) | src/app/maintenance/page.tsx |
+| Maintenance | Profile card (Classic) › Main | field | Read-only: Profile, Contract (link), Building (link), Price Per, Total Hours, Invoice Only (Yes/No), Primary Tech, Additional Tech N, Months, Procedure, Instructions; Profile Status checkbox (non-tech); Edit opens ProfileEditor | src/app/maintenance/page.tsx |
+| Maintenance | Profile card (Classic) › Equipment tab | column | EquipGrid: ID, Tag, Type, Location, Mfg/Model/Serial, Status | src/app/maintenance/page.tsx |
+| Maintenance | Profile card (Classic) › Months tab | output | 12 tiles; selected months show "due" or "done {year}" from generated list | src/app/maintenance/page.tsx |
+| Maintenance | Profile card (Classic) › Work Orders tab | column | WoGrid of WOs with this profileId; "None generated yet." | src/app/maintenance/page.tsx |
+| Maintenance | Maintenance › Classic vs modern | rule | Classic list adds Price, Tech2, Month filter and a profile card with Equipment/Months/WOs tabs; modern list shows due/generated for period and inline Active toggle; no profile detail page in modern (`?id=` ignored) | src/app/maintenance/page.tsx |
+
+## Maintenance reports (Reports › Maintenance tab)
+
+| Area | Plenum screen › element | Kind (field/column/filter/action/rule/output/permission) | Behaviour | File / API route |
+|---|---|---|---|---|
+| Maintenance | Maintenance reports › view chips | filter | "Maintenance premiums", "Hours / profiles", "Hours / techs", "Maintenance tracking"; active profiles only | src/components/maint-reports.tsx (used on src/app/reports/page.tsx) |
+| Maintenance | Maintenance premiums by month | column | Contract (#id link + customer, "N without price" warning), Annual fee, Jan–Dec (price per visit in visit months); sorted by annual desc; footer Total row | maint-reports.tsx |
+| Maintenance | Maintenance premiums › CSV | output | File "maintenance-premiums": Contract, Customer, Annual fee, Jan…Dec | maint-reports.tsx |
+| Maintenance | Maintenance hours by profile | column | Profile, Months, Hours / visit, Visits / yr, Hours / yr, Price / visit, $ / hour, Techs (initials); sorted by hours/yr desc; Total hours footer | maint-reports.tsx |
+| Maintenance | Planned maintenance hours by technician | column | Technician, Jan–Dec, Total; hours shared equally among a profile's techs; Total footer | maint-reports.tsx |
+| Maintenance | Maintenance tracking — {Mon YYYY} | column | Month picker; Profile, Building, Techs, WO (link), Status (WO status / "Generated (archived)" / "Not generated"), Est h, Actual h (warn if > est), Price; footer "N visits · N generated · N done" + totals; loads archive for old months | maint-reports.tsx |
+
+## Print outputs
+
+| Area | Plenum screen › element | Kind (field/column/filter/action/rule/output/permission) | Behaviour | File / API route |
+|---|---|---|---|---|
+| Customers | Statement (print) | output | Title "Statement", no = account code or org id, date; Account block (name, address, email); rows = Sent invoices for org + direct sub-orgs (one level only) oldest first: Date, Invoice ("Credit " prefix), Site · work order, PO, Days, Amount incl. GST | src/app/print/page.tsx `doc=statement` |
+| Customers | Statement › ageing | output | Buckets Current (0–30), 31–60, 61–90, Over 90, Balance due; footer "Please remit within 30 days of invoice date. {GST no}. Questions…" | src/app/print/page.tsx |
+| Customers | Statement › roll-up difference | rule | Statement includes only direct children, while org card "Outstanding" rolls up all descendants (possible mismatch) | print/page.tsx vs orgs/page.tsx |
+| Equipment | QR labels (print) | output | See QR labels section | src/app/labels/page.tsx |
+| Contracts | Invoice print detail default | output | Contract "Invoice Detail" sets default labour & material detail on invoice print (`detail` param overrides) | src/app/print/page.tsx |
