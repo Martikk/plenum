@@ -277,3 +277,102 @@ Read-only code inventory for parity comparison against GamePlanPro. Source: `/ho
 | Equipment | Procedure Setups (Classic) › filters | filter | ID, Name, Equipment Type (select incl. "(whole work order)"), Step Text | src/app/procedures/page.tsx |
 | Equipment | Procedure Setups (Classic) › columns | column | ID, Procedure Setups, Equipment Type (+ aliases), Steps, Readings, Units, Profiles, Edit (pencil/trash, non-tech) | src/app/procedures/page.tsx |
 | Equipment | Procedure Setups (Classic) › actions | action | Add standard PM tasks; New procedure | src/app/procedures/page.tsx |
+
+## Assignments map (`/map`)
+
+| Area | Plenum screen › element | Kind (field/column/filter/action/rule/output/permission) | Behaviour | File / API route |
+|---|---|---|---|---|
+| Buildings | Assignments map › permission | permission | No perm check; any signed-in user; no Classic variant | src/app/map/page.tsx |
+| Buildings | Assignments map › Show | filter | Toggle "Visits on a day" / "Open work orders" | src/app/map/page.tsx |
+| Buildings | Assignments map › Day | filter | Date input + Previous day / Next day / "Today" (visits mode only); default today | src/app/map/page.tsx |
+| Buildings | Assignments map › Zone | filter | Select "All zones" + settings zones | src/app/map/page.tsx |
+| Buildings | Assignments map › Tech | filter | Select "All techs" + non-office staff | src/app/map/page.tsx |
+| Buildings | Assignments map › Street map | filter | Checkbox toggles OSM tiles; remembered in localStorage | src/app/map/page.tsx |
+| Buildings | Assignments map › visits rule | rule | WO roles of type Primary Tech / Secondary Tech / Team Leader with a person and start on the day, not Declined; grouped by tech, ordered by start time | src/app/map/page.tsx |
+| Buildings | Assignments map › open rule | rule | WOs not closed and status not Complete, grouped by building | src/app/map/page.tsx |
+| Buildings | Assignments map › pins | output | Pin per located building: stop number(s) in tech colour, "{n} techs", or open count; dashed route polyline per tech | src/app/map/page.tsx |
+| Buildings | Assignments map › pin popup | output | Building name, address, city, zone; up to 5 WOs (#id, request); "Directions" Google Maps link | src/app/map/page.tsx |
+| Buildings | Assignments map › Zoom in / Zoom out / Fit all | action | Zoom 3–18; drag to pan; ctrl/cmd+wheel zoom | src/app/map/page.tsx |
+| Buildings | Assignments map › Route card | output | Per tech: colour, name, "{n} stops · ~{km} km, ~{min} min driving (est.)" (straight-line ×1.35 at 35 km/h, rounded to 5 min); stops: time, #WO, building, "no position", status | src/app/map/page.tsx |
+| Buildings | Assignments map › Open route in Google Maps | output | Driving directions link with up to 9 waypoints (addresses with ", BC") | src/app/map/page.tsx |
+| Buildings | Assignments map › Open work by zone | output | Counts per zone + "No zone"; click sets Zone filter (open mode) | src/app/map/page.tsx |
+| Buildings | Assignments map › Not on the map (n) | output | Buildings without lat/lng, link to Buildings "— set its position on Buildings" | src/app/map/page.tsx |
+| Buildings | Assignments map › empty states | output | "No visits scheduled {in zone} on this day." / "None of these sites has a map position yet." / "Nothing to show for this filter." | src/app/map/page.tsx |
+
+## Contracts (`/contracts`, `/contracts/view`)
+
+| Area | Plenum screen › element | Kind (field/column/filter/action/rule/output/permission) | Behaviour | File / API route |
+|---|---|---|---|---|
+| Contracts | Contracts › permission | permission | View: any signed-in user. Create/edit/copy: `contracts.edit` (manager/ceo by default); server `checkContract` returns 403 "You are not allowed to change contracts" | src/components/contract-tools.tsx; rules.ts `checkContract` |
+| Contracts | Contract save | rule | `saveContract` → PUT `/api/contracts/:id` (versioned, 409 on conflict); logs rate/markup changes to rateLog (max 50, note "Edited") | src/lib/store.ts; server.ts `PUT /api/contracts/:id` |
+| Contracts | Contract validation (server) | rule | Rates locked → rates can't change; type can't change after create; rates (journeyman, apprentice, travel, travelHoursCap) numbers 0–10000; markups 0–5 (0–500%); ≥1 building; card on file brand ≤20 chars, last4 4 digits, expires YYYY-MM; budget >0 and <1e9 | rules.ts `checkContract` |
+| Contracts | Contract list (modern) › columns | column | ID (link), Contract ("{type}-{serviceType}" + type code, customer · business unit), Buildings, Journeyman, Mat. markup (installation markup for Installation contracts), Rules, Open WOs, Start | src/app/contracts/page.tsx |
+| Contracts | Contract list › Rules column | column | Tags "PO req.", "All-inclusive", "Rates locked" (lock icon), "Template" | src/app/contracts/page.tsx |
+| Contracts | Contract list › Open WOs | column | Count of WOs+quotes on contract not closed | src/app/contracts/page.tsx |
+| Contracts | Contract list › filters/sort/paging | filter | None (store order; no search) | src/app/contracts/page.tsx |
+| Contracts | Contract list › CSV | output | File "contracts": ID, Type, Service, Customer, Buildings, Journeyman rate, Apprentice rate, Material markup, Subtrade markup, Installation markup, Quote markup, PO required, All-inclusive, Rates locked, Start, End, Active (all contracts) | src/app/contracts/page.tsx |
+| Contracts | Contract list › New contract | action | `contracts.edit`; toggles NewContract panel | src/app/contracts/page.tsx |
+| Contracts | New contract › Type | field | Select Service / Maintenance / Installation; default Service | src/components/contract-tools.tsx `NewContract` |
+| Contracts | New contract › Service | field | Select HVAC, Plumbing, Controls, Hydronics, Piping, Consult; default HVAC | contract-tools.tsx |
+| Contracts | New contract › Customer | field | Select of all orgs; default first org; changing clears buildings | contract-tools.tsx |
+| Contracts | New contract › Buildings | field | Checkboxes of the customer's buildings; ≥1 required (Create disabled); "This customer has no buildings yet." | contract-tools.tsx |
+| Contracts | New contract › template note | rule | Uses rates/markups/flags of the contract marked Rates Template for same type+service ("Rates from template #id…"); else zero rates, markups 30% material, 15% subtrade, 25% installation, 10% quote, travel cap 1 ("No rates template … rates start at zero.") | contract-tools.tsx |
+| Contracts | New contract › Create contract | action | id = max(1000, ids)+1; start today; active; lockRates/ratesTemplate false; PO default/note cleared; opens contract | PUT `/api/contracts/:id` |
+| Contracts | New contract › Cancel | action | Closes panel | contract-tools.tsx |
+| Contracts | Contract view (modern) › header | output | Type code · #id; "{type}-{serviceType} \| {customer}"; building names | src/app/contracts/view/page.tsx |
+| Contracts | Contract view › card warning | output | "Card on file ({brand} ••{last4}) expired/expires {YYYY-MM} — get an updated card before invoicing" when expired or ≤1 month | src/components/wave9.tsx `CardWarning`; logic.ts `cardState` |
+| Contracts | Contract view › Revenue to date | output | Sum of actual sell of WOs on contract | contracts/view/page.tsx |
+| Contracts | Contract view › Cost incl. PST | output | Sum of actual total cost incl. PST | contracts/view/page.tsx |
+| Contracts | Contract view › Hours | output | Sum of actual hours | contracts/view/page.tsx |
+| Contracts | Contract view › Gross margin | output | Margin meter (sell−cost)/sell | contracts/view/page.tsx |
+| Contracts | Rates & markups › Journeyman rate | field | Number ≥0; disabled without `contracts.edit` or when locked | contract-tools.tsx `ContractEditor` |
+| Contracts | Rates & markups › Apprentice rate | field | Number ≥0; same gating | contract-tools.tsx |
+| Contracts | Rates & markups › Travel rate | field | Number ≥0 | contract-tools.tsx |
+| Contracts | Rates & markups › Travel hours cap | field | Number ≥0 | contract-tools.tsx |
+| Contracts | Rates & markups › Material markup % | field | Percent 0–<500; hint "Service & Maintenance" | contract-tools.tsx |
+| Contracts | Rates & markups › Subtrade markup % | field | Percent 0–<500 | contract-tools.tsx |
+| Contracts | Rates & markups › Installation markup % | field | Percent; hint "Installation only" | contract-tools.tsx |
+| Contracts | Rates & markups › Quote markup % | field | Percent; hint "Quoted labour only" | contract-tools.tsx |
+| Contracts | Rates & markups › locked note | output | "Rates are locked on this contract. Unlock it under Rules to change them." / "Only management can change contracts." | contract-tools.tsx |
+| Contracts | Rules › All-Inclusive | field | Checkbox; "New PM work orders become Non-Billable" (new WOs get billType "Non-Billable All-Inclusive") | contract-tools.tsx; src/app/work-orders/new/page.tsx |
+| Contracts | Rules › PO Required | field | Checkbox; "PO is mandatory on every new work order"; also invoice check "PO required by contract — missing" | contract-tools.tsx; invoices/page.tsx |
+| Contracts | Rules › Lock Rates | field | Checkbox; "Protected from bulk rate updates and fee increases"; server blocks rate edits while locked | contract-tools.tsx; rules.ts |
+| Contracts | Rules › Rates Template | field | Checkbox; "Template for new contracts of the same type & service" | contract-tools.tsx |
+| Contracts | Rules › Invoice Detail | field | Checkbox; "Invoices print with the labour & material detail" (print default detail=1) | contract-tools.tsx; src/app/print/page.tsx |
+| Contracts | Rules › Card on file / Last 4 / Expires | field | Brand text (placeholder "Visa"), last 4 digits only (max 4), month picker; all three or none; warning "Fill brand, last 4 digits and expiry — or clear all three. Never enter the full card number here." | contract-tools.tsx |
+| Contracts | Rules › Budget (not to exceed, before tax) | field | Number >0 or empty ("Leave empty for no budget") | contract-tools.tsx |
+| Contracts | Rules › Business unit | field | Select "— none —" + settings businessUnits; shown only if settings has units | contract-tools.tsx |
+| Contracts | Rules › Sales rep | field | Select staff; hint "Credited in the Sales report" | contract-tools.tsx |
+| Contracts | Rules › Save contract / Discard | action | `contracts.edit`; Save disabled if not dirty or card incomplete; clears empty card; "Saved" | PUT `/api/contracts/:id` |
+| Contracts | Set all rates from this template | action | Shown on a Rates Template contract (not dirty, `contracts.edit`); table Contract / Journeyman now / After (locked greyed "—"); "Apply to N contracts" confirm "Overwrite rates on N contract(s)?"; copies rates + 4 markups to unlocked contracts of same type+service; logs "Set from template #id"; result "Rates copied to N contracts: #…" | contract-tools.tsx `ApplyTemplate`; store `applyRatesTemplate`; PUT `/api/contracts/:id` each |
+| Contracts | Budget bar | output | When budget set: "{used} of {budget} · {pct}%" (used = actual sell of WOs); ≥90% warn "90% of budget used — warn the customer before it runs out."; ≥100% "Over budget — get a change order before more work." | src/components/wave8.tsx `BudgetBar` |
+| Contracts | Rate changes (log) | column | When, Who, Change, Journeyman before, Material markup before | src/components/wave6.tsx `RateLog` |
+| Contracts | Copy contract | action | `contracts.edit`; no confirm; new id, same customer/buildings/terms/rates, start today, no end, active, not template, rateLog/card on file/PO default cleared; opens copy | src/components/copy-record.tsx; PUT `/api/contracts/:id` |
+| Contracts | Merge duplicate (contract) | action | MergeInto kind=contract, same org only, `records.merge` | admin-tools.tsx; POST `/api/merge` |
+| Contracts | Auto-added to every new work order | output | Default role people (name · title) or "Nobody"; added as "Property Contact" roles on new WOs; no UI to edit list (unclear where maintained, possibly import) | contracts/view/page.tsx; work-orders/new/page.tsx |
+| Contracts | PO default / note | output | "PO default {x}. {note}" box (read-only in modern view) | contracts/view/page.tsx |
+| Contracts | Quotes & work orders | column | ID + kind, Building · request, Status (quote or WO badge) | contracts/view/page.tsx |
+| Contracts | Contract search (Classic) › filters | filter | Contract ID, Business Unit (select), Building Name, Org, Contract Type (Service/Maintenance/Installation), Service Type (select), Status (Active/Inactive) | src/app/contracts/classic.tsx |
+| Contracts | Contract search (Classic) › columns | column | ID, Contract (+type code), Customer, Building(s), Journeyman, Start, End, Status; newest first; CSV via ClassicSearch | src/app/contracts/classic.tsx |
+| Contracts | Contract search (Classic) › New contract | action | `contracts.edit`; same NewContract panel | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › header | output | "{type}-{service} \| {org}", [buildings], Active/Inactive badge, "Revenue {money}", margin meter | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Main › Contract Name | field | Read-only "{type}-{service} \| {org}" | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Main › Business Unit | field | Select (if settings has units) else read-only | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Main › Customer / Contract Type / Service Type | field | Read-only (type immutable) | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Main › All-Inclusive / PO Required / Invoice Detail | field | Checkboxes (`contracts.edit`) | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Main › PO Default | field | Text (mono) — editable only in Classic | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Main › PO Note | field | Textarea — editable only in Classic | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Main › Card on File | field | Card brand, Card last 4, CC Expiry (month); same all-or-none rule | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Main › Start Date / End Date | field | Date inputs (start can't be cleared) — editable only in Classic | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Main › Active | field | Checkbox — editable only in Classic | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Main › Sales Rep / Budget | field | Select staff / number >0 (placeholder "no budget") | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Main › Markup shown | output | "{pct} material · {money}/h journeyman" | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Main › Save / Undo | action | `contracts.edit`; "Saved"; plus card warning, Copy contract, Merge duplicate | PUT `/api/contracts/:id` |
+| Contracts | Contract card (Classic) › Fees › Rates | field | Journeyman Rate, Apprentice Rate, Travel Rate, Travel Max Hrs (disabled when locked) | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Fees › Response Time Hrs | field | Number >0 or empty — editable only in Classic (shown on WO view) | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Fees › Markups (%) | field | Material Markup, Subtrade Markup, Installation Markup, Quote Markup | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Fees › Lock Rates / Rates Template | field | Checkboxes; note "Untick Lock Rates and save to change them."; Budget bar and Rate log below; no Apply-template action in Classic | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Roles tab | column | Person, Title, Added to ("Every new work order"); read-only | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Buildings tab | column | ID, Bldg Name, Street, City; read-only | src/app/contracts/classic.tsx |
+| Contracts | Contract card (Classic) › Quotes / Work Orders / Invoices tabs | column | WoGrid / InvGrid | src/app/contracts/classic.tsx |
+| Contracts | Contract buildings after creation | rule | No UI to add/remove buildings on an existing contract (unclear; possibly import or merge only) | contract-tools.tsx, classic.tsx |
