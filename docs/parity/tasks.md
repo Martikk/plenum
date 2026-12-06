@@ -1,6 +1,6 @@
 # GPP parity backlog
 
-Built from `gpp-vs-plenum.csv` (row IDs `M-nnn`) and `design-review.md` (`D-n`). Every ✗/◐ row at P1 or P2 is covered
+Built from `gpp-vs-plenum.csv` (row IDs `M-nnn`) and `design-review.md` (`D-n` = recommendation n in its section 4). Every ✗/◐ row at P1 or P2 is covered
 by a task below. Releases are about one week of work each, P1 first; a user flow is never split across releases.
 
 Effort: S ≤ 1 day · M 2–4 days · L ≥ 1 week. Owner: dev · design · both.
@@ -15,19 +15,20 @@ Standard for every task (not repeated below):
 
 | Release | Theme | Tasks | Priority mix |
 |---|---|---|---|
-| R1 | Quick P1 wins | T-1 ✔, T-2, T-3, T-4, T-5, T-6, T-7 | P1 |
+| R1 | Quick P1 wins | T-1 ✔, T-2, T-3, T-4, T-5, T-6, T-7, T-44, T-47 | P1 |
 | R2 | Lone-worker safety and equipment on jobs | T-8, T-9, T-10 | P1 |
-| R3 | Contract parties and billing routing | T-11, T-12, T-13, T-14 | P1 + P2 |
-| R4 | Accounting exports (QuickBooks, payroll) | T-15, T-16, T-17, T-18 | P1 |
-| R5 | Sign-in, roles, business units | T-19, T-20, T-21, T-22 | P1 + P2 |
-| R6 | Email and documents | T-23, T-24, T-25 | P1 + P2 |
-| R7 | Invoice and quote detail, milestones, reports | T-26, T-27 | P2 |
-| R8 | Work order editing and materials | T-28, T-29, T-30 | P2 |
-| R9 | Technician phone and home screen | T-31, T-32, T-33 | P2 |
-| R10 | Customer, building and equipment records | T-34 … T-42 | P2 |
-| R11 | Design pass (from design review) | T-43 + D-tasks | P2 |
+| R3 | Usability blockers from the design review | T-45, T-46, T-48 | P1 |
+| R4 | Contract parties and billing routing | T-11, T-12, T-13, T-14 | P1 + P2 |
+| R5 | Accounting exports (QuickBooks, payroll) | T-15, T-16, T-17, T-18 | P1 |
+| R6 | Sign-in, roles, business units | T-19, T-20, T-21, T-22 | P1 + P2 |
+| R7 | Email and documents | T-23, T-24, T-25 | P1 + P2 |
+| R8 | Invoice and quote detail, milestones, reports | T-26, T-27, T-49 | P2 |
+| R9 | Work order editing and materials | T-28, T-29, T-30, T-50 | P2 |
+| R10 | Technician phone and home screen | T-31, T-32, T-33, T-51 | P2 |
+| R11 | Customer, building and equipment records | T-34 … T-42 | P2 |
+| R12 | Design polish | T-43 (D-15 … D-21) | P3 |
 
-Cut-over gate: R1–R6 done = every P1 row closed. GPP can then run read-only in parallel while R7+ ship.
+Cut-over gate: R1–R7 done = every P1 row closed. GPP can then run read-only in parallel while R7+ ship.
 
 ---
 
@@ -111,11 +112,27 @@ Acceptance criteria:
 - [ ] Portal and printed quote show the same date the server uses to expire it.
 Tests: e2e step (quote with a 14-day validity shows that date in portal and print).
 
+### T-44 Build the invoice from labour and materials from the WO header button
+Invoicing & billing · P1 · Effort S · Owner: dev
+Why: D-1 — header "Create invoice" makes a blank $0 Final draft (`store.createInvoice`) and repeated clicks make more.
+What: header button uses the Final invoice logic (or the Progress / Final / Blank chooser) and opens the review panel;
+when a draft exists it reads "Open invoice <n>".
+Acceptance criteria:
+- [ ] One click gives a draft with the WO's time and materials; a second click opens the same draft.
+Tests: e2e step in wave41.
+
+### T-47 Add a "Skip to content" link
+Cross-area · P1 · Effort S · Owner: dev
+Why: D-5 — main content is Tab stop ~34 on every screen.
+Acceptance criteria:
+- [ ] First Tab shows the link; Enter moves focus to `<main>`; axe clean.
+Tests: e2e keyboard step on 3 screens.
+
 ## R2 — Lone-worker safety and equipment on jobs
 
 ### T-8 Send day-done, still-responding and check-in alerts from the server
 Dispatch/schedule · Email & notifications · P1 · Effort M · Owner: dev
-Why: M-216, M-636, M-215, M-241, M-138, M-628 — alerts exist only in an open office browser (`src/components/wave8.tsx`);
+Why: M-216, M-636, M-215, M-241, M-138, M-628, D-3 — alerts exist only in an open office browser (`src/components/wave8.tsx`);
 WorkSafeBC working-alone check-ins need them evenings and weekends. Day Done isn't blocked while a role is Responding.
 What: job in `plenum-api/src/automail.ts` (every 15 min): Responding > N h with no activity, day not closed by X,
 "not safe" day-done → push + email to tech and an escalation list (Settings). Block Day Done while the tech has a role in
@@ -123,6 +140,7 @@ Responding. Generic role alert (`remindIfNotStatus`: status, by, to[]) with UI o
 Acceptance criteria:
 - [ ] With no browser open, a stale Responding role produces one alert per interval to tech and escalation list.
 - [ ] Day Done is refused (UI and API) while Responding, with the job named.
+- [ ] "I'm off site and safe" starts unticked and is required; closing a day with 0 h logged asks for confirmation (D-3).
 - [ ] Role alert fires once when the status isn't reached by the time set.
 - [ ] Escalation list editable with `settings.edit` only.
 Tests: integration (job with fake clock, mailer mock); unit for rules; e2e wave for Day Done block and role alert UI.
@@ -150,7 +168,35 @@ Acceptance criteria:
 - [ ] Filters to order includes those units.
 Tests: unit on `generatePM`; e2e in the maintenance wave.
 
-## R3 — Contract parties and billing routing
+## R3 — Usability blockers from the design review
+
+### T-45 Add a building page to the modern layout
+Buildings & equipment · P1 · Effort M · Owner: both
+Why: D-2 — GPP's most-used card; in Modern names aren't links and `?id=` falls back to the list.
+What: `/buildings?id=` with access and keys, people, equipment, contracts, open quotes, WOs, invoices, history and files
+(T-36), print/email report (T-37 later). Building names link here from every card, WO site panel, equipment and invoice.
+Acceptance criteria:
+- [ ] Every building name in the app opens the page; back returns to the list position.
+- [ ] Usable at 375 px without sideways scroll.
+Tests: e2e wave.
+
+### T-46 Make every list and card fit a 375 px phone
+Cross-area · P1 · Effort M · Owner: both
+Why: D-4 — sideways scroll on Buildings (760 px), Reports, Contracts, Equipment card and Quote; WO list hides Status.
+What: below 640 px render list rows as stacked label/value cards with an Open action; wrap chip rows; tables max 100%.
+Acceptance criteria:
+- [ ] Scripted check: `scrollWidth <= 375` on every route for office and tech roles.
+Tests: e2e wave looping all routes at 375 px.
+
+### T-48 Keep unsaved edits and offer Retry when a save fails
+Cross-area · P1 · Effort M · Owner: both
+Why: D-6 — failed saves roll back silently and the footer still says "Synced".
+What: keep the field value marked unsaved; toast "Couldn't save #n — reason. Retry / Copy text"; footer "1 change not saved".
+Acceptance criteria:
+- [ ] With the API returning 500, the typed text stays and Retry succeeds once the API is back.
+Tests: e2e with routed failure.
+
+## R4 — Contract parties and billing routing
 
 ### T-11 Edit contract contact roles with their type
 Contracts & maintenance · Customers · P1 · Effort M · Owner: both
@@ -193,7 +239,7 @@ Acceptance criteria:
 - [ ] Each field shows in the place listed; banner announced to screen readers.
 Tests: e2e step.
 
-## R4 — Accounting exports
+## R5 — Accounting exports
 
 ### T-15 Track which invoices went to QuickBooks and include credit notes
 Import/export · Invoicing · P1 · Effort M · Owner: dev
@@ -234,7 +280,7 @@ Acceptance criteria:
 - [ ] Bills export uses the vendor code/name from the org.
 Tests: integration (migration), unit.
 
-## R5 — Sign-in, roles, business units
+## R6 — Sign-in, roles, business units
 
 ### T-19 Add self-service password reset
 Admin & security · P1 · Effort M · Owner: both
@@ -275,7 +321,7 @@ Acceptance criteria:
 - [ ] An Island contract's invoice prints the Island header.
 Tests: integration (migration), e2e print check.
 
-## R6 — Email and documents
+## R7 — Email and documents
 
 ### T-23 Add Cc/Bcc, presets and attachments to the email composer
 Email & notifications · P1 · Effort M · Owner: both
@@ -303,7 +349,7 @@ Acceptance criteria:
 - [ ] Flagged orgs get no reminders; each invoice reminded at most once per interval.
 Tests: integration with fake clock.
 
-## R7 — Invoice and quote detail, milestones, reports
+## R8 — Invoice and quote detail, milestones, reports
 
 ### T-26 Add quantity, rate and per-line GST to invoice lines, plus header note and card payment
 Invoicing & billing · P2 · Effort M · Owner: both
@@ -323,7 +369,15 @@ Acceptance criteria:
 - [ ] Backfill reproduces stamps from history for demo data.
 Tests: unit, integration (backfill), e2e on reports.
 
-## R8 — Work order editing and materials
+### T-49 Let approvers approve straight from Draft, with a check list confirm
+Invoicing & billing · P2 · Effort S · Owner: both
+Why: D-7, D-14 — extra Submit click; failing checks don't ask; Classic opens on the read-only tab; "GST @ 0.05".
+Acceptance criteria:
+- [ ] Approver approves a Draft in one step; failing checks listed in a confirm; Classic opens on Lines & Review for
+  Draft/Review; tax printed "GST @ 5%".
+Tests: extend wave41.
+
+## R9 — Work order editing and materials
 
 ### T-28 Allow changing building/contract on a WO, rate overrides, void, and quote-from-WO
 Work orders & quotes · P2 · Effort M · Owner: both
@@ -344,7 +398,19 @@ Why: M-134, M-044.
 What: instruction textarea on role add/edit; "Undo" toast after removing a role, material or time line.
 Tests: e2e.
 
-## R9 — Technician phone and home screen
+### T-50 Speed up work-order creation and the WO overview
+Work orders & quotes · Dispatch · P2 · Effort M · Owner: both
+Why: D-8, D-9, D-10, D-12, D-13 — header "New" makes a quote only; request/work performed sit below the fold; schedule
+defaults to 08:00 even after hours and short blocks truncate; building is a plain select; Modern contract lacks term
+and status.
+What: `New ▾` split button (WO, Quote, Building, Equipment) with hotkeys; Overview order request → work performed →
+instructions → PO/bill/urgency → equipment; next-free-slot default and compact blocks/backlog; building typeahead with
+wildcards and optional "Assign & schedule" on create; contract term and status in Modern.
+Acceptance criteria:
+- [ ] Create + assign a WO in ≤ 6 clicks (design-review section 2 method).
+Tests: e2e wave measuring the flow.
+
+## R10 — Technician phone and home screen
 
 ### T-31 Let techs log past-day time with a note and see their own hours
 Technician mobile · P2 · Effort S · Owner: both
@@ -362,7 +428,16 @@ Home · P2 · Effort S–M · Owner: both
 Why: M-024, M-002 — one status grid with a status dot; Find covers orgs, people and equipment tags.
 Tests: e2e.
 
-## R10 — Customer, building and equipment records
+### T-51 Give technicians a phone-first shell
+Technician mobile · P2 · Effort S · Owner: both
+Why: D-11 — techs land on Today, see 20+ office menu items, and "+1 h" buttons share one accessible name.
+What: land techs on My jobs; 4-item bottom bar (My jobs, Map, Time, More); `aria-label="Add 1 hour to #n"`; one job
+expanded at a time.
+Acceptance criteria:
+- [ ] Tech sign-in opens My jobs; office nav hidden for the tech role; axe clean at 375 px.
+Tests: e2e at 375 px.
+
+## R11 — Customer, building and equipment records
 
 ### T-34 Add organisation status, categories and structured address
 Customers/orgs/people · P2 · Effort M · Owner: both
@@ -396,12 +471,13 @@ Settings · P2 · Effort S · Why: M-659.
 ### T-42 Add status, type and created columns to the org work-order grid
 Customers/orgs/people · P2 · Effort S · Why: M-278.
 
-## R11 — Design pass
+## R12 — Design polish
 
-### T-43 Apply design-review recommendations
-Cross-area · P2 · Owner: design → both
-Why / What: see `design-review.md`; each recommendation there is a `D-n` item with acceptance criteria. Items that touch
-a flow above ship with that flow's release instead.
+### T-43 Design polish
+Cross-area · P3 · Effort M in total · Owner: design → both
+Why / What: `design-review.md` D-15 … D-21 (QuickBooks block placement, report sample sizes and focusable scroll areas,
+Merge duplicate in an overflow menu, logo link name, Classic counts and totals rows, Classic building fields, empty-state
+recovery actions). Each is S except D-16 and D-20.
 
-Acceptance criteria and tests for R10 tasks are written in full when the release is planned; the matrix rows listed hold
+Acceptance criteria and tests for R11 tasks are written in full when the release is planned; the matrix rows listed hold
 the GPP behaviour to match.
