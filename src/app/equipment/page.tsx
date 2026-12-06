@@ -1,4 +1,6 @@
 "use client";
+import { CopyEquipment } from "@/components/copy-record";
+import { MergeInto } from "@/components/admin-tools";
 import { useArchive } from "@/lib/archive";
 import { UnitReadings } from "@/components/unit-tasks";
 import { PendingWorkOnUnit } from "@/components/wave6";
@@ -45,7 +47,7 @@ function EquipmentView() {
             <h1 className="text-[22px] font-semibold tracking-tight">{e.type}</h1>
             <p className="text-ink-2">{[e.manufacturer, e.model].filter(Boolean).join(" ") || "Make/model not recorded"}{e.location ? ` · ${e.location}` : ""} · {b.name}, {b.city}</p>
           </div>
-          <div className="flex gap-2 flex-wrap">{s.persona !== "tech" && <Link className="btn btn-primary" href={`/work-orders/new?equipment=${e.id}`}><Plus size={15} />Work order for this unit</Link>}<Link className="btn" href="/quotes/new"><Plus size={15} />Quote</Link></div>
+          <div className="flex gap-2 flex-wrap">{s.persona !== "tech" && <Link className="btn btn-primary" href={`/work-orders/new?equipment=${e.id}`}><Plus size={15} />Work order for this unit</Link>}<Link className="btn" href="/quotes/new"><Plus size={15} />Quote</Link><CopyEquipment e={e} /></div>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-line rounded-lg overflow-hidden border border-line mt-4">
           {[["Last inspected", e.lastInspected ? fmtDate(e.lastInspected) : "—"], ["Last service", lastService ? `#${lastService.id} · ${fmtDate(lastService.createdAt)}` : "—"],
@@ -53,6 +55,7 @@ function EquipmentView() {
             <div key={k} className="bg-surface p-3"><div className="label">{k}</div><div className="font-semibold mt-0.5 truncate">{v}</div></div>
           ))}
         </div>
+        <div className="mt-3"><MergeInto kind="equipment" keepId={e.id} /></div>
       </div>
 
       <EquipmentSpecs key={`${e.id}-${JSON.stringify(e).length}`} e={e} />

@@ -1,4 +1,5 @@
 "use client";
+import { MergeInto } from "@/components/admin-tools";
 import { PrivacyPanel } from "@/components/privacy";
 import { whenSaved } from "@/lib/api";
 import { BulkHandoff } from "@/components/wave7";
@@ -104,6 +105,7 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
         )}
       </div>
       {p && p.kind === "staff" && <BulkHandoff personId={p.id} />}
+      {p && !p.anonymizedAt && <div><MergeInto kind="person" keepId={p.id} /></div>}
       {p && <PrivacyPanel p={p} />}
       {p && (
         <section className="card overflow-hidden">

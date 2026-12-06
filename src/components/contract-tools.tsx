@@ -24,7 +24,7 @@ export function ContractEditor({ c }: { c: Contract }) {
   const mk = (k: "materialMarkup" | "subtradeMarkup" | "installationMarkup" | "quoteMarkup") => (
     <input className="field num" disabled={!mgmt || c.lockRates} defaultValue={Math.round(d[k] * 1000) / 10} onChange={(e) => { const n = num(e.target.value); if (n != null && n >= 0 && n < 500) setD({ ...d, [k]: n / 100 }); }} />
   );
-  const flag = (k: "allInclusive" | "poRequired" | "lockRates" | "ratesTemplate", label: string, desc: string) => (
+  const flag = (k: "allInclusive" | "poRequired" | "lockRates" | "ratesTemplate" | "invoiceDetail", label: string, desc: string) => (
     <label key={k} className="flex items-start gap-3 cursor-pointer">
       <input type="checkbox" className="mt-1" disabled={!mgmt} checked={!!d[k]} onChange={(e) => setD({ ...d, [k]: e.target.checked })} />
       <span><span className="font-medium">{label}</span><span className="block text-[12.5px] text-ink-3">{desc}</span></span>
@@ -55,6 +55,7 @@ export function ContractEditor({ c }: { c: Contract }) {
           {flag("poRequired", "PO Required", "PO is mandatory on every new work order")}
           {flag("lockRates", "Lock Rates", "Protected from bulk rate updates and fee increases")}
           {flag("ratesTemplate", "Rates Template", "Template for new contracts of the same type & service")}
+          {flag("invoiceDetail", "Invoice Detail", "Invoices print with the labour & material detail")}
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2">
           <Field label="Card on file"><input className="field" disabled={!mgmt} placeholder="Visa" value={d.cardOnFile?.brand ?? ""} onChange={(e) => setD({ ...d, cardOnFile: e.target.value || d.cardOnFile?.last4 ? { brand: e.target.value, last4: d.cardOnFile?.last4 ?? "", expires: d.cardOnFile?.expires ?? "" } : undefined })} /></Field>

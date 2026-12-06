@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { AlertTriangle, Ban, Check, Copy, KeyRound, Rocket, ShieldCheck, Trash2, UserPlus, Users as UsersIcon } from "lucide-react";
+import { AlertTriangle, Ban, Check, Copy, FlaskConical, KeyRound, Rocket, ShieldCheck, Trash2, UserPlus, Users as UsersIcon } from "lucide-react";
 import { useStore, PERSONAS } from "@/lib/store";
-import { admin, apiEnabled, users, type AdminStatus, type Role, type UserRow } from "@/lib/api";
+import { admin, apiEnabled, users, type AdminStatus, type Role, type TestCopyInfo, type UserRow } from "@/lib/api";
 import { useCan } from "@/lib/perms";
 import { fmtDateTime } from "@/lib/logic";
 import { Empty, Field, PageHeader } from "@/components/ui";
@@ -29,6 +29,7 @@ export default function AdminPage() {
       <Subscription />
       <SecurityPolicy />
       <GoLive />
+      {can("settings.edit") && <TestCopy />}
       <Staff />
       <Logins />
       {can("audit.view") && <ErrorsPanel />}
@@ -138,6 +139,35 @@ function Staff() {
       <table className="tbl text-[13px]"><thead><tr><th>Name</th><th>Title</th><th>Group</th><th>Skills</th><th>Flags</th><th></th></tr></thead>
         <tbody>{staff.map((p) => <tr key={p.id}><td className="font-medium">{p.name}</td><td className="text-ink-2">{p.title}</td><td>{p.group}</td><td className="text-ink-2">{(p.skills ?? []).join(", ")}</td>
           <td className="text-[12px] text-ink-3">{[p.canSendQuotes && "sends quotes", p.canSelfSchedule && "self-schedules"].filter(Boolean).join(" · ")}</td><td className="text-right"><button className="btn btn-sm" onClick={() => open(p)}>Edit</button></td></tr>)}</tbody></table>
+    </section>
+  );
+}
+
+/** A separate company with a copy of every record, for training and trying things out. */
+function TestCopy() {
+  const [st, setSt] = useState<{ copy: TestCopyInfo | null; inCopy: boolean } | null>(null);
+  const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => { admin.testCopy().then(setSt).catch((e) => setErr(e.message)); }, []);
+  if (!st) return err ? <p style={{ color: "var(--danger)" }}>{err}</p> : null;
+  if (st.inCopy) return null;
+  const run = async (fn: () => Promise<void>) => { setBusy(true); setErr(null); setMsg(null); try { await fn(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+  const make = () => run(async () => {
+    if (st.copy && !confirm("Replace the test copy with a fresh copy of today's data? Everything done in the old copy is lost.")) return;
+    const r = await admin.makeTestCopy(); setSt({ copy: r.copy, inCopy: false });
+    setMsg(`Copied ${r.records} records. Sign in as ${r.email} with your current password.`);
+  });
+  const remove = () => run(async () => { if (!confirm("Delete the test copy?")) return; await admin.deleteTestCopy(); setSt({ copy: null, inCopy: false }); setMsg("Test copy deleted."); });
+  return (
+    <section className="card p-5" aria-labelledby="tc-h">
+      <h2 id="tc-h" className="font-semibold flex items-center gap-1.5 mb-1"><FlaskConical size={16} />Test copy</h2>
+      <p className="text-[13px] text-ink-2 mb-3">A separate company with a copy of all your records — for training new staff and trying changes without touching live work. Emails and phone notifications never go out from it. You sign in to it as <i>yourname+test@…</i> with your password; add other people there under Logins. Photos, files and the activity log are not copied.</p>
+      {st.copy && <p className="text-[13px] mb-3">Current copy made {fmtDateTime(st.copy.createdAt)}{st.copy.email ? <> · sign in as <span className="font-mono">{st.copy.email}</span></> : null}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn btn-primary" disabled={busy} onClick={make}><FlaskConical size={14} />{busy ? "Working…" : st.copy ? "Refresh test copy" : "Make a test copy"}</button>
+        {st.copy && <button className="btn" disabled={busy} onClick={remove}>Delete test copy</button>}
+        {msg && <span role="status" className="text-[13px]" style={{ color: "var(--ok)" }}>{msg}</span>}
+        {err && <span role="alert" className="text-[13px]" style={{ color: "var(--danger)" }}>{err}</span>}
+      </div>
     </section>
   );
 }

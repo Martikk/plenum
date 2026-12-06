@@ -1,6 +1,8 @@
 "use client";
 /* Equipment in the Classic (GamePlanPro) layout: search screen and equipment card
  * (Main, Pending Work, Readings, Profiles, Quotes, Work Orders). */
+import { CopyEquipment } from "@/components/copy-record";
+import { MergeInto } from "@/components/admin-tools";
 import Link from "next/link";
 import { Plus, Wrench } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
@@ -59,7 +61,7 @@ export function ClassicEquipmentCard({ id, setLayout }: { id: number; setLayout:
     badges={e.status === "Inactive" ? <span className="text-[12px] px-2 py-0.5 rounded-full" style={{ background: "var(--danger-bg)", color: "var(--danger)" }}>Inactive</span> : undefined}
     actions={s.persona !== "tech" ? <><Link className="btn btn-sm btn-primary" href={`/work-orders/new?equipment=${e.id}`}><Plus size={14} />Work order</Link><Link className="btn btn-sm" href="/quotes/new"><Plus size={14} />Quote</Link></> : undefined}
     tabs={[
-      { key: "main", label: "Main", render: () => <><EquipmentSpecs key={`${e.id}-${JSON.stringify(e).length}`} e={e} classic /><div className="mt-4"><EquipmentAssistant id={e.id} /></div></> },
+      { key: "main", label: "Main", render: () => <><EquipmentSpecs key={`${e.id}-${JSON.stringify(e).length}`} e={e} classic /><div className="mt-4"><EquipmentAssistant id={e.id} /></div><div className="mt-4 flex flex-wrap items-start gap-2"><CopyEquipment e={e} className="btn btn-sm" /><MergeInto kind="equipment" keepId={e.id} /></div></> },
       { key: "pending", label: "Pending Work", count: pending, render: () => <PendingWorkOnUnit e={e} /> },
       { key: "readings", label: "Readings", render: () => <UnitReadings eqId={e.id} workOrders={history} emptyText="No readings recorded on this unit yet. Techs enter them in the unit tasks on a work order." /> },
       { key: "profiles", label: "Profiles", count: profiles.length, render: () => <CTable label="Maintenance profiles" empty="No maintenance profile includes this unit." rows={profiles} cols={[

@@ -108,6 +108,8 @@ export interface Contract {
   /** Every change to rates or markups: who, when, what it was before. */
   rateLog?: { at: string; by: string; note: string; before: { journeyman: number; apprentice: number; travel: number; materialMarkup: number } }[];
   defaultRolePersonIds: number[];
+  /** Print invoices with the labour & material detail by default. */
+  invoiceDetail?: boolean;
 }
 
 export interface Role {
@@ -148,7 +150,7 @@ export interface Invoice {
   credit?: boolean; creditFor?: number; // credit note against invoice `creditFor`
 }
 
-export type NoteFlag = "Public" | "Pending" | "Alert" | "Private";
+export type NoteFlag = "Public" | "Pending" | "Alert" | "Private" | "Encrypted";
 export interface HistoryItem { id: number; at: string; by: string; kind: "Note" | "Change" | "Email Sent" | "Alert" | "File" | "Status"; text: string;
   /** Notes only: Public → shown to the customer on the portal; Pending → open item for the office until resolved; Alert → banner on the work order. */
   flag?: NoteFlag; resolvedAt?: string; resolvedBy?: string }
@@ -168,6 +170,8 @@ export interface WorkOrder {
   signature?: { name: string; at: string; image: string; by?: string };
   /** Automatic emails already sent for this record (so each goes once). */
   autoFollowUpAt?: string; visitReminderFor?: string;
+  /** Status emails already sent to the customer ("Assigned", "Complete"). */
+  statusMailed?: string[];
   requestedOnline?: { by: string; phone?: string; preferred?: string; at: string };
   /** Return visit for the same problem (service quality KPI). */
   callback?: boolean; copiedFrom?: number;

@@ -64,11 +64,13 @@ function Doc() {
     if (!inv) return <p>Invoice not found.</p>;
     const w = L.wo(inv.woId)!;
     const dt = docTextFor(s, COMPANY, "invoice", w, invoiceSubtotal(inv));
+    // The contract decides the default; "&detail=1" / "&detail=0" overrides it for this print.
+    const detail = q.get("detail") === "1" || (q.get("detail") == null && !!L.contract(w.contractId)?.invoiceDetail);
     return (
       <>
         <Header title={inv.credit ? "Credit note" : inv.progress ? "Progress invoice" : "Invoice"} no={String(inv.id)} date={fmtDate(inv.date)} />
         {inv.creditFor && <p className="-mt-4 mb-4 text-[13px] text-ink-2">Issued against invoice #{inv.creditFor}</p>}
-        {!w.invoiceOnly && <div className="-mt-3 mb-4 print:hidden"><a className="text-[13px] text-primary underline" href={`/print?doc=invoice&id=${inv.id}${q.get("detail") === "1" ? "" : "&detail=1"}`}>{q.get("detail") === "1" ? "Hide labour & material detail" : "Include labour & material detail"}</a></div>}
+        {!w.invoiceOnly && <div className="-mt-3 mb-4 print:hidden"><a className="text-[13px] text-primary underline" href={`/print?doc=invoice&id=${inv.id}&detail=${detail ? "0" : "1"}`}>{detail ? "Hide labour & material detail" : "Include labour & material detail"}</a>{L.contract(w.contractId)?.invoiceDetail && <span className="ml-2 text-[12px] text-ink-3">Detail is on for this contract.</span>}</div>}
         <Parties w={w} />
         <DocSlotText text={dt.intro} />
         <Block label="Work order">#{w.id} {typeCode(L.contract(w.contractId), "WO")}</Block>
@@ -78,7 +80,7 @@ function Doc() {
           <tbody>{inv.lines.map((l, i) => <tr key={i} className="border-b border-line"><td className="py-1.5 pr-4">{l.kind}</td><td>{l.description}</td><td className="text-right num">{money2(l.amount)}</td></tr>)}</tbody>
         </table>
         <Totals sub={invoiceSubtotal(inv)} />
-        {q.get("detail") === "1" && !w.invoiceOnly && (() => { const c = L.contract(w.contractId)!; return (
+        {detail && !w.invoiceOnly && (() => { const c = L.contract(w.contractId)!; return (
           <div className="mt-8">
             <div className="label mb-1">Detail · labour</div>
             <table className="w-full text-[12.5px] border-collapse mb-4">

@@ -1,4 +1,6 @@
 "use client";
+import { CopyContract } from "@/components/copy-record";
+import { MergeInto } from "@/components/admin-tools";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -52,6 +54,7 @@ function ContractDetail() {
       <ContractEditor key={JSON.stringify(c)} c={c} />
       <BudgetBar c={c} />
       <RateLog c={c} />
+      <div className="mt-4 flex flex-wrap items-start gap-2"><CopyContract c={c} className="btn btn-sm" /><MergeInto kind="contract" keepId={c.id} /></div>
       <div className="card p-4 mt-4">
         <div className="label mb-1">Auto-added to every new work order</div>
         {c.defaultRolePersonIds.length ? c.defaultRolePersonIds.map((p) => <div key={p}>{L.person(p)?.name} <span className="text-ink-3">· {L.person(p)?.title}</span></div>) : <span className="text-ink-3">Nobody</span>}

@@ -133,20 +133,33 @@ export function AutoEmailSettings() {
   const s = useStore(); const can = useCan();
   const a = s.settings.autoEmail ?? {};
   const [to, setTo] = useState((a.weeklyTo ?? []).join(", "));
+  const [staleTo, setStaleTo] = useState((a.staleTo ?? []).join(", "));
   const [pv, setPv] = useState<Awaited<ReturnType<typeof autoMailPreview>> | null>(null);
   const [err, setErr] = useState<string | null>(null);
   if (!apiEnabled || !can("settings.edit")) return null;
   const save = (patch: Partial<NonNullable<typeof a>>) => s.setSettings({ ...s.settings, autoEmail: { ...a, ...patch } });
   const list = to.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
-  const bad = list.find((x) => !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(x));
-  const box = (k: "quoteFollowUp" | "visitReminder" | "weeklyReport", label: string, hint: string) => (
-    <label className="flex gap-2 items-start text-[13.5px]"><input type="checkbox" className="mt-1" checked={!!a[k]} onChange={(e) => save({ [k]: e.target.checked })} /><span><span className="font-medium">{label}</span><span className="block text-[12.5px] text-ink-3">{hint}</span></span></label>);
+  const isMail = (x: string) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(x);
+  const bad = list.find((x) => !isMail(x));
+  const staleList = staleTo.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
+  const staleBad = staleList.find((x) => !isMail(x));
+  const box = (k: "quoteFollowUp" | "visitReminder" | "weeklyReport" | "statusEmails" | "staleAlert", label: string, hint: string) => (
+    <label className="flex gap-2 items-start text-[13.5px]"><input type="checkbox" className="mt-1" checked={!!a[k]} onChange={(e) => save({ [k]: e.target.checked, ...(k === "statusEmails" && e.target.checked && !a.statusEmails ? { statusSince: new Date().toISOString() } : {}) })} /><span><span className="font-medium">{label}</span><span className="block text-[12.5px] text-ink-3">{hint}</span></span></label>);
   return (
     <section className="card p-5 space-y-3" aria-labelledby="auto-h">
       <h2 id="auto-h" className="font-semibold">Automatic emails</h2>
       <p className="text-[12.5px] text-ink-3">Checked every hour. Each email goes once; it&apos;s noted in the record&apos;s history and the email log. Nothing is sent until an email provider is set up.</p>
       {box("quoteFollowUp", "Quote follow-up", `To the quote contact when a sent quote has no answer after ${s.settings.quoteFollowUpDays ?? 7} days.`)}
       {box("visitReminder", "Visit reminder", "To the property or key contact the day before a scheduled visit.")}
+      {box("statusEmails", "Status emails to the customer", "To the property or key contact when a work order is scheduled and when the work is done. Only for work orders opened after you turn this on.")}
+      {box("staleAlert", "Unassigned work alert", `Every morning to the office: work orders nobody is assigned to after ${a.staleDays ?? 2} days.`)}
+      {a.staleAlert && <div className="grid sm:grid-cols-[1fr_auto] gap-3">
+        <label className="block"><span className="label block mb-1">Send the alert to</span>
+          <input className="field" value={staleTo} onChange={(e) => setStaleTo(e.target.value)} onBlur={() => !staleBad && save({ staleTo: staleList.slice(0, 10) })} placeholder="dispatch@yourcompany.ca" aria-invalid={!!staleBad} />
+          {staleBad && <span className="text-[12px]" style={{ color: "var(--danger)" }}>Not an email address: {staleBad}</span>}</label>
+        <label className="block"><span className="label block mb-1">After (days)</span>
+          <input className="field !w-24" type="number" min={1} max={30} value={a.staleDays ?? 2} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= 30) save({ staleDays: n }); }} /></label>
+      </div>}
       {box("weeklyReport", "Weekly summary", "Monday morning: open work, unassigned, quotes waiting, invoiced last week, open safety issues.")}
       {a.weeklyReport && <label className="block"><span className="label block mb-1">Send the weekly summary to</span>
         <input className="field" value={to} onChange={(e) => setTo(e.target.value)} onBlur={() => !bad && save({ weeklyTo: list.slice(0, 10) })} placeholder="owner@yourcompany.ca, ops@yourcompany.ca" aria-invalid={!!bad} />

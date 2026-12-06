@@ -10,7 +10,7 @@ import { offOn, timeOffBlocks, ymd } from "@/lib/logic";
 import { TimeOffPanel } from "@/components/timeoff";
 import { Avatar, RoleStatusBadge, UrgencyTag, PageHeader } from "@/components/ui";
 import type { Person, Role, WorkOrder } from "@/lib/types";
-import { blockTone, ColorLegend, useBalance, type ColorMode } from "@/components/wave9";
+import { blockTone, ColorLegend, COLOR_OPTIONS, useBalance, type ColorKeys, type ColorMode } from "@/components/wave9";
 import { LayoutSwitch, useLayout } from "@/components/classic";
 
 const START_H = 6, END_H = 20, SPAN = END_H - START_H;
@@ -38,6 +38,11 @@ export default function Dispatch() {
   const [colorMode, setColorMode] = useState<ColorMode>("status");
   useEffect(() => { try { const v = localStorage.getItem("plenum-dispatch-color") as ColorMode | null; if (v) setColorMode(v); } catch {} }, []);
   const units = s.settings.businessUnits ?? [];
+  const colorKeys: ColorKeys = useMemo(() => ({
+    cities: [...new Set(s.buildings.map((b) => b.city).filter(Boolean))].sort(),
+    techs: s.people.filter((p) => p.kind === "staff" && p.group !== "Office" && !p.anonymizedAt).map((p) => ({ id: p.id, name: p.name })),
+  }), [s.buildings, s.people]);
+  const keysFor = (w: WorkOrder, personId?: number): ColorKeys => ({ ...colorKeys, city: s.buildings.find((b) => b.id === w.buildingId)?.city, personId });
   const bal = useBalance();
   const timer = useRef<number | undefined>(undefined);
 
@@ -191,7 +196,7 @@ export default function Dispatch() {
           </div>
           <label className="inline-flex items-center gap-1.5 text-[13px]">Colour By
             <select className="field !w-auto !h-8 !py-0 !text-[13px]" value={colorMode} onChange={(e) => { const v = e.target.value as ColorMode; setColorMode(v); try { localStorage.setItem("plenum-dispatch-color", v); } catch {} }}>
-              <option value="status">Status</option><option value="urgency">Urgency</option><option value="type">Contract type</option>{units.length > 0 && <option value="unit">Business unit</option>}</select></label>
+              {COLOR_OPTIONS.filter(([v]) => v !== "unit" || units.length > 0).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
         </div>
       </div>
     </div>);
@@ -209,13 +214,13 @@ export default function Dispatch() {
             {(["day", "week", "month", "list"] as const).map((v) => <button key={v} className={clsx("px-3 h-8 text-[13px] font-medium capitalize", view === v ? "bg-primary-soft text-primary" : "bg-raised text-ink-2")} onClick={() => setView(v)}>{v}</button>)}
           </div>
           <select className="field !w-auto ml-2 !h-8 !py-0 !text-[13px]" aria-label="Colour blocks by" value={colorMode} onChange={(e) => { const v = e.target.value as ColorMode; setColorMode(v); try { localStorage.setItem("plenum-dispatch-color", v); } catch {} }}>
-            <option value="status">Colour: status</option><option value="urgency">Colour: urgency</option><option value="type">Colour: contract type</option>{units.length > 0 && <option value="unit">Colour: business unit</option>}</select>
+            {COLOR_OPTIONS.filter(([v]) => v !== "unit" || units.length > 0).map(([v, t]) => <option key={v} value={v}>Colour: {t.toLowerCase()}</option>)}</select>
           <Link href="/map" className="btn ml-2"><MapIcon size={15} />Map</Link><LayoutSwitch layout="modern" setLayout={setLayout} className="ml-2" />
           {s.persona !== "tech" && <button className={clsx("btn ml-2", showOff && "!bg-primary-soft")} aria-expanded={showOff} onClick={() => setShowOff(!showOff)}><Palmtree size={15} />Time off{pendingOff > 0 && <span className="num text-[11.5px] rounded-full px-1.5" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}>{pendingOff} to approve</span>}</button>}
         </div>} />}
       {holiday && view === "day" && <div className="card px-4 py-2 mb-3 text-[13.5px]" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Stat holiday: {holiday.note ?? "company closed"}. Nobody can be scheduled.</div>}
       {showOff && <TimeOffPanel />}
-      {(view === "day" || view === "week" || view === "7days") && <div className="mb-2"><ColorLegend mode={colorMode} units={units} /></div>}
+      {(view === "day" || view === "week" || view === "7days") && <div className="mb-2"><ColorLegend mode={colorMode} units={units} keys={colorKeys} /></div>}
 
       <div className="grid xl:grid-cols-[320px_1fr] gap-4 items-start">
         <aside className="card overflow-hidden xl:sticky xl:top-20">
@@ -257,7 +262,7 @@ export default function Dispatch() {
                           onDrop={(e) => { e.preventDefault(); dropOnDay(p, d); setDrag(null); }}>
                           {off && <div className="text-[11px] font-medium mb-1 flex items-center gap-1" style={{ color: items.length ? "var(--danger)" : "var(--text-2)" }}>{items.length > 0 && <AlertTriangle size={11} />}{off.kind}{items.length > 0 ? " · booked while off" : ""}</div>}
                           {items.map(({ w, r }) => {
-                            const st = blockTone(colorMode, w, r.status, L.contract(w.contractId), units);
+                            const st = blockTone(colorMode, w, r.status, L.contract(w.contractId), units, keysFor(w, r.personId));
                             return (
                               <Link key={r.id} href={`/work-orders/view?id=${w.id}`} draggable={!readOnly && (!selfOnly || p.id === me.id)}
                                 onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag({ woId: w.id, roleId: r.id, durMin: r.end ? (new Date(r.end).getTime() - new Date(r.start!).getTime()) / 60000 : 120 }); }}
@@ -325,7 +330,7 @@ export default function Dispatch() {
                             style={{ left: `${(hover.min / (SPAN * 60)) * 100}%`, width: `${(drag.durMin / (SPAN * 60)) * 100}%`, borderColor: allowed ? "var(--primary)" : "var(--danger)" }} />
                         )}
                         {mine.map(({ w, r }) => {
-                          const st = blockTone(colorMode, w, r.status, L.contract(w.contractId), units);
+                          const st = blockTone(colorMode, w, r.status, L.contract(w.contractId), units, keysFor(w, r.personId));
                           const live = resize && resize.roleId === r.id ? new Date(resize.endMs).toISOString() : r.end!;
                           const l = pct(r.start!), wd = pct(live) - l;
                           const b = L.building(w.buildingId);

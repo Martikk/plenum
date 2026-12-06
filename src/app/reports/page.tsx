@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { MaintenanceReports } from "@/components/maint-reports";
 import { KpiHistory, SalesReport } from "@/components/sales-kpi";
-import { AlertTriangle, Download, Server } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Download, Server } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { money } from "@/lib/logic";
 import { apiEnabled, reports } from "@/lib/api";
@@ -19,14 +19,14 @@ import { ymd } from "@/lib/logic";
 
 type Range = 30 | 90 | 365 | "custom";
 
-function Tile({ label, value, sub }: { label: string; value: string; sub?: React.ReactNode }) {
-  return (
-    <div className="card p-4">
-      <div className="label">{label}</div>
-      <div className="num text-[26px] font-semibold mt-1 leading-tight">{value}</div>
-      {sub && <div className="text-[12.5px] text-ink-3 mt-1">{sub}</div>}
-    </div>
-  );
+/** A headline number; with href it opens the records behind it in Advanced search. */
+function Tile({ label, value, sub, href }: { label: string; value: string; sub?: React.ReactNode; href?: string }) {
+  const body = <>
+    <div className="label flex items-center gap-1">{label}{href && <ArrowUpRight size={12} className="text-ink-3" aria-hidden />}</div>
+    <div className="num text-[26px] font-semibold mt-1 leading-tight">{value}</div>
+    {sub && <div className="text-[12.5px] text-ink-3 mt-1">{sub}</div>}
+  </>;
+  return href ? <Link href={href} className="card p-4 block hover:border-primary hover:bg-primary-soft/40 transition-colors" aria-label={`${label}: ${value}. Show the records`}>{body}</Link> : <div className="card p-4">{body}</div>;
 }
 
 /** Horizontal bar, single hue; value text stays in ink tokens (dataviz rule). */
@@ -103,6 +103,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) {
   if (error) return <div className="space-y-4"><>{header}{tabs}</><p role="alert" style={{ color: "var(--danger)" }}>{error}</p></div>;
   if (!d) return <div className="space-y-4"><>{header}{tabs}</><p className="text-ink-3" role="status">{loading ? "Calculating…" : "Pick a period."}</p></div>;
   const sm = d.summary;
+  const inPeriod = `/search?e=wo&f.created.from=${d.from.slice(0, 10)}&f.created.to=${d.to.slice(0, 10)}`;
   const maxType = Math.max(...d.byType.map((x) => x.gm ?? 0), d.marginThreshold * 1.5, 0.01);
   const funnel: [string, number][] = [["Drafted", sm.quotes], ["Priced & sent", sm.sent], ["Approved", sm.approved], ["Declined", sm.declined]];
   const maxFunnel = Math.max(...funnel.map((x) => x[1]), 1);
@@ -123,12 +124,12 @@ function Overview({ tabs }: { tabs: React.ReactNode }) {
         <button className="btn btn-sm ml-auto" onClick={exportCsv}><Download size={13} />Export CSV</button>
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
-        <Tile label="Billable revenue" value={money(sm.revenue)} sub={`${sm.n} work orders`} />
-        <Tile label="Gross margin" value={sm.gm == null ? "—" : `${(sm.gm * 100).toFixed(1)}%`} sub={`Target ≥ ${(d.marginThreshold * 100).toFixed(0)}%`} />
-        <Tile label="Open work orders" value={String(sm.open)} />
-        <Tile label="Request → scheduled" value={sm.respMedianH == null ? "—" : sm.respMedianH < 48 ? `${sm.respMedianH.toFixed(1)} h` : `${(sm.respMedianH / 24).toFixed(1)} d`} sub={`median of ${sm.respN}`} />
-        <Tile label="Callbacks" value={String(sm.callbacks)} sub={sm.cbRate == null ? "—" : `${(sm.cbRate * 100).toFixed(1)}% of work orders`} />
-        <Tile label="Quote win rate" value={sm.win == null ? "—" : `${(sm.win * 100).toFixed(0)}%`} sub="approved ÷ decided" />
+        <Tile href={`${inPeriod}&f.kind=WO&f.bill=Billable`} label="Billable revenue" value={money(sm.revenue)} sub={`${sm.n} work orders`} />
+        <Tile href={`${inPeriod}&f.kind=WO&f.bill=Billable&sort=gm`} label="Gross margin" value={sm.gm == null ? "—" : `${(sm.gm * 100).toFixed(1)}%`} sub={`Target ≥ ${(d.marginThreshold * 100).toFixed(0)}%`} />
+        <Tile href={`${inPeriod}&f.kind=WO&f.open=yes`} label="Open work orders" value={String(sm.open)} />
+        <Tile href={`${inPeriod}&f.kind=WO`} label="Request → scheduled" value={sm.respMedianH == null ? "—" : sm.respMedianH < 48 ? `${sm.respMedianH.toFixed(1)} h` : `${(sm.respMedianH / 24).toFixed(1)} d`} sub={`median of ${sm.respN}`} />
+        <Tile href={`${inPeriod}&f.kind=WO&f.callback=yes`} label="Callbacks" value={String(sm.callbacks)} sub={sm.cbRate == null ? "—" : `${(sm.cbRate * 100).toFixed(1)}% of work orders`} />
+        <Tile href={`${inPeriod}&f.kind=QO`} label="Quote win rate" value={sm.win == null ? "—" : `${(sm.win * 100).toFixed(0)}%`} sub="approved ÷ decided" />
       </div>
 
       <KpiCompare cur={sm} prev={d.prev} days={d.days} />

@@ -36,6 +36,7 @@ async function reset() {
   const { token } = await r.json();
   if (!token) throw new Error("Can't sign in as manager@plenum.demo — is the API running with DEMO_PASSWORD=plenum-demo?");
   await req(`${API}/api/admin/reset`, { method: "POST", headers: { authorization: `Bearer ${token}` } });
+  await req(`${API}/api/admin/test-copy`, { method: "DELETE", headers: { authorization: `Bearer ${token}` } }); // a test copy left by a failed wave
   psql(`SET app.bypass = 'on';
     DELETE FROM users WHERE tenant_id = 1 AND email NOT LIKE '%@plenum.demo';
     UPDATE users SET group_id = NULL, must_change = false, disabled = false, totp_enabled = false, totp_secret = NULL, recovery_codes = NULL WHERE tenant_id = 1;

@@ -471,5 +471,32 @@
   "^15 tech phone: procedures width true \\| no New procedure: true \\| issues width true$",
   "^16 modern: Price book$",
   "^17 hours mix: 12 months \\| columns: Month,Service,Maintenance,Install,Total \\| footer: 12 months$"
+ ],
+ "wave38-gap-closers": [
+  "^1 colour options: Colour: status \\| Colour: urgency \\| Colour: contract type \\| Colour: business unit \\| Colour: city \\| Colour: technician \\| Colour: work order$",
+  "^2 city legend lists every city: true$",
+  "^3 tech legend: true$",
+  "^4 wo legend: 1$",
+  "^5 dispatch axe: clean$",
+  "^6 unit copied: true \\| tag: B-2-copy \\| serial kept: false \\| building: 101$",
+  "^7 unit merged: 1 \\| copy gone: true$",
+  "^8 other building: 400 Both units must be in the same building$",
+  "^9 contract copied: true \\| same customer: true \\| starts today: true \\| rate log: 0$",
+  "^10 contract merged: true \\| was on the copy: true \\| work order back on 1002: true$",
+  "^11 person merged: true \\| role was on the duplicate: true \\| role moved: true \\| phone: kept own$",
+  "^12 staff \\+ contact: 400 A staff member and a customer contact cannot be merged$",
+  "^13 both have logins: 400 Both people have sign-in accounts\\. Disable one account first, then merge\\.$",
+  "^14 placeholder only: Encrypted note \\| plaintext in record: false$",
+  "^15 author reads it: 1$",
+  "^16 tech: 403 \\| manager: 200 true$",
+  "^17 kept after stale save: true \\| forged: 403$",
+  "^18 reads logged: 2$",
+  "^19 saved: true true true dispatch@example\\.com$",
+  "^20 preview has unassigned alert: true$",
+  "^21 settings axe: clean$",
+  "^22 tile → /search yes \\| count matches: true$",
+  "^23 tiles that open search: 6 \\| axe: clean$",
+  "^24 detail: before 0 \\| contract on 1 \\| this print off 0$",
+  "^25 profile copied: true \\| active: false \\| generated: 0$"
  ]
 }

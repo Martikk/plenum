@@ -42,19 +42,29 @@ export function PastWork({ buildingId, equipmentIds, exclude, title = "Previous 
   );
 }
 
-export type ColorMode = "status" | "urgency" | "type" | "unit";
+export type ColorMode = "status" | "urgency" | "type" | "unit" | "city" | "tech" | "wo";
 const PAL = ["assigned", "posted", "complete", "incomplete", "responding", "holding"];
+/** What the city / technician colours are keyed on: the cities and techs in a fixed order, so a colour stays the same while you scroll. */
+export interface ColorKeys { cities?: string[]; techs?: { id: number; name: string }[]; city?: string; personId?: number }
+const pick = (i: number) => (i < 0 ? "declined" : PAL[i % PAL.length]);
 /** Block colours for the dispatch board. Status keeps the role-status palette; the others map onto the same accessible tokens. */
-export function blockTone(mode: ColorMode, w: WorkOrder, roleStatus: string, c?: Contract, units: string[] = []): string {
+export function blockTone(mode: ColorMode, w: WorkOrder, roleStatus: string, c?: Contract, units: string[] = [], k: ColorKeys = {}): string {
   if (mode === "urgency") return w.urgency === "High" ? "declined" : w.urgency === "Medium" ? "responding" : "assigned";
   if (mode === "type") return c?.type === "Maintenance" ? "complete" : c?.type === "Installation" ? "posted" : "assigned";
   if (mode === "unit") { const i = units.indexOf(c?.businessUnit ?? ""); return i < 0 ? "holding" : PAL[i % PAL.length]; }
+  if (mode === "city") return pick((k.cities ?? []).indexOf(k.city ?? ""));
+  if (mode === "tech") return pick((k.techs ?? []).findIndex((t) => t.id === k.personId));
+  if (mode === "wo") return PAL[w.id % PAL.length];
   return roleStatus === "Complete" ? "complete" : roleStatus === "Responding" ? "responding" : roleStatus === "Incomplete" ? "incomplete" : "assigned";
 }
-export function ColorLegend({ mode, units }: { mode: ColorMode; units: string[] }) {
+export const COLOR_OPTIONS: [ColorMode, string][] = [["status", "Status"], ["urgency", "Urgency"], ["type", "Contract type"], ["unit", "Business unit"], ["city", "City"], ["tech", "Technician"], ["wo", "Work order"]];
+export function ColorLegend({ mode, units, keys = {} }: { mode: ColorMode; units: string[]; keys?: ColorKeys }) {
+  if (mode === "wo") return <span className="text-[12px] text-ink-2">Each work order has its own colour, so all of its visits and techs match.</span>;
   const items: [string, string][] = mode === "urgency" ? [["High", "declined"], ["Medium", "responding"], ["Low", "assigned"]]
     : mode === "type" ? [["Service", "assigned"], ["Maintenance", "complete"], ["Installation", "posted"]]
     : mode === "unit" ? [...units.map((u, i) => [u, PAL[i % PAL.length]] as [string, string]), ["No unit", "holding"]]
+    : mode === "city" ? (keys.cities ?? []).map((c, i) => [c, PAL[i % PAL.length]] as [string, string])
+    : mode === "tech" ? (keys.techs ?? []).map((t, i) => [t.name, PAL[i % PAL.length]] as [string, string])
     : [["Assigned", "assigned"], ["On site", "responding"], ["Incomplete", "incomplete"], ["Complete", "complete"]];
   return <span className="inline-flex flex-wrap gap-x-3 gap-y-1 text-[12px]">{items.map(([l, t]) => <span key={l} className="inline-flex items-center gap-1"><span className="w-3 h-3 rounded-sm border-l-[3px]" style={{ background: `var(--s-${t}-bg)`, borderColor: `var(--s-${t})` }} />{l}</span>)}</span>;
 }

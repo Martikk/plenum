@@ -1,5 +1,11 @@
 # Feature catalog vs Plenum: gap analysis
 
+> **Update 2026-12-06.** This table is the 2026-11-06 snapshot. Since then every ◐/✗ line has been built except
+> **Video calls** (out of scope), **AI analytics** over reports, and a **staging copy of a company's live data**
+> (demo mode, go-live switch and separate test companies exist). The release notes in `src/lib/changelog.ts` list
+> what shipped and when.
+
+
 Status: ✅ implemented · ◐ partial · ✗ not yet. "Source" follows the catalog (Screen / Help / Changelog / Site).
 Snapshot: 2026-11-06.
 

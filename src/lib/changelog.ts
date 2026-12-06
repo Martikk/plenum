@@ -8,6 +8,19 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-06", title: "Merge more duplicates, encrypted notes, status emails",
+    items: [
+      "Merge duplicate people, units and contracts (before: only organizations and buildings). Roles, time, maintenance profiles, tasks, time off and issues move to the record you keep; missing phone, email, serial and similar details are filled in from the duplicate.",
+      "Encrypted notes on work orders: pick \"Encrypted\" in the note flag. The text is stored encrypted; only the author and people allowed to read private notes can open it, and every read goes into User activity.",
+      "Automatic emails: tell the customer when a work order is scheduled and when the work is done (for work orders opened after you switch it on), and a morning email to the office listing work nobody is assigned to after N days.",
+      "Schedule: colour by city, technician or work order.",
+      "Reports: the headline numbers open the work orders behind them.",
+      "Contracts: \"Invoice Detail\" prints every invoice with the labour and material detail by default.",
+      "Copy a unit, a contract or a maintenance profile.",
+    ],
+    for: ["office", "management"],
+  },
+  {
     date: "2026-12-06", title: "User activity log, catalogs and more Classic screens",
     items: [
       "User activity (like GPP's Find › User Activity): who created, changed, deleted or opened which record, and every login. Search by record type, ID or name, activity, person, user group and dates; CSV. Opening a record counts once per person every 10 minutes. Managers only.",
