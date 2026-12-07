@@ -24,7 +24,7 @@ Standard for every task (not repeated below):
 | R7 | Email and documents | T-23 ✔, T-24 ✔, T-25 ✔ (branch `claude/parity-r7`) | P1 + P2 |
 | R8 | Invoice and quote detail, milestones, reports | T-26 ✔, T-27 ✔, T-49 ✔ (branch `claude/parity-r8`) | P2 |
 | R9 | Work order editing and materials | T-28 ✔, T-29 ✔, T-30 ✔, T-50 ✔ (branch `claude/parity-r9`) | P2 |
-| R10 | Technician phone and home screen | T-31, T-32, T-33, T-51 | P2 |
+| R10 | Technician phone and home screen | T-31 ✔, T-32 ✔, T-33 ✔, T-51 ✔ (branch `claude/parity-r10`) | P2 |
 | R11 | Customer, building and equipment records | T-34 … T-42 | P2 |
 | R12 | Design polish | T-43 (D-15 … D-21) | P3 |
 
@@ -412,29 +412,29 @@ Tests: e2e wave measuring the flow.
 
 ## R10 — Technician phone and home screen
 
-### T-31 Let techs log past-day time with a note and see their own hours
+### T-31 Let techs log past-day time with a note and see their own hours  ✔ done on `claude/parity-r10`
 Technician mobile · P2 · Effort S · Owner: both
 Why: M-242, M-245.
 What: `/my` time entry with date (last 7 days), type, note; "My hours" (day/week/month, previous periods).
 Tests: e2e at 375 px.
 
-### T-32 Attach files to company notices and notify chosen staff from a note
+### T-32 Attach files to company notices and notify chosen staff from a note  ✔ done on `claude/parity-r10`
 Home · Email & notifications · P2 · Effort S–M · Owner: both
 Why: M-010, M-030, M-627.
 Tests: e2e.
 
-### T-33 Combine technician status on Home and widen quick search
+### T-33 Combine technician status on Home and widen quick search  ✔ done on `claude/parity-r10`
 Home · P2 · Effort S–M · Owner: both
 Why: M-024, M-002 — one status grid with a status dot; Find covers orgs, people and equipment tags.
 Tests: e2e.
 
-### T-51 Give technicians a phone-first shell
+### T-51 Give technicians a phone-first shell  ✔ done on `claude/parity-r10`
 Technician mobile · P2 · Effort S · Owner: both
 Why: D-11 — techs land on Today, see 20+ office menu items, and "+1 h" buttons share one accessible name.
 What: land techs on My jobs; 4-item bottom bar (My jobs, Map, Time, More); `aria-label="Add 1 hour to #n"`; one job
 expanded at a time.
 Acceptance criteria:
-- [ ] Tech sign-in opens My jobs; office nav hidden for the tech role; axe clean at 375 px.
+- [x] Tech sign-in opens My jobs; office nav hidden for the tech role; axe clean at 375 px.
 Tests: e2e at 375 px.
 
 ## R11 — Customer, building and equipment records
