@@ -3,12 +3,12 @@ import { useState } from "react";
 import { Download } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
-import { fmtDateTime } from "@/lib/logic";
+import { fmtDateTime, unitCode } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { Field } from "@/components/ui";
 import { apiEnabled, qboPrepareReexport, qboStamp } from "@/lib/api";
 import { DEFAULT_QBO, fmtQboDate, qboCreditRows, qboCustomer, qboDue, qboInvoiceRows, QBO_CREDIT_HEADERS, QBO_INVOICE_HEADERS, type QboCfg } from "@/lib/qbo";
-import type { Invoice } from "@/lib/types";
+import type { Invoice, WorkOrder } from "@/lib/types";
 
 type Qbo = QboCfg;
 const LINE_KINDS = ["Labour", "Parts", "Per Agreement", "Retainer", "Truck Charge", "Work Noted Above", "Progress", "Holdback", "Less previous billing", "Holdback release"];
@@ -24,7 +24,7 @@ export function QboExport() {
   if (!can("invoices.approve")) return null;
   const invs = qboDue(s.invoices, { from, to, includeExported: again });
   const credits = invs.filter((i) => i.credit).length;
-  const look = { wo: L.wo, org: L.org, building: L.building };
+  const look = { wo: L.wo, org: L.org, building: L.building, unit: (w?: WorkOrder) => unitCode(s.settings.unitProfiles, L.contract(w?.contractId)?.businessUnit) };
   const suffix = `${from ? `-${from}` : ""}${to ? `-${to}` : ""}`;
   const exportFiles = async () => {
     setBusy(true); setMsg("");
@@ -83,6 +83,7 @@ export function QboSettings() {
         <Field label="Date format in QuickBooks"><select className="field" value={q.dateFormat} onChange={(e) => setQ({ ...q, dateFormat: e.target.value as Qbo["dateFormat"] })}><option>dd/MM/yyyy</option><option>MM/dd/yyyy</option><option>yyyy-MM-dd</option></select></Field>
         <Field label="Tax code for GST lines"><input className="field" value={q.taxCode} onChange={(e) => setQ({ ...q, taxCode: e.target.value })} /></Field>
         <Field label="Payment terms (days)"><input className="field num" value={q.termsDays ?? 30} onChange={(e) => setQ({ ...q, termsDays: Number(e.target.value) || 30 })} /></Field>
+        <Field label="Location column"><select className="field" value={q.location ?? "site"} onChange={(e) => setQ({ ...q, location: e.target.value as "site" | "unit" })}><option value="site">Site name</option><option value="unit">Business unit code</option></select></Field>
       </div>
       <div className="label mt-3 mb-1">Product/Service per invoice line type</div>
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">{LINE_KINDS.map((k) => <Field key={k} label={k}><input className="field !py-1" placeholder={k} value={q.items?.[k] ?? ""} onChange={(e) => setQ({ ...q, items: { ...(q.items ?? {}), [k]: e.target.value } })} /></Field>)}</div>

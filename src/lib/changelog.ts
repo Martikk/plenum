@@ -8,6 +8,16 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-10", title: "Sign-in, roles and business units",
+    items: [
+      "\"Forgot password?\" on the sign-in page emails a link that works once, for an hour. Setting a new password signs you out everywhere else.",
+      "\"Keep me signed in on this device\": stay signed in for 30 days of use. Settings › Signed-in devices lists your devices and signs any of them out; an admin can sign a login out of every device (Admin › Logins).",
+      "Access groups: the 17 GamePlanPro security groups are mapped to Plenum roles and can be added in one click (Settings › Access groups). Approving time off and managing account issues are now permissions of their own.",
+      "Own work orders only: put a tech login in a group with this option (e.g. Contractor) and it sees only the jobs it is on.",
+      "Business units can have their own letterhead and export code (Settings › Company & documents). A contract's unit picks the header on its invoices, quotes, field reports and statements; exports use the code, and QuickBooks Location can be the unit.",
+    ],
+  },
+  {
     date: "2026-12-09", title: "QuickBooks and payroll exports", for: ["office", "management"],
     items: [
       "QuickBooks export remembers what went in: the next export only has new approved, sent and paid invoices (credit notes go as credit memos). Invoices › \"Not yet in QuickBooks\" filter.",

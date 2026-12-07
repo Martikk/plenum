@@ -32,8 +32,8 @@ export default function Exports() {
   const archFrom = ymd(new Date(Date.parse(f.from + "T12:00") - 365 * 864e5));
   const arch = useArchive(cutoff && f.from && f.from < cutoff ? { from: archFrom, to: f.to, limit: 5000 } : null);
   const def = EXPORTS[kind];
-  const res = useMemo(() => def.run({ workOrders: s.workOrders, contracts: s.contracts, people: s.people, glCodes: s.settings.glCodes }, f),
-    [def, s.workOrders, s.contracts, s.people, s.settings.glCodes, f]);
+  const res = useMemo(() => def.run({ workOrders: s.workOrders, contracts: s.contracts, people: s.people, glCodes: s.settings.glCodes, unitProfiles: s.settings.unitProfiles }, f),
+    [def, s.workOrders, s.contracts, s.people, s.settings.glCodes, s.settings.unitProfiles, f]);
   if (!can("office.records")) return <Empty>Exports are for the office.</Empty>;
   const set = (k: keyof ExportFilter) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   const units = s.settings.businessUnits ?? [];

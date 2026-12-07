@@ -2,10 +2,10 @@
  * Accounting / inventory exports (GPP: Export - Inventory Purchase, Export - Inventory Receipt, Export - Materials).
  * Pure functions over the store data: each returns headers, rows and totals for a date range and filters.
  */
-import { materialCost, materialSell } from "./logic";
+import { materialCost, materialSell, unitCode, type UnitProfile } from "./logic";
 import type { Contract, MaterialEntry, Person, WorkOrder } from "./types";
 
-export interface ExportCtx { workOrders: WorkOrder[]; contracts: Contract[]; people: Person[]; glCodes?: Record<string, string> }
+export interface ExportCtx { workOrders: WorkOrder[]; contracts: Contract[]; people: Person[]; glCodes?: Record<string, string>; unitProfiles?: Record<string, UnitProfile> }
 export interface ExportFilter { from: string; to: string; status?: string; card?: "" | "yes" | "no"; reconciled?: "" | "yes" | "no"; unit?: string }
 export interface ExportResult { headers: string[]; rows: (string | number)[][]; total: number; count: number }
 
@@ -46,7 +46,7 @@ export function inventoryPurchase(ctx: ExportCtx, f: ExportFilter): ExportResult
   const sel = lines(ctx, f).filter(({ m }) => m.status !== "Taken from Truck" && inRange(day(m.orderedAt), f))
     .sort((a, b) => day(a.m.orderedAt).localeCompare(day(b.m.orderedAt)) || a.w.id - b.w.id);
   const rows = sel.map(({ w, m, c }) => [partId(w, m), day(m.orderedAt), m.item, m.vendor ?? "", w.contractId, "CAD", m.qty, m.unitCost ?? "", r2(materialCost(m, false)),
-    who(m.personId), w.id, c?.businessUnit ?? "", m.orderRef ?? "", m.vendorInvoice ?? "", m.status ?? "", m.paidByCard ? "Yes" : "No", m.reconciledAt ? day(m.reconciledAt) : ""]);
+    who(m.personId), w.id, unitCode(ctx.unitProfiles, c?.businessUnit), m.orderRef ?? "", m.vendorInvoice ?? "", m.status ?? "", m.paidByCard ? "Yes" : "No", m.reconciledAt ? day(m.reconciledAt) : ""]);
   return { headers: ["Part ID", "Order date", "Description", "Vendor", "Contract ID", "Currency", "Order qty", "Unit cost", "Ext cost", "Owner", "Work order", "Business unit", "Supplier order #", "Supplier invoice #", "Status", "Paid by card", "Reconciled"],
     rows, total: r2(sel.reduce((t, { m }) => t + materialCost(m, false), 0)), count: rows.length };
 }
@@ -56,7 +56,7 @@ export function inventoryReceipt(ctx: ExportCtx, f: ExportFilter): ExportResult 
   const sel = lines(ctx, f).filter(({ m }) => m.status !== "Taken from Truck" && inRange(day(m.received), f))
     .sort((a, b) => day(a.m.received).localeCompare(day(b.m.received)) || a.w.id - b.w.id);
   const rows = sel.map(({ w, m, c }) => [partId(w, m), day(m.received), m.item, m.vendor ?? "", m.qty, m.unitCost ?? "", r2(materialCost(m, false)), r2(materialCost(m, true)),
-    m.status === "Office Received" ? "Office" : m.status === "Tech Received" ? "Tech" : "", w.id, w.contractId, c?.businessUnit ?? "", m.orderRef ?? "", m.vendorInvoice ?? ""]);
+    m.status === "Office Received" ? "Office" : m.status === "Tech Received" ? "Tech" : "", w.id, w.contractId, unitCode(ctx.unitProfiles, c?.businessUnit), m.orderRef ?? "", m.vendorInvoice ?? ""]);
   return { headers: ["Part ID", "Received", "Description", "Vendor", "Qty", "Unit cost", "Ext cost", "Ext cost + PST", "Received by", "Work order", "Contract ID", "Business unit", "Supplier order #", "Supplier invoice #"],
     rows, total: r2(sel.reduce((t, { m }) => t + materialCost(m, false), 0)), count: rows.length };
 }
@@ -67,7 +67,7 @@ export function materialsClosed(ctx: ExportCtx, f: ExportFilter): ExportResult {
   const sel = lines(ctx, f).map((x) => ({ ...x, closed: closedOn(x.w) })).filter((x) => x.closed && inRange(x.closed, f))
     .sort((a, b) => a.closed!.localeCompare(b.closed!) || a.w.id - b.w.id);
   const rows = sel.map(({ w, m, c, closed }) => [partId(w, m), w.id, w.contractId, closed!, m.qty, r2(materialCost(m, true)), m.pstExempt ? "Yes" : "No", c ? r2(materialSell(m, c)) : "", m.sellPrice != null ? "Yes" : "No",
-    gl, m.item, c?.businessUnit ?? "", day(w.createdAt), m.type]);
+    gl, m.item, unitCode(ctx.unitProfiles, c?.businessUnit), day(w.createdAt), m.type]);
   return { headers: ["Part ID", "Work order", "Contract ID", "Date closed", "Qty", "Cost + PST", "PST exempt", "Sell", "Sell overridden", "GL account", "Description", "Business unit", "WO created", "Type"],
     rows, total: r2(sel.reduce((t, { m }) => t + materialCost(m, true), 0)), count: rows.length };
 }

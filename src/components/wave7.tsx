@@ -4,13 +4,18 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRightLeft, Hand, History, Plus, RotateCcw, ShieldCheck } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { DEFAULT_COMPANY, fmtDateTime, GPP_GROUPS, PERMS, ROLE_PERMS, type AccessGroup, type CompanyInfo, type Perm } from "@/lib/logic";
+import { companyForUnit, DEFAULT_COMPANY, fmtDateTime, type UnitProfile, GPP_GROUPS, PERMS, ROLE_PERMS, type AccessGroup, type CompanyInfo, type Perm } from "@/lib/logic";
 import { apiEnabled, saveAccessGroups, versions, type Version } from "@/lib/api";
 import { Field, UrgencyTag } from "@/components/ui";
 import { useStaffLabel } from "@/components/wave8";
 import type { WorkOrder } from "@/lib/types";
 
 export const useCompany = (): CompanyInfo => useStore((s) => s.settings.company) ?? DEFAULT_COMPANY;
+/** The letterhead for a business unit (its own details where set, the company's otherwise) (T-22). */
+export const useUnitCompany = (unit?: string): CompanyInfo => {
+  const company = useCompany(); const profiles = useStore((s) => s.settings.unitProfiles);
+  return companyForUnit(company, profiles, unit);
+};
 
 const LINE_KINDS = ["Labour", "Parts", "Per Agreement", "Retainer", "Truck Charge", "Work Noted Above", "Progress", "Holdback", "Less previous billing", "Holdback release"];
 const lines = (v: string) => [...new Set(v.split("\n").map((x) => x.trim()).filter(Boolean))];
@@ -22,13 +27,17 @@ export function CompanySettings() {
   const [bu, setBu] = useState((s.settings.businessUnits ?? []).join("\n"));
   const [zn, setZn] = useState((s.settings.zones ?? []).join("\n"));
   const [gl, setGl] = useState<Record<string, string>>(s.settings.glCodes ?? {});
+  const [up, setUp] = useState<Record<string, UnitProfile>>(s.settings.unitProfiles ?? {});
   const [types, setTypes] = useState((s.settings.equipmentTypes ?? []).join("\n"));
   const [mfr, setMfr] = useState((s.settings.manufacturers ?? []).join("\n"));
   const [ok, setOk] = useState(false);
   const can = useCan();
   if (!can("settings.edit")) return null;
   const save = () => {
-    s.setSettings({ ...s.settings, company: c, businessUnits: lines(bu).slice(0, 20), zones: lines(zn).slice(0, 30), glCodes: Object.fromEntries(Object.entries(gl).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim().slice(0, 20)])),
+    const units = lines(bu).slice(0, 20);
+    const clean = (p: UnitProfile) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, (v ?? "").trim()]).filter(([, v]) => v)) as UnitProfile;
+    const unitProfiles = Object.fromEntries(units.map((u) => [u, clean(up[u] ?? {})]).filter(([, p]) => Object.keys(p as UnitProfile).length));
+    s.setSettings({ ...s.settings, company: c, businessUnits: units, unitProfiles, zones: lines(zn).slice(0, 30), glCodes: Object.fromEntries(Object.entries(gl).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim().slice(0, 20)])),
       equipmentTypes: lines(types).slice(0, 200), manufacturers: lines(mfr).slice(0, 200) });
     setOk(true); setTimeout(() => setOk(false), 2000);
   };
@@ -48,6 +57,19 @@ export function CompanySettings() {
         <Field label="Equipment types" hint="Offered when adding units"><textarea className="field min-h-28" value={types} onChange={(e) => setTypes(e.target.value)} placeholder={"Rooftop Unit\nBoiler\nMake-up Air Unit"} /></Field>
         <Field label="Manufacturers"><textarea className="field min-h-28" value={mfr} onChange={(e) => setMfr(e.target.value)} placeholder={"Trane\nCarrier\nLochinvar"} /></Field>
       </div>
+      {lines(bu).length > 0 && <div>
+        <div className="label mb-1">Business unit letterheads &amp; codes</div>
+        <p className="text-[12.5px] text-ink-3 mb-2">A contract&apos;s business unit picks the letterhead on its quotes, invoices and field reports. Blank fields use the company details above. The code replaces the unit name in export files.</p>
+        <div className="space-y-2">{lines(bu).slice(0, 20).map((u) => {
+          const p = up[u] ?? {}; const f = (k: keyof UnitProfile, label: string, wide = false) => (
+            <Field label={`${u}: ${label}`} className={wide ? "sm:col-span-2" : ""}><input className="field" value={p[k] ?? ""} placeholder={k === "code" ? "" : (c as unknown as Record<string, string>)[k] ?? ""} onChange={(e) => setUp({ ...up, [u]: { ...p, [k]: e.target.value } })} /></Field>);
+          return (
+            <details key={u} className="rounded-lg border border-line p-3" open={!!up[u] && Object.values(up[u]).some(Boolean)}>
+              <summary className="cursor-pointer font-medium text-[13.5px]">{u}{p.code ? <span className="ml-2 font-mono text-ink-3">{p.code}</span> : null}</summary>
+              <div className="grid sm:grid-cols-4 gap-2 mt-2">{f("code", "Export code")}{f("name", "Name on documents")}{f("phone", "Phone")}{f("email", "Email")}{f("address", "Address", true)}{f("gstNo", "GST registration")}{f("paymentTerms", "Payment terms")}</div>
+            </details>);
+        })}</div>
+      </div>}
       <div>
         <div className="label mb-1">GL account per invoice line</div>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">{LINE_KINDS.map((k) => <Field key={k} label={k}><input className="field font-mono !py-1" value={gl[k] ?? ""} onChange={(e) => setGl({ ...gl, [k]: e.target.value })} placeholder="4000" /></Field>)}</div>

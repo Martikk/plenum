@@ -18,6 +18,9 @@ export interface CalcSettings {
   quoteValidDays?: number;
   /** Business units (e.g. "HVAC Service", "Plumbing", "Projects"); contracts belong to one. */
   businessUnits?: string[];
+  /** Per business unit (keyed by its name): its own letterhead on quotes, invoices, statements and field reports, and a
+   *  short code used in exports (T-22). Anything left blank falls back to the company details. */
+  unitProfiles?: Record<string, UnitProfile>;
   /** Automatic emails (sent only when an email provider is configured on the server). */
   autoEmail?: { quoteFollowUp?: boolean; visitReminder?: boolean; weeklyReport?: boolean; weeklyTo?: string[];
     /** Customer emails when a work order is scheduled and when the work is done (only for work orders opened after statusSince). */
@@ -51,11 +54,23 @@ export interface CalcSettings {
   /** QuickBooks Online export: date format of the QBO company, tax code for GST lines, product/service per line kind. */
   qbo?: { dateFormat: "dd/MM/yyyy" | "MM/dd/yyyy" | "yyyy-MM-dd"; taxCode: string; items?: Record<string, string>; termsDays?: number;
     /** Bills (supplier invoices): expense account per material type, tax codes, payment terms. */
-    billAccounts?: Record<string, string>; billTaxCode?: string; billTaxCodeExempt?: string; billTermsDays?: number };
+    billAccounts?: Record<string, string>; billTaxCode?: string; billTaxCodeExempt?: string; billTermsDays?: number;
+    /** QuickBooks "Location" column: the site (default) or the contract's business unit code. */
+    location?: "site" | "unit" };
   /** Payroll export: earning code per time type, pay period length and a first day of any period. */
   payroll?: { codes?: Partial<Record<TimeType, string>>; periodDays?: number; periodAnchor?: string };
 }
 export interface CompanyInfo { name: string; address: string; phone: string; email?: string; gstNo: string; paymentTerms: string; footer?: string }
+export interface UnitProfile { code?: string; name?: string; address?: string; phone?: string; email?: string; gstNo?: string; paymentTerms?: string; footer?: string }
+/** The letterhead for a business unit: its own details where filled in, the company's otherwise. */
+export function companyForUnit(company: CompanyInfo, profiles: Record<string, UnitProfile> | undefined, unit: string | undefined): CompanyInfo {
+  const p = unit ? profiles?.[unit] : undefined;
+  if (!p) return company;
+  const pick = (k: keyof UnitProfile & keyof CompanyInfo) => (p[k]?.trim() ? p[k]!.trim() : company[k]);
+  return { ...company, name: pick("name") ?? company.name, address: pick("address") ?? "", phone: pick("phone") ?? "", email: pick("email"), gstNo: pick("gstNo") ?? "", paymentTerms: pick("paymentTerms") ?? "", footer: pick("footer") };
+}
+/** A business unit as it appears in export files: its code when set, else its name. */
+export const unitCode = (profiles: Record<string, UnitProfile> | undefined, unit: string | undefined) => (unit ? profiles?.[unit]?.code?.trim() || unit : "");
 export const DEFAULT_COMPANY: CompanyInfo = { name: "Plenum Demo Mechanical Ltd.", address: "100 – 1234 Example St, Vancouver BC", phone: "604-555-0100", gstNo: "GST # 00000 0000 RT0001", paymentTerms: "Payment due within 30 days.", footer: "Thank you for your business." };
 export const DEFAULT_SETTINGS: CalcSettings = {
   pst: 0.07, gst: 0.05, marginThreshold: 0.2, labourCost: { Journeyman: 58, Apprentice: 34, Office: 40 },

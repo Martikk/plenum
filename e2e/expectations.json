@@ -609,5 +609,12 @@
   "^4 contractor data: true true \\| invoices: 0 \\| profiles: 0 \\| contract rates hidden: true \\| buildings only theirs: true$",
   "^5 contractor reach: own WO 200 \\| other WO 404 \\| other files 404 \\| create 403 \\| reports 403 \\| users 403 \\| archive other 0$",
   "^6 contractor app: only own jobs: true \\| other job page shows it: false \\| axe: clean$"
+ ],
+ "wave49-parity-r6-units": [
+  "^1 settings: HVAC Service, Plumbing, Projects, Island \\| \\{\"code\":\"ISL\",\"name\":\"Plenum Demo Mechanical — Island\",\"phone\":\"250-555-0199\",\"address\":\"2 Harbour Rd, Nanaimo BC\"\\} \\| axe: clean$",
+  "^2 validation: 400 400$",
+  "^3 invoice: Plenum Demo Mechanical — Island 2 Harbour Rd, Nanaimo BC · 250-555-0199 \\| other unit keeps the company header: true \\| axe: clean$",
+  "^4 quote: true \\| field report: true \\| statement: true 1$",
+  "^5 QBO location: unit unit \\| bad: 400$"
  ]
 }

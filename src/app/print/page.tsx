@@ -3,20 +3,20 @@ import { Suspense, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { Printer } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
-import { economics, fmtDate, invoiceSubtotal, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd } from "@/lib/logic";
+import { companyForUnit, economics, fmtDate, invoiceSubtotal, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd } from "@/lib/logic";
 import { Logo } from "@/components/shell";
 import type { WorkOrder } from "@/lib/types";
-import { useCompany } from "@/components/wave7";
+import { useCompany, useUnitCompany } from "@/components/wave7";
 import { docTextFor, DocSlotText } from "@/components/doc-templates";
 
 
-function Header({ title, no, date }: { title: string; no: string; date: string }) {
-  const COMPANY = useCompany();
+function Header({ title, no, date, unit }: { title: string; no: string; date: string; unit?: string }) {
+  const COMPANY = useUnitCompany(unit);
   return (
     <div className="flex justify-between items-start border-b-2 border-ink pb-4 mb-6">
       <div className="flex gap-3 items-center">
         <Logo size={40} />
-        <div><div className="text-[17px] font-semibold">{COMPANY.name}</div><div className="text-[12px] text-ink-2">{COMPANY.address} · {COMPANY.phone}{COMPANY.email ? ` · ${COMPANY.email}` : ""}</div></div>
+        <div aria-label="Letterhead"><div className="text-[17px] font-semibold">{COMPANY.name}</div><div className="text-[12px] text-ink-2">{COMPANY.address} · {COMPANY.phone}{COMPANY.email ? ` · ${COMPANY.email}` : ""}</div></div>
       </div>
       <div className="text-right">
         <div className="text-[24px] font-semibold tracking-tight uppercase">{title}</div>
@@ -58,7 +58,12 @@ function Doc() {
   const q = useSearchParams();
   const doc = q.get("doc"); const id = Number(q.get("id"));
   const s = useStore(); const L = useLookups();
-  const COMPANY = useCompany();
+  const BASE = useCompany();
+  // Each document's letterhead follows its contract's business unit (T-22); a statement takes ?unit= or its invoices' one unit.
+  const unitOfWo = (woId?: number) => L.contract(L.wo(woId)?.contractId)?.businessUnit;
+  const stUnits = doc === "statement" ? [...new Set(s.invoices.filter((i) => i.status === "Sent").filter((i) => { const o = L.wo(i.woId)?.orgId; const org = s.orgs.find((x) => x.id === o); return o === Number(q.get("org")) || org?.parentId === Number(q.get("org")); }).map((i) => unitOfWo(i.woId)))] : [];
+  const unit = doc === "invoice" ? unitOfWo(s.invoices.find((i) => i.id === id)?.woId) : doc === "statement" ? (q.get("unit") ?? (stUnits.length === 1 ? stUnits[0] : undefined)) : unitOfWo(id);
+  const COMPANY = companyForUnit(BASE, s.settings.unitProfiles, unit);
 
   if (doc === "invoice") {
     const inv = s.invoices.find((i) => i.id === id);
@@ -69,7 +74,7 @@ function Doc() {
     const detail = q.get("detail") === "1" || (q.get("detail") == null && !!L.contract(w.contractId)?.invoiceDetail);
     return (
       <>
-        <Header title={inv.credit ? "Credit note" : inv.progress ? "Progress invoice" : "Invoice"} no={String(inv.id)} date={fmtDate(inv.date)} />
+        <Header unit={unit} title={inv.credit ? "Credit note" : inv.progress ? "Progress invoice" : "Invoice"} no={String(inv.id)} date={fmtDate(inv.date)} />
         {inv.creditFor && <p className="-mt-4 mb-4 text-[13px] text-ink-2">Issued against invoice #{inv.creditFor}</p>}
         {!w.invoiceOnly && <div className="-mt-3 mb-4 print:hidden"><a className="text-[13px] text-primary underline" href={`/print?doc=invoice&id=${inv.id}&detail=${detail ? "0" : "1"}`}>{detail ? "Hide labour & material detail" : "Include labour & material detail"}</a>{L.contract(w.contractId)?.invoiceDetail && <span className="ml-2 text-[12px] text-ink-3">Detail is on for this contract.</span>}</div>}
         <Parties w={w} />
@@ -107,13 +112,14 @@ function Doc() {
     if (!org) return <p>Organization not found.</p>;
     const ids = new Set([org.id, ...s.orgs.filter((o) => o.parentId === org.id).map((o) => o.id)]);
     const today = new Date(); const ageOf = (d: string) => Math.floor((today.getTime() - new Date(d).getTime()) / 864e5);
-    const rows = s.invoices.filter((i) => i.status === "Sent" && ids.has(L.wo(i.woId)?.orgId ?? -1)).sort((a, b) => a.date.localeCompare(b.date))
+    const only = q.get("unit");
+    const rows = s.invoices.filter((i) => i.status === "Sent" && ids.has(L.wo(i.woId)?.orgId ?? -1) && (!only || unitOfWo(i.woId) === only)).sort((a, b) => a.date.localeCompare(b.date))
       .map((i) => { const w = L.wo(i.woId)!; const total = invoiceSubtotal(i) * (1 + GST); return { i, w, total, age: ageOf(i.date) }; });
     const buckets = [["Current (0–30)", 0, 30], ["31–60", 31, 60], ["61–90", 61, 90], ["Over 90", 91, 1e9]] as const;
     const sum = rows.reduce((a, r) => a + r.total, 0);
     return (
       <>
-        <Header title="Statement" no={org.accountCode ?? String(org.id)} date={fmtDate(ymd(today))} />
+        <Header unit={unit} title="Statement" no={org.accountCode ?? String(org.id)} date={fmtDate(ymd(today))} />
         <div className="mb-6 text-[13px]"><div className="label mb-1">Account</div><div className="font-medium">{org.name}</div>{org.address && <div className="text-ink-2">{org.address}</div>}{org.email && <div className="text-ink-2">{org.email}</div>}</div>
         <table className="w-full text-[13px] border-collapse">
           <thead><tr className="border-b border-ink text-left"><th className="py-1.5">Date</th><th>Invoice</th><th>Site · work order</th><th>PO</th><th className="text-right">Days</th><th className="text-right">Amount incl. GST</th></tr></thead>
@@ -146,7 +152,7 @@ function Doc() {
     const dt = docTextFor(s, COMPANY, "quote", w, sub);
     return (
       <>
-        <Header title="Quote" no={String(w.id)} date={fmtDate(w.quoteSentAt ?? w.createdAt)} />
+        <Header unit={unit} title="Quote" no={String(w.id)} date={fmtDate(w.quoteSentAt ?? w.createdAt)} />
         <Parties w={w} />
         <DocSlotText text={dt.intro} />
         <Block label="Your request">{w.customerRequest}</Block>
@@ -173,7 +179,7 @@ function Doc() {
   const techs = w.roles.filter((r) => r.personId && ["Primary Tech", "Secondary Tech", "Team Leader"].includes(r.type)).map((r) => L.person(r.personId)!.name);
   return (
     <>
-      <Header title="Field report" no={String(w.id)} date={fmtDate(new Date().toISOString())} />
+      <Header unit={unit} title="Field report" no={String(w.id)} date={fmtDate(new Date().toISOString())} />
       <Parties w={w} />
       <DocSlotText text={dt.intro} />
       <Block label="Request">{w.customerRequest}</Block>

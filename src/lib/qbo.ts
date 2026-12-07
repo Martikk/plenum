@@ -7,13 +7,16 @@ import type { Building, Invoice, Org, WorkOrder } from "./types";
 
 export type QboCfg = NonNullable<CalcSettings["qbo"]>;
 export const DEFAULT_QBO: QboCfg = { dateFormat: "dd/MM/yyyy", taxCode: "GST", termsDays: 30, items: {} };
-export interface QboLookups { wo: (id?: number) => WorkOrder | undefined; org: (id?: number) => Org | undefined; building: (id?: number) => Building | undefined }
+export interface QboLookups { wo: (id?: number) => WorkOrder | undefined; org: (id?: number) => Org | undefined; building: (id?: number) => Building | undefined;
+  /** Business-unit code of a work order's contract (for Location when the settings ask for it). */
+  unit?: (w?: WorkOrder) => string }
 export interface QboFilter { from?: string; to?: string; includeExported?: boolean }
 
 export function fmtQboDate(iso: string, f: QboCfg["dateFormat"]) {
   const [y, m, d] = iso.slice(0, 10).split("-");
   return f === "dd/MM/yyyy" ? `${d}/${m}/${y}` : f === "MM/dd/yyyy" ? `${m}/${d}/${y}` : `${y}-${m}-${d}`;
 }
+const location = (w: WorkOrder | undefined, b: Building | undefined, L: QboLookups, q: QboCfg) => (q.location === "unit" ? L.unit?.(w) ?? "" : b?.name ?? "");
 const plusDays = (iso: string, n: number) => { const d = new Date(iso.slice(0, 10) + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 /** Invoices and credit notes that go into the next export: approved/sent/paid, in the date range, not yet in QuickBooks
@@ -33,7 +36,7 @@ export function qboInvoiceRows(invs: Invoice[], L: QboLookups, q: QboCfg): (stri
   const terms = q.termsDays ?? 30;
   return invs.filter((i) => !i.credit).flatMap((i) => {
     const w = L.wo(i.woId); const o = qboCustomer(w, L); const b = L.building(w?.buildingId);
-    return i.lines.map((l) => [i.id, o?.name ?? "", fmtQboDate(i.date, q.dateFormat), fmtQboDate(plusDays(i.date, terms), q.dateFormat), `Net ${terms}`, b?.name ?? "", `WO #${i.woId}${w?.po ? ` · PO ${w.po}` : ""}`,
+    return i.lines.map((l) => [i.id, o?.name ?? "", fmtQboDate(i.date, q.dateFormat), fmtQboDate(plusDays(i.date, terms), q.dateFormat), `Net ${terms}`, location(w, b, L, q), `WO #${i.woId}${w?.po ? ` · PO ${w.po}` : ""}`,
       q.items?.[l.kind] || l.kind, l.description, 1, l.amount.toFixed(2), l.amount.toFixed(2), q.taxCode, (l.amount * GST).toFixed(2), fmtQboDate(i.date, q.dateFormat)]);
   });
 }
@@ -42,7 +45,7 @@ export function qboInvoiceRows(invs: Invoice[], L: QboLookups, q: QboCfg): (stri
 export function qboCreditRows(invs: Invoice[], L: QboLookups, q: QboCfg): (string | number)[][] {
   return invs.filter((i) => i.credit).flatMap((i) => {
     const w = L.wo(i.woId); const o = qboCustomer(w, L); const b = L.building(w?.buildingId);
-    return i.lines.map((l) => { const amt = -l.amount; return [`C${i.id}`, o?.name ?? "", fmtQboDate(i.date, q.dateFormat), b?.name ?? "", `Credit against invoice ${i.creditFor ?? ""} · WO #${i.woId}`.replace("invoice  ·", "invoice ·"),
+    return i.lines.map((l) => { const amt = -l.amount; return [`C${i.id}`, o?.name ?? "", fmtQboDate(i.date, q.dateFormat), location(w, b, L, q), `Credit against invoice ${i.creditFor ?? ""} · WO #${i.woId}`.replace("invoice  ·", "invoice ·"),
       q.items?.[l.kind] || l.kind, l.description, 1, amt.toFixed(2), amt.toFixed(2), q.taxCode, (amt * GST).toFixed(2)]; });
   });
 }
