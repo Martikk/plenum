@@ -19,7 +19,7 @@ Standard for every task (not repeated below):
 | R2 | Lone-worker safety and equipment on jobs | T-8 ✔, T-9 ✔, T-10 ✔ (branch `claude/parity-r2`) | P1 |
 | R3 | Usability blockers from the design review | T-45 ✔, T-46 ✔, T-48 ✔ (branch `claude/parity-r3`) | P1 |
 | R4 | Contract parties and billing routing | T-11 ✔, T-12 ✔, T-13 ✔, T-14 ✔ (branch `claude/parity-r4`) | P1 + P2 |
-| R5 | Accounting exports (QuickBooks, payroll) | T-15, T-16, T-17, T-18 | P1 |
+| R5 | Accounting exports (QuickBooks, payroll) | T-15 ✔, T-16 ✔, T-17 ◐, T-18 ✔ (branch `claude/parity-r5`) | P1 |
 | R6 | Sign-in, roles, business units | T-19, T-20, T-21, T-22 | P1 + P2 |
 | R7 | Email and documents | T-23, T-24, T-25 | P1 + P2 |
 | R8 | Invoice and quote detail, milestones, reports | T-26, T-27, T-49 | P2 |
@@ -241,43 +241,43 @@ Tests: e2e step.
 
 ## R5 — Accounting exports
 
-### T-15 Track which invoices went to QuickBooks and include credit notes
+### T-15 Track which invoices went to QuickBooks and include credit notes  ✔ done on `claude/parity-r5`
 Import/export · Invoicing · P1 · Effort M · Owner: dev
 Why: M-712, M-713, M-498, M-478, M-484 — re-exporting a period imports invoices twice; credit notes are keyed by hand.
 What: `exportedAt/By` and re-export flag on invoices; export stamps them, includes credit notes, skips exported unless
 "include re-export"; register filter "Not yet in QuickBooks"; card shows exported date/by and "Prepare for re-export";
 lines of an exported invoice frozen in `rules.ts`; audit entry.
 Acceptance criteria:
-- [ ] Exporting the same range twice yields an empty second file.
-- [ ] Credit notes export as negative invoices/credit memos in the QuickBooks format.
-- [ ] Only `invoices.approve` can prepare a re-export.
+- [x] Exporting the same range twice yields an empty second file.
+- [x] Credit notes export as negative invoices/credit memos in the QuickBooks format.
+- [x] Only `invoices.approve` can prepare a re-export.
 Tests: unit (export builder), integration (stamping), e2e wave.
 
-### T-16 Let the office change the invoice date before it's sent
+### T-16 Let the office change the invoice date before it's sent  ✔ done on `claude/parity-r5`
 Invoicing & billing · P1 · Effort S · Owner: dev
 Why: M-490.
 What: editable date while Draft/Review/Changes/Approved; server re-checks `booksClosedThrough` (`logic.ts`).
 Acceptance criteria:
-- [ ] A date inside closed books is refused by UI and API.
+- [x] A date inside closed books is refused by UI and API.
 Tests: unit, integration.
 
-### T-17 Complete the payroll exports
+### T-17 Complete the payroll exports  ◐ partly on `claude/parity-r5`
 Import/export · P1 · Effort M · Owner: dev
 Why: M-719, M-718, M-296, M-660, M-717.
 What: `employeeNo` on staff; time type → payroll code map in Settings (incl. OT 1.5 accounting-use and call-out
 first-8/over-8 variants); payroll export columns Emp #, rate, earning, BU, time ID; worker/BU filters; pay-period presets;
 labour job-cost export (hours × cost rate) once cost rates are confirmed (spec-notes Q2).
 Acceptance criteria:
-- [ ] Export for a pay period matches the GPP column layout.
+- [ ] Export for a pay period matches the GPP column layout. ◐ Columns follow M-719's order (Time ID … Bus Unit); to confirm against a real GPP payroll file. Not done: labour job-cost export (M-717, waits on cost rates, spec-notes Q2), M-660 extra time types.
 Tests: unit (export builder), e2e download check.
 
-### T-18 Make suppliers organisations with vendor codes
+### T-18 Make suppliers organisations with vendor codes  ✔ done on `claude/parity-r5`
 Purchasing & price book · Customers · P1 · Effort M · Owner: both
 Why: M-533, M-263 — QuickBooks bill import needs vendor names that match exactly.
 What: `vendorCode` on Org; supplier picker on material lines (`vendorOrgId`), free text kept as fallback; migration
 matches existing free-text suppliers.
 Acceptance criteria:
-- [ ] Bills export uses the vendor code/name from the org.
+- [x] Bills export uses the vendor code/name from the org.
 Tests: integration (migration), unit.
 
 ## R6 — Sign-in, roles, business units
