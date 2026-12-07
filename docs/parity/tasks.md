@@ -22,7 +22,7 @@ Standard for every task (not repeated below):
 | R5 | Accounting exports (QuickBooks, payroll) | T-15 ✔, T-16 ✔, T-17 ◐, T-18 ✔ (branch `claude/parity-r5`) | P1 |
 | R6 | Sign-in, roles, business units | T-19 ✔, T-20 ✔, T-21 ✔, T-22 ✔ (branch `claude/parity-r6`) | P1 + P2 |
 | R7 | Email and documents | T-23 ✔, T-24 ✔, T-25 ✔ (branch `claude/parity-r7`) | P1 + P2 |
-| R8 | Invoice and quote detail, milestones, reports | T-26, T-27, T-49 | P2 |
+| R8 | Invoice and quote detail, milestones, reports | T-26 ✔, T-27 ✔, T-49 ✔ (branch `claude/parity-r8`) | P2 |
 | R9 | Work order editing and materials | T-28, T-29, T-30, T-50 | P2 |
 | R10 | Technician phone and home screen | T-31, T-32, T-33, T-51 | P2 |
 | R11 | Customer, building and equipment records | T-34 … T-42 | P2 |
@@ -351,29 +351,29 @@ Tests: integration with fake clock.
 
 ## R8 — Invoice and quote detail, milestones, reports
 
-### T-26 Add quantity, rate and per-line GST to invoice lines, plus header note and card payment
+### T-26 Add quantity, rate and per-line GST to invoice lines, plus header note and card payment  ✔ done on `claude/parity-r8`
 Invoicing & billing · P2 · Effort M · Owner: both
 Why: M-495, M-497, M-494, M-493, M-491, M-477.
 What: qty × rate lines with per-line GST flag; header note; customer request printed; paid-by-card flag and filter.
 Acceptance criteria:
-- [ ] Totals and GST match a GPP sample (fictional numbers).
+- [x] Totals and GST match a GPP sample (fictional numbers).
 Tests: unit (totals), e2e.
 
-### T-27 Record work-order and quote milestones and use them in reports
+### T-27 Record work-order and quote milestones and use them in reports  ✔ done on `claude/parity-r8`
 Work orders & quotes · Reports · P2 · Effort M · Owner: dev
 Why: M-080, M-081, M-083, M-119, M-125, M-126, M-128, M-601, M-603, M-091, M-556, M-562, M-511, M-715.
 What: first-time stamps (assigned, responded, completed, invoiced, closed; quote assigned/sent/approved + by), backfill
 from history; quote revision letter and decline reason (portal decline select); reports: pull-through, average times,
 WIP and est/actual totals, WO export columns.
 Acceptance criteria:
-- [ ] Backfill reproduces stamps from history for demo data.
+- [x] Backfill reproduces stamps from history for demo data.
 Tests: unit, integration (backfill), e2e on reports.
 
-### T-49 Let approvers approve straight from Draft, with a check list confirm
+### T-49 Let approvers approve straight from Draft, with a check list confirm  ✔ done on `claude/parity-r8`
 Invoicing & billing · P2 · Effort S · Owner: both
 Why: D-7, D-14 — extra Submit click; failing checks don't ask; Classic opens on the read-only tab; "GST @ 0.05".
 Acceptance criteria:
-- [ ] Approver approves a Draft in one step; failing checks listed in a confirm; Classic opens on Lines & Review for
+- [x] Approver approves a Draft in one step; failing checks listed in a confirm; Classic opens on Lines & Review for
   Draft/Review; tax printed "GST @ 5%".
 Tests: extend wave41.
 
