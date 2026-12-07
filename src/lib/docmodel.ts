@@ -3,7 +3,7 @@
  * the PDF that is attached to the email and kept in the work order's files (T-24); it mirrors the print page.
  * Pure: no browser, no database.
  */
-import { companyForUnit, DEFAULT_COMPANY, docTextFor, economics, fmtDate, GST, invoiceSubtotal, materialSell, money2, timeRate, timeSell, typeCode, type CalcSettings, type CompanyInfo } from "./logic";
+import { companyForUnit, DEFAULT_COMPANY, docTextFor, economics, fmtDate, GST, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, timeRate, timeSell, typeCode, type CalcSettings, type CompanyInfo } from "./logic";
 import type { Building, Contract, DocTemplate, Equipment, Invoice, Org, Person, WorkOrder } from "./types";
 
 export interface DocData { settings: CalcSettings; workOrders: WorkOrder[]; invoices: Invoice[]; contracts: Contract[]; buildings: Building[]; orgs: Org[]; people: Person[]; equipment: Equipment[]; docTemplates: DocTemplate[] }
@@ -16,7 +16,9 @@ export interface DocModel {
 }
 
 const tx = (label: string | undefined, text: string | undefined): DocBlock[] => (text && text.trim() ? [{ label, text }] : []);
-const totals = (sub: number) => [{ label: "Subtotal", value: money2(sub) }, { label: `GST ${GST * 100}%`, value: money2(sub * GST) }, { label: "Total CAD", value: money2(sub * (1 + GST)), strong: true }];
+const totals = (sub: number, gst = round2(sub * GST)) => [{ label: "Subtotal", value: money2(sub) }, { label: `GST ${round2(GST * 100)}%`, value: money2(gst) }, { label: "Total CAD", value: money2(sub + gst), strong: true }];
+/** "2 × $85.00" when the line is quantity × rate; "no GST" when the line is exempt. */
+export const lineDetail = (l: { qty?: number; rate?: number; noGst?: boolean }) => [l.qty != null && l.rate != null ? `${l.qty} × ${money2(l.rate)}` : "", l.noGst ? "no GST" : ""].filter(Boolean).join(" · ");
 const unitOf = (d: DocData, w?: WorkOrder) => d.contracts.find((c) => c.id === w?.contractId)?.businessUnit;
 const head = (d: DocData, unit?: string) => companyForUnit(d.settings.company ?? DEFAULT_COMPANY, d.settings.unitProfiles, unit);
 const safe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, "-");
@@ -39,9 +41,9 @@ export function invoiceDoc(d: DocData, id: number, opts: { detail?: boolean } = 
   const title = inv.credit ? "Credit note" : inv.progress ? "Progress invoice" : "Invoice";
   return {
     kind: "invoice", title, no: String(inv.id), date: fmtDate(inv.date), letterhead: L, parties: parties(d, w), woId: w.id,
-    blocks: [...(inv.creditFor ? [{ text: `Issued against invoice #${inv.creditFor}` }] : []), ...tx(undefined, dt.intro), { label: "Work order", text: `#${w.id} ${typeCode(c, "WO")}` }, ...tx("Work performed", w.workPerformed),
-      { table: { head: ["Item", "Description", "Amount"], right: [2], rows: inv.lines.map((l) => [l.kind, l.description, money2(l.amount)]) } }],
-    totals: totals(sub),
+    blocks: [...(inv.creditFor ? [{ text: `Issued against invoice #${inv.creditFor}` }] : []), ...tx(undefined, dt.intro), { label: "Work order", text: `#${w.id} ${typeCode(c, "WO")}` }, ...tx(undefined, inv.note), ...tx("Your request", w.customerRequest), ...tx("Work performed", w.workPerformed),
+      { table: { head: ["Item", "Description", "Amount"], right: [2], rows: inv.lines.map((l) => [l.kind, [l.description, lineDetail(l)].filter(Boolean).join("\n"), money2(l.amount)]) } }],
+    totals: totals(sub, invoiceGst(inv)),
     after: [
       ...(detail ? [{ table: { label: "Detail · labour", head: ["Date", "Technician", "Type", "Hours", "Rate", "Amount"], right: [3, 4, 5], rows: w.time.map((t) => [t.date ? fmtDate(t.date) : "", person(t.personId)?.name ?? "", t.type, t.hours.toFixed(2), money2(timeRate(t, person(t.personId), c!)), money2(timeSell(t, person(t.personId), c!))]) } },
         ...(w.materials.length ? [{ table: { label: "Detail · materials", head: ["Item", "Type", "Qty", "Amount"], right: [2, 3], rows: w.materials.map((m) => [m.item, m.type, String(m.qty), money2(materialSell(m, c!))]), note: "Detail is for reference; the invoice total above is the amount due." } }] : [])] : []),
@@ -61,7 +63,7 @@ export function quoteDoc(d: DocData, woId: number): DocModel | null {
   const dt = docTextFor(d, L, "quote", w, sub);
   const eq = w.equipmentIds.map((x) => d.equipment.find((q) => q.id === x)).filter((q): q is Equipment => !!q);
   return {
-    kind: "quote", title: "Quote", no: String(w.id), date: fmtDate(w.quoteSentAt ?? w.createdAt), letterhead: L, parties: parties(d, w), woId: w.id,
+    kind: "quote", title: "Quote", no: `${w.id}${w.quoteRevision ? ` rev ${w.quoteRevision}` : ""}`, date: fmtDate(w.quoteSentAt ?? w.createdAt), letterhead: L, parties: parties(d, w), woId: w.id,
     blocks: [...tx(undefined, dt.intro), { label: "Your request", text: w.customerRequest }, ...tx("Work recommended", w.workRecommended), ...tx("Scope of work", dt.scope),
       ...(eq.length ? [{ label: "Equipment", text: eq.map((q) => `${q.tag} ${q.type}`).join(", ") }] : []),
       { table: { head: ["Description", "Amount"], right: [1], rows: lines.map((l) => [l.d, money2(l.a)]) } }],
@@ -99,7 +101,7 @@ export function statementDoc(d: DocData, orgId: number, unit?: string, today = n
   const units = [...new Set(sent.map((i) => unitOf(d, wo(i.woId))))];
   const u = unit ?? (units.length === 1 ? units[0] : undefined);
   const rows = sent.filter((i) => !unit || unitOf(d, wo(i.woId)) === unit).sort((a, b) => a.date.localeCompare(b.date))
-    .map((i) => { const w = wo(i.woId)!; const total = invoiceSubtotal(i) * (1 + GST); const age = Math.floor((today.getTime() - new Date(i.date).getTime()) / 864e5); return { i, w, total, age }; });
+    .map((i) => { const w = wo(i.woId)!; const total = invoiceTotal(i); const age = Math.floor((today.getTime() - new Date(i.date).getTime()) / 864e5); return { i, w, total, age }; });
   const L = head(d, u); const ymd = today.toISOString().slice(0, 10);
   const buckets = [["Current (0–30)", 0, 30], ["31–60", 31, 60], ["61–90", 61, 90], ["Over 90", 91, 1e9]] as const;
   const sum = rows.reduce((a, r) => a + r.total, 0);

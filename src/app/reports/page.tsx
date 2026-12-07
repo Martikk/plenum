@@ -114,6 +114,10 @@ function Overview({ tabs }: { tabs: React.ReactNode }) {
     ...d.byCustomer.map((x) => ["Customer", x.name, x.n, x.revenue.toFixed(2), x.gm == null ? "" : (x.gm * 100).toFixed(1), "", "", ""]),
     ...d.techs.map((x) => ["Technician", x.name, "", x.revenue.toFixed(2), "", x.hours.toFixed(1), x.jobs, x.perHour == null ? "" : x.perHour.toFixed(2)]),
     ...d.monthly.map((x) => ["Month", x.key, x.n, x.invoiced.toFixed(2), x.gm == null ? "" : (x.gm * 100).toFixed(1), "", "", ""]),
+    ...(d.ops ? [["Pull-through", `${d.ops.pull.approved} of ${d.ops.pull.sent} quotes sent`, d.ops.pull.sent, d.ops.pull.approvedValue.toFixed(2), d.ops.pull.rate == null ? "" : (d.ops.pull.rate * 100).toFixed(1), "", "", ""],
+      ...d.ops.times.map((x) => ["Average time", x.label, x.n, "", "", x.avgH == null ? "" : x.avgH.toFixed(1), "", ""]),
+      ["WIP", "Open work orders not invoiced (cost incl. PST)", d.ops.wipN, d.ops.wip.toFixed(2), "", "", "", ""],
+      ["Hours", "Estimated vs actual", "", "", "", `${d.ops.estH.toFixed(1)} / ${d.ops.actH.toFixed(1)}`, "", ""]] : []),
   ], false);
 
   return (
@@ -150,6 +154,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) {
           {funnel.map(([k, v]) => <Bar key={k} label={k} value={v} max={maxFunnel} display={String(v)} title={`${k}: ${v}`} />)}
         </Panel>
       </div>
+      {d.ops && <Operations ops={d.ops} />}
 
       <section className="card overflow-x-auto">
         <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Customers <span className="ml-2 text-ink-3 font-normal text-[13px]">· by billable revenue in the period</span></div>
@@ -207,6 +212,32 @@ function Overview({ tabs }: { tabs: React.ReactNode }) {
                 <td className="truncate max-w-80">{c.request}</td><td className="text-ink-2">{c.techs}</td></tr>))}</tbody></table>
         </Panel>
       )}
+    </div>
+  );
+}
+
+const hrs = (h: number | null) => (h == null ? "—" : h < 48 ? `${h.toFixed(1)} h` : `${(h / 24).toFixed(1)} d`);
+/** Pull-through, average times between milestones, WIP and estimated vs actual hours (T-27). */
+function Operations({ ops }: { ops: NonNullable<ReportData["ops"]> }) {
+  const p = ops.pull; const maxT = Math.max(...ops.times.map((x) => x.avgH ?? 0), 1);
+  return (
+    <div className="grid lg:grid-cols-2 gap-4">
+      <Panel title="Quote pull-through" sub="Quotes sent in the period: approved ÷ sent">
+        <div className="grid grid-cols-3 gap-3 mb-3" aria-label="Pull-through">
+          <div><div className="label">Pull-through</div><div className="num text-[22px] font-semibold">{p.rate == null ? "—" : `${(p.rate * 100).toFixed(0)}%`}</div><div className="text-[12px] text-ink-3">{p.approved} of {p.sent} sent</div></div>
+          <div><div className="label">Approved value</div><div className="num text-[22px] font-semibold">{money(p.approvedValue)}</div></div>
+          <div><div className="label">Waiting / declined</div><div className="num text-[22px] font-semibold">{p.waiting} / {p.declined}</div></div>
+        </div>
+        {p.byReason.length > 0 && <table className="tbl text-[13px]" aria-label="Declined by reason"><thead><tr><th>Declined because</th><th className="text-right">Quotes</th></tr></thead>
+          <tbody>{p.byReason.map(([r, n]) => <tr key={r}><td>{r}</td><td className="text-right num">{n}</td></tr>)}</tbody></table>}
+      </Panel>
+      <Panel title="Average times" sub="Between milestones, work orders created in the period">
+        {ops.times.map((x) => <Bar key={x.key} label={x.label} value={x.avgH ?? 0} max={maxT} display={`${hrs(x.avgH)}${x.n ? ` · ${x.n}` : ""}`} title={`${x.label}: ${hrs(x.avgH)} average over ${x.n}`} />)}
+        <div className="grid grid-cols-2 gap-3 mt-3 text-[13px]">
+          <div aria-label="Work in progress"><div className="label">WIP now</div><div className="num font-semibold text-[18px]">{money(ops.wip)}</div><div className="text-ink-3 text-[12px]">{ops.wipN} open work orders not invoiced · cost incl. PST</div></div>
+          <div aria-label="Estimated vs actual hours"><div className="label">Estimated vs actual</div><div className="num font-semibold text-[18px]">{ops.estH.toFixed(1)} h / {ops.actH.toFixed(1)} h</div><div className="text-ink-3 text-[12px]">quoted vs logged</div></div>
+        </div>
+      </Panel>
     </div>
   );
 }

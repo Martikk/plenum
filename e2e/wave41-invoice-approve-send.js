@@ -66,5 +66,21 @@ async function signin(b, email) {
   const cur = await inv(31011);
   const r = await fetch(API + '/api/invoices/31011', { method: 'PUT', headers: H(dt), body: JSON.stringify({ ...cur, status: 'Cancelled' }) });
   console.log('9 dispatcher:', await d.getByRole('button', { name: /^Approve (&|only)/ }).count(), await d.getByRole('button', { name: 'Cancel invoice' }).count(), '| server:', r.status);
+
+  // 10 an approver approves a draft in one step; failing checks are listed in the confirm (T-49)
+  const draft = (id) => fetch(API + '/api/invoices/' + id, { method: 'PUT', headers: H(tok), body: JSON.stringify({ id, woId: 42978, date: new Date().toISOString().slice(0, 10), status: 'Draft', progress: false, lines: [{ kind: 'Labour', description: 'Apprentice 2h', amount: 196 }] }) });
+  await draft(31091); await draft(31092);
+  const asked = []; m.on('dialog', (dl) => asked.push(dl.message()));
+  await m.goto(B + '/invoices?open=31091'); await m.waitForTimeout(2000);
+  console.log('10 draft buttons:', await btn(/^Approve only/).count(), await btn('Submit for review').count());
+  await btn(/^Approve only/).click(); await m.waitForTimeout(1500);
+  console.log('11 approved from draft:', (await inv(31091)).status, '| confirm lists checks:', /check(s are| is) failing/.test(asked[0] ?? '') && (asked[0] ?? '').includes('•'));
+  // 12 Classic opens a draft on Lines & Review; tax shows as a percentage
+  await m.evaluate(() => localStorage.setItem('plenum-wo-layout', 'classic'));
+  await m.goto(B + '/invoices?open=31092'); await m.waitForTimeout(2000);
+  const sel = await m.getByRole('tab', { selected: true }).first().innerText();
+  await m.getByRole('tab', { name: /^Main/ }).click(); await m.waitForTimeout(500);
+  console.log('12 classic opens on:', sel.replace(/\d+/g, '').trim(), '| tax label:', await m.getByText('GST @ 5%:', { exact: true }).count());
+  await m.evaluate(() => localStorage.removeItem('plenum-wo-layout'));
   await b.close();
 })();

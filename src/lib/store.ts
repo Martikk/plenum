@@ -5,9 +5,9 @@ import { useEffect, useState } from "react";
 import * as seed from "./seed";
 import type {
   Building, Contract, Equipment, HistoryItem, Invoice, InvoiceStatus, MaterialEntry, Org, Person,
-  QuoteStatus, Role, RoleStatus, RoleType, TimeEntry, WorkOrder,
+  QuoteStatus, DeclineReason, Role, RoleStatus, RoleType, TimeEntry, WorkOrder,
 } from "./types";
-import { applySettings, rolesFromContract, lockedInvoiceChange, lockedTimeChange, bcStatHolidays, billing, deriveStatus, DEFAULT_SETTINGS, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
+import { applySettings, rolesFromContract, lockedInvoiceChange, lockedTimeChange, bcStatHolidays, billing, deriveStatus, DEFAULT_SETTINGS, backfillMilestones, nextRevision, stampMilestones, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
 import { planMerge, type MergeKind } from "./merge";
 /** Append a rate-log entry when rates or markups changed. */
 function logRates(prev: Contract, next: Contract, by: string, note: string): Contract {
@@ -55,7 +55,7 @@ interface State extends Data {
   updateMaterials: (refs: { woId: number; matId: number }[], patch: Partial<MaterialEntry>) => void;
   removeEntry: (woId: number, id: number, list: "time" | "quotedTime" | "materials" | "quotedMaterials") => void;
   updateWO: (woId: number, patch: Partial<WorkOrder>) => void;
-  setQuoteStatus: (woId: number, s: QuoteStatus) => void;
+  setQuoteStatus: (woId: number, s: QuoteStatus, decline?: { reason: DeclineReason; note?: string }) => void;
   convertQuote: (woId: number) => number;
   createQuote: (wo: Omit<WorkOrder, "id" | "name" | "history" | "createdAt">) => number;
   createWorkOrder: (wo: Omit<WorkOrder, "id" | "name" | "history" | "createdAt">) => number;
@@ -138,7 +138,7 @@ interface State extends Data {
 
 const fresh = (): Data => structuredClone({
   orgs: seed.orgs, buildings: seed.buildings, equipment: seed.equipment, people: seed.people,
-  contracts: seed.contracts, workOrders: seed.workOrders, invoices: seed.invoices,
+  contracts: seed.contracts, workOrders: seed.workOrders.map(backfillMilestones), invoices: seed.invoices,
   profiles: seed.profiles, settings: DEFAULT_SETTINGS, priceBook: seed.priceBook, notices: seed.notices, timeOff: seed.timeOff, tasks: seed.tasks, procedures: seed.procedures, dayDone: seed.dayDone, articles: seed.articles, projects: seed.projects, issues: seed.issues, docTemplates: seed.docTemplates, savedSearches: [],
 });
 
@@ -155,8 +155,10 @@ export const useStore = create<State>()(
       const patchWO = (woId: number, fn: (w: WorkOrder) => WorkOrder) =>
         set((s) => {
           const w = s.workOrders.find((x) => x.id === woId); if (!w) return {};
-          const next = fn(w); const err = lockedTimeChange(w, next, s.settings.booksClosedThrough);
+          const changed = fn(w); const err = lockedTimeChange(w, changed, s.settings.booksClosedThrough);
           if (err) { refuse(err); return {}; }
+          // Milestones are stamped here for the screen; the server stamps them again on save (T-27).
+          const next = stampMilestones(w, changed, new Date().toISOString(), me());
           return { workOrders: s.workOrders.map((x) => (x.id === woId ? next : x)) };
         });
       const patchInvoice = (id: number, fn: (i: Invoice) => Invoice) =>
@@ -229,11 +231,14 @@ export const useStore = create<State>()(
         },
         removeEntry: (woId, id, list) => patchWO(woId, (w) => ({ ...w, [list]: (w[list] as { id: number }[]).filter((x) => x.id !== id) })),
         updateWO: (woId, patch) => patchWO(woId, (w) => ({ ...w, ...patch })),
-        setQuoteStatus: (woId, st) => patchWO(woId, (w) => ({
+        setQuoteStatus: (woId, st, decline) => patchWO(woId, (w) => ({
           ...w, quoteStatus: st, pricePending: st === "Draft" || st === "Pricing",
+          // Sending a quote that was sent before is a new revision (B, C …).
+          ...(st === "Sent" && w.quoteSentAt ? { quoteRevision: nextRevision(w.quoteRevision) } : {}),
+          ...(st === "Declined" && decline ? { declineReason: decline.reason, ...(decline.note?.trim() ? { declineNote: decline.note.trim() } : {}) } : {}),
           quoteSentAt: st === "Sent" ? new Date().toISOString() : w.quoteSentAt,
           validUntil: st === "Sent" ? (w.validUntil && w.validUntil >= ymd(new Date()) ? w.validUntil : ymd(new Date(Date.now() + (get().settings.quoteValidDays ?? 30) * 864e5))) : w.validUntil,
-          history: [hist("Status", st === "Sent" ? "Quote sent – posted to Customer Portal" : `Quote → ${st}`), ...w.history],
+          history: [hist("Status", st === "Sent" ? `Quote sent${w.quoteSentAt ? ` (revision ${nextRevision(w.quoteRevision)})` : ""} – posted to Customer Portal` : `Quote → ${st}`), ...(st === "Declined" && decline ? [hist("Change", `Decline reason: ${decline.reason}${decline.note?.trim() ? ` — ${decline.note.trim()}` : ""}`)] : []), ...w.history],
         })),
         convertQuote: (woId) => {
           patchWO(woId, (w) => ({

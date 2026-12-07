@@ -35,6 +35,12 @@ export type QuoteStatus =
   | "Approved"
   | "Declined";
 
+/** Work-order and quote milestones (GPP "WO Assigned / Responded / Complete / Invoiced", quote dates). */
+export type WoMilestone = "assigned" | "responded" | "completed" | "closed" | "quoteAssigned" | "quoteResponded" | "quoteCompleted" | "quoteSent" | "quoteApproved" | "quoteDeclined";
+export interface Stamp { at: string; by?: string }
+export const DECLINE_REASONS = ["Price too high", "Went with another contractor", "Work no longer needed", "Timing / budget", "Doing it in-house", "No response from customer", "Other"] as const;
+export type DeclineReason = (typeof DECLINE_REASONS)[number];
+
 /** Invoice statuses observed in GPP. */
 export type InvoiceStatus =
   | "Draft" | "Review Reqd" | "Changes Reqd" | "PO Requested" | "Approved" | "Sent" | "Paid" | "Cancelled";
@@ -167,11 +173,19 @@ export interface MaterialEntry {
   billExportedAt?: string;
 }
 
-export interface InvoiceLine { kind: "Labour" | "Parts" | "Per Agreement" | "Retainer" | "Truck Charge" | "Work Noted Above" | "Progress" | "Holdback" | "Less previous billing" | "Holdback release"; description: string; amount: number; }
+export interface InvoiceLine { kind: "Labour" | "Parts" | "Per Agreement" | "Retainer" | "Truck Charge" | "Work Noted Above" | "Progress" | "Holdback" | "Less previous billing" | "Holdback release"; description: string; amount: number;
+  /** Quantity × rate (T-26): when both are set, amount = qty × rate. */
+  qty?: number; rate?: number;
+  /** Not subject to GST (e.g. a pass-through charge). */
+  noGst?: boolean; }
 
 export interface Invoice {
   id: number; woId: number; date: string; status: InvoiceStatus; progress: boolean;
   lines: InvoiceLine[]; reviewNote?: string;
+  /** Printed under the invoice header (T-26). */
+  note?: string;
+  /** The customer paid by credit card (filter in Invoices). */
+  paidByCard?: boolean;
   credit?: boolean; creditFor?: number; // credit note against invoice `creditFor`
   /** Last automatic "unpaid invoice" reminder (set by the server; T-25). */
   remindedAt?: string; reminders?: number;
@@ -197,6 +211,12 @@ export interface WorkOrder {
   preAuth?: number;
   customerRequest: string; workRecommended?: string; internalInstructions?: string; workPerformed?: string;
   quoteStatus?: QuoteStatus; quoteSentAt?: string; pricingAlertAt?: string;
+  /** First time each milestone was reached (T-27); set by the server, never moved once set. */
+  milestones?: Partial<Record<WoMilestone, Stamp>>;
+  /** Quote revision letter, bumped when a sent quote is sent again; printed after the quote number. */
+  quoteRevision?: string;
+  /** Why the customer declined the quote (set when it is marked Declined). */
+  declineReason?: DeclineReason; declineNote?: string;
   closed?: boolean; onHold?: boolean;
   /** Document text picked for this record per slot (template id; 0 = leave the slot out). Unset slots use the default template. */
   docText?: Partial<Record<DocSlot, number>>;

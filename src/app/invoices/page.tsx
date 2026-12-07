@@ -13,7 +13,7 @@ import clsx from "clsx";
 import { Receipt, Download, FileDown, CheckCircle2, XCircle, Send, Undo2, UserRoundCog, Plus, Trash2 } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
-import { economics, fmtDate, invoiceSubtotal, money2, GST, MARGIN_THRESHOLD } from "@/lib/logic";
+import { economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, lineAmount, money2, GST, MARGIN_THRESHOLD, round2 } from "@/lib/logic";
 import { Chip, Empty, InvoiceStatusBadge, MarginMeter, PageHeader } from "@/components/ui";
 import type { Invoice, InvoiceLine, InvoiceStatus } from "@/lib/types";
 import { ClassicCard, ClassicSearch, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
@@ -39,14 +39,19 @@ function Review({ inv }: { inv: Invoice }) {
   const [note, setNote] = useState("");
   const [emailing, setEmailing] = useState(false);
   // Approve, then email the customer: the invoice becomes Sent only once the email has really gone out.
-  const approveAndEmail = () => { if (inv.status !== "Approved") s.setInvoiceStatus(inv.id, "Approved", note || undefined); setEmailing(true); };
+  const approveAndEmail = () => { if (inv.status !== "Approved") { if (!checksOk()) return; s.setInvoiceStatus(inv.id, "Approved", note || undefined); } setEmailing(true); };
+  const approveOnly = () => { if (checksOk()) s.setInvoiceStatus(inv.id, "Approved", note || undefined); };
   const cancelInvoice = () => { if (window.confirm(`Cancel invoice ${inv.id}? It stays on record as Cancelled and can't be sent.`)) s.setInvoiceStatus(inv.id, "Cancelled", note || inv.reviewNote); };
   const can = useCan();
   const canApprove = can("invoices.approve"); const canCredit = can("invoices.credit");
   const sub = invoiceSubtotal(inv);
   const thisMargin = sub > 0 ? (sub - e.actual.totalCostPst) / sub : null;
   const editable = inv.status === "Draft" || inv.status === "Review Reqd" || inv.status === "Changes Reqd";
-  const setLine = (i: number, patch: Partial<InvoiceLine>) => s.updateInvoice(inv.id, { lines: inv.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
+  const setLine = (i: number, patch: Partial<InvoiceLine>) => s.updateInvoice(inv.id, { lines: inv.lines.map((l, j) => (j === i ? clean({ ...l, ...patch }) : l)) });
+  // Quantity × rate: once both are set the amount follows them; typing an amount yourself drops them (T-26).
+  const clean = (l: InvoiceLine): InvoiceLine => { const { qty, rate, noGst, ...rest } = l; const qr = qty != null && rate != null && isFinite(qty) && isFinite(rate);
+    return { ...rest, ...(qty != null ? { qty } : {}), ...(rate != null ? { rate } : {}), ...(qr ? { amount: lineAmount(qty, rate) } : {}), ...(noGst ? { noGst } : {}) }; };
+  const num = (v: string) => (v.trim() === "" ? undefined : Number(v));
 
   const checks = inv.credit ? [
     { ok: sub <= 0, t: sub <= 0 ? `Credit total ${money2(sub)}` : "A credit note must total zero or less" },
@@ -59,6 +64,11 @@ function Review({ inv }: { inv: Invoice }) {
     { ok: (thisMargin ?? 0) >= MARGIN_THRESHOLD, t: `GP on this invoice ${(thisMargin == null ? 0 : thisMargin * 100).toFixed(1)}% (threshold ${MARGIN_THRESHOLD * 100}%)` },
   ];
   const failing = checks.filter((x) => !x.ok).length;
+  // Approving with failing checks asks first, listing them (T-49).
+  function checksOk() {
+    const bad = checks.filter((x) => !x.ok);
+    return !bad.length || window.confirm(`${bad.length} pre-send check${bad.length > 1 ? "s are" : " is"} failing:\n\n${bad.map((x) => `• ${x.t}`).join("\n")}\n\nApprove anyway?`);
+  }
 
   return (
     <div className="card overflow-hidden">
@@ -72,9 +82,9 @@ function Review({ inv }: { inv: Invoice }) {
           {c.invoiceProcedure && <div role="note" aria-label="Invoice procedure" className="mt-2 rounded-md p-2 bg-sunken text-[13px] whitespace-pre-wrap"><span className="label block">Invoice procedure (contract)</span>{c.invoiceProcedure}</div>}
         </div>
         <div className="text-right">
-          <div className="num text-[22px] font-semibold">{money2(sub * (1 + GST))}</div>
+          <div className="num text-[22px] font-semibold">{money2(invoiceTotal(inv))}</div>
           <Link href={`/print?doc=invoice&id=${inv.id}`} className="text-[12.5px] text-primary inline-flex items-center gap-1"><FileDown size={13} />PDF</Link>
-          <div className="text-[12px] text-ink-3 num">{money2(sub)} + GST {money2(sub * GST)}</div>
+          <div className="text-[12px] text-ink-3 num">{money2(sub)} + GST {money2(invoiceGst(inv))}</div>
         </div>
       </div>
 
@@ -84,8 +94,15 @@ function Review({ inv }: { inv: Invoice }) {
             <div className="label mb-1">Work performed (goes to customer)</div>
             <p className={clsx("rounded-md p-3 bg-sunken", !w.workPerformed && "text-ink-3 italic")}>{w.workPerformed || "Not filled in by tech"}</p>
           </div>
-          <table className="tbl border border-line rounded-lg">
-            <thead><tr><th>Line</th><th>Description</th><th className="text-right">Amount</th><th></th></tr></thead>
+          <div>
+            <div className="label mb-1">Customer request</div>
+            <p className={clsx("rounded-md p-3 bg-sunken whitespace-pre-wrap", !w.customerRequest && "text-ink-3 italic")}>{w.customerRequest || "None"}</p>
+          </div>
+          {editable ? <label className="block"><span className="label mb-1 block">Note printed on the invoice</span>
+            <textarea className="field" rows={2} maxLength={1000} aria-label="Note printed on the invoice" value={inv.note ?? ""} onChange={(ev) => s.updateInvoice(inv.id, { note: ev.target.value || undefined })} /></label>
+            : inv.note ? <div><div className="label mb-1">Note printed on the invoice</div><p className="whitespace-pre-wrap">{inv.note}</p></div> : null}
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Invoice lines"><table className="tbl border border-line rounded-lg">
+            <thead><tr><th>Line</th><th>Description</th><th className="text-right">Qty</th><th className="text-right">Rate</th><th className="text-right">Amount</th><th>GST</th><th></th></tr></thead>
             <tbody>
               {inv.lines.map((l, i) => (
                 <tr key={i}>
@@ -93,12 +110,15 @@ function Review({ inv }: { inv: Invoice }) {
                     <select className="field !py-1" aria-label={`Line ${i + 1} item`} value={l.kind} onChange={(ev) => setLine(i, { kind: ev.target.value as InvoiceLine["kind"] })}>
                       {["Labour", "Parts", "Per Agreement", "Retainer", "Truck Charge", "Work Noted Above", "Progress", "Holdback", "Less previous billing", "Holdback release"].map((k) => <option key={k}>{k}</option>)}</select>) : l.kind}</td>
                   <td>{editable ? <input className="field !py-1" aria-label={`Line ${i + 1} description`} value={l.description} onChange={(ev) => setLine(i, { description: ev.target.value })} /> : l.description}</td>
-                  <td className="text-right">{editable ? <input type="number" className="field !py-1 !w-28 text-right num" aria-label={`Line ${i + 1} amount`} value={l.amount} onChange={(ev) => setLine(i, { amount: Number(ev.target.value) })} /> : <span className="num">{money2(l.amount)}</span>}</td>
+                  <td className="text-right">{editable ? <input type="number" step="any" className="field !py-1 !w-20 text-right num" aria-label={`Line ${i + 1} quantity`} value={l.qty ?? ""} onChange={(ev) => setLine(i, { qty: num(ev.target.value) })} /> : <span className="num">{l.qty ?? ""}</span>}</td>
+                  <td className="text-right">{editable ? <input type="number" step="any" className="field !py-1 !w-24 text-right num" aria-label={`Line ${i + 1} rate`} value={l.rate ?? ""} onChange={(ev) => setLine(i, { rate: num(ev.target.value) })} /> : <span className="num">{l.rate != null ? money2(l.rate) : ""}</span>}</td>
+                  <td className="text-right">{editable ? <input type="number" className="field !py-1 !w-28 text-right num" aria-label={`Line ${i + 1} amount`} value={l.amount} readOnly={l.qty != null && l.rate != null} title={l.qty != null && l.rate != null ? "Quantity × rate" : undefined} onChange={(ev) => setLine(i, { amount: Number(ev.target.value) })} /> : <span className="num">{money2(l.amount)}</span>}</td>
+                  <td className="text-center">{editable ? <input type="checkbox" aria-label={`Line ${i + 1} GST`} checked={!l.noGst} onChange={(ev) => setLine(i, { noGst: !ev.target.checked })} /> : <span className="text-[12.5px]">{l.noGst ? "No" : "Yes"}</span>}</td>
                   <td>{editable && <button className="btn btn-ghost btn-sm" aria-label="Remove line" onClick={() => s.updateInvoice(inv.id, { lines: inv.lines.filter((_, j) => j !== i) })}><Trash2 size={14} /></button>}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           {editable && <button className="btn btn-sm" onClick={() => s.updateInvoice(inv.id, { lines: [...inv.lines, { kind: "Labour", description: "", amount: 0 }] })}><Plus size={14} />Line</button>}
 
           <div className="grid sm:grid-cols-4 gap-px bg-line rounded-lg overflow-hidden border border-line">
@@ -114,24 +134,25 @@ function Review({ inv }: { inv: Invoice }) {
             <ul className="space-y-1.5 text-[13px]">{checks.map((x) => <Check key={x.t} ok={x.ok}>{x.t}</Check>)}</ul>
           </div>
           <div><div className="label mb-1">Margin on this invoice</div><MarginMeter margin={thisMargin} /></div>
+          {!inv.credit && <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={!!inv.paidByCard} disabled={!can("invoices.edit")} onChange={(ev) => s.updateInvoice(inv.id, { paidByCard: ev.target.checked || undefined })} />Paid by credit card</label>}
           {inv.reviewNote && <div className="text-[13px] rounded-md p-2 border" style={{ background: "var(--warn-bg)", borderColor: "var(--warn-border)", color: "var(--warn)" }}>Note: {inv.reviewNote}</div>}
 
-          {inv.status === "Draft" && <button className="btn btn-primary w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Review Reqd")}>Submit for review</button>}
-          {(inv.status === "Review Reqd" || inv.status === "Changes Reqd") && (
+          {inv.status === "Draft" && <button className={clsx("btn w-full justify-center", !canApprove && "btn-primary")} onClick={() => s.setInvoiceStatus(inv.id, "Review Reqd")}>Submit for review</button>}
+          {(inv.status === "Review Reqd" || inv.status === "Changes Reqd" || (inv.status === "Draft" && canApprove)) && (
             <div className="space-y-2">
               <textarea className="field" placeholder="Note for tech / CEO (optional)" value={note} onChange={(ev) => setNote(ev.target.value)} />
               {canApprove ? (<>
                 {apiEnabled && <button className="btn btn-primary w-full justify-center" onClick={approveAndEmail}>
                   <Send size={15} />Approve &amp; email customer{failing ? ` (${failing} check${failing > 1 ? "s" : ""} failing)` : ""}
                 </button>}
-                <button className={clsx("btn w-full justify-center", !apiEnabled && "btn-primary")} onClick={() => s.setInvoiceStatus(inv.id, "Approved", note || undefined)}>
+                <button className={clsx("btn w-full justify-center", !apiEnabled && "btn-primary")} onClick={approveOnly}>
                   <CheckCircle2 size={15} />{apiEnabled ? "Approve only" : "Approve"}{!apiEnabled && failing ? ` (${failing} check${failing > 1 ? "s" : ""} failing)` : ""}
                 </button>
               </>) : <p className="text-[12.5px] text-ink-3">Only the Coordination Manager or CEO can approve and send.</p>}
-              <div className="grid grid-cols-2 gap-2">
+              {inv.status !== "Draft" && <div className="grid grid-cols-2 gap-2">
                 <button className="btn justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Changes Reqd", note || "Changes requested")}><Undo2 size={15} />Changes</button>
                 <button className="btn justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Review Reqd", `Escalated to CEO${note ? `: ${note}` : ""}`)}><UserRoundCog size={15} />Ask CEO</button>
-              </div>
+              </div>}
               {c.poRequired && !w.po && <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "PO Requested", "PO requested from customer")}>Request PO from customer</button>}
             </div>
           )}
@@ -164,23 +185,24 @@ function InvoicesInner() {
   const params = useSearchParams();
   const [f, setF] = useState<(typeof FILTERS)[number]>("queue");
   const [sel, setSel] = useState<number | null>(null);
-  const [coOnly, setCoOnly] = useState(false); const [notQbo, setNotQbo] = useState(false);
+  const [coOnly, setCoOnly] = useState(false); const [notQbo, setNotQbo] = useState(false); const [card, setCard] = useState(false);
   useEffect(() => { const o = params.get("open"); if (o) { setSel(Number(o)); setF("all"); } }, [params]);
 
   const inQueue = (i: Invoice) => ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved"].includes(i.status);
-  const list = s.invoices.filter((i) => (f === "all" ? true : f === "queue" ? inQueue(i) : i.status === f) && (!coOnly || !!L.wo(i.woId)?.coOrgId) && (!notQbo || (["Approved", "Sent", "Paid"].includes(i.status) && (!i.qboExportedAt || !!i.qboReexport)))).sort((a, b) => b.id - a.id);
+  const list = s.invoices.filter((i) => (f === "all" ? true : f === "queue" ? inQueue(i) : i.status === f) && (!coOnly || !!L.wo(i.woId)?.coOrgId) && (!card || !!i.paidByCard) && (!notQbo || (["Approved", "Sent", "Paid"].includes(i.status) && (!i.qboExportedAt || !!i.qboReexport)))).sort((a, b) => b.id - a.id);
   const current = s.invoices.find((i) => i.id === sel) ?? list[0];
 
   return (
     <div>
       <PageHeader title="Invoices" sub="Every invoice is reviewed by the Coordination Manager before it is emailed to the customer; contentious ones go to the CEO." actions={<button className="btn" onClick={() => downloadCSV("invoices", ["Invoice", "Status", "Date", "WO", "Building", "Organization", "PO", "Progress", "Subtotal", "GST", "Total"],
-        list.map((i) => { const w = L.wo(i.woId); const sub = invoiceSubtotal(i); return [i.id, i.status, i.date, i.woId, L.building(w?.buildingId)?.name, L.org(w?.orgId)?.name, w?.po, i.progress ? "yes" : "", sub.toFixed(2), (sub * GST).toFixed(2), (sub * (1 + GST)).toFixed(2)]; }))}><Download size={15} />CSV</button>} />
+        list.map((i) => { const w = L.wo(i.woId); const sub = invoiceSubtotal(i); return [i.id, i.status, i.date, i.woId, L.building(w?.buildingId)?.name, L.org(w?.orgId)?.name, w?.po, i.progress ? "yes" : "", sub.toFixed(2), invoiceGst(i).toFixed(2), invoiceTotal(i).toFixed(2)]; }))}><Download size={15} />CSV</button>} />
       <QboExport />
       <div className="flex justify-end -mt-2 mb-2"><button className="btn btn-sm" onClick={() => { const gl = s.settings.glCodes ?? {}; downloadCSV("invoice-lines-gl", ["Invoice", "Date", "Status", "Customer account", "Customer", "Line kind", "GL account", "Description", "Amount", "GST"],
-        s.invoices.filter((i) => i.status === "Sent" || i.status === "Paid").flatMap((i) => { const w = L.wo(i.woId); const o = L.org(w?.orgId); return i.lines.map((l) => [i.id, i.date, i.status, o?.accountCode, o?.name, l.kind, gl[l.kind] ?? "", l.description, l.amount.toFixed(2), (l.amount * GST).toFixed(2)]); })); }}><Download size={13} />Lines with GL codes (sent & paid)</button></div>
+        s.invoices.filter((i) => i.status === "Sent" || i.status === "Paid").flatMap((i) => { const w = L.wo(i.woId); const o = L.org(w?.orgId); return i.lines.map((l) => [i.id, i.date, i.status, o?.accountCode, o?.name, l.kind, gl[l.kind] ?? "", l.description, l.amount.toFixed(2), (l.noGst ? 0 : round2(l.amount * GST)).toFixed(2)]); })); }}><Download size={13} />Lines with GL codes (sent & paid)</button></div>
       <div className="flex flex-wrap gap-2 mb-3">
         {FILTERS.map((k) => <Chip key={k} active={f === k} onClick={() => setF(k)} count={s.invoices.filter((i) => (k === "all" ? true : k === "queue" ? inQueue(i) : i.status === k)).length}>{k === "queue" ? "Review queue" : k === "all" ? "All" : k}</Chip>)}
         <label className="inline-flex items-center gap-1.5 text-[13px] ml-auto"><input type="checkbox" checked={coOnly} onChange={(e) => setCoOnly(e.target.checked)} />Billed c/o only</label>
+        <label className="inline-flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={card} onChange={(e) => setCard(e.target.checked)} />Paid by card</label>
         <label className="inline-flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={notQbo} onChange={(e) => { setNotQbo(e.target.checked); if (e.target.checked) setF("all"); }} />Not yet in QuickBooks</label>
       </div>
       <div className="grid xl:grid-cols-[380px_1fr] gap-4 items-start">
@@ -230,6 +252,7 @@ function ClassicInvoiceSearch({ setLayout }: { setLayout: (l: Layout) => void })
       { label: "WO ID", kind: "text", get: (i) => String(i.woId) },
       { label: "PO #", kind: "text", get: (i) => wo(i)?.po },
       { label: "Status", kind: "select", get: (i) => i.status, options: ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved", "Sent", "Paid", "Cancelled"] },
+      { label: "Paid by card", kind: "select", get: (i) => (i.paidByCard ? "Yes" : "No"), options: ["Yes", "No"] },
     ]}
     cols={[
       { h: "Invoice #", c: (i) => <Link className="num text-primary font-medium" href={`/invoices?open=${i.id}`}>{i.id}</Link> },
@@ -242,8 +265,8 @@ function ClassicInvoiceSearch({ setLayout }: { setLayout: (l: Layout) => void })
       { h: "PO #", c: (i) => wo(i)?.po },
       { h: "Date", c: (i) => <span className="num">{fmtDate(i.date)}</span> },
       { h: "Sub Amount", right: true, c: (i) => money2(invoiceSubtotal(i)) },
-      { h: "GST", right: true, c: (i) => money2(invoiceSubtotal(i) * GST) },
-      { h: "Incl GST", right: true, c: (i) => money2(invoiceSubtotal(i) * (1 + GST)) },
+      { h: "GST", right: true, c: (i) => money2(invoiceGst(i)) },
+      { h: "Incl GST", right: true, c: (i) => money2(invoiceTotal(i)) },
       { h: "Status", c: (i) => <InvoiceStatusBadge s={i.status} size="sm" /> },
     ]} />;
 }
@@ -257,6 +280,7 @@ function ClassicInvoiceCard({ id, setLayout }: { id: number; setLayout: (l: Layo
   const caller = w?.caller;
   return <ClassicCard icon={Receipt} id={inv.id} title={`${inv.credit ? "Credit" : "Invoice"} ● ${o?.name ?? ""} - ${inv.id}`} sub={b ? `[${b.address} ${b.city} ${b.name}]` : undefined}
     back={{ href: "/invoices", label: "Invoices" }} sections="Invoice sections" setLayout={setLayout}
+    initial={["Draft", "Review Reqd", "Changes Reqd"].includes(inv.status) ? "review" : undefined}
     badges={<><InvoiceStatusBadge s={inv.status} />{inv.progress && <span className="text-[12px] text-ink-3">progress billing</span>}<LockMark date={inv.date} /></>}
     actions={<Link className="btn btn-sm" href={`/print?doc=invoice&id=${inv.id}`}><FileDown size={14} />PDF</Link>}
     tabs={[
@@ -275,8 +299,9 @@ function ClassicInvoiceCard({ id, setLayout }: { id: number; setLayout: (l: Layo
           <CRow label="Customer Request" wide><RO>{w?.customerRequest}</RO></CRow>
           <CRow label="Buildings" href={b ? `/buildings?id=${b.id}` : undefined}><RO>{b?.name}</RO></CRow>
           <CRow label="Sub Amount"><RO><span className="num">{money2(sub)}</span></RO></CRow>
-          <CRow label={`GST @ ${GST}`}><RO><span className="num">{money2(sub * GST)}</span></RO></CRow>
-          <CRow label="Amount Due"><RO><span className="num font-semibold">{money2(sub * (1 + GST))}</span></RO></CRow>
+          <CRow label={`GST @ ${round2(GST * 100)}%`}><RO><span className="num">{money2(invoiceGst(inv))}</span></RO></CRow>
+          <CRow label="Amount Due"><RO><span className="num font-semibold">{money2(invoiceTotal(inv))}</span></RO></CRow>
+          <CRow label="Paid by card"><RO>{inv.paidByCard ? "Yes" : "No"}</RO></CRow>
         </div>) },
       { key: "review", label: "Lines & Review", count: inv.lines.length, render: () => <Review inv={inv} /> },
     ]} />;

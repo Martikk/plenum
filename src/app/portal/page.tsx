@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
 import { Wrench, Plus, ThumbsUp, ThumbsDown, Printer, LogOut, FileText, ClipboardCheck, Receipt, ArrowLeft, Check, Download } from "lucide-react";
 import { apiEnabled, logout, portal, storedUser, type PortalData } from "@/lib/api";
+import { DECLINE_REASONS } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { fmtDate, money2 } from "@/lib/logic";
 import { Logo } from "@/components/shell";
@@ -28,12 +29,13 @@ function PrintBtn({ id }: { id: string }) {
   );
 }
 
-function Totals({ sub, gst }: { sub: number; gst: number }) {
+function Totals({ sub, gst, gstAmount }: { sub: number; gst: number; gstAmount?: number }) {
+  const g = gstAmount ?? Math.round(sub * gst * 100) / 100;
   return (
     <div className="flex justify-end"><table className="num text-[13.5px] w-60"><tbody>
       <tr><td className="text-ink-2 py-0.5">Subtotal</td><td className="text-right">{money2(sub)}</td></tr>
-      <tr><td className="text-ink-2 py-0.5">GST {(gst * 100).toFixed(0)}%</td><td className="text-right">{money2(sub * gst)}</td></tr>
-      <tr className="font-semibold border-t border-line"><td className="py-1">Total CAD</td><td className="text-right">{money2(sub * (1 + gst))}</td></tr>
+      <tr><td className="text-ink-2 py-0.5">GST {(gst * 100).toFixed(0)}%</td><td className="text-right">{money2(g)}</td></tr>
+      <tr className="font-semibold border-t border-line"><td className="py-1">Total CAD</td><td className="text-right">{money2(sub + g)}</td></tr>
     </tbody></table></div>
   );
 }
@@ -41,11 +43,12 @@ function Totals({ sub, gst }: { sub: number; gst: number }) {
 function QuoteCard({ q, gst, canDecide, onDone }: { q: PortalData["quotes"][number]; gst: number; canDecide: boolean; onDone: () => void }) {
   const [name, setName] = useState("");
   const [comment, setComment] = useState("");
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const decide = async (d: "approve" | "decline") => {
     setBusy(true); setErr(null);
-    try { await portal.decide(q.id, d, name, comment); onDone(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+    try { await portal.decide(q.id, d, name, comment, d === "decline" ? reason : undefined); onDone(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const tone = q.status === "Sent" ? "responding" : q.status === "Approved" ? "complete" : "declined";
   return (
@@ -69,15 +72,17 @@ function QuoteCard({ q, gst, canDecide, onDone }: { q: PortalData["quotes"][numb
       <Totals sub={q.subtotal} gst={gst} />
       <p className="text-[12px] text-ink-3 mt-2">{q.estimate ? "Estimate: final price based on time and materials." : "Firm price for the scope above."}{q.validUntil ? ` Valid until ${fmtDate(q.validUntil)}.` : ""}</p>
       {q.status === "Sent" && canDecide && (
-        <div className="mt-4 pt-4 border-t border-line grid sm:grid-cols-[1fr_1fr_auto] gap-2 items-end no-print">
+        <div className="mt-4 pt-4 border-t border-line grid sm:grid-cols-[1fr_1fr_1fr_auto] gap-2 items-end no-print">
           <label><span className="label">Your full name</span><input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></label>
           <label><span className="label">Comment (optional)</span><input className="field mt-1" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="e.g. access via loading dock" /></label>
+          <label><span className="label">If declining, why? (optional)</span><select className="field mt-1" value={reason} onChange={(e) => setReason(e.target.value)}>
+            <option value="">—</option>{DECLINE_REASONS.filter((r) => r !== "No response from customer").map((r) => <option key={r}>{r}</option>)}</select></label>
           <div className="flex gap-2">
             <button className="btn" disabled={busy || name.trim().length < 2} onClick={() => decide("decline")}><ThumbsDown size={15} />Decline</button>
             <button className="btn btn-primary" disabled={busy || name.trim().length < 2 || !!q.expired} title={q.expired ? "This quote has expired — contact us for an updated price" : undefined} onClick={() => decide("approve")}><ThumbsUp size={15} />Approve</button>
           </div>
-          {err && <p className="sm:col-span-3 text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
-          <p className="sm:col-span-3 text-[12px] text-ink-3">Typing your name and pressing Approve authorizes the work at the price above. You can also reply by email or phone.</p>
+          {err && <p className="sm:col-span-4 text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
+          <p className="sm:col-span-4 text-[12px] text-ink-3">Typing your name and pressing Approve authorizes the work at the price above. You can also reply by email or phone.</p>
         </div>
       )}
     </article>
@@ -165,8 +170,10 @@ export default function Portal() {
                     <h3 className="text-[17px] font-semibold mt-0.5">{i.building}</h3><div className="text-ink-2 text-[13px]">{fmtDate(i.date)} · WO #{i.woId}{i.po ? ` · PO ${i.po}` : ""}</div></div>
                   <PrintBtn id={`i${i.id}`} />
                 </div>
-                <table className="w-full text-[13.5px] my-3"><tbody>{i.lines.map((l, k) => <tr key={k} className="border-b border-line"><td className="py-1.5 pr-3 text-ink-2">{l.kind}</td><td>{l.description}</td><td className="text-right num">{money2(l.amount)}</td></tr>)}</tbody></table>
-                <Totals sub={i.subtotal} gst={data.gst} />
+                {i.request ? <p className="text-[13px] mt-2"><span className="text-ink-3">Your request: </span>{i.request}</p> : null}
+                {i.note ? <p className="text-[13px] mt-1 whitespace-pre-wrap">{i.note}</p> : null}
+                <table className="w-full text-[13.5px] my-3"><tbody>{i.lines.map((l, k) => <tr key={k} className="border-b border-line"><td className="py-1.5 pr-3 text-ink-2">{l.kind}</td><td>{l.description}{l.qty != null && l.rate != null ? <span className="text-ink-3 num"> · {l.qty} × {money2(l.rate)}</span> : null}{l.noGst ? <span className="text-ink-3"> · no GST</span> : null}</td><td className="text-right num">{money2(l.amount)}</td></tr>)}</tbody></table>
+                <Totals sub={i.subtotal} gst={data.gst} gstAmount={i.gstAmount} />
               </article>
             )) : <Empty>No invoices.</Empty>)}
           </>

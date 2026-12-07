@@ -4,8 +4,9 @@ import { useSearchParams } from "next/navigation";
 import { FileDown, Printer } from "lucide-react";
 import { apiEnabled, downloadPdf } from "@/lib/api";
 import { useLookups, useStore } from "@/lib/store";
-import { companyForUnit, economics, fmtDate, invoiceSubtotal, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd } from "@/lib/logic";
+import { companyForUnit, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd } from "@/lib/logic";
 import { Logo } from "@/components/shell";
+import { lineDetail } from "@/lib/docmodel";
 import type { WorkOrder } from "@/lib/types";
 import { useCompany, useUnitCompany } from "@/components/wave7";
 import { docTextFor, DocSlotText } from "@/components/doc-templates";
@@ -43,13 +44,13 @@ function Block({ label, children }: { label: string; children: React.ReactNode }
   return <div className="mb-5"><div className="label mb-1">{label}</div><div className="whitespace-pre-wrap">{children}</div></div>;
 }
 
-function Totals({ sub }: { sub: number }) {
+function Totals({ sub, gst = round2(sub * GST) }: { sub: number; gst?: number }) {
   return (
     <div className="flex justify-end mt-4"><table className="text-[13px] num w-64">
       <tbody>
         <tr><td className="py-1 text-ink-2">Subtotal</td><td className="text-right">{money2(sub)}</td></tr>
-        <tr><td className="py-1 text-ink-2">GST {GST * 100}%</td><td className="text-right">{money2(sub * GST)}</td></tr>
-        <tr className="border-t-2 border-ink font-semibold text-[15px]"><td className="py-1.5">Total CAD</td><td className="text-right">{money2(sub * (1 + GST))}</td></tr>
+        <tr><td className="py-1 text-ink-2">GST {round2(GST * 100)}%</td><td className="text-right">{money2(gst)}</td></tr>
+        <tr className="border-t-2 border-ink font-semibold text-[15px]"><td className="py-1.5">Total CAD</td><td className="text-right">{money2(sub + gst)}</td></tr>
       </tbody>
     </table></div>
   );
@@ -81,12 +82,14 @@ function Doc() {
         <Parties w={w} />
         <DocSlotText text={dt.intro} />
         <Block label="Work order">#{w.id} {typeCode(L.contract(w.contractId), "WO")}</Block>
+        {inv.note?.trim() && <div className="mb-5 whitespace-pre-wrap" aria-label="Invoice note">{inv.note}</div>}
+        {w.customerRequest?.trim() && <Block label="Your request">{w.customerRequest}</Block>}
         {w.workPerformed && <Block label="Work performed">{w.workPerformed}</Block>}
         <table className="w-full text-[13px] border-collapse">
           <thead><tr className="border-b border-ink text-left"><th className="py-1.5">Item</th><th>Description</th><th className="text-right">Amount</th></tr></thead>
-          <tbody>{inv.lines.map((l, i) => <tr key={i} className="border-b border-line"><td className="py-1.5 pr-4">{l.kind}</td><td>{l.description}</td><td className="text-right num">{money2(l.amount)}</td></tr>)}</tbody>
+          <tbody>{inv.lines.map((l, i) => <tr key={i} className="border-b border-line"><td className="py-1.5 pr-4">{l.kind}</td><td>{l.description}{lineDetail(l) && <div className="text-[12px] text-ink-3 num">{lineDetail(l)}</div>}</td><td className="text-right num">{money2(l.amount)}</td></tr>)}</tbody>
         </table>
-        <Totals sub={invoiceSubtotal(inv)} />
+        <Totals sub={invoiceSubtotal(inv)} gst={invoiceGst(inv)} />
         {detail && !w.invoiceOnly && (() => { const c = L.contract(w.contractId)!; return (
           <div className="mt-8">
             <div className="label mb-1">Detail · labour</div>
@@ -115,7 +118,7 @@ function Doc() {
     const today = new Date(); const ageOf = (d: string) => Math.floor((today.getTime() - new Date(d).getTime()) / 864e5);
     const only = q.get("unit");
     const rows = s.invoices.filter((i) => i.status === "Sent" && ids.has(L.wo(i.woId)?.orgId ?? -1) && (!only || unitOfWo(i.woId) === only)).sort((a, b) => a.date.localeCompare(b.date))
-      .map((i) => { const w = L.wo(i.woId)!; const total = invoiceSubtotal(i) * (1 + GST); return { i, w, total, age: ageOf(i.date) }; });
+      .map((i) => { const w = L.wo(i.woId)!; const total = invoiceTotal(i); return { i, w, total, age: ageOf(i.date) }; });
     const buckets = [["Current (0–30)", 0, 30], ["31–60", 31, 60], ["61–90", 61, 90], ["Over 90", 91, 1e9]] as const;
     const sum = rows.reduce((a, r) => a + r.total, 0);
     return (
@@ -153,7 +156,7 @@ function Doc() {
     const dt = docTextFor(s, COMPANY, "quote", w, sub);
     return (
       <>
-        <Header unit={unit} title="Quote" no={String(w.id)} date={fmtDate(w.quoteSentAt ?? w.createdAt)} />
+        <Header unit={unit} title="Quote" no={`${w.id}${w.quoteRevision ? ` rev ${w.quoteRevision}` : ""}`} date={fmtDate(w.quoteSentAt ?? w.createdAt)} />
         <Parties w={w} />
         <DocSlotText text={dt.intro} />
         <Block label="Your request">{w.customerRequest}</Block>

@@ -1,5 +1,5 @@
 import type {
-  Building, Project, ContractRole, Role, DocKind, DocSlot, DocTemplate, Issue, Contract, Equipment as EQ, MaterialEntry, MaterialStatus, Person, PriceItem as PI, RoleStatus, TimeEntry, TimeType, WOStatus, WorkOrder, Invoice, Org, Procedure, UnitCheck,
+  Building, Project, ContractRole, Role, DocKind, DocSlot, DocTemplate, Issue, Contract, Equipment as EQ, MaterialEntry, MaterialStatus, Person, PriceItem as PI, RoleStatus, TimeEntry, TimeType, WOStatus, WorkOrder, Invoice, Org, Procedure, UnitCheck, WoMilestone, Stamp,
 } from "./types";
 type ME = MaterialEntry;
 import { TECH_ROLES } from "./types";
@@ -58,7 +58,7 @@ export interface CalcSettings {
   /** Remind the office to chase a sent quote after this many days without a decision. */
   quoteFollowUpDays?: number;
   /** QuickBooks Online export: date format of the QBO company, tax code for GST lines, product/service per line kind. */
-  qbo?: { dateFormat: "dd/MM/yyyy" | "MM/dd/yyyy" | "yyyy-MM-dd"; taxCode: string; items?: Record<string, string>; termsDays?: number;
+  qbo?: { dateFormat: "dd/MM/yyyy" | "MM/dd/yyyy" | "yyyy-MM-dd"; taxCode: string; /** Tax code for lines marked "no GST" (default "Exempt"). */ taxCodeExempt?: string; items?: Record<string, string>; termsDays?: number;
     /** Bills (supplier invoices): expense account per material type, tax codes, payment terms. */
     billAccounts?: Record<string, string>; billTaxCode?: string; billTaxCodeExempt?: string; billTermsDays?: number;
     /** QuickBooks "Location" column: the site (default) or the contract's business unit code. */
@@ -118,6 +118,58 @@ export function deriveStatus(wo: WorkOrder): WOStatus {
   if (has("Responding")) return "Responding";
   return "Assigned";
 }
+
+/* ---------- Milestones (T-27) ---------- */
+const REACHED: Record<WOStatus, ("assigned" | "responded" | "completed")[]> = {
+  Unassigned: [], Assigned: ["assigned"], Responding: ["assigned", "responded"], Incomplete: ["assigned", "responded"], Complete: ["assigned", "responded", "completed"], Closed: [],
+};
+const qKey = (k: "assigned" | "responded" | "completed", quote: boolean): WoMilestone => (quote ? (`quote${k[0].toUpperCase()}${k.slice(1)}` as WoMilestone) : k);
+type Stamps = Partial<Record<WoMilestone, Stamp>>;
+
+/** First-time stamps for what this change reached. Stamps already on `before` win: a milestone is never moved. */
+export function stampMilestones(before: WorkOrder | null, after: WorkOrder, at: string, by?: string, quoteBy?: string): WorkOrder {
+  const m: Stamps = { ...(before?.milestones ?? {}) }; let changed = false;
+  const put = (k: WoMilestone, who = by) => { if (!m[k]) { m[k] = who ? { at, by: who } : { at }; changed = true; } };
+  const s = deriveStatus(after), s0 = before ? deriveStatus(before) : "Unassigned";
+  if (s !== s0) for (const k of REACHED[s]) put(qKey(k, after.kind === "QO"));
+  if (after.closed && !before?.closed) put("closed");
+  if (after.quoteStatus !== before?.quoteStatus) {
+    if (after.quoteStatus === "Sent") put("quoteSent");
+    if (after.quoteStatus === "Approved") put("quoteApproved", quoteBy ?? by);
+    if (after.quoteStatus === "Declined") put("quoteDeclined", quoteBy ?? by);
+  }
+  const same = JSON.stringify(after.milestones ?? {}) === JSON.stringify(m);
+  return !changed && same ? after : { ...after, milestones: m };
+}
+
+const PORTAL_DECISION = /^Quote (approved|declined)(?: on portal)? by (.+?)(?: on portal)?(?: · .*)?$/;
+/** Rebuild milestones from a record's history (for records saved before stamps existed). Existing stamps are kept. */
+export function backfillMilestones(w: WorkOrder): WorkOrder {
+  const m: Stamps = {};
+  const put = (k: WoMilestone, at: string, by?: string) => { if (!m[k]) m[k] = by ? { at, by } : { at }; };
+  const hist = [...(w.history ?? [])].filter((h) => typeof h?.at === "string" && typeof h.text === "string").sort((a, b) => a.at.localeCompare(b.at));
+  let quote = w.kind === "QO" || hist.some((h) => h.text === "Approved quote converted to work order");
+  for (const h of hist) {
+    if (h.text === "Approved quote converted to work order") { quote = false; continue; }
+    const st = /^WO status (\w+) → (\w+)$/.exec(h.text);
+    if (st) { const to = st[2] as WOStatus; for (const k of REACHED[to] ?? []) put(qKey(k, quote), h.at, h.by); if (to === "Closed") put("closed", h.at, h.by); continue; }
+    if (h.text.startsWith("Quote sent")) { put("quoteSent", h.at, h.by); continue; }
+    const q = /^Quote → (Approved|Declined)$/.exec(h.text);
+    if (q) { put(q[1] === "Approved" ? "quoteApproved" : "quoteDeclined", h.at, h.by); continue; }
+    const p = PORTAL_DECISION.exec(h.text);
+    if (p) put(p[1] === "approved" ? "quoteApproved" : "quoteDeclined", h.at, p[2]);
+  }
+  if (w.quoteSentAt) put("quoteSent", w.quoteSentAt);
+  return { ...w, milestones: { ...m, ...(w.milestones ?? {}) } };
+}
+
+/** When the work order was first invoiced: its earliest invoice that isn't a credit note or cancelled. */
+export function invoicedAt(woId: number, invoices: Invoice[]): string | undefined {
+  return invoices.filter((i) => i.woId === woId && !i.credit && i.status !== "Cancelled").map((i) => i.date).sort()[0];
+}
+
+/** Next quote revision letter: none → B (the first issue is A), then C, D … Z. */
+export const nextRevision = (r?: string) => (!r ? "B" : r >= "Z" ? "Z" : String.fromCharCode(r.charCodeAt(0) + 1));
 
 export function typeCode(c: Contract | undefined, kind: "QO" | "WO") {
   if (!c) return `(?-?-${kind})`;
@@ -221,6 +273,12 @@ export function economics(wo: WorkOrder, c: Contract, people: Person[], invoices
 }
 
 export const invoiceSubtotal = (i: Invoice) => i.lines.reduce((s, l) => s + l.amount, 0);
+export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+/** GST on the taxable lines only, rounded once per invoice (T-26). */
+export const invoiceGst = (i: Pick<Invoice, "lines">, rate = GST) => round2(i.lines.reduce((s, l) => s + (l.noGst ? 0 : l.amount), 0) * rate);
+export const invoiceTotal = (i: Pick<Invoice, "lines">, rate = GST) => round2(i.lines.reduce((s, l) => s + l.amount, 0) + invoiceGst(i, rate));
+/** A line's amount from quantity × rate. */
+export const lineAmount = (qty: number, rate: number) => round2(qty * rate);
 
 export const money = (n: number) =>
   n.toLocaleString("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 });

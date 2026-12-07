@@ -170,7 +170,7 @@
   "^2 90-day WOs server vs loaded: 14 14 \\| prev period n: 120 \\| months: 12 \\| techs: 8$",
   "^3 custom 4-year period: 6018 \\| work orders tile: 5258 work orders$",
   "^4 4-year report: n = 5258 \\| scanned 6018 \\| (compute;dur=\\d+|cache;desc=hit) \\| round trip \\d+(\\.\\d+)? ?ms$",
-  "^5 CSV: plenum-report-\\d{4}-\\d{2}-\\d{2}[T\\d:.Z]*-to-\\d{4}-\\d{2}-\\d{2}[T\\d:.Z]*\\.csv \\| rows: 30 \\| first: Summary,\\d{4}-\\d{2}-\\d{2}[T\\d:.Z]* – \\d{4}-\\d{2}-\\d{2}[T\\d:.Z]*,5258,\\d+\\.00,61\\.3,\\d+\\.0,,$",
+  "^5 CSV: plenum-report-\\d{4}-\\d{2}-\\d{2}[T\\d:.Z]*-to-\\d{4}-\\d{2}-\\d{2}[T\\d:.Z]*\\.csv \\| rows: 39 \\| first: Summary,\\d{4}-\\d{2}-\\d{2}[T\\d:.Z]* – \\d{4}-\\d{2}-\\d{2}[T\\d:.Z]*,5258,\\d+\\.00,61\\.3,\\d+\\.0,,$",
   "^6 tech: 403 \\| bad dates: 400 \\| reversed: 400$",
   "^7 grouped: 2 × \\| Error: E2E boom on WO 456 for \\[email\\] \\| url: /reports \\| users: 1 \\| rejection: true \\| #418 ignored: true$",
   "^8 admin panel rows: 2$",
@@ -531,7 +531,10 @@
   "^6 approve only: Approved$",
   "^7 marked sent: Sent \\| Sent outside Plenum$",
   "^8 cancelled: Cancelled \\| panel axe: clean$",
-  "^9 dispatcher: 0 0 \\| server: 403$"
+  "^9 dispatcher: 0 0 \\| server: 403$",
+  "^10 draft buttons: 1 1$",
+  "^11 approved from draft: Approved \\| confirm lists checks: true$",
+  "^12 classic opens on: Lines & Review \\| tax label: 1$"
  ],
  "wave42-parity-r1": [
   "^1 skip link: Skip to content → main$",
@@ -626,5 +629,19 @@
   "^6 org email: true Statement 4104 DATE\\.pdf \\| logged as: note:org true \\| no portal link: true$",
   "^7 download: Progress invoice \\d+\\.pdf %PDF- true \\| tech: 403$",
   "^8 reminders: Reminder: invoice #\\d+ is past due – Lynn Creek Elementary ap@mock\\.example \\| every: 10 \\| opted out: true 0 \\| bad interval: 400$"
+ ],
+ "wave51-parity-r8": [
+  "^1 line 1: 3\\.5 × 98 = 343 \\| amount locked: true \\| line 3 no GST: true \\| header total right: true$",
+  "^2 note: Thank you — warranty parts were not charged\\. \\| card: true \\| wrong amount: 403 Each line needs an amount; with quantity and rate, the amount is quantity × rate$",
+  "^3 print: note true \\| request true \\| qty×rate true \\| no GST true \\| GST true$",
+  "^4 card filter: \\d+ true \\| \\d+ false$",
+  "^5 stamped: Morgan Hale \\| not forged: true \\| today: true$",
+  "^6 panel: 1 \\| assigned by: true$",
+  "^7 declined: Declined \\| Price too high \\| Going with a lower bid \\| reason required: true \\| stamped by: Morgan Hale$",
+  "^8 revised: Sent rev B \\| heading: true \\| history: true$",
+  "^9 portal: Declined \\| Doing it in-house \\| first decline kept: true \\| axe: clean$",
+  "^10 reports: true \\| reasons: true \\| times: 1 \\| WIP: 1 \\| est/act: 1 \\| axe: clean$",
+  "^11 columns: true true true true true true \\| filters: 3 true true$",
+  "^12 invoice axe: clean \\| dialogs: 0$"
  ]
 }

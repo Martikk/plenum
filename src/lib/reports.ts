@@ -3,7 +3,7 @@
  * (API mode, over the full history including the archive), so both always agree.
  * Synchronous on purpose: the server applies the company's settings and computes without yielding.
  */
-import { deriveStatus, economics, invoiceSubtotal, MARGIN_THRESHOLD } from "./logic";
+import { backfillMilestones, deriveStatus, economics, invoicedAt, invoiceSubtotal, MARGIN_THRESHOLD } from "./logic";
 import type { Building, Contract, ContractType, Invoice, Org, Person, WorkOrder } from "./types";
 
 export interface ReportInput { workOrders: WorkOrder[]; invoices: Invoice[]; contracts: Contract[]; people: Person[]; buildings: Building[]; orgs: Org[] }
@@ -23,6 +23,18 @@ export interface ReportData {
   monthly: { key: string; invoiced: number; gm: number | null; n: number; billHrs?: { Service: number; Maintenance: number; Installation: number } }[];
   hours: { total: number; byTimeType: [string, number][]; byBilling: [string, number][]; byContractType: [string, number][] };
   techs: { personId: number; name: string; jobs: number; hours: number; billPct: number | null; revenue: number; perHour: number | null; callbacksAfter: number }[];
+  /** Milestone-based figures (T-27); absent from older servers. */
+  ops?: ReportOps;
+}
+export interface ReportOps {
+  /** Quotes sent in the period and what became of them (pull-through = approved ÷ sent). */
+  pull: { sent: number; approved: number; declined: number; waiting: number; rate: number | null; approvedValue: number; byReason: [string, number][] };
+  /** Average hours between milestones, work orders created in the period. */
+  times: { key: string; label: string; avgH: number | null; n: number }[];
+  /** Work in progress now: cost incl. PST of open work orders not yet invoiced. */
+  wip: number; wipN: number;
+  /** Estimated (quoted) vs actual hours, work orders created in the period. */
+  estH: number; actH: number;
 }
 
 const DAY = 864e5;
@@ -118,9 +130,38 @@ export function computeReport(src: ReportInput, from: string, to: string, source
     return { personId: p.id, name: p.name, jobs: jobs.length, hours: h, billPct: ratio(billH, h), revenue, perHour: ratio(revenue, billH), callbacksAfter };
   }).sort((a, b) => b.revenue - a.revenue);
 
+  // Milestones (T-27): stored stamps, or rebuilt from history for records that predate them (e.g. the archive).
+  const ms = (w: WorkOrder) => w.milestones ?? backfillMilestones(w).milestones ?? {};
+  const sentQ = src.workOrders.filter((w) => { const s = ms(w).quoteSent?.at ?? w.quoteSentAt; return !!s && t(s) >= f && t(s) < e; });
+  const won = (w: WorkOrder) => !!ms(w).quoteApproved || w.quoteStatus === "Approved";
+  const lost = sentQ.filter((w) => !won(w) && (!!ms(w).quoteDeclined || w.quoteStatus === "Declined"));
+  const reasons = new Map<string, number>(); for (const w of lost) reasons.set(w.declineReason ?? "No reason given", (reasons.get(w.declineReason ?? "No reason given") ?? 0) + 1);
+  const quoteSell = (w: WorkOrder) => { const c = contract.get(w.contractId); return c ? economics(w, c, src.people, src.invoices).quote.sell : 0; };
+  const approvedQ = sentQ.filter(won);
+  const span = (a?: string, b?: string) => (a && b && t(b) >= t(a) ? (t(b) - t(a)) / 36e5 : null);
+  const avg = (xs: (number | null)[]) => { const v = xs.filter((x): x is number => x != null); return { avgH: v.length ? v.reduce((a, x) => a + x, 0) / v.length : null, n: v.length }; };
+  const inv = (w: WorkOrder) => { const d = invoicedAt(w.id, src.invoices); return d ? d + "T23:59:59Z" : undefined; };
+  const times = [
+    { key: "assign", label: "Created → assigned", f: (w: WorkOrder) => span(w.createdAt, ms(w).assigned?.at) },
+    { key: "respond", label: "Assigned → responded", f: (w: WorkOrder) => span(ms(w).assigned?.at, ms(w).responded?.at) },
+    { key: "complete", label: "Responded → completed", f: (w: WorkOrder) => span(ms(w).responded?.at, ms(w).completed?.at) },
+    { key: "invoice", label: "Completed → invoiced", f: (w: WorkOrder) => span(ms(w).completed?.at, inv(w)) },
+    { key: "close", label: "Completed → closed", f: (w: WorkOrder) => span(ms(w).completed?.at, ms(w).closed?.at) },
+    { key: "quote", label: "Quote sent → decided", f: (w: WorkOrder) => span(ms(w).quoteSent?.at, ms(w).quoteApproved?.at ?? ms(w).quoteDeclined?.at) },
+  ].map((x) => ({ key: x.key, label: x.label, ...avg((x.key === "quote" ? sentQ : period).map(x.f)) }));
+  const open = src.workOrders.filter((w) => w.kind === "WO" && !w.closed);
+  let wip = 0, wipN = 0;
+  for (const w of open) { const c = contract.get(w.contractId); if (!c) continue; const x = economics(w, c, src.people, src.invoices).wip; if (x > 0) { wip += x; wipN++; } }
+  const ops: ReportOps = {
+    pull: { sent: sentQ.length, approved: approvedQ.length, declined: lost.length, waiting: sentQ.length - approvedQ.length - lost.length, rate: ratio(approvedQ.length, sentQ.length),
+      approvedValue: approvedQ.reduce((a, w) => a + quoteSell(w), 0), byReason: [...reasons.entries()].sort((a, b) => b[1] - a[1]) },
+    times, wip, wipN,
+    estH: period.reduce((a, w) => a + w.quotedTime.reduce((s, x) => s + x.hours, 0), 0), actH: period.reduce((a, w) => a + w.time.reduce((s, x) => s + x.hours, 0), 0),
+  };
+
   return {
     from, to, days, generatedAt: new Date(now).toISOString(), source, marginThreshold: MARGIN_THRESHOLD,
-    summary: summarize(f, e), prev: summarize(f - days * DAY, f), byType, byCustomer, lowJobs, callbacks, monthly, hours, techs,
+    summary: summarize(f, e), prev: summarize(f - days * DAY, f), byType, byCustomer, lowJobs, callbacks, monthly, hours, techs, ops,
   };
 }
 

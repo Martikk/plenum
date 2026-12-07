@@ -3,7 +3,7 @@
  * with the same features: filters kept in the URL, sorting, group-by totals ("report"), selection, CSV, saved searches.
  */
 import { deriveStatus, economics, etaLate, invoiceSubtotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
-import { MATERIAL_STATUSES } from "./types";
+import { DECLINE_REASONS, MATERIAL_STATUSES } from "./types";
 import { TECH_ROLES } from "./types";
 import type { Building, Contract, Equipment, HistoryItem, Invoice, MaterialEntry, Org, Person, PriceItem, Procedure, Role, TimeEntry, TimeOff, WorkOrder } from "./types";
 
@@ -94,6 +94,10 @@ const wo: Entity<WorkOrder> = {
     { key: "invoiced", label: "Invoiced $", type: "num", group: "Money", get: (w, c) => c.invoicedFor(w.id) },
     { key: "followup", label: "Quote follow-up", type: "select", group: "Quote", options: () => [["chase", "Needs chasing"], ["expiring", "Expiring"], ["expired", "Expired"], ["stale-draft", "Stuck in draft"]], get: (w, c) => quoteFollowUp(w, c.settings.quoteFollowUpDays ?? 7) },
     { key: "quoteSent", label: "Quote sent", type: "date", group: "Dates", get: (w) => w.quoteSentAt?.slice(0, 10) },
+    { key: "quoteApproved", label: "Quote approved", type: "date", group: "Dates", get: (w) => w.milestones?.quoteApproved?.at.slice(0, 10) },
+    { key: "completed", label: "Work complete", type: "date", group: "Dates", get: (w) => w.milestones?.completed?.at.slice(0, 10) },
+    { key: "closedOn", label: "Closed", type: "date", group: "Dates", get: (w) => w.milestones?.closed?.at.slice(0, 10) },
+    { key: "declineReason", label: "Decline reason", type: "select", group: "Quote", options: () => opt([...DECLINE_REASONS]), get: (w) => w.declineReason },
     { key: "created", label: "Created", type: "date", group: "Dates", get: (w) => w.createdAt.slice(0, 10) },
     { key: "due", label: "Due", type: "date", group: "Dates", get: (w) => w.due?.slice(0, 10) },
     { key: "visit", label: "Visit scheduled", type: "date", group: "Dates", get: (w) => w.roles.map((r) => r.start?.slice(0, 10)) },
@@ -116,6 +120,12 @@ const wo: Entity<WorkOrder> = {
     { key: "invoiced", label: "Invoiced", get: (w, c) => c.invoicedFor(w.id), kind: "money", sum: true },
     { key: "gm", label: "GP %", get: (w, c) => { const e = c.econ(w); return (w.kind === "QO" ? e?.quote.margin : e?.actual.margin) ?? null; }, kind: "pct" },
     { key: "po", label: "PO", get: (w) => w.po },
+    { key: "bill", label: "Bill type", get: (w) => w.billType, group: true },
+    { key: "contract", label: "Contract ID", get: (w) => w.contractId },
+    { key: "closed", label: "Closed", get: (w) => w.milestones?.closed?.at.slice(0, 10) ?? null, kind: "date" },
+    { key: "wip", label: "WIP", get: (w, c) => (w.kind === "WO" && !w.closed ? c.econ(w)?.wip ?? null : null), kind: "money", sum: true },
+    { key: "estH", label: "Est. h", get: (w) => w.quotedTime.reduce((a, t) => a + t.hours, 0), kind: "num", sum: true },
+    { key: "actH", label: "Actual h", get: (w) => w.time.reduce((a, t) => a + t.hours, 0), kind: "num", sum: true },
   ],
 };
 

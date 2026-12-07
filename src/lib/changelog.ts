@@ -8,6 +8,17 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-12", title: "Invoice lines, milestones and new reports", for: ["office", "management"],
+    items: [
+      "Invoice lines can be quantity × rate, and each line can be marked \"no GST\"; the GST, the PDF, the customer portal and the QuickBooks file follow it.",
+      "A note printed on the invoice, the customer's request printed on it, and a \"Paid by credit card\" box with a filter in Invoices.",
+      "Approvers can approve a draft invoice in one step; if any pre-send check fails, you see the list and confirm. Classic opens a draft on Lines & Review, and tax shows as \"GST @ 5%\".",
+      "Work orders and quotes record when they were first assigned, responded, completed, closed, and when a quote was sent, approved or declined, and by whom (Milestones panel). Older records got theirs from their history.",
+      "Declining a quote asks why (the customer can say on the portal too). A quote sent again after changes becomes revision B, C … and prints that way.",
+      "Reports: quote pull-through with reasons for declines, average times between milestones, work in progress now, and estimated vs actual hours. Advanced search adds Bill type, Contract ID, Closed, WIP and hours columns, and completed / closed / approved date filters.",
+    ],
+  },
+  {
     date: "2026-12-11", title: "Email: copies, attachments, PDFs and reminders", for: ["office", "management"],
     items: [
       "Email composer: Cc and Bcc, saved messages (Settings › Saved email messages), and attachments: files on the work order or from your computer, up to 8 MB per message.",

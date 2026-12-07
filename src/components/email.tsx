@@ -4,7 +4,7 @@ import { Mail, Paperclip, Send, X } from "lucide-react";
 import { apiEnabled, autoMailPreview, files, mailLog, mailStatus, MAIL_ATTACH_LIMIT, sendEmail, type FileRow, type MailAttachment, type MailLogRow, type MailStatus } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
-import { economics, fillPreset, type EmailPreset, fmtDate, fmtDateTime, GST, invoiceSubtotal, money2 } from "@/lib/logic";
+import { economics, fillPreset, type EmailPreset, fmtDate, fmtDateTime, invoiceGst, invoiceSubtotal, invoiceTotal, money2 } from "@/lib/logic";
 import { docTextFor } from "./doc-templates";
 import { Field } from "./ui";
 import { useCompany } from "./wave7";
@@ -76,12 +76,12 @@ function Composer({ w, about, onClose, company, s, initial, onSent }: { w?: Work
       const e = economics(w, c, s.people, s.invoices); const total = w.quotedSellOverride ?? e.quote.sell;
       const t = docTextFor(s, company, "quote", w, total).intro;
       const intro = t && !/\{[a-z_]+\}/.test(t) ? t : undefined; // a template with an unfilled field falls back to the plain greeting
-      return { subject: `Quote #${w.id} – ${site}`, body: (intro ? intro + "\n\n" : hi + `Our quote for ${site} is ready: ${money2(total)} plus GST.\n\n`) + `Scope: ${w.workRecommended || w.customerRequest}\n\nYou can review and approve it in the customer portal (link below).` };
+      return { subject: `Quote #${w.id}${w.quoteRevision ? ` rev ${w.quoteRevision}` : ""} – ${site}`, body: (intro ? intro + "\n\n" : hi + `Our quote for ${site} is ready: ${money2(total)} plus GST.\n\n`) + `Scope: ${w.workRecommended || w.customerRequest}\n\nYou can review and approve it in the customer portal (link below).` };
     }
     if (k === "invoice") {
       const inv = s.invoices.find((i) => i.id === iid); if (!inv) return { subject: "", body: "" };
       const sub = invoiceSubtotal(inv);
-      return { subject: `Invoice #${inv.id} – ${site} (WO #${w.id})`, body: hi + `Invoice #${inv.id} dated ${fmtDate(inv.date)} for work at ${site}${w.po ? `, PO ${w.po}` : ""}: ${money2(sub)} + GST ${money2(sub * GST)} = ${money2(sub * (1 + GST))}.\n\n${company.paymentTerms}` };
+      return { subject: `Invoice #${inv.id} – ${site} (WO #${w.id})`, body: hi + `Invoice #${inv.id} dated ${fmtDate(inv.date)} for work at ${site}${w.po ? `, PO ${w.po}` : ""}: ${money2(sub)} + GST ${money2(invoiceGst(inv))} = ${money2(invoiceTotal(inv))}.\n\n${company.paymentTerms}` };
     }
     if (k === "report") {
       const done = w.time.reduce((t, x) => t + x.hours, 0);

@@ -82,6 +82,7 @@ export function QboSettings() {
       <div className="grid sm:grid-cols-3 gap-3">
         <Field label="Date format in QuickBooks"><select className="field" value={q.dateFormat} onChange={(e) => setQ({ ...q, dateFormat: e.target.value as Qbo["dateFormat"] })}><option>dd/MM/yyyy</option><option>MM/dd/yyyy</option><option>yyyy-MM-dd</option></select></Field>
         <Field label="Tax code for GST lines"><input className="field" value={q.taxCode} onChange={(e) => setQ({ ...q, taxCode: e.target.value })} /></Field>
+        <Field label="Tax code for no-GST lines"><input className="field" placeholder="Exempt" value={q.taxCodeExempt ?? ""} onChange={(e) => setQ({ ...q, taxCodeExempt: e.target.value || undefined })} /></Field>
         <Field label="Payment terms (days)"><input className="field num" value={q.termsDays ?? 30} onChange={(e) => setQ({ ...q, termsDays: Number(e.target.value) || 30 })} /></Field>
         <Field label="Location column"><select className="field" value={q.location ?? "site"} onChange={(e) => setQ({ ...q, location: e.target.value as "site" | "unit" })}><option value="site">Site name</option><option value="unit">Business unit code</option></select></Field>
       </div>

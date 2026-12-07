@@ -13,7 +13,7 @@ import { useState } from "react";
 import clsx from "clsx";
 import {
   ArrowLeft, Building2, KeyRound, MessageSquarePlus, PauseCircle, CheckCheck, Receipt, Trash2, Plus, AlertTriangle,
-  Calculator, Send, ThumbsUp, FileDown, Copy, CheckCircle2, Clock, ThumbsDown, ArrowRightLeft, Check, ScrollText, Wrench, Phone, Mail, ClipboardList, Maximize2, MapPin, Bell,
+  Calculator, Send, ThumbsUp, FileDown, Copy, CheckCircle2, Clock, ArrowRightLeft, Check, ScrollText, Wrench, Phone, Mail, ClipboardList, Maximize2, MapPin, Bell,
 } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import {
@@ -34,6 +34,7 @@ import { LockMark } from "@/components/period-lock";
 import { SiteIssues } from "@/components/issues-ui";
 import { DocTextPicker } from "@/components/doc-templates";
 import { Tasks } from "@/components/tasks";
+import { DeclineQuote, Milestones, ReviseQuote } from "@/components/milestones";
 import { Checklists } from "@/components/checklists";
 import { CROW, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
 import { findPrice } from "@/lib/price";
@@ -107,7 +108,7 @@ function WODetail() {
               {w.callback && <span className="text-[12px] font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--s-incomplete-bg)", color: "var(--s-incomplete)" }}>Callback</span>}
               {w.copiedFrom && <Link href={`/work-orders/view?id=${w.copiedFrom}`} className="text-[12px] text-ink-3 hover:text-primary">copy of #{w.copiedFrom}</Link>}
             </div>
-            <h1 className="text-[22px] font-semibold tracking-tight mt-1.5"><span className="num text-ink-3 mr-2">#{w.id}</span><BuildingLink id={b.id} /></h1>
+            <h1 className="text-[22px] font-semibold tracking-tight mt-1.5"><span className="num text-ink-3 mr-2">#{w.id}{isQ && w.quoteRevision ? <span className="text-[14px]"> rev {w.quoteRevision}</span> : null}</span><BuildingLink id={b.id} /></h1>
             {!isQ && <div className="mt-1"><CardWarning c={c} compact /></div>}
             <div className="mt-2 space-y-2 empty:hidden"><AccountIssueBanner c={c} />{!isQ && <PreAuthNote w={w} c={c} />}</div>
             {s.projects.filter((p) => p.woIds.includes(w.id)).map((p) => <Link key={p.id} href={`/projects?id=${p.id}`} className="inline-block mt-1 mr-2 text-[12.5px] px-1.5 py-0.5 rounded bg-primary-soft text-primary">Project: {p.name}</Link>)}
@@ -179,6 +180,7 @@ function WODetail() {
         {/* Context rail */}
         <aside className="space-y-3">
           <Tasks woId={w.id} />
+          <Milestones w={w} />
           <div className="card p-4">
             <div className="flex items-center gap-2 font-semibold mb-2"><Building2 size={15} className="text-ink-3" />Site</div>
             <div className="font-medium"><BuildingLink id={b.id} /></div>
@@ -262,11 +264,13 @@ function QuoteFlow({ w }: { w: WorkOrder }) {
         </>}
         {cur === "Sent" && <>
           <button className="btn" onClick={() => s.setQuoteStatus(w.id, "Approved")}><ThumbsUp size={15} />Record approval (email/phone)</button>
-          <button className="btn" onClick={() => s.setQuoteStatus(w.id, "Declined")}><ThumbsDown size={15} />Declined</button>
+          <DeclineQuote w={w} />
+          <ReviseQuote w={w} />
           <span className="text-[12.5px] text-ink-3">Sent {fmtDateTime(w.quoteSentAt)} · customer can also approve on the portal</span>
           <label className="text-[12.5px] inline-flex items-center gap-1.5" style={w.validUntil && w.validUntil < ymd(new Date()) ? { color: "var(--danger)" } : undefined}>{w.validUntil && w.validUntil < ymd(new Date()) ? "Expired" : "Valid until"}
             <input type="date" className="field !w-auto !py-0.5" value={w.validUntil ?? ""} onChange={(ev) => s.updateWO(w.id, { validUntil: ev.target.value || undefined })} /></label>
         </>}
+        {cur === "Declined" && <><span className="text-[12.5px] text-ink-3">Declined{w.declineReason ? `: ${w.declineReason}` : ""}</span><ReviseQuote w={w} /></>}
         {cur === "Approved" && !w.closed && (w.pmProposal
           ? <button className="btn btn-primary" onClick={() => s.proposalToProfile(w.id)}><ArrowRightLeft size={15} />Create maintenance profile</button>
           : <button className="btn btn-primary" onClick={() => s.convertQuote(w.id)}><ArrowRightLeft size={15} />Convert to work order</button>)}
@@ -754,7 +758,8 @@ function ClassicMain({ w, goHistory }: { w: WorkOrder; goHistory: () => void }) 
   return (
     <div className="space-y-0.5">
       <CRow label={w.kind === "QO" ? "Quote" : "Work Order"}><RO>{w.name}</RO></CRow>
-      <CRow label="Status"><RO>{w.kind === "QO" ? w.quoteStatus ?? "Draft" : deriveStatus(w)}{w.closed ? " · closed" : ""}</RO></CRow>
+      <CRow label="Status"><RO>{w.kind === "QO" ? `${w.quoteStatus ?? "Draft"}${w.quoteRevision ? ` · rev ${w.quoteRevision}` : ""}` : deriveStatus(w)}{w.closed ? ` · closed${w.milestones?.closed ? ` ${fmtDate(w.milestones.closed.at)}${w.milestones.closed.by ? ` by ${w.milestones.closed.by}` : ""}` : ""}` : ""}</RO></CRow>
+      <CRow label="Milestones" wide><div className="py-1.5"><Milestones w={w} classic /></div></CRow>
       <CRow label="Caller"><input className="field" aria-label="Caller" value={w.caller ?? ""} onChange={up("caller")} /></CRow>
       <CRow label="Previous WO"><div className="flex items-center gap-2"><input className="field num" inputMode="numeric" aria-label="Previous WO" value={w.previousWoId ?? ""} onChange={(e) => s.updateWO(w.id, { previousWoId: Number(e.target.value) || undefined })} />{w.previousWoId ? <Link className="text-primary text-[13px] whitespace-nowrap" href={`/work-orders/view?id=${w.previousWoId}`}>Open</Link> : null}</div></CRow>
       <CRow label="PO #"><input className="field font-mono" aria-label="PO #" value={w.po ?? ""} onChange={up("po")} style={c.poRequired && !w.po ? { borderColor: "var(--danger)" } : undefined} placeholder={c.poRequired ? "Required by contract" : ""} /></CRow>

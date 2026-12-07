@@ -3,7 +3,7 @@
  * files, the server stamps what went in (/api/qbo/exported) so the next export of the same period is empty (T-15).
  */
 import { GST, type CalcSettings } from "./logic";
-import type { Building, Invoice, Org, WorkOrder } from "./types";
+import type { Building, Invoice, InvoiceLine, Org, WorkOrder } from "./types";
 
 export type QboCfg = NonNullable<CalcSettings["qbo"]>;
 export const DEFAULT_QBO: QboCfg = { dateFormat: "dd/MM/yyyy", taxCode: "GST", termsDays: 30, items: {} };
@@ -27,6 +27,9 @@ export function qboDue(invoices: Invoice[], f: QboFilter): Invoice[] {
 }
 
 /** The customer QuickBooks bills: the care-of organization when there is one (T-12). */
+/** ItemQuantity and ItemRate: the line's own when it is quantity × rate, else 1 × amount. */
+const qtyRate = (l: InvoiceLine, amt: number): (string | number)[] => (l.qty != null && l.rate != null ? [l.qty, (Math.sign(amt || 1) * Math.abs(l.rate)).toFixed(2)] : [1, amt.toFixed(2)]);
+
 export const qboCustomer = (w: WorkOrder | undefined, L: QboLookups) => L.org(w?.coOrgId ?? w?.orgId);
 
 export const QBO_INVOICE_HEADERS = ["*InvoiceNo", "*Customer", "*InvoiceDate", "*DueDate", "Terms", "Location", "Memo", "Item(Product/Service)", "ItemDescription", "ItemQuantity", "ItemRate", "*ItemAmount", "*ItemTaxCode", "ItemTaxAmount", "Service Date"];
@@ -37,7 +40,7 @@ export function qboInvoiceRows(invs: Invoice[], L: QboLookups, q: QboCfg): (stri
   return invs.filter((i) => !i.credit).flatMap((i) => {
     const w = L.wo(i.woId); const o = qboCustomer(w, L); const b = L.building(w?.buildingId);
     return i.lines.map((l) => [i.id, o?.name ?? "", fmtQboDate(i.date, q.dateFormat), fmtQboDate(plusDays(i.date, terms), q.dateFormat), `Net ${terms}`, location(w, b, L, q), `WO #${i.woId}${w?.po ? ` · PO ${w.po}` : ""}`,
-      q.items?.[l.kind] || l.kind, l.description, 1, l.amount.toFixed(2), l.amount.toFixed(2), q.taxCode, (l.amount * GST).toFixed(2), fmtQboDate(i.date, q.dateFormat)]);
+      q.items?.[l.kind] || l.kind, l.description, ...qtyRate(l, l.amount), l.amount.toFixed(2), l.noGst ? (q.taxCodeExempt || "Exempt") : q.taxCode, (l.noGst ? 0 : l.amount * GST).toFixed(2), fmtQboDate(i.date, q.dateFormat)]);
   });
 }
 
@@ -46,6 +49,6 @@ export function qboCreditRows(invs: Invoice[], L: QboLookups, q: QboCfg): (strin
   return invs.filter((i) => i.credit).flatMap((i) => {
     const w = L.wo(i.woId); const o = qboCustomer(w, L); const b = L.building(w?.buildingId);
     return i.lines.map((l) => { const amt = -l.amount; return [`C${i.id}`, o?.name ?? "", fmtQboDate(i.date, q.dateFormat), location(w, b, L, q), `Credit against invoice ${i.creditFor ?? ""} · WO #${i.woId}`.replace("invoice  ·", "invoice ·"),
-      q.items?.[l.kind] || l.kind, l.description, 1, amt.toFixed(2), amt.toFixed(2), q.taxCode, (amt * GST).toFixed(2)]; });
+      q.items?.[l.kind] || l.kind, l.description, ...qtyRate(l, amt), amt.toFixed(2), l.noGst ? (q.taxCodeExempt || "Exempt") : q.taxCode, (l.noGst ? 0 : amt * GST).toFixed(2)]; });
   });
 }
