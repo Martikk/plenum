@@ -26,7 +26,7 @@ Standard for every task (not repeated below):
 | R9 | Work order editing and materials | T-28 ✔, T-29 ✔, T-30 ✔, T-50 ✔ (branch `claude/parity-r9`) | P2 |
 | R10 | Technician phone and home screen | T-31 ✔, T-32 ✔, T-33 ✔, T-51 ✔ (branch `claude/parity-r10`) | P2 |
 | R11 | Customer, building and equipment records | T-34 ✔, T-35 ✔, T-36 ✔, T-37 ✔, T-38 ✔, T-39 ✔, T-40 ✔, T-41 ✔, T-42 ✔ (branch `claude/parity-r11`) | P2 |
-| R12 | Design polish | T-43 (D-15 … D-21) | P3 |
+| R12 | Design polish | T-43 ✔ (branch `claude/parity-r12`) | P3 |
 
 Cut-over gate: R1–R7 done = every P1 row closed. GPP can then run read-only in parallel while R7+ ship.
 
@@ -473,7 +473,7 @@ Customers/orgs/people · P2 · Effort S · Why: M-278.
 
 ## R12 — Design polish
 
-### T-43 Design polish
+### T-43 Design polish  ✔ done on `claude/parity-r12`
 Cross-area · P3 · Effort M in total · Owner: design → both
 Why / What: `design-review.md` D-15 … D-21 (QuickBooks block placement, report sample sizes and focusable scroll areas,
 Merge duplicate in an overflow menu, logo link name, Classic counts and totals rows, Classic building fields, empty-state
