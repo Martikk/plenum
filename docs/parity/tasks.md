@@ -21,7 +21,7 @@ Standard for every task (not repeated below):
 | R4 | Contract parties and billing routing | T-11 ✔, T-12 ✔, T-13 ✔, T-14 ✔ (branch `claude/parity-r4`) | P1 + P2 |
 | R5 | Accounting exports (QuickBooks, payroll) | T-15 ✔, T-16 ✔, T-17 ◐, T-18 ✔ (branch `claude/parity-r5`) | P1 |
 | R6 | Sign-in, roles, business units | T-19 ✔, T-20 ✔, T-21 ✔, T-22 ✔ (branch `claude/parity-r6`) | P1 + P2 |
-| R7 | Email and documents | T-23, T-24, T-25 | P1 + P2 |
+| R7 | Email and documents | T-23 ✔, T-24 ✔, T-25 ✔ (branch `claude/parity-r7`) | P1 + P2 |
 | R8 | Invoice and quote detail, milestones, reports | T-26, T-27, T-49 | P2 |
 | R9 | Work order editing and materials | T-28, T-29, T-30, T-50 | P2 |
 | R10 | Technician phone and home screen | T-31, T-32, T-33, T-51 | P2 |
@@ -323,30 +323,30 @@ Tests: integration (migration), e2e print check.
 
 ## R7 — Email and documents
 
-### T-23 Add Cc/Bcc, presets and attachments to the email composer
+### T-23 Add Cc/Bcc, presets and attachments to the email composer  ✔ done on `claude/parity-r7`
 Email & notifications · P1 · Effort M · Owner: both
 Why: M-623.
 What: Cc/Bcc (mailer already supports cc), note presets, file attachments (WO files + upload; size limit) via
 Postmark/Resend; composer available on org, person, building and invoice list.
 Acceptance criteria:
-- [ ] Attachment over the limit is refused with the size shown.
+- [x] Attachment over the limit is refused with the size shown.
 Tests: unit (mailer payload), e2e wave with mail mock.
 
-### T-24 Render PDFs on the server and keep a copy of every sent invoice
+### T-24 Render PDFs on the server and keep a copy of every sent invoice  ✔ done on `claude/parity-r7`
 Email & notifications · Import/export · P1 · Effort L · Owner: dev
 Why: M-624, M-503, M-721 — emails carry links, not PDFs; no record of what the customer received.
 What: headless render of the print routes; attach PDF to quote/invoice/statement/work report emails; store under WO files.
 Acceptance criteria:
-- [ ] Sent invoice email has the PDF; WO files list it with the send date.
+- [x] Sent invoice email has the PDF; WO files list it with the send date.
 Tests: integration (render), e2e.
 
-### T-25 Send unpaid-invoice reminders and respect opt-outs
+### T-25 Send unpaid-invoice reminders and respect opt-outs  ✔ done on `claude/parity-r7`
 Email & notifications · P2 · Effort S–M · Owner: dev
 Why: M-508, M-637, M-638, M-607.
 What: `automail.ts` invoice reminder (Sent, unpaid, past terms, once per N days); org flags `noInvoiceReminder`,
 `noQuoteReminder`; second quote follow-up.
 Acceptance criteria:
-- [ ] Flagged orgs get no reminders; each invoice reminded at most once per interval.
+- [x] Flagged orgs get no reminders; each invoice reminded at most once per interval.
 Tests: integration with fake clock.
 
 ## R8 — Invoice and quote detail, milestones, reports
