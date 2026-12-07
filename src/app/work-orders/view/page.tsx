@@ -1,4 +1,5 @@
 "use client";
+import { AccountIssueBanner, PreAuthNote, WOBillingFields } from "@/components/contract-parties";
 import { BuildingLink } from "@/components/building-ui";
 import { SiteCodes } from "@/components/site-codes";
 import { useArchive } from "@/lib/archive";
@@ -108,6 +109,7 @@ function WODetail() {
             </div>
             <h1 className="text-[22px] font-semibold tracking-tight mt-1.5"><span className="num text-ink-3 mr-2">#{w.id}</span><BuildingLink id={b.id} /></h1>
             {!isQ && <div className="mt-1"><CardWarning c={c} compact /></div>}
+            <div className="mt-2 space-y-2 empty:hidden"><AccountIssueBanner c={c} />{!isQ && <PreAuthNote w={w} c={c} />}</div>
             {s.projects.filter((p) => p.woIds.includes(w.id)).map((p) => <Link key={p.id} href={`/projects?id=${p.id}`} className="inline-block mt-1 mr-2 text-[12.5px] px-1.5 py-0.5 rounded bg-primary-soft text-primary">Project: {p.name}</Link>)}
             <p className="text-ink-2">{b.address}, {b.city}{b.zone && b.zone !== b.city ? ` (${b.zone})` : ""} · {o.name}{w.po ? <> · PO <span className="font-mono">{w.po}</span></> : c.poRequired ? <span style={{ color: "var(--danger)" }}> · PO required</span> : null}</p>
           </div>
@@ -350,6 +352,7 @@ function Overview({ w }: { w: WorkOrder }) {
           <input className="field font-mono" value={w.po ?? ""} onChange={up("po")} style={c.poRequired && !w.po ? { borderColor: "var(--danger)" } : undefined} />
         </Field>
         <Field label="Caller"><input className="field" value={w.caller ?? ""} onChange={up("caller")} /></Field>
+        <WOBillingFields key={`${w.id}-${w.preAuth ?? ""}`} w={w} c={c} />
         <Field label="Bill type">
           <select className="field" value={w.billType} onChange={up("billType")}>
             {["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"].map((x) => <option key={x}>{x}</option>)}
@@ -756,6 +759,7 @@ function ClassicMain({ w, goHistory }: { w: WorkOrder; goHistory: () => void }) 
       <CRow label="Previous WO"><div className="flex items-center gap-2"><input className="field num" inputMode="numeric" aria-label="Previous WO" value={w.previousWoId ?? ""} onChange={(e) => s.updateWO(w.id, { previousWoId: Number(e.target.value) || undefined })} />{w.previousWoId ? <Link className="text-primary text-[13px] whitespace-nowrap" href={`/work-orders/view?id=${w.previousWoId}`}>Open</Link> : null}</div></CRow>
       <CRow label="PO #"><input className="field font-mono" aria-label="PO #" value={w.po ?? ""} onChange={up("po")} style={c.poRequired && !w.po ? { borderColor: "var(--danger)" } : undefined} placeholder={c.poRequired ? "Required by contract" : ""} /></CRow>
       <CRow label="Organization" href={o ? `/orgs?id=${o.id}` : undefined} wide><RO>{o?.name ?? "—"}</RO></CRow>
+      <CRow label="c/o / Pre-auth"><div className="grid grid-cols-2 gap-2"><WOBillingFields key={`${w.id}-${w.preAuth ?? ""}`} w={w} c={c} classic /></div></CRow>
       <CRow label="Building Address" href={`/buildings?id=${b.id}#b${b.id}`} wide>
         <div className="flex items-center gap-2"><div className="flex-1 min-w-0"><RO>{b.address}, {b.city} · {b.name}</RO></div>
           <a className="btn btn-sm shrink-0" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.lat != null ? `${b.lat},${b.lng}` : `${b.address}, ${b.city}, BC`)}`}><MapPin size={13} />View on Map</a></div></CRow>

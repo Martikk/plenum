@@ -1,5 +1,5 @@
 import type {
-  Building, Project, DocKind, DocSlot, DocTemplate, Issue, Contract, Equipment as EQ, MaterialEntry, MaterialStatus, Person, PriceItem as PI, RoleStatus, TimeEntry, TimeType, WOStatus, WorkOrder, Invoice, Procedure, UnitCheck,
+  Building, Project, ContractRole, Role, DocKind, DocSlot, DocTemplate, Issue, Contract, Equipment as EQ, MaterialEntry, MaterialStatus, Person, PriceItem as PI, RoleStatus, TimeEntry, TimeType, WOStatus, WorkOrder, Invoice, Procedure, UnitCheck,
 } from "./types";
 type ME = MaterialEntry;
 import { TECH_ROLES } from "./types";
@@ -162,6 +162,22 @@ function econ(time: TimeEntry[], mats: MaterialEntry[], c: Contract, people: Per
     hours, labourCost, labourSell, matCost, matCostPst, matSell, totalCostPst, sell,
     margin: sell > 0 ? (sell - totalCostPst) / sell : null, missingCost,
   };
+}
+
+/** Contract parties: the roles grid, or older contracts' default people read as Property Contacts on new work orders only. */
+export function contractRoles(c: Contract): ContractRole[] {
+  return c.defaultRoles ?? (c.defaultRolePersonIds ?? []).map((personId) => ({ personId, type: "Property Contact" as const, active: true, newWOs: true, pm: false }));
+}
+/** Roles a new work order gets from its contract (GPP: only parties flagged for new WOs; PM WOs only those flagged for PM). */
+export function rolesFromContract(c: Contract, kind: "new" | "pm", nid: () => number): Role[] {
+  return contractRoles(c).filter((r) => r.active && (kind === "pm" ? r.pm : r.newWOs))
+    .map((r) => ({ id: nid(), type: r.type, personId: r.personId, status: "Assigned" as RoleStatus }));
+}
+/** Time + materials at contract sell rates against the job's pre-authorized amount. */
+export function preAuthCheck(wo: WorkOrder, c: Contract, people: Person[]): { limit: number; used: number; over: number } | null {
+  if (!(wo.preAuth && wo.preAuth > 0)) return null;
+  const used = econ(wo.time, wo.materials, c, people, false).sell;
+  return { limit: wo.preAuth, used, over: Math.max(0, Math.round((used - wo.preAuth) * 100) / 100) };
 }
 
 export function economics(wo: WorkOrder, c: Contract, people: Person[], invoices: Invoice[]) {

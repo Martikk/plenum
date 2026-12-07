@@ -53,7 +53,8 @@ export function planMerge(src: MergeSrc, kind: MergeKind, keepId: number, dropId
         watchers: swap(w.watchers, dropId, keepId),
       });
     }
-    for (const c of src.contracts) if (c.salesRepId === dropId || c.defaultRolePersonIds.includes(dropId)) push("contract", { ...c, salesRepId: fix(c.salesRepId), defaultRolePersonIds: swap(c.defaultRolePersonIds, dropId, keepId) });
+    for (const c of src.contracts) if (c.salesRepId === dropId || (c.defaultRolePersonIds ?? []).includes(dropId) || (c.defaultRoles ?? []).some((r) => r.personId === dropId)) push("contract", { ...c, salesRepId: fix(c.salesRepId), ...(c.defaultRolePersonIds ? { defaultRolePersonIds: swap(c.defaultRolePersonIds, dropId, keepId) } : {}),
+      ...(c.defaultRoles ? { defaultRoles: c.defaultRoles.map((r) => (r.personId === dropId ? { ...r, personId: keepId } : r)).filter((r, i, a) => a.findIndex((x) => x.personId === r.personId && x.type === r.type) === i) } : {}) });
     for (const p of src.profiles) if (p.techIds.includes(dropId)) push("profile", { ...p, techIds: swap(p.techIds, dropId, keepId) });
     for (const t of src.timeOff ?? []) if (t.personId === dropId) push("timeoff", { ...t, personId: keepId });
     for (const t of src.tasks ?? []) if (t.assigneeId === dropId) push("task", { ...t, assigneeId: keepId });

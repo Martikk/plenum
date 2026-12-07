@@ -31,7 +31,7 @@ export function personFootprint(p: Person, d: PrivacyData) {
   return {
     person: p,
     roles, time, authored, mentions,
-    contracts: d.contracts.filter((c) => c.salesRepId === p.id || (c as { defaultRolePersonIds?: number[] }).defaultRolePersonIds?.includes(p.id)).map((c) => ({ id: c.id, as: c.salesRepId === p.id ? "sales rep" : "default contact" })),
+    contracts: d.contracts.filter((c) => c.salesRepId === p.id || (c.defaultRolePersonIds ?? []).includes(p.id) || (c.defaultRoles ?? []).some((r) => r.personId === p.id)).map((c) => ({ id: c.id, as: c.salesRepId === p.id ? "sales rep" : "default contact" })),
     timeOff: d.timeOff.filter((t) => t.personId === p.id),
     tasks: d.tasks.filter((t) => t.assigneeId === p.id || t.createdBy === p.name),
     daysClosed: d.dayDone.filter((x) => x.personId === p.id),

@@ -570,5 +570,17 @@
   "^6 failed save: The Larchway \\(R3 retry\\) \\| footer: 1 \\| alert: 1 \\| server still: The Larchway$",
   "^7 retry: The Larchway \\(R3 retry\\) \\| alert gone: true \\| footer: 1$",
   "^8 refused: 1 \\| rolled back: true \\| not-saved footer: 0$"
+ ],
+ "wave45-parity-r4": [
+  "^1 billing: true \\| 1 500 true true true Credit hold: 90 days overdue \\| axe: clean$",
+  "^2 server: 400 Pre-authorized amount must be above \\$0 \\| dispatcher: 403$",
+  "^3 parties: Helen Cho:Property Contact → \\[\\{\"pm\":true,\"type\":\"Invoice Contact\",\"active\":true,\"newWOs\":true,\"personId\":40\\},\\{\"pm\":false,\"type\":\"Quote Contact\",\"active\":true,\"newWOs\":true,\"personId\":41\\}\\] \\| legacy cleared: true$",
+  "^4 new WO banner: Account issue: Credit hold: 90 days overdue \\| axe: clean$",
+  "^5 created: 1 500 40:Invoice Contact,41:Quote Contact$",
+  "^7 dispatch flag: true$",
+  "^6 pre-auth: 1 \\| banner on WO: 1 \\| tech sees: 1 \\| tech changes it: 403$",
+  "^8 invoice: true true \\| procedure: true \\| c/o filter: true$",
+  "^9 PM: true true true$",
+  "^10 import: 200 \\| kept: 2 1 500 true \\| updated: Imported note$"
  ]
 }

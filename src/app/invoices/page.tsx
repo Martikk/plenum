@@ -1,4 +1,5 @@
 "use client";
+import { AccountIssueBanner } from "@/components/contract-parties";
 import { BuildingLink } from "@/components/building-ui";
 import { LockMark } from "@/components/period-lock";
 import { apiEnabled, whenSaved } from "@/lib/api";
@@ -64,7 +65,9 @@ function Review({ inv }: { inv: Invoice }) {
       <div className="p-4 border-b border-line flex flex-wrap items-start gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2"><span className="num text-ink-3">{inv.credit ? "Credit note" : "Invoice"}</span><span className="num font-semibold text-[18px]">{inv.id}</span><InvoiceStatusBadge s={inv.status} />{inv.creditFor && <span className="text-[12.5px] text-ink-3">against <a className="text-primary num" href={`/invoices?open=${inv.creditFor}`}>{inv.creditFor}</a></span>}</div>
-          <div className="text-ink-2 mt-0.5"><Link href={`/work-orders/view?id=${w.id}`} className="text-primary num">WO #{w.id}</Link> · <BuildingLink id={b.id} /> · {L.org(w.orgId)?.name}</div>
+          <div className="text-ink-2 mt-0.5"><Link href={`/work-orders/view?id=${w.id}`} className="text-primary num">WO #{w.id}</Link> · <BuildingLink id={b.id} /> · {L.org(w.orgId)?.name}{w.coOrgId && <> c/o {L.org(w.coOrgId)?.name}</>}</div>
+          {c.accountIssue && <div className="mt-2"><AccountIssueBanner c={c} /></div>}
+          {c.invoiceProcedure && <div role="note" aria-label="Invoice procedure" className="mt-2 rounded-md p-2 bg-sunken text-[13px] whitespace-pre-wrap"><span className="label block">Invoice procedure (contract)</span>{c.invoiceProcedure}</div>}
         </div>
         <div className="text-right">
           <div className="num text-[22px] font-semibold">{money2(sub * (1 + GST))}</div>
@@ -159,10 +162,11 @@ function InvoicesInner() {
   const params = useSearchParams();
   const [f, setF] = useState<(typeof FILTERS)[number]>("queue");
   const [sel, setSel] = useState<number | null>(null);
+  const [coOnly, setCoOnly] = useState(false);
   useEffect(() => { const o = params.get("open"); if (o) { setSel(Number(o)); setF("all"); } }, [params]);
 
   const inQueue = (i: Invoice) => ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved"].includes(i.status);
-  const list = s.invoices.filter((i) => (f === "all" ? true : f === "queue" ? inQueue(i) : i.status === f)).sort((a, b) => b.id - a.id);
+  const list = s.invoices.filter((i) => (f === "all" ? true : f === "queue" ? inQueue(i) : i.status === f) && (!coOnly || !!L.wo(i.woId)?.coOrgId)).sort((a, b) => b.id - a.id);
   const current = s.invoices.find((i) => i.id === sel) ?? list[0];
 
   return (
@@ -174,6 +178,7 @@ function InvoicesInner() {
         s.invoices.filter((i) => i.status === "Sent" || i.status === "Paid").flatMap((i) => { const w = L.wo(i.woId); const o = L.org(w?.orgId); return i.lines.map((l) => [i.id, i.date, i.status, o?.accountCode, o?.name, l.kind, gl[l.kind] ?? "", l.description, l.amount.toFixed(2), (l.amount * GST).toFixed(2)]); })); }}><Download size={13} />Lines with GL codes (sent & paid)</button></div>
       <div className="flex flex-wrap gap-2 mb-3">
         {FILTERS.map((k) => <Chip key={k} active={f === k} onClick={() => setF(k)} count={s.invoices.filter((i) => (k === "all" ? true : k === "queue" ? inQueue(i) : i.status === k)).length}>{k === "queue" ? "Review queue" : k === "all" ? "All" : k}</Chip>)}
+        <label className="inline-flex items-center gap-1.5 text-[13px] ml-auto"><input type="checkbox" checked={coOnly} onChange={(e) => setCoOnly(e.target.checked)} />Billed c/o only</label>
       </div>
       <div className="grid xl:grid-cols-[380px_1fr] gap-4 items-start">
         <div className="card overflow-hidden">

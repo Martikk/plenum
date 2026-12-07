@@ -7,7 +7,7 @@ import type {
   Building, Contract, Equipment, HistoryItem, Invoice, InvoiceStatus, MaterialEntry, Org, Person,
   QuoteStatus, Role, RoleStatus, RoleType, TimeEntry, WorkOrder,
 } from "./types";
-import { applySettings, lockedInvoiceChange, lockedTimeChange, bcStatHolidays, billing, deriveStatus, DEFAULT_SETTINGS, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
+import { applySettings, rolesFromContract, lockedInvoiceChange, lockedTimeChange, bcStatHolidays, billing, deriveStatus, DEFAULT_SETTINGS, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
 import { planMerge, type MergeKind } from "./merge";
 /** Append a rate-log entry when rates or markups changed. */
 function logRates(prev: Contract, next: Contract, by: string, note: string): Contract {
@@ -17,6 +17,9 @@ function logRates(prev: Contract, next: Contract, by: string, note: string): Con
   return { ...next, rateLog: [entry, ...(prev.rateLog ?? [])].slice(0, 50) };
 }
 import type { Project, Issue, DocTemplate, SavedSearch, Article, Checklist, DayDone, MaintProfile, Notice, PriceItem, Procedure, Task, TimeOff } from "./types";
+
+/** What a new work order or quote copies from its contract: billed-c/o organization and the pre-authorized amount. */
+const fromContract = (c?: Contract): Partial<WorkOrder> => ({ ...(c?.coOrgId ? { coOrgId: c.coOrgId } : {}), ...(c?.preAuth ? { preAuth: c.preAuth } : {}) });
 
 export type Persona = "dispatcher" | "coordinator" | "tech" | "manager" | "ceo";
 export const PERSONAS: Record<Persona, { label: string; personId: number; blurb: string }> = {
@@ -241,13 +244,15 @@ export const useStore = create<State>()(
         createQuote: (input) => {
           const id = Math.max(...get().workOrders.map((w) => w.id)) + 1;
           const b = get().buildings.find((b) => b.id === input.buildingId)!;
-          set((s) => ({ workOrders: [{ ...input, id, name: `${b.name}-${id}-QO`, createdAt: new Date().toISOString(), history: [hist("Change", "Quote created")] }, ...s.workOrders] }));
+          const c = get().contracts.find((x) => x.id === input.contractId);
+          set((s) => ({ workOrders: [{ ...fromContract(c), ...input, id, name: `${b.name}-${id}-QO`, createdAt: new Date().toISOString(), history: [hist("Change", "Quote created")] }, ...s.workOrders] }));
           return id;
         },
         createWorkOrder: (input) => {
           const id = Math.max(...get().workOrders.map((w) => w.id)) + 1;
           const b = get().buildings.find((b) => b.id === input.buildingId)!;
-          set((s) => ({ workOrders: [{ ...input, id, name: `${b.name}-${id}-WO`, createdAt: new Date().toISOString(), history: [hist("Change", "Work order created")] }, ...s.workOrders] }));
+          const c = get().contracts.find((x) => x.id === input.contractId);
+          set((s) => ({ workOrders: [{ ...fromContract(c), ...input, id, name: `${b.name}-${id}-WO`, createdAt: new Date().toISOString(), history: [hist("Change", "Work order created")] }, ...s.workOrders] }));
           return id;
         },
         addNote: (woId, text, flag) => patchWO(woId, (w) => ({ ...w, history: [{ ...hist("Note", text), ...(flag ? { flag } : {}) }, ...w.history] })),
@@ -350,10 +355,11 @@ export const useStore = create<State>()(
               customerRequest: `PM: ${p.name}. ${p.description}`,
               internalInstructions: [`Generated from maintenance profile #${p.id} for ${ym}`, p.filterInstructions ? `Filters: ${p.filterInstructions}` : ""].filter(Boolean).join("\n"),
               ...((p.po || c.poDefault) ? { po: p.po || c.poDefault } : {}),
+              ...fromContract(c),
               roles: [
                 { id: nid(), type: "Primary Tech", personId: p.techIds[0], status: p.techIds[0] ? "Assigned" : "Holding" },
                 ...p.techIds.slice(1).map((pid) => ({ id: nid(), type: "Secondary Tech" as RoleType, personId: pid, status: "Assigned" as RoleStatus })),
-                ...c.defaultRolePersonIds.map((pid) => ({ id: nid(), type: "Property Contact" as RoleType, personId: pid, status: "Assigned" as RoleStatus })),
+                ...rolesFromContract(c, "pm", nid),
               ],
               quotedTime: p.techIds.map((pid, i) => ({ id: nid(), personId: pid, hours: p.techHours?.[i] ?? (i === 0 ? p.hours : 0), type: "Regular" as const })).filter((q) => q.hours > 0),
               time: [], quotedMaterials: [], materials: [],
@@ -543,7 +549,10 @@ export const useStore = create<State>()(
         importItems: (kind, items) => set((s) => {
           const key = ({ org: "orgs", building: "buildings", equipment: "equipment", contact: "people", contract: "contracts", wo: "workOrders", price: "priceBook" } as const)[kind];
           const ids = new Set(items.map((i) => i.id));
-          return { [key]: [...(s[key] as { id: number }[]).filter((x) => !ids.has(x.id)), ...items] } as Partial<State>;
+          // A contract row updates what the file carries and keeps the rest (parties, billing settings), like the server.
+          const prev = new Map((s[key] as { id: number }[]).map((x) => [x.id, x]));
+          const merged = kind === "contract" ? items.map((i) => ({ ...(prev.get(i.id) ?? {}), ...i })) : items;
+          return { [key]: [...(s[key] as { id: number }[]).filter((x) => !ids.has(x.id)), ...merged] } as Partial<State>;
         }),
       };
     },

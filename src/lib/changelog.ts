@@ -8,6 +8,16 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-08", title: "Contract parties, billing c/o, pre-authorized amounts, account issues", for: ["office", "management"],
+    items: [
+      "Contracts › Parties: list who is on the account and as what (Invoice Contact, Quote Contact, Property Contact…), and tick whether each is added to new work orders and to PM work orders. Invoice and quote emails go to the Invoice and Quote Contact.",
+      "Billed care of: set \"c/o\" on a contract (e.g. Strata Plan c/o the management company). New work orders copy it, invoices print \"Customer c/o …\" and QuickBooks bills the c/o organization. Invoices › \"Billed c/o only\" filter.",
+      "Pre-authorized amount per work order: set it on the contract or the job. Techs see the limit on their phone; the work order warns when time + materials pass it.",
+      "Invoice note (printed on every invoice), invoice procedure (shown when reviewing the invoice) and an account-issue flag that shows a banner on new work orders, the work order and the dispatch board.",
+      "Contract CSV import updates what the file carries and keeps the parties and billing settings.",
+    ],
+  },
+  {
     date: "2026-12-07", title: "Building page, phone-size screens, no lost edits",
     items: [
       "Building page: click any building name to see the site at a glance: access and codes, open work orders and quotes, equipment, contracts, contacts and invoices. Office can edit it there; Back returns to the same building in the list.",

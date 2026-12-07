@@ -1,4 +1,5 @@
 "use client";
+import { PreAuthNote } from "@/components/contract-parties";
 import { SiteCodes } from "@/components/site-codes";
 import { SignaturePad } from "@/components/signature";
 import { RolePool } from "@/components/wave7";
@@ -60,6 +61,7 @@ function JobCard({ w, r }: { w: WorkOrder; r: Role }) {
           )}
           {r.confirmedAt && <p className="text-[12.5px]" style={{ color: "var(--ok)" }}>Date confirmed {fmtDateTime(r.confirmedAt)}</p>}
           {b.access && <div className="rounded-md p-3 bg-sunken flex gap-2 text-[13.5px]"><KeyRound size={15} className="text-ink-3 mt-0.5 shrink-0" />{b.access}</div>}
+          {(() => { const c = L.contract(w.contractId); return c ? <PreAuthNote w={w} c={c} tech /> : null; })()}
           <SiteCodes b={b} />
           {(r.status === "Responding" || r.status === "Complete") && <SignaturePad w={w} />}
           {r.instruction && <div className="rounded-md p-3 text-[13.5px] border" style={{ background: "var(--warn-bg)", borderColor: "var(--warn-border)" }}>{r.instruction}</div>}

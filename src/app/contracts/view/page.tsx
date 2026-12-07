@@ -10,6 +10,7 @@ import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, money, typeCode } from "@/lib/logic";
 import { Empty, MarginMeter, QuoteStatusBadge, WOStatusBadge } from "@/components/ui";
 import { ContractBuildings, ContractEditor } from "@/components/contract-tools";
+import { AccountIssueBanner, ContractBilling, ContractParties } from "@/components/contract-parties";
 import { RateLog } from "@/components/wave6";
 import { BudgetBar } from "@/components/wave8";
 import { CardWarning } from "@/components/wave9";
@@ -45,6 +46,7 @@ function ContractDetail() {
         <h1 className="text-[22px] font-semibold tracking-tight">{c.type}-{c.serviceType} | {o.name}</h1>
         <p className="text-ink-2">{c.buildingIds.map((b, i) => <span key={b}>{i ? " · " : ""}<BuildingLink id={b} /></span>)}</p>
         <CardWarning c={c} />
+        <div className="mt-3"><AccountIssueBanner c={c} /></div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-line rounded-lg overflow-hidden mt-4 border border-line">
           {[["Revenue to date", money(totals.sell)], ["Cost incl. PST", money(totals.cost)], ["Hours", totals.hours.toFixed(1)]].map(([k, v]) => (
             <div key={k} className="bg-surface p-3"><div className="label">{k}</div><div className="num text-[17px] font-semibold mt-1">{v}</div></div>))}
@@ -57,11 +59,10 @@ function ContractDetail() {
       <BudgetBar c={c} />
       <RateLog c={c} />
       <div className="mt-4 flex flex-wrap items-start gap-2"><CopyContract c={c} className="btn btn-sm" /><MergeInto kind="contract" keepId={c.id} /></div>
-      <div className="card p-4 mt-4">
-        <div className="label mb-1">Auto-added to every new work order</div>
-        {c.defaultRolePersonIds.length ? c.defaultRolePersonIds.map((p) => <div key={p}>{L.person(p)?.name} <span className="text-ink-3">· {L.person(p)?.title}</span></div>) : <span className="text-ink-3">Nobody</span>}
+      <section className="card p-4 mt-4" aria-labelledby="cp-h"><h2 id="cp-h" className="font-semibold mb-1">Parties</h2><ContractParties c={c} />
         {(c.poDefault || c.poNote) && <div className="mt-3 text-[13px] rounded-md bg-sunken p-2">{c.poDefault && <>PO default <span className="font-mono">{c.poDefault}</span>. </>}{c.poNote}</div>}
-      </div>
+      </section>
+      <section className="card p-4 mt-4" aria-labelledby="cbil-h"><h2 id="cbil-h" className="font-semibold mb-2">Billing &amp; account</h2><ContractBilling key={JSON.stringify(c)} c={c} /></section>
 
       <div className="card mt-4 overflow-x-auto">
         <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Quotes & work orders</div>

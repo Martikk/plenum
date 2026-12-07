@@ -1,6 +1,8 @@
 "use client";
 /* Contracts in the Classic (GamePlanPro) layout: search screen and contract card (Main, Fees, Roles, Buildings,
  * Quotes, Work Orders, Invoices). Editing is management-only, as in the modern view. */
+import { AccountIssueBanner, ContractBilling, ContractParties } from "@/components/contract-parties";
+import { contractRoles } from "@/lib/logic";
 import { BuildingLink } from "@/components/building-ui";
 import { CopyContract } from "@/components/copy-record";
 import { MergeInto } from "@/components/admin-tools";
@@ -16,7 +18,7 @@ import { ContractBuildings, NewContract } from "@/components/contract-tools";
 import { RateLog } from "@/components/wave6";
 import { BudgetBar } from "@/components/wave8";
 import { CardWarning } from "@/components/wave9";
-import { CGroup, ClassicCard, ClassicSearch, CRow, CTable, RO, type Layout } from "@/components/classic";
+import { CGroup, ClassicCard, ClassicSearch, CRow, RO, type Layout } from "@/components/classic";
 import { InvGrid, WoGrid } from "@/components/classic-records";
 
 const num = (v: string) => (v.trim() === "" || isNaN(Number(v)) ? null : Number(v));
@@ -62,10 +64,10 @@ export function ClassicContractCard({ c, setLayout }: { c: Contract; setLayout: 
     back={{ href: "/contracts", label: "Contracts" }} sections="Contract sections" setLayout={setLayout}
     badges={<><span className="text-[12.5px] px-2 py-0.5 rounded-full bg-sunken">{c.active ? "Active" : "Inactive"}</span><span className="text-[12.5px] text-ink-2">Revenue <span className="num">{money(totals.sell)}</span></span><MarginMeter margin={gm} /></>}
     tabs={[
-      { key: "main", label: "Main", render: () => <><CardWarning c={c} /><ContractForm key={JSON.stringify(c)} c={c} part="main" /><div className="mt-4 flex flex-wrap items-start gap-2"><CopyContract c={c} className="btn btn-sm" /><MergeInto kind="contract" keepId={c.id} /></div></> },
+      { key: "main", label: "Main", render: () => <><AccountIssueBanner c={c} /><CardWarning c={c} /><ContractForm key={JSON.stringify(c)} c={c} part="main" /><div className="mt-4 flex flex-wrap items-start gap-2"><CopyContract c={c} className="btn btn-sm" /><MergeInto kind="contract" keepId={c.id} /></div></> },
       { key: "fees", label: "Fees", render: () => <div className="space-y-4"><ContractForm key={JSON.stringify(c)} c={c} part="fees" /><BudgetBar c={c} /><RateLog c={c} /></div> },
-      { key: "roles", label: "Roles", count: c.defaultRolePersonIds.length, render: () => <CTable label="Default roles" empty="Nobody is added automatically." rows={c.defaultRolePersonIds.map((p) => L.person(p)).filter((p): p is NonNullable<typeof p> => !!p)} cols={[
-        { h: "Person", c: (p) => <Link className="text-primary" href={`/people?id=${p.id}`}>{p.name}</Link> }, { h: "Title", c: (p) => p.title }, { h: "Added to", c: () => "Every new work order" }]} /> },
+      { key: "roles", label: "Roles", count: contractRoles(c).length, render: () => <ContractParties c={c} /> },
+      { key: "billing", label: "Billing", render: () => <ContractBilling key={JSON.stringify(c)} c={c} /> },
       { key: "buildings", label: "Buildings", count: c.buildingIds.length, render: () => <ContractBuildings c={c} /> },
       { key: "quotes", label: "Quotes", count: wos.filter((w) => w.kind === "QO").length, render: () => <WoGrid rows={wos.filter((w) => w.kind === "QO")} label="Quotes" empty="No quotes." /> },
       { key: "wos", label: "Work Orders", count: wos.filter((w) => w.kind === "WO").length, render: () => <WoGrid rows={wos.filter((w) => w.kind === "WO")} label="Work orders" empty="No work orders." /> },

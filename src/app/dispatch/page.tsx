@@ -1,4 +1,5 @@
 "use client";
+import { AccountIssueBanner } from "@/components/contract-parties";
 import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -152,6 +153,7 @@ export default function Dispatch() {
           </div>
           <div className="font-medium truncate mt-0.5">{b?.name}{b?.zone && <span className="ml-1.5 text-[11px] font-normal px-1 rounded bg-sunken text-ink-3">{b.zone}</span>}</div>
           <div className="text-[12.5px] text-ink-2 line-clamp-2">{w.customerRequest}</div>
+          <AccountIssueBanner c={L.contract(w.contractId)} compact />
           <div className="text-[11.5px] text-ink-3 mt-1">{r.type}{r.skill ? ` · ${r.skill}${r.skillRequired ? " (req.)" : ""}` : ""}{r.status === "Declined" && r.personId ? ` · declined by ${L.person(r.personId)?.initials}` : ""}</div>
           {!readOnly && kb?.roleId !== r.id && <button className="btn btn-sm mt-1.5" onClick={() => setKb({ roleId: r.id, pid: selfOnly ? String(me.id) : "", date: ymd(day), time: "08:00", hours: Math.max(0.5, dur / 60) })}>Schedule…</button>}
           {kb?.roleId === r.id && (

@@ -28,10 +28,11 @@ function Header({ title, no, date }: { title: string; no: string; date: string }
 
 function Parties({ w }: { w: WorkOrder }) {
   const L = useLookups();
-  const o = L.org(w.orgId); const b = L.building(w.buildingId);
+  const o = L.org(w.orgId); const b = L.building(w.buildingId); const co = w.coOrgId ? L.org(w.coOrgId) : undefined;
   return (
     <div className="grid grid-cols-2 gap-6 mb-6 text-[13px]">
-      <div><div className="label mb-1">Customer</div><div className="font-medium">{o?.name}</div>{o?.accountCode && <div className="text-ink-2">Account {o.accountCode}</div>}</div>
+      <div><div className="label mb-1">Customer</div><div className="font-medium">{o?.name}{co && <> c/o {co.name}</>}</div>
+        {co?.address && <div className="text-ink-2">{co.address}</div>}{o?.accountCode && <div className="text-ink-2">Account {o.accountCode}</div>}</div>
       <div><div className="label mb-1">Site</div><div className="font-medium">{b?.name}</div><div className="text-ink-2">{b?.address}, {b?.city}</div>{w.po && <div className="text-ink-2">PO <span className="font-mono">{w.po}</span></div>}</div>
     </div>
   );
@@ -94,6 +95,7 @@ function Doc() {
             </table></>}
             <p className="mt-2 text-[11.5px] text-ink-3">Detail is for reference; the invoice total above is the amount due.</p>
           </div>); })()}
+        {L.contract(w.contractId)?.invoiceNote && <div className="mt-6"><Block label="Note">{L.contract(w.contractId)?.invoiceNote}</Block></div>}
         <div className="mt-8"><DocSlotText text={dt.terms} label="Terms" /><DocSlotText text={dt.closing} /></div>
         <p className="mt-10 text-[12px] text-ink-2">{COMPANY.paymentTerms} {COMPANY.gstNo}. {COMPANY.footer}</p>
       </>

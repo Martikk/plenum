@@ -109,10 +109,25 @@ export interface Contract {
   cardOnFile?: { brand: string; last4: string; expires: string /* YYYY-MM */ };
   /** Every change to rates or markups: who, when, what it was before. */
   rateLog?: { at: string; by: string; note: string; before: { journeyman: number; apprentice: number; travel: number; materialMarkup: number } }[];
-  defaultRolePersonIds: number[];
+  /** Older contracts: people added to new work orders as Property Contact. Replaced by defaultRoles (contractRoles() reads both). */
+  defaultRolePersonIds?: number[];
+  /** Contract parties (GPP Roles grid): who, as what, and whether they are added to new work orders and to PM work orders. */
+  defaultRoles?: ContractRole[];
   /** Print invoices with the labour & material detail by default. */
   invoiceDetail?: boolean;
+  /** Billed "in care of" another organization (e.g. Strata Plan X c/o the management company). */
+  coOrgId?: number;
+  /** Pre-authorized amount per work order: techs see it; the office is warned when time + materials pass it. */
+  preAuth?: number;
+  /** Printed on every invoice for this contract. */
+  invoiceNote?: string;
+  /** Shown to whoever reviews invoices for this contract (e.g. "attach the service report, upload to the portal"). */
+  invoiceProcedure?: string;
+  /** Account problem (credit hold, overdue): banner on new work orders, the work order and dispatch. */
+  accountIssue?: boolean; accountIssueNote?: string;
 }
+
+export interface ContractRole { personId: number; type: RoleType; active: boolean; newWOs: boolean; pm: boolean }
 
 export interface Role {
   id: number; type: RoleType; personId?: number; status: RoleStatus;
@@ -163,6 +178,10 @@ export interface WorkOrder {
   createdAt: string; due?: string; urgency: Urgency; billType: BillType;
   estimate: "Firm Price" | "Estimate"; pricePending: boolean;
   po?: string; caller?: string; previousWoId?: number;
+  /** Billed in care of this organization (copied from the contract; editable until invoiced). */
+  coOrgId?: number;
+  /** Pre-authorized spend for this job (copied from the contract; editable). */
+  preAuth?: number;
   customerRequest: string; workRecommended?: string; internalInstructions?: string; workPerformed?: string;
   quoteStatus?: QuoteStatus; quoteSentAt?: string; pricingAlertAt?: string;
   closed?: boolean; onHold?: boolean;

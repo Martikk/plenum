@@ -27,10 +27,10 @@ export function QboExport() {
   const due = (iso: string) => { const d = new Date(iso + "T12:00"); d.setDate(d.getDate() + (q.termsDays ?? 30)); return d.toISOString().slice(0, 10); };
   const invoicesCsv = () => downloadCSV(`qbo-invoices${from ? `-${from}` : ""}${to ? `-${to}` : ""}`,
     ["*InvoiceNo", "*Customer", "*InvoiceDate", "*DueDate", "Terms", "Location", "Memo", "Item(Product/Service)", "ItemDescription", "ItemQuantity", "ItemRate", "*ItemAmount", "*ItemTaxCode", "ItemTaxAmount", "Service Date"],
-    invs.flatMap((i) => { const w = L.wo(i.woId); const o = L.org(w?.orgId); const b = L.building(w?.buildingId);
+    invs.flatMap((i) => { const w = L.wo(i.woId); const o = L.org(w?.coOrgId ?? w?.orgId); const b = L.building(w?.buildingId);
       return i.lines.map((l) => [i.id, o?.name, fmtQboDate(i.date, q.dateFormat), fmtQboDate(due(i.date), q.dateFormat), `Net ${q.termsDays ?? 30}`, b?.name, `WO #${i.woId}${w?.po ? ` · PO ${w.po}` : ""}`,
         q.items?.[l.kind] || l.kind, l.description, 1, l.amount.toFixed(2), l.amount.toFixed(2), q.taxCode, (l.amount * GST).toFixed(2), fmtQboDate(i.date, q.dateFormat)]); }));
-  const customersCsv = () => { const ids = new Set(invs.map((i) => L.wo(i.woId)?.orgId)); downloadCSV("qbo-customers", ["Name", "Company", "Email", "Phone", "Billing Address", "Account No"],
+  const customersCsv = () => { const ids = new Set(invs.map((i) => { const w = L.wo(i.woId); return w?.coOrgId ?? w?.orgId; })); downloadCSV("qbo-customers", ["Name", "Company", "Email", "Phone", "Billing Address", "Account No"],
     s.orgs.filter((o) => ids.has(o.id)).map((o) => [o.name, o.name, o.email, o.phone, o.address, o.accountCode])); };
   return (
     <div className="card p-3 mb-3 flex flex-wrap items-end gap-2">

@@ -193,7 +193,7 @@ export function build(kind: ImportKind, rows: string[][], map: Record<string, nu
       const start = v("start") || ymd(new Date());
       items.push({
         ...ctx.template, id, type, serviceType, orgId, buildingIds, start, end: v("end") || undefined,
-        active: !/inactive|closed/i.test(v("status")), lockRates: false, ratesTemplate: false, defaultRolePersonIds: [], poRequired: false, poDefault: undefined, poNote: undefined,
+        active: !/inactive|closed/i.test(v("status")), lockRates: false, ratesTemplate: false, poRequired: false,
       } as Contract);
     } else if (kind === "wo") {
       const buildingId = resolveRef(v("building"), buildings);

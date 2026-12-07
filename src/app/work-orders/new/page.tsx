@@ -6,7 +6,9 @@ import { Plus } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Field, PageHeader } from "@/components/ui";
 import { CardWarning, PastWork } from "@/components/wave9";
+import { AccountIssueBanner } from "@/components/contract-parties";
 import type { BillType, Role, Urgency } from "@/lib/types";
+import { rolesFromContract } from "@/lib/logic";
 
 /** Office: log a service call. Prefill with ?building=&equipment= (from an equipment page or QR code). */
 function NewWO() {
@@ -33,7 +35,7 @@ function NewWO() {
   const create = () => {
     if (!c) return;
     const roles: Role[] = [{ id: Date.now(), type: "Primary Tech", status: "Posted", ...(skill ? { skill: skill as Role["skill"] } : {}) },
-      ...c.defaultRolePersonIds.map((pid, i) => ({ id: Date.now() + 1 + i, type: "Property Contact" as const, personId: pid, status: "Assigned" as const }))];
+      ...(() => { let n = Date.now(); return rolesFromContract(c, "new", () => ++n); })()];
     const id = s.createWorkOrder({
       kind: "WO", contractId: c.id, buildingId, orgId: b.orgId, equipmentIds: equipIds, urgency, billType: (c.allInclusive ? "Non-Billable All-Inclusive" : "Billable") as BillType,
       estimate: "Estimate", pricePending: false, po: poVal || undefined, caller: caller.trim() || undefined, customerRequest: request.trim(), callback: callback || undefined,
@@ -55,6 +57,7 @@ function NewWO() {
             <Field label="Contract" hint={!contracts.length ? "No active contract on this building — add one first" : undefined}><select className="field" value={c?.id ?? ""} onChange={(e) => setContractId(Number(e.target.value))}>
               {contracts.map((x) => <option key={x.id} value={x.id}>{x.type}-{x.serviceType} · #{x.id}</option>)}</select></Field>
           </div>
+          {c && <AccountIssueBanner c={c} />}
           {c && <CardWarning c={c} />}
           <Field label="What's wrong *"><textarea className="field min-h-24" value={request} onChange={(e) => setRequest(e.target.value)} placeholder="As the caller described it" /></Field>
           <div className="grid md:grid-cols-3 gap-4">
