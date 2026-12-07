@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { Bell, ThumbsUp, ThumbsDown, Calculator, XCircle, Eye, AlertTriangle, CalendarPlus } from "lucide-react";
 import { PERSONAS, useStore } from "@/lib/store";
-import { deriveStatus, economics, relTime, MARGIN_THRESHOLD, quoteFollowUp } from "@/lib/logic";
+import { deriveStatus, economics, relTime, MARGIN_THRESHOLD, quoteFollowUp, ymd } from "@/lib/logic";
 
 interface Note { id: string; at: string; icon: React.ReactNode; tone: string; text: string; href: string }
 
@@ -85,7 +85,7 @@ export function Notifications() {
       const used = s.workOrders.filter((w) => w.contractId === c.id && w.kind === "WO").reduce((a, w) => a + economics(w, c, s.people, s.invoices).actual.sell, 0);
       if (used >= 0.9 * c.budget) out.push({ id: `bg${c.id}-${used >= c.budget ? 100 : 90}`, at: new Date().toISOString(), icon: <AlertTriangle size={14} />, tone: "responding", text: `Contract #${c.id} at ${Math.round((used / c.budget) * 100)}% of budget`, href: `/contracts/view?id=${c.id}` });
     }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = ymd(new Date());
     if (office) for (const d of s.dayDone) if (d.date === today && !d.safe) {
       out.push({ id: `unsafe${d.id}`, at: d.at, icon: <AlertTriangle size={14} />, tone: "declined", text: `Safety: ${s.people.find((p) => p.id === d.personId)?.name} closed the day NOT safe${d.note ? ` — ${d.note}` : ""}`, href: "/" });
     }

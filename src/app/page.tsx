@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { ArrowRight, CalendarClock, Calculator, Eye, Inbox, Send, Truck } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { deriveStatus, economics, fmtDateTime, invoiceSubtotal, money, relTime, MARGIN_THRESHOLD } from "@/lib/logic";
+import { deriveStatus, economics, fmtDateTime, invoiceSubtotal, money, relTime, MARGIN_THRESHOLD, ymd } from "@/lib/logic";
 import { Notices } from "@/components/notices";
 import { Tasks } from "@/components/tasks";
 import { PendingNotes } from "@/components/wo-extra";
@@ -198,7 +198,7 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
 
 function DayStatus() {
   const s = useStore();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = ymd(new Date());
   const techs = s.people.filter((p) => p.kind === "staff" && p.group !== "Office");
   const rows = techs.map((p) => ({ p, d: s.dayDone.find((x) => x.personId === p.id && x.date === today), hours: s.workOrders.flatMap((w) => w.time).filter((t) => t.personId === p.id && t.date === today).reduce((a, t) => a + t.hours, 0) }));
   const closed = rows.filter((r) => r.d).length;

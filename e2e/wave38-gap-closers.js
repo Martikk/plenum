@@ -57,7 +57,7 @@ async function signin(b, email) {
   const cId = Number(new URL(m.url()).searchParams.get('id'));
   let d = await boot(tok);
   const cc = d.contracts.find((c) => c.id === cId);
-  console.log('9 contract copied:', cId > 1002, '| same customer:', cc?.orgId === 2, '| starts today:', cc?.start === new Date().toLocaleDateString('en-CA', { timeZone: 'America/Vancouver' }), '| rate log:', (cc?.rateLog ?? []).length);
+  console.log('9 contract copied:', cId > 1002, '| same customer:', cc?.orgId === 2, '| starts today:', cc?.start === new Date().toLocaleDateString('en-CA'), '| rate log:', (cc?.rateLog ?? []).length);
   const wo = d.workOrders.find((w) => w.contractId === 1002);
   await api(tok, `/api/work-orders/${wo.id}`, { method: 'PUT', body: JSON.stringify({ ...wo, contractId: cId }) });
   const onCopy = (await boot(tok)).workOrders.find((w) => w.id === wo.id)?.contractId === cId;

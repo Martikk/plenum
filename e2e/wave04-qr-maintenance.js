@@ -37,9 +37,16 @@ const fresh = async (p) => { await p.evaluate(() => localStorage.removeItem('ple
   console.log('8 URL filter applied:', await p.locator('button:has-text("Unassigned")').first().getAttribute('class').then(c => c.includes('primary')));
   await p.click('button:has-text("Save view")'); await p.waitForTimeout(500); console.log('9 saved chip:', await p.getByText('Urgent HVAC').count());
   // tech: checklist + day done
+  // Day Done is refused while Responding (GPP rule, wave43): finish the demo tech's Responding job first.
+  const API = 'http://localhost:4000';
+  const tok = (await (await fetch(API + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'manager@plenum.demo', password: 'plenum-demo' }) })).json()).token;
+  const hd = { authorization: 'Bearer ' + tok, 'content-type': 'application/json' };
+  for (const w of (await (await fetch(API + '/api/bootstrap', { headers: hd })).json()).workOrders.filter((x) => !x.closed && x.roles.some((r) => r.personId === 1 && r.status === 'Responding'))) {
+    await fetch(API + '/api/work-orders/' + w.id, { method: 'PUT', headers: hd, body: JSON.stringify({ ...w, roles: w.roles.map((r) => (r.personId === 1 && r.status === 'Responding' ? { ...r, status: 'Complete' } : r)) }) });
+  }
   p = await signin(b, 'tech@plenum.demo', true); await p.goto(B + '/my'); await p.waitForTimeout(2500);
   await p.locator('button:has-text("+1 h")').first().click().catch(() => {}); await p.waitForTimeout(800);
-  await p.click('button:has-text("Close my day")'); await p.waitForTimeout(2000);
+  await p.getByLabel("I'm off site and safe").check(); await p.click('button:has-text("Close my day")'); await p.waitForTimeout(2000);
   await fresh(p); console.log('10 day closed persisted:', await p.getByText(/Day closed at/).count());
   p = await signin(b, 'dispatch@plenum.demo'); console.log('11 dispatcher day status:', (await p.locator('section:has-text("Day done")').innerText()).split('\n').slice(0, 2).join(' | '));
   await b.close();

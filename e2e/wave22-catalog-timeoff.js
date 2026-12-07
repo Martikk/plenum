@@ -7,7 +7,7 @@ async function signin(b, email, mobile) {
   const p = await ctx.newPage(); p.on('pageerror', (e) => console.log('PE', e.message)); p.on('dialog', (d) => d.accept());
   await p.goto(B + '/login'); await p.waitForTimeout(1200); await p.fill('input[type=email]', email); await p.fill('input[type=password]', 'plenum-demo'); await p.click('button:has-text("Sign in")'); await p.waitForTimeout(3000); return p;
 }
-const ymd = (d) => d.toISOString().slice(0, 10);
+const ymd = (d) => d.toLocaleDateString('en-CA');
 const next = (dow) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + 7 + ((dow - d.getUTCDay() + 7) % 7)); return ymd(d); }; // a future given weekday
 (async () => {
   const b = await chromium.launch();

@@ -7,7 +7,7 @@ async function signin(b, email, mobile) {
   const p = await ctx.newPage(); p.on('pageerror', (e) => console.log('PE', e.message));
   await p.goto(B + '/login'); await p.waitForTimeout(1200); await p.fill('input[type=email]', email); await p.fill('input[type=password]', 'plenum-demo'); await p.click('button:has-text("Sign in")'); await p.waitForTimeout(3000); return p;
 }
-const plus = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
+const plus = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString('en-CA');
 (async () => {
   const b = await chromium.launch();
   const m = await signin(b, 'dispatch@plenum.demo');

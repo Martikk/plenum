@@ -66,7 +66,7 @@ for (const w of waves) {
   await reset();
   if (ARCHIVE_WAVES.has(w)) execFileSync("psql", [PGURL, "-q", "-v", "ON_ERROR_STOP=1", "-f", join(HERE, "archive.sql")], { stdio: "pipe" });
   const t0 = Date.now();
-  const r = spawnSync("node", [join(HERE, `${w}.js`), SHOTS], { encoding: "utf8", timeout: 420_000, env: process.env });
+  const r = spawnSync("node", [join(HERE, `${w}.js`), SHOTS], { encoding: "utf8", timeout: 420_000, env: { ...process.env, ...(process.env.E2E_TZ ? { TZ: process.env.E2E_TZ } : {}) } });
   const lines = (r.stdout ?? "").split("\n").map((l) => l.trimEnd()).filter((l) => l.trim() && !l.startsWith("PE ") && !/^\s*\[agent-proxy\]/.test(l));
   const problems = [];
   if (r.status !== 0) problems.push(`exit ${r.status ?? r.signal}: ${(r.stderr ?? "").split("\n").find((l) => /Error|Timeout/.test(l)) ?? ""}`);

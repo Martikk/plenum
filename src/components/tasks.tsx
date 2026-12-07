@@ -5,14 +5,14 @@ import { useState } from "react";
 import clsx from "clsx";
 import { Plus, Trash2, ListTodo } from "lucide-react";
 import { PERSONAS, useStore } from "@/lib/store";
-import { fmtDate } from "@/lib/logic";
+import { fmtDate, ymd } from "@/lib/logic";
 
 /** Tasks & reminders. `woId` → tasks on that record; `mine` → tasks assigned to the current user. */
 export function Tasks({ woId, mine, title = "Tasks" }: { woId?: number; mine?: boolean; title?: string }) {
   const s = useStore();
   const me = PERSONAS[s.persona]?.personId;
   const staff = s.people.filter((p) => p.kind === "staff");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = ymd(new Date());
   const [f, setF] = useState({ text: "", assigneeId: me ?? staff[0].id, due: "" });
   const [showDone, setShowDone] = useState(false);
   const list = s.tasks.filter((t) => (woId ? t.woId === woId : true) && (mine ? t.assigneeId === me : true) && (showDone || !t.done))

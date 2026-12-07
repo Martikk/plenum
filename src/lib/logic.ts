@@ -432,12 +432,12 @@ export function materialStage(m: ME): MatStage {
     default: return m.received ? "received" : "untracked";
   }
 }
-export const etaLate = (m: ME, today = new Date().toISOString().slice(0, 10)) => materialStage(m) === "ordered" && !!m.eta && m.eta < today;
+export const etaLate = (m: ME, today = ymd(new Date())) => materialStage(m) === "ordered" && !!m.eta && m.eta < today;
 /** Bought from a supplier (not truck stock): needs the supplier's invoice to be reconciled. */
 export const needsBill = (m: ME) => m.status !== "Taken from Truck" && !/from Stock/i.test(m.type) && materialStage(m) === "received" && !m.paidByCard;
 /** Apply a status, stamping order / receipt dates the first time. */
 export function withStatus(m: ME, status: MaterialStatus, now = new Date()): ME {
-  const d = now.toISOString().slice(0, 10);
+  const d = ymd(now);
   const next: ME = { ...m, status };
   if (status.startsWith("Ordered") && !m.orderedAt) next.orderedAt = d;
   if (["Taken from Truck", "Tech Received", "Office Received"].includes(status) && !m.received) next.received = d;
@@ -453,7 +453,7 @@ export function billRows(items: { m: ME; woId: number; site: string; unit?: stri
   const fmt = (iso: string) => { const [y, mo, d] = iso.slice(0, 10).split("-"); return q.dateFormat === "MM/dd/yyyy" ? `${mo}/${d}/${y}` : q.dateFormat === "yyyy-MM-dd" ? `${y}-${mo}-${d}` : `${d}/${mo}/${y}`; };
   const due = (iso: string) => new Date(Date.parse(iso.slice(0, 10) + "T12:00:00Z") + cfg.billTermsDays * 864e5).toISOString().slice(0, 10);
   return items.filter(({ m }) => m.vendorInvoice && m.unitCost != null).map(({ m, woId, site, unit }) => {
-    const date = m.vendorInvoiceDate ?? m.received ?? new Date().toISOString().slice(0, 10);
+    const date = m.vendorInvoiceDate ?? m.received ?? ymd(new Date());
     return [m.vendorInvoice!, m.vendor ?? "", fmt(date), fmt(due(date)), `Net ${cfg.billTermsDays}`, unit ?? "", `WO #${woId} · ${site}`,
       cfg.billAccounts[m.type] ?? "Job Materials", `${m.qty} × ${m.item}`, (Math.round(m.qty * (m.unitCost ?? 0) * 100) / 100).toFixed(2), m.pstExempt ? cfg.billTaxCodeExempt : cfg.billTaxCode];
   });
@@ -560,7 +560,7 @@ export function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng
 }
 
 /** Roll-up of a project's work orders: progress, hours, cost, value, invoiced, budget use and late milestones. */
-export function projectRollup(p: Project, ctx: { workOrders: WorkOrder[]; contracts: Contract[]; people: Person[]; invoices: Invoice[] }, today = new Date().toISOString().slice(0, 10)) {
+export function projectRollup(p: Project, ctx: { workOrders: WorkOrder[]; contracts: Contract[]; people: Person[]; invoices: Invoice[] }, today = ymd(new Date())) {
   const wos = p.woIds.map((id) => ctx.workOrders.find((w) => w.id === id)).filter((w): w is WorkOrder => !!w);
   let hours = 0, cost = 0, value = 0, invoiced = 0, quotedHours = 0;
   for (const w of wos) {
@@ -607,7 +607,7 @@ export const ISSUE_OPEN = (i: Pick<Issue, "status">) => i.status === "Open" || i
 const SEV_RANK = { Safety: 0, High: 1, Medium: 2, Low: 3 } as const;
 /** Open first, then by severity (safety first), then oldest. */
 export const issueOrder = (a: Issue, b: Issue) => Number(ISSUE_OPEN(b)) - Number(ISSUE_OPEN(a)) || SEV_RANK[a.severity] - SEV_RANK[b.severity] || a.reportedAt.localeCompare(b.reportedAt);
-export const issueOverdue = (i: Issue, today = new Date().toISOString().slice(0, 10)) => ISSUE_OPEN(i) && !!i.due && i.due < today;
+export const issueOverdue = (i: Issue, today = ymd(new Date())) => ISSUE_OPEN(i) && !!i.due && i.due < today;
 
 /* ---------- Closed accounting period ---------- */
 const d10 = (x?: string) => (x ?? "").slice(0, 10);

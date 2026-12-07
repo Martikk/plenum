@@ -10,7 +10,7 @@ import { useState } from "react";
 import clsx from "clsx";
 import { MapPin, KeyRound, Truck, CheckCircle2, RotateCcw, Clock, Package, ChevronDown, Phone, FileText } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { fmtDate, fmtDateTime, materialStage, withStatus } from "@/lib/logic";
+import { fmtDate, fmtDateTime, materialStage, withStatus, ymd } from "@/lib/logic";
 import { RoleStatusBadge, UrgencyTag } from "@/components/ui";
 import { WOFiles } from "@/components/files";
 import { findPrice } from "@/lib/price";
@@ -26,7 +26,7 @@ function JobCard({ w, r }: { w: WorkOrder; r: Role }) {
   const [custom, setCustom] = useState("");
   const b = L.building(w.buildingId)!;
   const me = r.personId!;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = ymd(new Date());
   const myHours = w.time.filter((t) => t.personId === me && t.date === today).reduce((a, t) => a + t.hours, 0);
   const contact = w.roles.map((x) => L.person(x.personId)).find((p) => p?.kind === "contact" && p.phone);
   const [logged, setLogged] = useState<string | null>(null);
@@ -159,7 +159,7 @@ export default function MyJobs() {
 
 function EndOfDay({ me }: { me?: number }) {
   const s = useStore();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = ymd(new Date());
   const hours = s.workOrders.flatMap((w) => w.time).filter((t) => t.personId === me && t.date === today).reduce((a, t) => a + t.hours, 0);
   const done = s.dayDone.find((d) => d.personId === me && d.date === today);
   // Starts unticked: the tech confirms it each day (WorkSafeBC working alone); the server alerts the office otherwise.

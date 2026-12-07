@@ -296,7 +296,7 @@ export const useStore = create<State>()(
         },
         createInvoice: (woId) => {
           const id = Math.max(...get().invoices.map((i) => i.id)) + 1;
-          set((s) => ({ invoices: [{ id, woId, date: new Date().toISOString().slice(0, 10), status: "Draft", progress: false, lines: [{ kind: "Work Noted Above", description: "Per work performed", amount: 0 }] }, ...s.invoices] }));
+          set((s) => ({ invoices: [{ id, woId, date: ymd(new Date()), status: "Draft", progress: false, lines: [{ kind: "Work Noted Above", description: "Per work performed", amount: 0 }] }, ...s.invoices] }));
           patchWO(woId, (w) => ({ ...w, history: [hist("Change", `Invoice ${id} created`), ...w.history] }));
           return id;
         },
@@ -307,7 +307,7 @@ export const useStore = create<State>()(
           const id = Math.max(...st.invoices.map((i) => i.id)) + 1;
           const lines: Invoice["lines"] = [{ kind: "Progress", description: `Progress billing #${b.count + 1}: ${pct}% of ${b.value.toLocaleString("en-CA", { style: "currency", currency: "CAD" })}`, amount }];
           if (holdbackPct > 0) lines.push({ kind: "Holdback", description: `Holdback ${holdbackPct}% (Builders Lien Act)`, amount: -Math.round(amount * holdbackPct) / 100 });
-          set((s) => ({ invoices: [{ id, woId, date: new Date().toISOString().slice(0, 10), status: "Draft", progress: true, lines }, ...s.invoices] }));
+          set((s) => ({ invoices: [{ id, woId, date: ymd(new Date()), status: "Draft", progress: true, lines }, ...s.invoices] }));
           patchWO(woId, (x) => ({ ...x, history: [hist("Change", `Progress invoice ${id} created (${pct}%)`), ...x.history] }));
           return id;
         },
@@ -318,7 +318,7 @@ export const useStore = create<State>()(
           const lines: Invoice["lines"] = [{ kind: "Work Noted Above", description: "Total contract value", amount: Math.round(b.value * 100) / 100 }];
           if (b.gross > 0) lines.push({ kind: "Less previous billing", description: "Less progress billings to date", amount: -Math.round(b.gross * 100) / 100 });
           if (b.outstandingHoldback > 0) lines.push({ kind: "Holdback release", description: "Release of holdback (due after lien period)", amount: Math.round(b.outstandingHoldback * 100) / 100 });
-          set((s) => ({ invoices: [{ id, woId, date: new Date().toISOString().slice(0, 10), status: "Draft", progress: false, lines }, ...s.invoices] }));
+          set((s) => ({ invoices: [{ id, woId, date: ymd(new Date()), status: "Draft", progress: false, lines }, ...s.invoices] }));
           patchWO(woId, (x) => ({ ...x, history: [hist("Change", `Final invoice ${id} created`), ...x.history] }));
           return id;
         },
@@ -366,7 +366,7 @@ export const useStore = create<State>()(
           let invId = Math.max(...st.invoices.map((i) => i.id));
           const newInvoices = created.filter((w) => w.invoiceOnly).map((w) => {
             const p = due.find((x) => x.id === w.profileId)!;
-            return { id: ++invId, woId: w.id, date: new Date().toISOString().slice(0, 10), status: "Draft" as const, progress: false,
+            return { id: ++invId, woId: w.id, date: ymd(new Date()), status: "Draft" as const, progress: false,
               lines: [{ kind: "Per Agreement" as const, description: `${p.name} (${ym})`, amount: p.price ?? 0 }] };
           });
           set((s) => ({
@@ -516,9 +516,9 @@ export const useStore = create<State>()(
           const alert = out && !it.out ? [{ ...hist("Note", `${eq?.tag ?? "Unit"} ${eq?.type ?? ""}: ${it.text} ${value}${it.unit ? " " + it.unit : ""} — outside ${specText(it.min, it.max, it.unit)}`), flag: "Alert" as const }] : [];
           return { ...w, unitChecks: { ...(w.unitChecks ?? {}), [eqId]: { ...cur, items: cur.items.map((x, j) => (j === ii ? next : x)) } }, history: [...alert, ...w.history] };
         }),
-        markFiltersChanged: (equipmentId) => set((s) => ({ equipment: s.equipment.map((e) => (e.id === equipmentId ? { ...e, filtersChangedAt: new Date().toISOString().slice(0, 10) } : e)) })),
+        markFiltersChanged: (equipmentId) => set((s) => ({ equipment: s.equipment.map((e) => (e.id === equipmentId ? { ...e, filtersChangedAt: ymd(new Date()) } : e)) })),
         closeDay: (d) => set((s) => {
-          const date = new Date().toISOString().slice(0, 10);
+          const date = ymd(new Date());
           const id = Math.max(0, ...s.dayDone.map((x) => x.id)) + 1;
           return { dayDone: [...s.dayDone.filter((x) => !(x.personId === d.personId && x.date === date)), { ...d, id, date, at: new Date().toISOString() }] };
         }),
@@ -529,7 +529,7 @@ export const useStore = create<State>()(
         createCredit: (invoiceId) => {
           const st = get(); const src = st.invoices.find((i) => i.id === invoiceId)!;
           const id = Math.max(...st.invoices.map((i) => i.id)) + 1;
-          set((s) => ({ invoices: [{ id, woId: src.woId, date: new Date().toISOString().slice(0, 10), status: "Draft", progress: false, credit: true, creditFor: invoiceId,
+          set((s) => ({ invoices: [{ id, woId: src.woId, date: ymd(new Date()), status: "Draft", progress: false, credit: true, creditFor: invoiceId,
             lines: src.lines.map((l) => ({ ...l, description: `Credit: ${l.description}`, amount: -Math.abs(l.amount) })) }, ...s.invoices] }));
           patchWO(src.woId, (w) => ({ ...w, history: [hist("Change", `Credit note ${id} drafted against invoice ${invoiceId}`), ...w.history] }));
           return id;

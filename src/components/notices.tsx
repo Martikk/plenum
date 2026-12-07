@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Megaphone, AlertTriangle, X, Plus, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { fmtDate, relTime } from "@/lib/logic";
+import { fmtDate, relTime, ymd } from "@/lib/logic";
 
 const KEY = "plenum-dismissed-notices";
 
@@ -15,7 +15,7 @@ export function Notices() {
   const [f, setF] = useState({ text: "", alert: false, until: "" });
   useEffect(() => { try { setHidden(JSON.parse(localStorage.getItem(KEY) ?? "[]")); } catch {} }, []);
   const hide = (id: number) => { const n = [...hidden, id]; setHidden(n); try { localStorage.setItem(KEY, JSON.stringify(n.slice(-200))); } catch {} };
-  const today = new Date().toISOString().slice(0, 10);
+  const today = ymd(new Date());
   const list = s.notices.filter((n) => (!n.until || n.until >= today) && (n.alert || !hidden.includes(n.id)))
     .sort((a, b) => Number(b.alert) - Number(a.alert) || b.createdAt.localeCompare(a.createdAt));
   if (!list.length && !office) return null;

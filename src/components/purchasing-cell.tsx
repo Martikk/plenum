@@ -2,7 +2,7 @@
 /** Purchasing state of one material line, edited in place on the work order. */
 import { Check, CreditCard } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { etaLate, materialStage, needsBill } from "@/lib/logic";
+import { etaLate, materialStage, needsBill, ymd } from "@/lib/logic";
 import { MATERIAL_STATUSES, type MaterialEntry } from "@/lib/types";
 
 export function PurchasingCell({ woId, m, compact }: { woId: number; m: MaterialEntry; compact?: boolean }) {
@@ -27,7 +27,7 @@ export function PurchasingCell({ woId, m, compact }: { woId: number; m: Material
           <input className="field !h-7 !py-0 !w-28 text-[12px] font-mono" placeholder="Supplier inv #" aria-label={`Supplier invoice for ${m.item}`} defaultValue={m.vendorInvoice ?? ""} key={m.vendorInvoice ?? ""}
             onBlur={(e) => e.target.value.trim() !== (m.vendorInvoice ?? "") && up({ vendorInvoice: e.target.value.trim() || undefined })} />
           <button className="btn btn-sm !h-7" disabled={!m.vendorInvoice || m.unitCost == null} title={m.unitCost == null ? "Enter the cost first" : "Cost matches the supplier's invoice"}
-            onClick={() => up({ reconciledAt: new Date().toISOString(), vendorInvoiceDate: m.vendorInvoiceDate ?? new Date().toISOString().slice(0, 10) })}><Check size={12} />Reconcile</button>
+            onClick={() => up({ reconciledAt: new Date().toISOString(), vendorInvoiceDate: m.vendorInvoiceDate ?? ymd(new Date()) })}><Check size={12} />Reconcile</button>
         </div>
       ))}
       {!compact && stage === "received" && !m.vendorInvoice && m.status !== "Taken from Truck" && (

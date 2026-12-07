@@ -35,7 +35,7 @@ export default function Dispatch() {
   const [showOff, setShowOff] = useState(false);
   const [zone, setZone] = useState("");
   const [kb, setKb] = useState<{ roleId: number; pid: string; date: string; time: string; hours: number } | null>(null);
-  const pendingOff = s.timeOff.filter((t) => t.status === "Requested" && t.end >= new Date().toISOString().slice(0, 10)).length;
+  const pendingOff = s.timeOff.filter((t) => t.status === "Requested" && t.end >= ymd(new Date())).length;
   const [colorMode, setColorMode] = useState<ColorMode>("status");
   useEffect(() => { try { const v = localStorage.getItem("plenum-dispatch-color") as ColorMode | null; if (v) setColorMode(v); } catch {} }, []);
   const units = s.settings.businessUnits ?? [];

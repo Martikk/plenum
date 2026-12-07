@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import clsx from "clsx";
 import { AlertTriangle, Check, CreditCard, Download, PackageCheck, ShoppingCart, Truck } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
-import { BILL_HEADERS, billRows, DEFAULT_BILL, etaLate, fmtDate, materialStage, money, needsBill } from "@/lib/logic";
+import { BILL_HEADERS, billRows, DEFAULT_BILL, etaLate, fmtDate, materialStage, money, needsBill, ymd } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { useCan } from "@/lib/perms";
 import { Empty, Field, PageHeader } from "@/components/ui";
@@ -20,7 +20,7 @@ const TABS: [Tab, string, (r: Row) => boolean][] = [
   ["qb", "Ready for QuickBooks", ({ m }) => !!m.reconciledAt && !!m.vendorInvoice && !m.billExportedAt && !m.paidByCard],
   ["exported", "Exported", ({ m }) => !!m.billExportedAt],
 ];
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => ymd(new Date());
 
 /** Purchasing desk: parts to order, on order (ETA), waiting for pickup, supplier invoices to reconcile, bills for QuickBooks. */
 export default function Purchasing() {

@@ -1,4 +1,5 @@
 "use client";
+import { ymd } from "@/lib/logic";
 /** Copy a unit, a contract or a maintenance profile into a new record (GPP "Copy"): same setup, none of the history. */
 import { useRouter } from "next/navigation";
 import { Copy } from "lucide-react";
@@ -31,7 +32,7 @@ export function CopyContract({ c, className = "btn" }: { c: Contract; className?
   if (!can("contracts.edit")) return null;
   return <button className={className} title="Copy to a new contract for the same customer, starting today" onClick={() => {
     const id = Math.max(1000, ...s.contracts.map((x) => x.id)) + 1;
-    s.saveContract(copyContractData(c, id, new Date().toISOString().slice(0, 10)));
+    s.saveContract(copyContractData(c, id, ymd(new Date())));
     router.push(`/contracts/view?id=${id}`);
   }}><Copy size={14} />Copy contract</button>;
 }

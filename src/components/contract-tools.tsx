@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Copy, Percent, Plus, Save, X } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
-import { money, pct } from "@/lib/logic";
+import { money, pct, ymd } from "@/lib/logic";
 import { Field } from "@/components/ui";
 import type { Contract, ContractType, ServiceType } from "@/lib/types";
 import { SERVICE_TYPES } from "@/lib/types";
@@ -119,7 +119,7 @@ export function NewContract({ onClose }: { onClose: () => void }) {
     const id = Math.max(1000, ...s.contracts.map((c) => c.id)) + 1;
     const base: Contract = tpl ?? { id, type, serviceType: svc, orgId, buildingIds: [], start: "", active: true, allInclusive: false, poRequired: false,
       rates: { journeyman: 0, apprentice: 0, travel: 0, travelHoursCap: 1 }, installationMarkup: 0.25, subtradeMarkup: 0.15, quoteMarkup: 0.1, materialMarkup: 0.3, lockRates: false, ratesTemplate: false, defaultRolePersonIds: [] };
-    const c: Contract = { ...base, id, type, serviceType: svc, orgId, buildingIds: bIds, rates: { ...base.rates }, start: new Date().toISOString().slice(0, 10), end: undefined, active: true, lockRates: false, ratesTemplate: false, poDefault: undefined, poNote: undefined };
+    const c: Contract = { ...base, id, type, serviceType: svc, orgId, buildingIds: bIds, rates: { ...base.rates }, start: ymd(new Date()), end: undefined, active: true, lockRates: false, ratesTemplate: false, poDefault: undefined, poNote: undefined };
     s.saveContract(c); router.push(`/contracts/view?id=${id}`);
   };
   return (

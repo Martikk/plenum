@@ -6,7 +6,7 @@ import { apiEnabled, privacyAnonymize, privacyExport, pull, whoAmI } from "@/lib
 import { personFootprint, anonymizedContact } from "@/lib/privacy";
 import { useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
-import { fmtDate } from "@/lib/logic";
+import { fmtDate, ymd } from "@/lib/logic";
 import type { Person } from "@/lib/types";
 
 function save(name: string, data: unknown) {
@@ -19,7 +19,7 @@ const localFootprint = (p: Person) => { const s = useStore.getState(); return pe
 /** Download everything held about a person (as a JSON file). The server adds account, device and activity details. */
 export async function downloadPersonalData(p: Person) {
   const data = apiEnabled ? await privacyExport(p.id) : { generatedAt: new Date().toISOString(), ...localFootprint(p) };
-  save(`personal-data-${p.id}-${new Date().toISOString().slice(0, 10)}.json`, data);
+  save(`personal-data-${p.id}-${ymd(new Date())}.json`, data);
 }
 
 /** On a person's page (management): access request and, for contacts, removal of personal details. */
@@ -59,7 +59,7 @@ export function PrivacyPanel({ p }: { p: Person }) {
 
 /** "Download my data": the signed-in person's own information (staff menu and customer portal). */
 export async function downloadMyData() {
-  if (apiEnabled) { const me = await whoAmI(); save(`my-data-${new Date().toISOString().slice(0, 10)}.json`, await privacyExport(me.person.id)); return; }
+  if (apiEnabled) { const me = await whoAmI(); save(`my-data-${ymd(new Date())}.json`, await privacyExport(me.person.id)); return; }
   const s = useStore.getState(); const { PERSONAS } = await import("@/lib/store");
   const p = s.people.find((x) => x.id === PERSONAS[s.persona].personId); if (p) await downloadPersonalData(p);
 }

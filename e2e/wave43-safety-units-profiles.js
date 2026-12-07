@@ -48,7 +48,7 @@ async function signin(b, email, opts = { viewport: { width: 1440, height: 900 } 
 
   // 5 Day Done refused while Responding: server and My jobs on a phone
   const ttok = await login('tech@plenum.demo');
-  const dd = await fetch(API + '/api/simple/daydone/9901', { method: 'PUT', headers: H(ttok), body: JSON.stringify({ id: 9901, personId: 1, date: new Date().toISOString().slice(0, 10), at: new Date().toISOString(), hours: 0, safe: true }) });
+  const dd = await fetch(API + '/api/simple/daydone/9901', { method: 'PUT', headers: H(ttok), body: JSON.stringify({ id: 9901, personId: 1, date: new Date().toLocaleDateString('en-CA'), at: new Date().toISOString(), hours: 0, safe: true }) });
   const t = await signin(b, 'tech@plenum.demo', { ...devices['iPhone 13'] });
   await t.goto(B + '/my'); await t.waitForTimeout(2000);
   const close = t.getByRole('button', { name: /^Close my day/ });
@@ -62,7 +62,7 @@ async function signin(b, email, opts = { viewport: { width: 1440, height: 900 } 
   const before = await t.getByRole('button', { name: /^Close my day/ }).isDisabled();
   await t.getByLabel("I'm off site and safe").check();
   await t.getByRole('button', { name: 'Close my day', exact: true }).click(); await t.waitForTimeout(2000);
-  const mine = (await boot()).dayDone.filter((d) => d.personId === 1 && d.date === new Date().toISOString().slice(0, 10));
+  const mine = (await boot()).dayDone.filter((d) => d.personId === 1 && d.date === new Date().toLocaleDateString('en-CA'));
   console.log('6 needs tick:', before, '| closed:', await t.getByText(/^Day closed at/).count(), '| saved safe:', mine.length === 1 && mine[0].safe, '| axe:', (await axe(t)).join(',') || 'clean');
 
   // 7 role alert on a work order role → planned once its time has passed

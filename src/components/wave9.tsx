@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { AlertTriangle, CreditCard, History, TrendingDown, TrendingUp } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { cardState, deriveStatus, fmtDate, money, pct, timeOffBlocks } from "@/lib/logic";
+import { cardState, deriveStatus, fmtDate, money, pct, timeOffBlocks, ymd } from "@/lib/logic";
 import { WOStatusBadge } from "@/components/ui";
 import type { Contract, WorkOrder } from "@/lib/types";
 import type { ReportData, ReportSummary } from "@/lib/reports";
@@ -77,7 +77,7 @@ export function useBalance() {
     const load = new Map<number, number>();
     for (const w of s.workOrders) if (!w.closed) for (const r of w.roles) if (r.personId && r.start && r.end) { const a = new Date(r.start); if (a >= mon && a < sun) load.set(r.personId, (load.get(r.personId) ?? 0) + (new Date(r.end).getTime() - a.getTime()) / 36e5); }
     const techs = s.people.filter((p) => p.kind === "staff" && p.group !== "Office");
-    const today = now.toISOString().slice(0, 10);
+    const today = ymd(now);
     const suggest = (skill?: string, required?: boolean) => techs
       .filter((p) => !s.timeOff.some((t) => timeOffBlocks(t) && t.personId === p.id && t.start <= today && t.end >= today))
       .filter((p) => !skill || !required || (p.skills ?? []).includes(skill as never))

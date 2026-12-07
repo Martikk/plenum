@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { useState, type ReactNode } from "react";
 import { Hand, Maximize2, Plus, Trash2 } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { deriveStatus, fmtDate, fmtDateTime } from "@/lib/logic";
+import { deriveStatus, fmtDate, fmtDateTime, ymd } from "@/lib/logic";
 import type { Role, WorkOrder } from "@/lib/types";
 import { RoleStatusBadge, UrgencyTag, WOStatusBadge } from "@/components/ui";
 import { TechStatus } from "@/components/wave8";
@@ -94,7 +94,7 @@ function NoticesGrid() {
   const s = useStore();
   const office = s.persona !== "tech";
   const [f, setF] = useState<{ text: string; alert: boolean; until: string } | null>(null);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = ymd(new Date());
   const list = s.notices.filter((n) => !n.until || n.until >= today).sort((a, b) => Number(b.alert) - Number(a.alert) || b.createdAt.localeCompare(a.createdAt));
   return (
     <Grid title="Company Notices" count={list.length} action={office && !f ? <button className="btn btn-sm" onClick={() => setF({ text: "", alert: false, until: "" })}><Plus size={13} />New notice</button> : undefined}>

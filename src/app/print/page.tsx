@@ -3,7 +3,7 @@ import { Suspense, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { Printer } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
-import { economics, fmtDate, invoiceSubtotal, materialSell, money2, GST, typeCode, timeRate, timeSell } from "@/lib/logic";
+import { economics, fmtDate, invoiceSubtotal, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd } from "@/lib/logic";
 import { Logo } from "@/components/shell";
 import type { WorkOrder } from "@/lib/types";
 import { useCompany } from "@/components/wave7";
@@ -111,7 +111,7 @@ function Doc() {
     const sum = rows.reduce((a, r) => a + r.total, 0);
     return (
       <>
-        <Header title="Statement" no={org.accountCode ?? String(org.id)} date={fmtDate(today.toISOString().slice(0, 10))} />
+        <Header title="Statement" no={org.accountCode ?? String(org.id)} date={fmtDate(ymd(today))} />
         <div className="mb-6 text-[13px]"><div className="label mb-1">Account</div><div className="font-medium">{org.name}</div>{org.address && <div className="text-ink-2">{org.address}</div>}{org.email && <div className="text-ink-2">{org.email}</div>}</div>
         <table className="w-full text-[13px] border-collapse">
           <thead><tr className="border-b border-ink text-left"><th className="py-1.5">Date</th><th>Invoice</th><th>Site · work order</th><th>PO</th><th className="text-right">Days</th><th className="text-right">Amount incl. GST</th></tr></thead>

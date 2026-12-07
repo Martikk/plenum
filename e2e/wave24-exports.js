@@ -10,7 +10,7 @@ async function signin(b, email) {
   await p.goto(B + '/login'); await p.waitForTimeout(1200); await p.fill('input[type=email]', email); await p.fill('input[type=password]', 'plenum-demo'); await p.click('button:has-text("Sign in")'); await p.waitForTimeout(2500);
   return p;
 }
-const ymd = (d) => d.toISOString().slice(0, 10);
+const ymd = (d) => d.toLocaleDateString('en-CA');
 const API = 'http://localhost:4000';
 async function srv() {
   const tok = (await (await fetch(API + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'manager@plenum.demo', password: 'plenum-demo' }) })).json()).token;

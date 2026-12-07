@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Check, FolderKanban, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
-import { deriveStatus, fmtDate, money, pct, projectRollup } from "@/lib/logic";
+import { deriveStatus, fmtDate, money, pct, projectRollup, ymd } from "@/lib/logic";
 import { Chip, Empty, Field, PageHeader, WOStatusBadge } from "@/components/ui";
 import { ClassicCard, ClassicSearch, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
 import type { Project, ProjectStatus } from "@/lib/types";
@@ -16,7 +16,7 @@ const TONE: Record<ProjectStatus, React.CSSProperties> = {
   "On hold": { background: "var(--warn-bg)", color: "var(--warn)" }, Done: { background: "var(--ok-bg, var(--sunken))", color: "var(--ok)" }, Cancelled: { color: "var(--text-3)" },
 };
 const ProjectBadge = ({ s }: { s: ProjectStatus }) => <span className="text-[11.5px] px-1.5 py-0.5 rounded font-medium" style={TONE[s]}>{s}</span>;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => ymd(new Date());
 
 function Projects() {
   const s = useStore(); const L = useLookups(); const router = useRouter();

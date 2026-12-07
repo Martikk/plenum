@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Trash2, Plus, Check, X, CalendarPlus } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { fmtDate } from "@/lib/logic";
+import { fmtDate, ymd } from "@/lib/logic";
 import { useCan } from "@/lib/perms";
 import { Field } from "./ui";
 import type { TimeOff } from "@/lib/types";
@@ -21,7 +21,7 @@ export function TimeOffStatus({ t }: { t: TimeOff }) {
 /** Time off and company holidays: requests to approve, upcoming time off, BC statutory holidays. Approved time off blocks scheduling. */
 export function TimeOffPanel() {
   const s = useStore(); const can = useCan();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = ymd(new Date());
   const staff = s.people.filter((p) => p.kind === "staff" && p.group !== "Office");
   const [f, setF] = useState({ personId: staff[0]?.id ?? 0, kind: "Vacation" as TimeOff["kind"], start: today, end: today, note: "" });
   const [msg, setMsg] = useState<string | null>(null);
@@ -93,7 +93,7 @@ export function TimeOffPanel() {
 /** Tech's own time off: request, see the decision, withdraw a pending request. */
 export function MyTimeOff({ personId }: { personId: number }) {
   const s = useStore();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = ymd(new Date());
   const [f, setF] = useState({ kind: "Vacation" as TimeOff["kind"], start: today, end: today, note: "" });
   const [open, setOpen] = useState(false);
   const mine = s.timeOff.filter((t) => t.personId === personId && t.end >= today).sort((a, b) => a.start.localeCompare(b.start));

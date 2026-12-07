@@ -525,7 +525,7 @@ function Time({ w }: { w: WorkOrder }) {
   const L = useLookups();
   const quotedMode = w.kind === "QO";
   const techs = s.people.filter((p) => p.kind === "staff" && p.group !== "Office");
-  const [f, setF] = useState({ personId: techs[0].id, hours: 1, type: "Auto" as TimeType | "Auto", date: new Date().toISOString().slice(0, 10), note: "" });
+  const [f, setF] = useState({ personId: techs[0].id, hours: 1, type: "Auto" as TimeType | "Auto", date: ymd(new Date()), note: "" });
   const [split, setSplit] = useState<string | null>(null);
   const lists: [string, "quotedTime" | "time"][] = quotedMode ? [["Estimated time", "quotedTime"]] : [["Time entries", "time"], ...(w.quotedTime.length ? [["Quoted (estimate)", "quotedTime"] as [string, "quotedTime"]] : [])];
   return (

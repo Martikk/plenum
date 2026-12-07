@@ -11,7 +11,7 @@ async function signin(b, email) {
 const login = async (email) => (await (await fetch(API + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: 'plenum-demo' }) })).json()).token;
 const H = (t) => ({ authorization: 'Bearer ' + t, 'content-type': 'application/json' });
 const json = async (dl) => JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
-const ymd = (d) => d.toISOString().slice(0, 10);
+const ymd = (d) => d.toLocaleDateString('en-CA');
 (async () => {
   const b = await chromium.launch();
   // 1 keyboard scheduling: Schedule… form on a backlog card, keyboard only

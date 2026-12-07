@@ -5,11 +5,11 @@ import { Download, TrendingDown, TrendingUp } from "lucide-react";
 import clsx from "clsx";
 import { apiEnabled, reports } from "@/lib/api";
 import { useStore } from "@/lib/store";
-import { money } from "@/lib/logic";
+import { money, ymd } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { computeKpis, computeSales, KPIS, type SalesRow } from "@/lib/reports";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => ymd(new Date());
 
 export function SalesReport() {
   const s = useStore();

@@ -1,3 +1,4 @@
+import { ymd } from "./logic";
 /**
  * CSV import for migrating from GamePlanPro search-result exports (or any CSV with similar headers).
  * Pure functions: parse → auto-map columns → build typed records + per-row errors.
@@ -189,7 +190,7 @@ export function build(kind: ImportKind, rows: string[][], map: Record<string, nu
       const orgId = resolveRef(v("org"), orgs);
       if (!orgId) { errors.push({ row: rowNo, message: `Customer not found: "${v("org")}"` }); return; }
       const buildingIds = v("buildings").split(/[;,]\s*/).map((n) => resolveRef(n, buildings)).filter((x): x is number => !!x);
-      const start = v("start") || new Date().toISOString().slice(0, 10);
+      const start = v("start") || ymd(new Date());
       items.push({
         ...ctx.template, id, type, serviceType, orgId, buildingIds, start, end: v("end") || undefined,
         active: !/inactive|closed/i.test(v("status")), lockRates: false, ratesTemplate: false, defaultRolePersonIds: [], poRequired: false, poDefault: undefined, poNote: undefined,
