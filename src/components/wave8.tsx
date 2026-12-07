@@ -76,7 +76,7 @@ export function TechStatus() {
   });
   const closed = rows.filter((r) => r.day).length;
   return (
-    <section className="card overflow-x-auto" aria-labelledby="ts-h">
+    <section tabIndex={0} className="card overflow-x-auto" aria-labelledby="ts-h">
       <div className="px-4 h-11 flex items-center gap-2 border-b border-line"><HardHat size={15} /><h2 id="ts-h" className="font-semibold">Technicians now</h2>
         <span className="ml-auto text-[12.5px] text-ink-3 num">Day done {closed}/{techs.length} closed</span></div>
       <table className="tbl text-[13px]"><thead><tr><th>Tech</th><th>Status</th><th>Now / next</th><th className="text-right">Today</th><th className="text-right">Hours logged</th><th className="text-right">Open</th><th>Day</th></tr></thead>
@@ -169,7 +169,7 @@ export function PmHealth() {
     return { ym, due: due.length, gen: gen.length, done: done.length, rate: due.length ? done.length / due.length : null };
   });
   return (
-    <section className="card overflow-x-auto">
+    <section tabIndex={0} className="card overflow-x-auto">
       <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Maintenance health</div>
       <table className="tbl text-[13px]"><thead><tr><th>Month</th><th className="text-right">Visits due</th><th className="text-right">Generated</th><th className="text-right">Completed</th><th className="text-right">Done</th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.ym}><td>{new Date(r.ym + "-01T12:00").toLocaleDateString("en-CA", { month: "short", year: "numeric" })}</td><td className="text-right num">{r.due}</td><td className="text-right num">{r.gen}</td><td className="text-right num">{r.done}</td>

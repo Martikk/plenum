@@ -44,7 +44,7 @@ export function BuildingCard({ id }: { id: number }) {
       <div className="card p-4">
         <div className="flex items-start gap-3 flex-wrap">
           <div className="flex-1 min-w-0">
-            <div className="text-ink-3 text-[12.5px]">Building #{b.id} · <Link className="text-primary" href={`/orgs?id=${b.orgId}`}>{L.org(b.orgId)?.name}</Link></div>
+            <div className="text-ink-3 text-[12.5px]">Building #{b.id} · <Link className="text-primary" href={`/orgs?id=${b.orgId}`}>{L.org(b.orgId)?.name}</Link>{b.parentBuildingId != null && L.building(b.parentBuildingId) && <> · part of <Link className="text-primary" href={`/buildings?id=${b.parentBuildingId}`}>{L.building(b.parentBuildingId)!.name}</Link></>}{(b.province || b.postal) && <> · {[b.province, b.postal].filter(Boolean).join(" ")}</>}{b.beltsIncluded && <> · belts included</>}</div>
             <h1 className="text-[22px] font-semibold tracking-tight break-words">{b.name}</h1>
             <p className="text-ink-2">{b.address}{b.city ? `, ${b.city}` : ""}</p>
           </div>

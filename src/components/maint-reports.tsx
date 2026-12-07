@@ -59,7 +59,7 @@ export function MaintenanceReports() {
       </div>
 
       {view === "premiums" && (
-        <section className="card overflow-x-auto">
+        <section tabIndex={0} className="card overflow-x-auto">
           <div className="px-4 py-2 flex items-center border-b border-line"><span className="font-semibold flex-1">Maintenance premiums by month</span>
             <button className="btn btn-sm" onClick={() => downloadCSV("maintenance-premiums", ["Contract", "Customer", "Annual fee", ...MON], premiums.map((r) => [r.cid, L.org(L.contract(r.cid)?.orgId)?.name, r.annual.toFixed(2), ...r.months.map((x) => x.toFixed(2))]))}><Download size={13} />CSV</button></div>
           <table className="tbl text-[13px]">
@@ -74,7 +74,7 @@ export function MaintenanceReports() {
       )}
 
       {view === "profiles" && (
-        <section className="card overflow-x-auto">
+        <section tabIndex={0} className="card overflow-x-auto">
           <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Maintenance hours by profile</div>
           <table className="tbl text-[13px]">
             <thead><tr><th>Profile</th><th>Months</th><th className="text-right">Hours / visit</th><th className="text-right">Visits / yr</th><th className="text-right">Hours / yr</th><th className="text-right">Price / visit</th><th className="text-right">$ / hour</th><th>Techs</th></tr></thead>
@@ -89,7 +89,7 @@ export function MaintenanceReports() {
       )}
 
       {view === "techs" && (
-        <section className="card overflow-x-auto">
+        <section tabIndex={0} className="card overflow-x-auto">
           <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Planned maintenance hours by technician</div>
           <table className="tbl text-[13px]">
             <thead><tr><th>Technician</th>{MON.map((x) => <th key={x} className="text-right">{x}</th>)}<th className="text-right">Total</th></tr></thead>
@@ -101,7 +101,7 @@ export function MaintenanceReports() {
       )}
 
       {view === "tracking" && (
-        <section className="card overflow-x-auto">
+        <section tabIndex={0} className="card overflow-x-auto">
           <div className="px-4 py-2 flex flex-wrap items-center gap-2 border-b border-line">
             <span className="font-semibold flex-1">Maintenance tracking — {MON[m - 1]} {y}</span>
             <input type="month" className="field !h-8 !w-auto" aria-label="Month" value={ym} onChange={(e) => e.target.value && setYm(e.target.value)} />

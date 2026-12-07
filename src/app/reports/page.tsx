@@ -5,8 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { MaintenanceReports } from "@/components/maint-reports";
 import { KpiHistory, SalesReport } from "@/components/sales-kpi";
 import { AlertTriangle, ArrowUpRight, Download, Server } from "lucide-react";
-import { useStore } from "@/lib/store";
-import { money } from "@/lib/logic";
+import { PERSONAS, useStore } from "@/lib/store";
+import { deriveStatus, money } from "@/lib/logic";
 import { apiEnabled, reports } from "@/lib/api";
 import { computeReport, reportDefaults, type ReportData } from "@/lib/reports";
 import { downloadCSV } from "@/lib/csv";
@@ -48,7 +48,7 @@ function Bar({ label, value, max, display, warn, title, threshold }: { label: Re
 
 function Panel({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
-    <section className="card p-4">
+    <section className="card p-4 min-w-0">
       <h2 className="font-semibold">{title}</h2>
       {sub && <p className="text-[12.5px] text-ink-3 mb-3">{sub}</p>}
       {children}
@@ -134,7 +134,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) {
         <Tile href={`${inPeriod}&f.kind=WO&f.open=yes`} label="Open work orders" value={String(sm.open)} />
         <Tile href={`${inPeriod}&f.kind=WO`} label="Request → scheduled" value={sm.respMedianH == null ? "—" : sm.respMedianH < 48 ? `${sm.respMedianH.toFixed(1)} h` : `${(sm.respMedianH / 24).toFixed(1)} d`} sub={`median of ${sm.respN}`} />
         <Tile href={`${inPeriod}&f.kind=WO&f.callback=yes`} label="Callbacks" value={String(sm.callbacks)} sub={sm.cbRate == null ? "—" : `${(sm.cbRate * 100).toFixed(1)}% of work orders`} />
-        <Tile href={`${inPeriod}&f.kind=QO`} label="Quote win rate" value={sm.win == null ? "—" : `${(sm.win * 100).toFixed(0)}%`} sub="approved ÷ decided" />
+        <Tile href={`${inPeriod}&f.kind=QO`} label="Quote win rate" value={sm.win == null ? "—" : `${(sm.win * 100).toFixed(0)}%`} sub={sm.approved + sm.declined ? `${sm.approved} of ${sm.approved + sm.declined} decided` : "no quotes decided"} />
       </div>
 
       <ReportAssistant from={from} to={to} />
@@ -155,8 +155,9 @@ function Overview({ tabs }: { tabs: React.ReactNode }) {
         </Panel>
       </div>
       {d.ops && <Operations ops={d.ops} />}
+      <MyQueues />
 
-      <section className="card overflow-x-auto">
+      <section className="card overflow-x-auto" tabIndex={0} aria-label="Customers by billable revenue">
         <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Customers <span className="ml-2 text-ink-3 font-normal text-[13px]">· by billable revenue in the period</span></div>
         {!d.byCustomer.length ? <p className="p-4 text-ink-3">No work orders in this period.</p> : (
           <table className="tbl text-[13px]"><thead><tr><th>Customer</th><th className="text-right">Work orders</th><th className="text-right">Revenue</th><th className="text-right">GP%</th></tr></thead>
@@ -167,7 +168,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) {
 
       <div className="grid lg:grid-cols-2 gap-4">
         <Panel title="Technician load — this week" sub="Scheduled hours vs 40 h; logged hours from time entries">
-          <table className="tbl">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Technician load this week"><table className="tbl">
             <thead><tr><th>Technician</th><th>Scheduled</th><th className="text-right">Logged</th></tr></thead>
             <tbody>{techLoad.map(({ p, booked, logged }) => (
               <tr key={p.id}>
@@ -183,7 +184,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) {
                 <td className="text-right num">{logged.toFixed(1)} h</td>
               </tr>))}
             </tbody>
-          </table>
+          </table></div>
         </Panel>
         <Panel title="Jobs below margin threshold" sub="Worst first">
           {d.lowJobs.length === 0 ? <p className="text-ink-3">None. Every billable job is at or above target.</p> : (
@@ -239,6 +240,24 @@ function Operations({ ops }: { ops: NonNullable<ReportData["ops"]> }) {
         </div>
       </Panel>
     </div>
+  );
+}
+
+/** GPP's status table: open work in each state, assigned to the signed-in person vs everyone (D-16). */
+function MyQueues() {
+  const s = useStore(); const me = PERSONAS[s.persona]?.personId;
+  const open = s.workOrders.filter((w) => !w.closed);
+  const mine = (w: (typeof open)[number]) => me != null && w.roles.some((r) => r.personId === me && r.status !== "Complete" && r.status !== "Declined");
+  const rows: [string, string, (w: (typeof open)[number]) => boolean][] = [
+    ["Quotes open", "/search?e=wo&f.kind=QO", (w) => w.kind === "QO"],
+    ...(["Unassigned", "Assigned", "Responding", "Incomplete", "Complete"] as const).map((st): [string, string, (w: (typeof open)[number]) => boolean] => [`Work orders ${st.toLowerCase()}`, `/search?e=wo&f.kind=WO&f.status=${st}`, (w) => w.kind === "WO" && deriveStatus(w) === st]),
+  ];
+  return (
+    <Panel title="My queues" sub="Open work right now: assigned to you and in total">
+      <table className="tbl text-[13px]" aria-label="My queues"><thead><tr><th>Queue</th><th className="text-right">Assigned to you</th><th className="text-right">Total</th></tr></thead>
+        <tbody>{rows.map(([label, href, f]) => { const all = open.filter(f); return (
+          <tr key={label}><td><Link className="text-primary" href={href}>{label}</Link></td><td className="text-right num">{all.filter(mine).length}</td><td className="text-right num">{all.length}</td></tr>); })}</tbody></table>
+    </Panel>
   );
 }
 

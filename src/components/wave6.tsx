@@ -115,7 +115,7 @@ export function ContractReport({ from, to }: { from: string; to: string }) {
   }).filter((r) => r.n > 0).sort((a, b) => b.sell - a.sell), [s.contracts, s.workOrders, s.invoices, s.people, from, to]);
   const name = (c: Contract) => `#${c.id} ${c.type}-${c.serviceType} · ${L.org(c.orgId)?.name}${c.businessUnit ? ` · ${c.businessUnit}` : ""}`;
   return (
-    <section className="card overflow-x-auto">
+    <section tabIndex={0} className="card overflow-x-auto">
       <div className="px-4 h-11 flex items-center border-b border-line font-semibold">By contract
         <button className="btn btn-sm ml-auto" onClick={() => downloadCSV(`contracts-${from}-${to}`, ["Contract", "Work orders", "Open", "Hours", "Revenue", "Cost incl PST", "GM %", "Invoiced", "Outstanding"],
           rows.map((r) => [name(r.c), r.n, r.open, r.hours.toFixed(1), r.sell.toFixed(2), r.cost.toFixed(2), r.gm == null ? "" : (r.gm * 100).toFixed(1), r.invoiced.toFixed(2), r.outstanding.toFixed(2)]))}><Download size={13} />CSV</button></div>
@@ -143,7 +143,7 @@ export function PayrollExport({ from: rFrom, to: rTo }: { from: string; to: stri
   const staff = s.people.filter((p) => p.kind === "staff").sort((a, b) => a.name.localeCompare(b.name));
   const bus = [...new Set(s.contracts.map((c) => c.businessUnit).filter((x): x is string => !!x))].sort();
   return (
-    <section className="card overflow-x-auto" aria-label="Payroll export">
+    <section tabIndex={0} className="card overflow-x-auto" aria-label="Payroll export">
       <div className="px-4 min-h-11 py-1.5 flex flex-wrap items-center gap-2 border-b border-line font-semibold">Hours by employee <span className="text-ink-3 font-normal text-[13px]">{fmtDate(from)} – {fmtDate(to)}</span>
         <span className="flex flex-wrap gap-1 font-normal" role="group" aria-label="Period">{([["pay", "This pay period"], ["lastpay", "Last pay period"], ["day", "Today"], ["week", "This week"], ["month", "This month"], ["range", "Report period"]] as const).map(([k, l]) => <button key={k} aria-pressed={mode === k} className={`text-[12px] px-2 py-0.5 rounded-full border ${mode === k ? "border-primary text-primary bg-primary-soft" : "border-line"}`} onClick={() => setMode(k)}>{l}</button>)}</span>
         <select className="field !w-auto !py-0.5 text-[12.5px] font-normal" aria-label="Employee" value={personId} onChange={(e) => setPersonId(Number(e.target.value))}><option value={0}>All employees</option>{staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>

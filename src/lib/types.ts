@@ -81,6 +81,10 @@ export interface Building {
   zone?: string; lat?: number; lng?: number;
   /** Encrypted access codes are on file (the codes themselves are fetched on request, never stored here). */
   hasCodes?: boolean;
+  /** Civic address parts beyond street + city (D-20): province, postal code, an extra address line (other entrance, unit range). */
+  province?: string; postal?: string; extraAddress?: string;
+  /** A parent building (e.g. tower within a complex) and whether belts are included in maintenance. */
+  parentBuildingId?: number; beltsIncluded?: boolean;
 }
 
 export interface Equipment {

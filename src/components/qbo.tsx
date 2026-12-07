@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { ChevronDown, ChevronUp, Download } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
 import { fmtDateTime, unitCode } from "@/lib/logic";
@@ -16,14 +16,17 @@ export { fmtQboDate };
 
 /** Invoices page: QuickBooks Online import files (Sales → Invoices → Import; credit memos; Customers → Import).
  *  What goes into a file is stamped, so the next export of the same period only has what's new (T-15). */
-export function QboExport() {
+export function QboExport({ collapsible = false }: { collapsible?: boolean } = {}) {
   const s = useStore(); const L = useLookups(); const can = useCan();
   const q = { ...DEFAULT_QBO, ...(s.settings.qbo ?? {}) };
   const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [again, setAgain] = useState(false);
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(!collapsible);
   if (!can("invoices.approve")) return null;
   const invs = qboDue(s.invoices, { from, to, includeExported: again });
   const credits = invs.filter((i) => i.credit).length;
+  // D-15: on the review page the export sits behind one button so the queue comes first.
+  if (!open) return <button className="btn btn-sm" aria-expanded={false} onClick={() => setOpen(true)}><Download size={13} />QuickBooks Online ({invs.length}) <ChevronDown size={13} aria-hidden /></button>;
   const look = { wo: L.wo, org: L.org, building: L.building, unit: (w?: WorkOrder) => unitCode(s.settings.unitProfiles, L.contract(w?.contractId)?.businessUnit) };
   const suffix = `${from ? `-${from}` : ""}${to ? `-${to}` : ""}`;
   const exportFiles = async () => {
@@ -40,8 +43,9 @@ export function QboExport() {
   const customersCsv = () => { const ids = new Set(invs.map((i) => qboCustomer(L.wo(i.woId), look)?.id)); downloadCSV("qbo-customers", ["Name", "Company", "Email", "Phone", "Billing Address", "Account No"],
     s.orgs.filter((o) => ids.has(o.id)).map((o) => [o.name, o.name, o.email, o.phone, o.address, o.accountCode])); };
   return (
-    <section className="card p-3 mb-3" aria-label="QuickBooks Online export">
+    <section className="card p-3 mb-3 w-full" aria-label="QuickBooks Online export">
       <div className="flex flex-wrap items-end gap-2">
+        {collapsible && <button className="btn btn-sm order-last ml-auto" aria-expanded={true} onClick={() => setOpen(false)}>Hide <ChevronUp size={13} aria-hidden /></button>}
         <div className="mr-2"><div className="font-semibold">QuickBooks Online</div><div className="text-[12px] text-ink-3">Approved, sent and paid invoices not yet in QuickBooks; credit notes as credit memos. Import customers first.</div></div>
         <Field label="From"><input type="date" className="field !py-1" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="To"><input type="date" className="field !py-1" value={to} onChange={(e) => setTo(e.target.value)} /></Field>

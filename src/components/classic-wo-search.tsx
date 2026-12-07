@@ -14,6 +14,9 @@ export function ClassicWoSearch({ kind, setLayout }: { kind: "WO" | "QO"; setLay
   const s = useStore(); const L = useLookups();
   const tech = (w: WorkOrder) => L.person(w.roles.find((r) => r.type === "Primary Tech")?.personId)?.name;
   const con = (w: WorkOrder) => L.contract(w.contractId);
+  // D-19: GPP's Quoted / Invoiced totals row.
+  const quoted = (w: WorkOrder) => { const c = con(w); return c && w.kind === "QO" ? economics(w, c, s.people, s.invoices).quote.sell : null; };
+  const invoiced = (w: WorkOrder) => { const c = con(w); return c && w.kind === "WO" ? economics(w, c, s.people, s.invoices).invoiced : 0; };
   return <ClassicSearch title="Work Orders & Quotes" setLayout={setLayout} rows={[...s.workOrders].sort((a, b) => b.id - a.id)} rowKey={(w) => w.id} href={(w) => `/work-orders/view?id=${w.id}`}
     initial={{ "WO/Quote": kind === "QO" ? "Quote" : "Work Order", ...(kind === "WO" ? { Closed: "No" } : {}) }}
     actions={s.persona !== "tech" ? <><Link className="btn btn-sm btn-primary" href="/work-orders/new"><Plus size={14} />Work order</Link><Link className="btn btn-sm" href="/quotes/new"><Plus size={14} />Quote</Link></> : undefined}
@@ -48,8 +51,8 @@ export function ClassicWoSearch({ kind, setLayout }: { kind: "WO" | "QO"; setLay
         {w.equipmentIds.length > 0 && <div className="text-[12px] text-ink-3 font-mono">{w.equipmentIds.map((id) => L.equip(id)?.tag).filter(Boolean).join(", ")}</div>}</>; } },
       { h: "Urgency", c: (w) => w.urgency },
       { h: "QO Sent Date", c: (w) => <span className="num">{w.quoteSentAt ? fmtDate(w.quoteSentAt) : ""}</span> },
-      { h: "Quoted", right: true, c: (w) => { const c = con(w); if (!c || w.kind !== "QO") return ""; return money(economics(w, c, s.people, s.invoices).quote.sell); } },
-      { h: "Invoiced", right: true, c: (w) => { const c = con(w); if (!c || w.kind !== "WO") return ""; const v = economics(w, c, s.people, s.invoices).invoiced; return v ? money(v) : ""; } },
+      { h: "Quoted", right: true, c: (w) => { const v = quoted(w); return v == null ? "" : money(v); }, total: (w) => quoted(w) ?? 0 },
+      { h: "Invoiced", right: true, c: (w) => { const v = invoiced(w); return v ? money(v) : ""; }, total: invoiced },
       { h: "Technician", c: tech },
       { h: "Status", c: (w) => w.kind === "QO" ? <QuoteStatusBadge s={w.quoteStatus ?? "Draft"} size="sm" /> : <WOStatusBadge s={deriveStatus(w)} size="sm" /> },
       { h: "Created", c: (w) => <span className="num">{fmtDate(w.createdAt)}</span> },

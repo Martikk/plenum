@@ -46,6 +46,7 @@ const download = async (p, click) => { const [d] = await Promise.all([p.waitForE
   console.log('2 not in QBO:', before.includes('31010'), before.includes('31002'), '| draft hidden:', !before.includes('31012'));
 
   // 3 export: the file has both, the server stamps them, the next export is empty
+  { const qb = m.getByRole('button', { name: /^QuickBooks Online \(/ }); if (await qb.count()) { await qb.click(); await m.waitForTimeout(300); } }
   const exportBtn = m.getByRole('region', { name: 'QuickBooks Online export' }).getByRole('button', { name: /^Export \d+ invoice/ });
   const label = await exportBtn.innerText();
   const csv = await download(m, () => exportBtn.click()); await m.waitForTimeout(2500);
@@ -64,6 +65,7 @@ const download = async (p, click) => { const [d] = await Promise.all([p.waitForE
   await note.getByRole('button', { name: 'Prepare for re-export' }).click(); await m.waitForTimeout(2000);
   const dispatchTry = await fetch(API + '/api/invoices/31002/qbo-reexport', { method: 'POST', headers: H(await login('dispatch@plenum.demo')) });
   await m.goto(B + '/invoices'); await m.waitForTimeout(2000);
+  { const qb = m.getByRole('button', { name: /^QuickBooks Online \(/ }); if (await qb.count()) { await qb.click(); await m.waitForTimeout(300); } }
   console.log('5 re-export:', /In QuickBooks since/.test(noteText), (await invOf(31010)).qboReexport === true, '| export now:', (await exportBtn.innerText()).trim(), '| dispatcher:', dispatchTry.status, '| axe:', (await axe(m)).join(',') || 'clean');
 
   // 6 payroll: employee # in Admin → Staff, an earning code in Settings, this pay period's CSV

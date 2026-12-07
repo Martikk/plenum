@@ -147,7 +147,7 @@ export function Field({ label, children, hint, className }: { label: string; chi
 
 export function Chip({ active, onClick, children, count }: { active?: boolean; onClick?: () => void; children: ReactNode; count?: number }) {
   return (
-    <button onClick={onClick}
+    <button onClick={onClick} aria-pressed={active ?? false}
       className={clsx("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border text-[13px] font-medium transition-colors",
         active ? "bg-primary-soft border-primary text-primary" : "border-line-strong text-ink-2 hover:bg-sunken")}>
       {children}

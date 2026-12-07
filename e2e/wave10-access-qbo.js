@@ -35,6 +35,7 @@ const go = async (p, u) => { await p.goto(B + u); await p.waitForTimeout(2200); 
   console.log('6 coordinator quote reminders:', await c.getByText(/Follow up quote|expires|still in (Draft|Pricing)/).count());
   // QBO export
   await go(m, '/invoices');
+  { const qb = m.getByRole('button', { name: /^QuickBooks Online \(/ }); if (await qb.count()) { await qb.click(); await m.waitForTimeout(300); } }
   // customers first: the invoice export stamps what it sends, after which nothing is left to export (R5)
   const [dl2] = await Promise.all([m.waitForEvent('download'), m.click('button:has-text("Customers")')]);
   const customers = fs.readFileSync(await dl2.path(), 'utf8').trim().split('\n').length - 1;

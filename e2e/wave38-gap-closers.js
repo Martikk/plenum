@@ -43,7 +43,7 @@ async function signin(b, email) {
   const copied = (await boot(tok)).equipment.find((e) => e.id === copyId);
   console.log('6 unit copied:', copyId !== 502, '| tag:', copied?.tag, '| serial kept:', !!copied?.serial, '| building:', copied?.buildingId);
   await m.goto(B + '/equipment?id=502'); await m.waitForTimeout(1500);
-  await m.getByRole('button', { name: 'Merge duplicate' }).click();
+  await m.getByRole('button', { name: 'More actions' }).click(); await m.getByRole('menuitem', { name: /Merge duplicate/ }).click();
   await m.getByLabel('Duplicate unit to fold into this one').selectOption(String(copyId));
   await m.getByRole('button', { name: 'Merge', exact: true }).click(); await m.waitForTimeout(2500);
   console.log('7 unit merged:', await m.getByText(/^Merged\./).count(), '| copy gone:', !(await boot(tok)).equipment.some((e) => e.id === copyId));
@@ -62,7 +62,7 @@ async function signin(b, email) {
   await api(tok, `/api/work-orders/${wo.id}`, { method: 'PUT', body: JSON.stringify({ ...wo, contractId: cId }) });
   const onCopy = (await boot(tok)).workOrders.find((w) => w.id === wo.id)?.contractId === cId;
   await m.goto(B + '/contracts/view?id=1002'); await m.waitForTimeout(1500);
-  await m.getByRole('button', { name: 'Merge duplicate' }).click();
+  await m.getByRole('button', { name: 'More actions' }).click(); await m.getByRole('menuitem', { name: /Merge duplicate/ }).click();
   await m.getByLabel('Duplicate contract to fold into this one').selectOption(String(cId));
   await m.getByRole('button', { name: 'Merge', exact: true }).click(); await m.waitForTimeout(2500);
   d = await boot(tok);
@@ -77,7 +77,7 @@ async function signin(b, email) {
   const keepPhone = keep.phone;
   const dupRole = (await boot(tok)).workOrders.find((w) => w.id === roleWo.id).roles.some((r) => r.personId === dupId);
   await m.goto(B + '/people?id=40'); await m.waitForTimeout(1500);
-  await m.getByRole('button', { name: 'Merge duplicate' }).click();
+  await m.getByRole('button', { name: 'More actions' }).click(); await m.getByRole('menuitem', { name: /Merge duplicate/ }).click();
   await m.getByLabel('Duplicate person to fold into this one').selectOption(String(dupId));
   await m.getByRole('button', { name: 'Merge', exact: true }).click(); await m.waitForTimeout(2500);
   d = await boot(tok);

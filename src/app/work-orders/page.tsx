@@ -131,7 +131,7 @@ function WorkOrders() {
               })}
             </tbody>
           </table>
-          {list.length === 0 && <Empty>No work orders match.</Empty>}
+          {list.length === 0 && <Empty>No work orders match{f !== "all" || q || ctype ? " these filters" : ""}.{(f !== "all" || q || ctype) && <div className="mt-3"><button className="btn btn-sm" onClick={() => { setF("all"); setQ(""); setCtype(""); }}>Clear filters</button></div>}</Empty>}
         </div>
       </div>
     </div>

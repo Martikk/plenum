@@ -34,7 +34,7 @@ const go = async (p, u) => { await p.goto(B + u); await p.waitForTimeout(2200); 
   await go(m, '/orgs?id=4'); await m.click('a:has-text("Statement")'); await m.waitForTimeout(2500);
   console.log('8 statement:', (await m.locator('body').innerText()).match(/Balance due\s*\S+/)?.[0]); await m.screenshot({ path: D + '/statement.png', fullPage: true });
   // 9 merge buildings 103+104
-  await go(m, '/buildings'); await m.locator('#b103 button:has-text("Merge duplicate")').click();
+  await go(m, '/buildings'); await m.locator('#b103 button[aria-label="More actions"]').click(); await m.locator('#b103').getByRole('menuitem', { name: /Merge duplicate/ }).click();
   await m.locator('#b103 select').selectOption('104'); await m.locator('#b103 button:has-text("Merge")').last().click(); await m.waitForTimeout(3000);
   console.log('9 merge:', await m.locator('#b103').getByText(/Merged\./).innerText().catch(() => 'no msg'), '| b104 left:', await m.locator('#b104').count());
   // 10 metrics

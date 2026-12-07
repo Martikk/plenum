@@ -107,7 +107,7 @@ export function ActivitySearch() {
           </div></div>
         </form>
         {stats ? <StatsTable rows={st} busy={busy} err={err} /> :
-        <section id="classic-results" className="card overflow-x-auto scroll-mt-20">
+        <section id="classic-results" tabIndex={0} aria-label="Results" className="card overflow-x-auto scroll-mt-20">
           <div className="px-4 py-2 flex flex-wrap items-center gap-2 border-b border-line">
             <span className="font-semibold" style={{ color: "var(--primary)" }} role="status">{busy ? "Searching…" : err ? err : res ? `Search Results (${res.rows.length ? 1 : 0} to ${res.rows.length.toLocaleString()} of ${res.total.toLocaleString()})` : ""}</span>
             {res && res.total > res.rows.length && <span className="text-[13px] text-ink-3">· newest {res.limit.toLocaleString()} shown — narrow the dates or the user to see older ones</span>}
@@ -147,7 +147,7 @@ function StatsTable({ rows, busy, err }: { rows: { who: string; kind: string; n:
   people.sort((a, b) => tot(b) - tot(a));
   const head = ["Person", ...kinds.map((k) => SCREENS[k] ?? k), "Total"];
   return (
-    <section id="classic-results" className="card overflow-x-auto scroll-mt-20">
+    <section id="classic-results" tabIndex={0} aria-label="Results" className="card overflow-x-auto scroll-mt-20">
       <div className="px-4 py-2 flex flex-wrap items-center gap-2 border-b border-line">
         <span className="font-semibold" style={{ color: "var(--primary)" }} role="status">{busy ? "Searching…" : err ? err : rows ? `Search Results (${people.length ? 1 : 0} to ${people.length} of ${people.length})` : ""}</span>
         <div className="flex-1" />

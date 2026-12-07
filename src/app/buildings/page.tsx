@@ -10,7 +10,7 @@ import { BuildingCard } from "./card";
 import { LocateAll, NewBuildingButton, SiteZone } from "@/components/building-ui";
 import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, duplicateIds, dupKey, fmtDate } from "@/lib/logic";
-import { Chip, PageHeader, WOStatusBadge } from "@/components/ui";
+import { Chip, Empty, PageHeader, WOStatusBadge } from "@/components/ui";
 import { MergeInto } from "@/components/admin-tools";
 
 function Page() {
@@ -47,6 +47,7 @@ function Buildings({ layout, setLayout, id }: { layout: Layout; setLayout: (l: L
         <LocateAll />
         <Link href="/map" className="btn btn-sm ml-auto"><MapPin size={13} />Map</Link>
       </div>
+      {list.length === 0 && <div className="card"><Empty>No buildings match these filters.<div className="mt-3"><button className="btn btn-sm" onClick={() => { setQ(""); setOrg(""); setZone(""); setDupOnly(false); }}>Clear filters</button></div></Empty></div>}
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
         {list.map((b) => {
           const eq = s.equipment.filter((e) => e.buildingId === b.id);

@@ -1,7 +1,7 @@
 "use client";
 import { useCan } from "@/lib/perms";
 import { useEffect, useState } from "react";
-import { Activity, GitMerge } from "lucide-react";
+import { Activity, GitMerge, MoreHorizontal } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { apiEnabled, mergeRecords, metrics, pull, type Metrics } from "@/lib/api";
 import { fmtDateTime } from "@/lib/logic";
@@ -39,7 +39,8 @@ export function MergeInto({ kind, keepId, onDone }: { kind: MergeKind; keepId: n
       setMsg(`Merged. ${n} record${n === 1 ? "" : "s"} moved.`); setDrop(""); onDone?.();
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
-  if (!open) return <button className="btn btn-sm" onClick={() => setOpen(true)}><GitMerge size={13} />Merge duplicate</button>;
+  // D-17: a rare, destructive action lives in a "⋯" menu instead of a button on every card.
+  if (!open) return <RecordMenu items={[{ label: "Merge duplicate…", icon: <GitMerge size={13} />, onClick: () => setOpen(true) }]} />;
   return (
     <div className="flex flex-wrap items-end gap-2 mt-3 pt-3 border-t border-line">
       <Field label={`Duplicate ${noun} to fold into this one`}>
@@ -51,6 +52,25 @@ export function MergeInto({ kind, keepId, onDone }: { kind: MergeKind; keepId: n
       <button className="btn" onClick={() => { setOpen(false); setMsg(null); }}>Close</button>
       {msg && <span className="text-[13px] text-ink-2">{msg}</span>}
       {!options.length && <span className="text-[12.5px] text-ink-3">No other {noun} to merge here{kind === "org" || kind === "person" ? "" : " (same " + (kind === "equipment" ? "building" : "organization") + " only)"}.</span>}
+    </div>
+  );
+}
+
+/** A small "⋯" overflow menu for rarely used record actions. Escape or a click elsewhere closes it. */
+export function RecordMenu({ items, label = "More actions" }: { items: { label: string; icon?: React.ReactNode; onClick: () => void }[]; label?: string }) {
+  const [menu, setMenu] = useState(false);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !(e.target as HTMLElement).closest?.("[data-record-menu]")) setMenu(false); };
+    document.addEventListener("keydown", close); document.addEventListener("mousedown", close);
+    return () => { document.removeEventListener("keydown", close); document.removeEventListener("mousedown", close); };
+  }, [menu]);
+  return (
+    <div className="relative inline-block" data-record-menu>
+      <button className="btn btn-sm" aria-label={label} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal size={14} /></button>
+      {menu && <div role="menu" aria-label={label} className="absolute z-30 mt-1 left-0 min-w-48 card p-1 shadow-lg">
+        {items.map((it) => <button key={it.label} role="menuitem" className="w-full text-left px-2.5 py-1.5 rounded hover:bg-sunken inline-flex items-center gap-2 text-[13px]" onClick={() => { setMenu(false); it.onClick(); }}>{it.icon}{it.label}</button>)}
+      </div>}
     </div>
   );
 }

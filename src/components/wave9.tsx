@@ -104,7 +104,7 @@ export function HoursStructure({ h }: { h: ReportData["hours"] }) {
 /** Reports: per-technician output for the period. */
 export function TechPerformance({ rows }: { rows: ReportData["techs"] }) {
   return (
-    <section className="card overflow-x-auto">
+    <section tabIndex={0} className="card overflow-x-auto">
       <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Technician performance</div>
       <table className="tbl text-[13px]"><thead><tr><th>Tech</th><th className="text-right">Jobs done</th><th className="text-right">Hours</th><th className="text-right">Billable</th><th className="text-right">Revenue</th><th className="text-right">$ / billable h</th><th className="text-right">Callbacks after</th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.personId}><td>{r.name}</td><td className="text-right num">{r.jobs}</td><td className="text-right num">{r.hours.toFixed(1)}</td><td className="text-right num">{r.billPct == null ? "—" : pct(r.billPct)}</td>
@@ -125,6 +125,7 @@ export function KpiCompare({ cur, prev, days }: { cur: ReportSummary; prev: Repo
           {delta == null ? "no prior data" : <>{delta >= 0 ? <TrendingUp size={12} aria-hidden /> : <TrendingDown size={12} aria-hidden />}{delta >= 0 ? "+" : ""}{(delta * 100).toFixed(0)}% vs previous {days} days</>}</div></div>
     );
   };
+  if (!prev.n && !prev.revenue && !prev.quotes) return <p className="text-[12.5px] text-ink-3 px-1">No work in the previous {days} days to compare with.</p>;
   return (
     <section className="card overflow-hidden">
       <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Compared with the previous {days} days</div>

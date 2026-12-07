@@ -28,7 +28,7 @@ const login = async (email) => (await (await api('/api/auth/login', null, { meth
   await p.screenshot({ path: D + '/sales.png', fullPage: true });
   // 7 KPI history
   await p.goto(B + '/reports?tab=kpi'); await p.waitForTimeout(3500);
-  console.log('7 KPI cards:', await p.locator('button[aria-pressed]').count(), '| margin:', (await p.locator('button[aria-pressed]').first().innerText()).replace(/\s+/g, ' ').slice(0, 60));
+  console.log('7 KPI cards:', await p.locator('button[aria-pressed]:not(.rounded-full)').count(), '| margin:', (await p.locator('button[aria-pressed]:not(.rounded-full)').first().innerText()).replace(/\s+/g, ' ').slice(0, 60));
   await p.getByRole('button', { name: /90-day callbacks/ }).click(); await p.waitForTimeout(300);
   console.log('8 detail:', await p.locator('section h2').last().innerText(), '| points:', await p.locator('section svg circle').count() > 30);
   await p.screenshot({ path: D + '/kpi.png', fullPage: true });

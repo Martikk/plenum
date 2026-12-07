@@ -23,7 +23,7 @@ export function SalesReport() {
   const sum = (k: keyof SalesRow) => rows.reduce((a, r) => a + (r[k] as number), 0);
   const delta = (a: number, b: number) => (b ? (a - b) / b : null);
   return (
-    <section className="card overflow-x-auto">
+    <section tabIndex={0} className="card overflow-x-auto">
       <div className="px-4 py-2 flex flex-wrap items-center gap-2 border-b border-line">
         <span className="font-semibold flex-1">Sales by salesperson — year to date</span>
         <label className="text-[13px] inline-flex items-center gap-1">As of <input type="date" className="field !h-8 !w-auto" value={asOf} onChange={(e) => e.target.value && setAsOf(e.target.value)} /></label>

@@ -30,7 +30,7 @@ const go = async (p, u) => { await p.goto(B + u); await p.waitForTimeout(2200); 
   for (let i = 0; i < cs.length; i++) { await d.getByLabel('Contract').selectOption({ index: i }); await d.waitForTimeout(300); const n = await d.getByText(/Card on file .* expires/).count(); if (n) { console.log('   card warning on', cs[i]); break; } }
   // reports
   const m = await signin(b, 'manager@plenum.demo'); await go(m, '/reports');
-  console.log('7 KPI tiles:', (await m.locator('section:has-text("Compared with the previous")').innerText()).split('\n').slice(1, 7).join(' | '));
+  const kc = m.locator('section:has-text("Compared with the previous")'); console.log('7 KPI tiles:', await kc.count() ? (await kc.innerText()).split('\n').slice(1, 7).join(' | ') : await m.getByText(/^No work in the previous/).innerText());
   console.log('8 hours structure:', (await m.locator('section:has-text("Hours structure")').innerText()).split('\n').slice(0, 4).join(' | '));
   console.log('9 tech perf rows:', await m.locator('section:has-text("Technician performance") tbody tr').count());
   await b.close();

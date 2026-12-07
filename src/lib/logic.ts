@@ -931,3 +931,17 @@ export function duplicateIds<T extends { id: number }>(rows: T[], key: (r: T) =>
   for (const r of rows) { const k = key(r); if (!k) continue; m.set(k, [...(m.get(k) ?? []), r.id]); }
   return new Set([...m.values()].filter((v) => v.length > 1).flat());
 }
+
+/** Building civic address and parent checks (D-20); null when fine. */
+export function buildingFieldsError(b: { id?: number; province?: unknown; postal?: unknown; extraAddress?: unknown; parentBuildingId?: unknown; beltsIncluded?: unknown }, parentOf?: (id: number) => number | undefined): string | null {
+  if (b.province != null && !(typeof b.province === "string" && PROVINCES.includes(b.province))) return "Pick a province";
+  if (b.postal != null && !(typeof b.postal === "string" && postalOk(b.postal, "Canada"))) return "Postal code looks wrong (A1A 1A1)";
+  if (b.extraAddress != null && !(typeof b.extraAddress === "string" && b.extraAddress.length <= 200)) return "Extra address is up to 200 characters";
+  if (b.beltsIncluded != null && typeof b.beltsIncluded !== "boolean") return "Belts included is yes/no";
+  if (b.parentBuildingId != null) {
+    if (!Number.isInteger(b.parentBuildingId)) return "Pick a parent building";
+    if (b.parentBuildingId === b.id) return "A building can't be its own parent";
+    let up = parentOf?.(b.parentBuildingId as number); for (let i = 0; up != null && i < 20; i++, up = parentOf?.(up)) if (up === b.id) return "That parent would make a loop";
+  }
+  return null;
+}

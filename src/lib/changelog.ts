@@ -8,6 +8,17 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-28", title: "Polish: tidier invoices, reports and lists", for: ["office"],
+    items: [
+      "Invoices: the QuickBooks export sits behind one \"QuickBooks Online\" button, so the review queue comes first.",
+      "Reports: rates show how many they're based on (\"100% · 1 of 1 decided\"), a \"My queues\" table shows open work assigned to you and in total, and wide tables scroll with the keyboard on phones.",
+      "\"Merge duplicate\" moved into the \"⋯\" menu on buildings, customers, people, units and contracts. Tonnage reads in tons (TR).",
+      "Classic searches count what the filters show and total Quoted and Invoiced on work orders and quotes.",
+      "Classic building card: extra address line, province, postal code, parent building, belts included, and a History & Files tab.",
+      "Empty lists offer \"Clear filters\".",
+    ],
+  },
+  {
     date: "2026-12-21", title: "Customer, building and equipment records", for: ["office"],
     items: [
       "Organizations have a status (Active, Unlinkable, Inactive, Defunct) and a structured mailing address. Inactive and defunct customers drop out of pickers and the list (a checkbox shows them).",

@@ -64,7 +64,7 @@ export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean
                 : kind === "date"
                 ? <input aria-label={label} className="field num" type="date" value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value || undefined })} />
                 : <input aria-label={label} className={`field ${kind === "number" ? "num" : ""} ${k === "serial" || k === "tag" ? "font-mono" : ""}`} type={kind === "number" ? "number" : "text"} step="0.1" value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value === "" ? undefined : ev.target.value })} />
-              : <span className={k === "serial" || k === "tag" ? "font-mono" : ""}>{k === "status" ? (e.status ?? "Active") : k === "warrantyUntil" && e.warrantyUntil ? <>{fmtDate(e.warrantyUntil)} {underWarranty(e) && <WarrantyBadge />}</> : e[k] != null && e[k] !== "" ? String(e[k]) + (k === "refrigerantLbs" ? " lb" : k === "tonnage" ? " t" : "") : <span className="text-ink-3">—</span>}</span>}</dd>
+              : <span className={k === "serial" || k === "tag" ? "font-mono" : ""}>{k === "status" ? (e.status ?? "Active") : k === "warrantyUntil" && e.warrantyUntil ? <>{fmtDate(e.warrantyUntil)} {underWarranty(e) && <WarrantyBadge />}</> : e[k] != null && e[k] !== "" ? String(e[k]) + (k === "refrigerantLbs" ? " lb" : k === "tonnage" ? " tons (TR)" : "") : <span className="text-ink-3">—</span>}</span>}</dd>
           </div>
         ))}
       </dl>

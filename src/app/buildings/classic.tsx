@@ -1,6 +1,6 @@
 "use client";
 /* Buildings in the Classic (GamePlanPro) layout: search screen and building card. */
-import { linkableOrgs } from "@/lib/logic";
+import { buildingFieldsError, linkableOrgs, normPostal, PROVINCES } from "@/lib/logic";
 import Link from "next/link";
 import { useState } from "react";
 import { Building2, Check, MapPin, Tags } from "lucide-react";
@@ -16,6 +16,7 @@ import { ClassicCard, ClassicSearch, CRow, RO, type Layout } from "@/components/
 import { ContractGrid, EquipGrid, InvGrid, PeopleGrid, WoGrid } from "@/components/classic-records";
 import { NewBuildingButton, SiteZone } from "@/components/building-ui";
 import { useRouter } from "next/navigation";
+import { RecordFiles } from "@/components/record-files";
 
 export function ClassicBuildingSearch({ setLayout }: { setLayout: (l: Layout) => void }) {
   const s = useStore(); const L = useLookups(); const router = useRouter();
@@ -64,6 +65,7 @@ export function ClassicBuildingCard({ id, setLayout }: { id: number; setLayout: 
       { key: "quotes", label: "Quotes", count: quotes.length, render: () => <WoGrid rows={quotes} label="Quotes at this building" empty="No quotes." /> },
       { key: "wos", label: "Work Orders", count: orders.length, render: () => <WoGrid rows={orders} label="Work orders at this building" empty="No work orders." /> },
       { key: "invoices", label: "Invoices", count: invs.length, render: () => <InvGrid rows={invs} label="Invoices for this building" /> },
+      { key: "files", label: "History & Files", render: () => <RecordFiles kind="building" id={b.id} title="Site files & notes" /> },
     ]} />;
 }
 
@@ -71,6 +73,7 @@ function BuildingMain({ b, quotes }: { b: Building; quotes: number }) {
   const s = useStore(); const can = useCan(); const office = can("office.records");
   const [f, setF] = useState(b);
   const dirty = JSON.stringify(f) !== JSON.stringify(b);
+  const err = buildingFieldsError({ ...f, postal: f.postal?.trim() || undefined }, (id) => s.buildings.find((x) => x.id === id)?.parentBuildingId);
   const t = (k: "name" | "address" | "city" | "access") => office
     ? (k === "access" ? <textarea aria-label="Bldg Access" className="field min-h-32" value={f.access ?? ""} onChange={(e) => setF({ ...f, access: e.target.value || undefined })} />
       : <input aria-label={({ name: "Name", address: "Street", city: "City" } as const)[k]} className="field" value={f[k] ?? ""} onChange={(e) => setF({ ...f, [k]: e.target.value })} />)
@@ -82,14 +85,22 @@ function BuildingMain({ b, quotes }: { b: Building; quotes: number }) {
         ? <select aria-label="Organization" className="field" value={f.orgId} onChange={(e) => setF({ ...f, orgId: Number(e.target.value) })}>{linkableOrgs(s.orgs, Number(f.orgId) || undefined).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
         : <RO>{s.orgs.find((o) => o.id === b.orgId)?.name}</RO>}</CRow>
       <CRow label="Street">{t("address")}</CRow>
+      <CRow label="Extra Addr">{office ? <input aria-label="Extra Addr" className="field" maxLength={200} value={f.extraAddress ?? ""} onChange={(e) => setF({ ...f, extraAddress: e.target.value || undefined })} /> : <RO>{b.extraAddress}</RO>}</CRow>
       <CRow label="City">{t("city")}</CRow>
+      <CRow label="Province">{office ? <select aria-label="Province" className="field" value={f.province ?? ""} onChange={(e) => setF({ ...f, province: e.target.value || undefined })}><option value="">—</option>{PROVINCES.map((p) => <option key={p}>{p}</option>)}</select> : <RO>{b.province}</RO>}</CRow>
+      <CRow label="Postal Code">{office ? <input aria-label="Postal Code" className="field" maxLength={7} value={f.postal ?? ""} aria-invalid={!!err} aria-describedby={err ? "bpost-err" : undefined} onChange={(e) => setF({ ...f, postal: e.target.value || undefined })} /> : <RO>{b.postal}</RO>}</CRow>
+      {err && <p id="bpost-err" role="alert" className="text-[12.5px] pl-1" style={{ color: "var(--danger)" }}>{err}</p>}
+      <CRow label="Parent Bldg" href={b.parentBuildingId ? `/buildings?id=${b.parentBuildingId}` : undefined}>{office
+        ? <select aria-label="Parent Bldg" className="field" value={f.parentBuildingId ?? ""} onChange={(e) => setF({ ...f, parentBuildingId: e.target.value ? Number(e.target.value) : undefined })}><option value="">—</option>{s.buildings.filter((x) => x.id !== b.id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+        : <RO>{s.buildings.find((x) => x.id === b.parentBuildingId)?.name}</RO>}</CRow>
       <CRow label="Bldg Access" wide>{t("access")}</CRow>
+      <CRow label="Belts Included"><input type="checkbox" aria-label="Belts Included" className="mt-2.5" disabled={!office} checked={!!f.beltsIncluded} onChange={(e) => setF({ ...f, beltsIncluded: e.target.checked || undefined })} /></CRow>
       <CRow label="Keys Required"><input type="checkbox" aria-label="Keys Required" className="mt-2.5" disabled={!office} checked={!!f.keysRequired} onChange={(e) => setF({ ...f, keysRequired: e.target.checked || undefined })} /></CRow>
       <CRow label="Access Codes" wide><SiteCodes b={b} /></CRow>
       <CRow label="Zone / GPS" wide><SiteZone b={b} />{hasPos(b) && <span className="sr-only">{b.lat}, {b.lng}</span>}</CRow>
       <CRow label="Outstanding Quotes"><RO>{quotes}</RO></CRow>
       {office && <CRow label=""><div className="flex gap-2">
-        <button className="btn btn-primary flex-1 justify-center" disabled={!dirty || !f.name.trim() || !f.address.trim()} onClick={() => s.saveRecord("building", f as unknown as Record<string, unknown>)}><Check size={14} />Save</button>
+        <button className="btn btn-primary flex-1 justify-center" disabled={!dirty || !f.name.trim() || !f.address.trim() || !!err} onClick={() => s.saveRecord("building", { ...f, postal: f.postal ? normPostal(f.postal) : undefined } as unknown as Record<string, unknown>)}><Check size={14} />Save</button>
         {dirty && <button className="btn" onClick={() => setF(b)}>Undo</button>}</div></CRow>}
       {office && <div className="pt-3"><MergeInto kind="building" keepId={b.id} /></div>}
     </div>);

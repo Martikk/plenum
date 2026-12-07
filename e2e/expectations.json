@@ -81,7 +81,7 @@
   "^5 week load bars: \\d+$",
   "^6 contracts on 101: Maintenance-Hydronics · #1002 \\| Service-Plumbing · #1003$",
   "^   card warning on Service-Plumbing · #1003$",
-  "^7 KPI tiles: Work orders \\| 15 \\| no prior data \\| Billable revenue \\| \\$43,384 \\| no prior data$",
+  "^7 KPI tiles: No work in the previous 90 days to compare with\\.$",
   "^8 hours structure: Hours structure · 82\\.0 h logged \\| Time type \\| Regular \\| 74\\.0 h · 90%$",
   "^9 tech perf rows: 8$"
  ],
@@ -393,7 +393,7 @@
  "wave33-classic-screens": [
   "^1 buildings: Search Buildings \\(8\\) \\| 8 found$",
   "^2 city Vancouver: 3 found \\| columns: ID,Bldg Name,Street,City,Zone,Org \\(Customer\\),Equip,Open WOs$",
-  "^3 card: The Larchway \\| tabs: Main / People / Equip / Contracts / Quotes / Work Orders / Invoices$",
+  "^3 card: The Larchway \\| tabs: Main / People / Equip / Contracts / Quotes / Work Orders / Invoices / History & Files$",
   "^4 building saved: Lockbox at P1 gate, code from concierge\\. Classic edit\\.$",
   "^5 equip tab rows: 8$",
   "^6 orgs: Search Organizations \\(6\\)$",
@@ -401,7 +401,7 @@
   "^8 person saved: Facilities Lead \\(classic\\)$",
   "^9 fees legends: Rates \\+ Markups \\(%\\)$",
   "^10 contract saved: 6$",
-  "^11 WO search: Search Work Orders & Quotes \\(18\\) \\| 14 found → one tech: 2 found$",
+  "^11 WO search: Search Work Orders & Quotes \\(2\\) \\| 14 found → one tech: 2 found$",
   "^12 quotes start on: Quote \\| 4 found$",
   "^13 invoices Sent: 1 found$",
   "^14 invoice card: Invoice ● North Shore School District \\(demo\\) - \\d+ \\| amount due shown: 1$",
@@ -678,5 +678,13 @@
   "^6 parent col: true \\| totals row: true \\| building filter narrows: true \\| sales rep filter: true$",
   "^7 visits: 1 \\| confirmed: 1 true true \\| other org refused: 404 \\| equipment units \\(phone\\): 1 \\| on WO: true \\| axe: none$",
   "^8 skill Warehouse Assistant offered: true \\| duplicate orgs: 2 \\| org WO type codes: true \\| axe org: none$"
+ ],
+ "wave55-parity-r12": [
+  "^1 QuickBooks block before / after open: 0 1 \\| collapsed: false \\| open above the queue: true \\| empty chip: 1 \\| cleared to All: true \\| axe: none$",
+  "^2 win rate tile: true \\| My queues: Quotes open,Work orders unassigned,Work orders assigned,Work orders responding,Work orders incomplete,Work orders complete \\| WO totals add up: true \\| comparison shown once: 1 \\| phone scroll areas: ok ok \\| axe: none$",
+  "^3 merge buttons on the list: 0 \\| ⋯ menus: true \\| menu: Merge duplicate… true \\| Escape closes: true \\| merge form opens: 1 \\| tonnage in tons: true$",
+  "^4 heading counts quotes: true \\| totals row: Total \\(4\\) \\| Quoted total matches rows: true \\| Invoiced total: true$",
+  "^5 bad postal flagged: 1 true \\| saved: Rear entrance, 1520 Cedar Lane BC V7J 1A4 103 true \\| History & Files: 1 \\| refused self / loop / missing / postal: 400 400 400 400 \\| modern shows parent: 1 \\| axe: none$",
+  "^6 work orders empty → cleared: 1 true \\| buildings: 1 8 \\| contracts: 1 7 \\| classic search: 1 true$"
  ]
 }

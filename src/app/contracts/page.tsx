@@ -3,7 +3,7 @@ import { BuildingLink } from "@/components/building-ui";
 import Link from "next/link";
 import { useLookups, useStore } from "@/lib/store";
 import { fmtDate, money, pct, typeCode } from "@/lib/logic";
-import { PageHeader } from "@/components/ui";
+import { Empty, PageHeader } from "@/components/ui";
 import { Lock, Download, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { CanEditContracts, NewContract } from "@/components/contract-tools";
@@ -78,6 +78,7 @@ function ModernContracts({ layout, setLayout }: { layout: Layout; setLayout: (l:
             })}
           </tbody>
         </table>
+        {list.length === 0 && <Empty>No contracts match these filters.<div className="mt-3"><button className="btn btn-sm" onClick={() => { setQ(""); setParent(""); setRep(""); setBu(""); setAct(""); }}>Clear filters</button></div></Empty>}
       </div>
     </div>
   );

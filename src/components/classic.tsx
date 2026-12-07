@@ -143,7 +143,7 @@ export function ClassicSearch<T>({ title, rows, fields, cols, rowKey, href, acti
   return (
     <div className="classic-search">
       <div className="flex flex-wrap items-center gap-3 mb-4">
-        <h1 className="text-[22px] font-semibold">Search {title} <span className="text-primary num">({rows.length})</span></h1>
+        <h1 className="text-[22px] font-semibold">Search {title} <span className="text-primary num">({hits.length})</span></h1>
         <div className="flex flex-wrap gap-2 ml-auto items-center">{actions}<LayoutSwitch layout="classic" setLayout={setLayout} className="" /></div>
       </div>
       <form role="search" aria-label={`Search ${title}`} className="mb-5" onSubmit={(e) => { e.preventDefault(); document.getElementById("classic-results")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
@@ -175,7 +175,7 @@ export function ClassicSearch<T>({ title, rows, fields, cols, rowKey, href, acti
                 <td key={c.h} className={c.right ? "text-right num" : undefined}>{c.total ? new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(hits.reduce((a, r) => a + c.total!(r), 0)) : i === 0 ? `Total (${hits.length})` : ""}</td>))}</tr></tfoot>
             )}
           </table>
-          {!hits.length && <p className="p-4 text-ink-3">Nothing matches. Clear a filter or two.</p>}
+          {!hits.length && <p className="p-4 text-ink-3">Nothing matches.{any && <button type="button" className="btn btn-sm ml-2" onClick={() => setF({})}>Clear filters</button>}</p>}
         </div>
         <div className="flex flex-wrap gap-2 mt-2">
           {hits.length > shown && <button className="btn btn-sm" onClick={() => setShown(shown + 200)}>Show 200 more</button>}
