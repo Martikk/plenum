@@ -16,7 +16,7 @@ Standard for every task (not repeated below):
 | Release | Theme | Tasks | Priority mix |
 |---|---|---|---|
 | R1 | Quick P1 wins | T-1 ✔, T-2 ✔, T-3 ✔, T-4 ✔, T-5 ✔, T-6 ✔, T-7 ✔, T-44 ✔, T-47 ✔ (branch `claude/parity-r1`) | P1 |
-| R2 | Lone-worker safety and equipment on jobs | T-8, T-9, T-10 | P1 |
+| R2 | Lone-worker safety and equipment on jobs | T-8 ✔, T-9 ✔, T-10 ✔ (branch `claude/parity-r2`) | P1 |
 | R3 | Usability blockers from the design review | T-45, T-46, T-48 | P1 |
 | R4 | Contract parties and billing routing | T-11, T-12, T-13, T-14 | P1 + P2 |
 | R5 | Accounting exports (QuickBooks, payroll) | T-15, T-16, T-17, T-18 | P1 |
@@ -130,7 +130,7 @@ Tests: e2e keyboard step on 3 screens.
 
 ## R2 — Lone-worker safety and equipment on jobs
 
-### T-8 Send day-done, still-responding and check-in alerts from the server
+### T-8 Send day-done, still-responding and check-in alerts from the server  ✔ done on `claude/parity-r2`
 Dispatch/schedule · Email & notifications · P1 · Effort M · Owner: dev
 Why: M-216, M-636, M-215, M-241, M-138, M-628, D-3 — alerts exist only in an open office browser (`src/components/wave8.tsx`);
 WorkSafeBC working-alone check-ins need them evenings and weekends. Day Done isn't blocked while a role is Responding.
@@ -138,25 +138,25 @@ What: job in `plenum-api/src/automail.ts` (every 15 min): Responding > N h with 
 "not safe" day-done → push + email to tech and an escalation list (Settings). Block Day Done while the tech has a role in
 Responding. Generic role alert (`remindIfNotStatus`: status, by, to[]) with UI on the WO role.
 Acceptance criteria:
-- [ ] With no browser open, a stale Responding role produces one alert per interval to tech and escalation list.
-- [ ] Day Done is refused (UI and API) while Responding, with the job named.
-- [ ] "I'm off site and safe" starts unticked and is required; closing a day with 0 h logged asks for confirmation (D-3).
-- [ ] Role alert fires once when the status isn't reached by the time set.
-- [ ] Escalation list editable with `settings.edit` only.
+- [x] With no browser open, a stale Responding role produces one alert per interval to tech and escalation list.
+- [x] Day Done is refused (UI and API) while Responding, with the job named.
+- [x] "I'm off site and safe" starts unticked and is required; closing a day with 0 h logged asks for confirmation (D-3).
+- [x] Role alert fires once when the status isn't reached by the time set.
+- [x] Escalation list editable with `settings.edit` only.
 Tests: integration (job with fake clock, mailer mock); unit for rules; e2e wave for Day Done block and role alert UI.
 
-### T-9 Let techs and office add equipment to a work order after it's created
+### T-9 Let techs and office add equipment to a work order after it's created  ✔ done on `claude/parity-r2`
 Work orders & quotes · P1 · Effort S–M · Owner: both
 Why: M-143, M-176 — `equipmentIds` is fixed at creation; techs find untagged units on site.
 What: "Add unit" on the WO Equipment section (modern + Classic + `/my` job): pick from the building's units or create a
 new one inline (type, make, model, serial, tag); remove a unit that has no time/material lines.
 Acceptance criteria:
-- [ ] Tech adds an existing unit and creates a new one from the phone; both appear on the building.
-- [ ] Removing a unit with lines is refused with the reason.
-- [ ] Works offline-queued like other tech edits.
+- [x] Tech adds an existing unit and creates a new one from the phone; both appear on the building.
+- [x] Removing a unit with lines is refused with the reason.
+- [x] Works offline-queued like other tech edits.
 Tests: unit (rules), e2e wave on 375 px.
 
-### T-10 Make maintenance profiles hold equipment, techs, PO and instructions
+### T-10 Make maintenance profiles hold equipment, techs, PO and instructions  ✔ done on `claude/parity-r2`
 Contracts & maintenance · P1 · Effort M · Owner: both
 Why: M-448, M-442, M-444, M-445 — a profile made in the UI generates PM work orders with no units, one tech, no PO, so
 "Filters to order" misses them.
@@ -164,8 +164,8 @@ What: `src/components/maint-extra.tsx` `ProfileEditor`: units grid (include, gro
 apprentice / additional techs with hours, PO (fallback to contract PO default), instructions and filter-order
 instructions; `generatePM` in `src/lib/store.ts` copies them; importer gains a profile kind.
 Acceptance criteria:
-- [ ] Generated PM WOs carry the profile's units, all techs, PO and instructions.
-- [ ] Filters to order includes those units.
+- [x] Generated PM WOs carry the profile's units, all techs, PO and instructions.
+- [x] Filters to order includes those units.
 Tests: unit on `generatePM`; e2e in the maintenance wave.
 
 ## R3 — Usability blockers from the design review
