@@ -1,4 +1,5 @@
 "use client";
+import { BuildingLink } from "@/components/building-ui";
 import { CopyContract } from "@/components/copy-record";
 import { MergeInto } from "@/components/admin-tools";
 import Link from "next/link";
@@ -42,7 +43,7 @@ function ContractDetail() {
       <div className="card p-4 mb-4">
         <div className="font-mono text-[12px] text-ink-3">{typeCode(c, "WO").replace("-WO", "")} · #{c.id}</div>
         <h1 className="text-[22px] font-semibold tracking-tight">{c.type}-{c.serviceType} | {o.name}</h1>
-        <p className="text-ink-2">{c.buildingIds.map((b) => L.building(b)?.name).join(" · ")}</p>
+        <p className="text-ink-2">{c.buildingIds.map((b, i) => <span key={b}>{i ? " · " : ""}<BuildingLink id={b} /></span>)}</p>
         <CardWarning c={c} />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-line rounded-lg overflow-hidden mt-4 border border-line">
           {[["Revenue to date", money(totals.sell)], ["Cost incl. PST", money(totals.cost)], ["Hours", totals.hours.toFixed(1)]].map(([k, v]) => (
@@ -68,7 +69,7 @@ function ContractDetail() {
           <thead><tr><th>ID</th><th>Building · request</th><th>Status</th></tr></thead>
           <tbody>{wos.map((w) => (
             <tr key={w.id}><td><Link href={`/work-orders/view?id=${w.id}`} className="num font-semibold text-primary">{w.id}</Link> <span className="text-[11.5px] text-ink-3">{w.kind}</span></td>
-              <td><div className="font-medium">{L.building(w.buildingId)?.name}</div><div className="text-ink-2">{w.customerRequest}</div></td>
+              <td><div className="font-medium"><BuildingLink id={w.buildingId} /></div><div className="text-ink-2">{w.customerRequest}</div></td>
               <td>{w.kind === "QO" ? <QuoteStatusBadge s={w.quoteStatus!} size="sm" /> : <WOStatusBadge s={deriveStatus(w)} size="sm" />}</td></tr>))}
           </tbody>
         </table>

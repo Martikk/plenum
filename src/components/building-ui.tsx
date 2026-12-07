@@ -1,11 +1,19 @@
 "use client";
 import { Building2, Check, MapPin, Pencil, X } from "lucide-react";
 import { useRef, useState } from "react";
-import { useStore } from "@/lib/store";
+import { useLookups, useStore } from "@/lib/store";
+import Link from "next/link";
 import { hasPos, parseLatLng } from "@/lib/logic";
 import { useCan } from "@/lib/perms";
 import { apiEnabled, geocodeBuildings } from "@/lib/api";
 import type { Building } from "@/lib/types";
+
+/** A building's name that opens its building page (T-45). */
+export function BuildingLink({ id, className, children }: { id?: number; className?: string; children?: React.ReactNode }) {
+  const L = useLookups(); const b = id ? L.building(id) : undefined;
+  if (!b) return <>{children ?? null}</>;
+  return <Link href={`/buildings?id=${b.id}`} className={className ?? "hover:text-primary hover:underline"}>{children ?? b.name}</Link>;
+}
 
 /** Zone and map position of a site; office can set them (position from coordinates or a map link). */
 export function SiteZone({ b }: { b: Building }) {

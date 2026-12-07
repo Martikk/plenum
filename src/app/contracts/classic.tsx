@@ -1,6 +1,7 @@
 "use client";
 /* Contracts in the Classic (GamePlanPro) layout: search screen and contract card (Main, Fees, Roles, Buildings,
  * Quotes, Work Orders, Invoices). Editing is management-only, as in the modern view. */
+import { BuildingLink } from "@/components/building-ui";
 import { CopyContract } from "@/components/copy-record";
 import { MergeInto } from "@/components/admin-tools";
 import Link from "next/link";
@@ -41,7 +42,7 @@ export function ClassicContractSearch({ setLayout }: { setLayout: (l: Layout) =>
         { h: "ID", c: (c) => <Link className="num text-primary font-medium" href={`/contracts/view?id=${c.id}`}>{c.id}</Link> },
         { h: "Contract", c: (c) => <>{c.type}-{c.serviceType} <span className="font-mono text-[12px] text-ink-3">{typeCode(c, "WO").replace("-WO", "")}</span></> },
         { h: "Customer", c: (c) => L.org(c.orgId)?.name },
-        { h: "Building(s)", c: (c) => c.buildingIds.map((b) => L.building(b)?.name).join(", ") },
+        { h: "Building(s)", c: (c) => c.buildingIds.map((b, i) => <span key={b}>{i ? ", " : ""}<BuildingLink id={b} /></span>) },
         { h: "Journeyman", right: true, c: (c) => money(c.rates.journeyman) },
         { h: "Start", c: (c) => <span className="num">{fmtDate(c.start)}</span> },
         { h: "End", c: (c) => <span className="num">{c.end ? fmtDate(c.end) : ""}</span> },

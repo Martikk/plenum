@@ -27,7 +27,7 @@ function Labels() {
         <span className="text-[13px] text-ink-2">{units.length} label{units.length === 1 ? "" : "s"} · print on letter paper or 2×4 in label stock</span>
         <button className="btn btn-primary" onClick={() => window.print()}><Printer size={15} />Print</button>
       </div>
-      <div className="grid grid-cols-2 gap-[0.125in] max-w-[8.5in] mx-auto">
+      <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-[0.125in] max-w-[8.5in] mx-auto">
         {units.map((e) => (
           <div key={e.id} className="border border-black/30 rounded-md p-3 flex gap-3 items-center h-[2in] break-inside-avoid">
             <div className="w-[1.4in] h-[1.4in] shrink-0 [&>svg]:w-full [&>svg]:h-full" dangerouslySetInnerHTML={{ __html: svgs[e.id] ?? "" }} />

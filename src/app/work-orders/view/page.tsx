@@ -1,4 +1,5 @@
 "use client";
+import { BuildingLink } from "@/components/building-ui";
 import { SiteCodes } from "@/components/site-codes";
 import { useArchive } from "@/lib/archive";
 import { PurchasingCell } from "@/components/purchasing-cell";
@@ -105,7 +106,7 @@ function WODetail() {
               {w.callback && <span className="text-[12px] font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--s-incomplete-bg)", color: "var(--s-incomplete)" }}>Callback</span>}
               {w.copiedFrom && <Link href={`/work-orders/view?id=${w.copiedFrom}`} className="text-[12px] text-ink-3 hover:text-primary">copy of #{w.copiedFrom}</Link>}
             </div>
-            <h1 className="text-[22px] font-semibold tracking-tight mt-1.5"><span className="num text-ink-3 mr-2">#{w.id}</span>{b.name}</h1>
+            <h1 className="text-[22px] font-semibold tracking-tight mt-1.5"><span className="num text-ink-3 mr-2">#{w.id}</span><BuildingLink id={b.id} /></h1>
             {!isQ && <div className="mt-1"><CardWarning c={c} compact /></div>}
             {s.projects.filter((p) => p.woIds.includes(w.id)).map((p) => <Link key={p.id} href={`/projects?id=${p.id}`} className="inline-block mt-1 mr-2 text-[12.5px] px-1.5 py-0.5 rounded bg-primary-soft text-primary">Project: {p.name}</Link>)}
             <p className="text-ink-2">{b.address}, {b.city}{b.zone && b.zone !== b.city ? ` (${b.zone})` : ""} · {o.name}{w.po ? <> · PO <span className="font-mono">{w.po}</span></> : c.poRequired ? <span style={{ color: "var(--danger)" }}> · PO required</span> : null}</p>
@@ -178,7 +179,7 @@ function WODetail() {
           <Tasks woId={w.id} />
           <div className="card p-4">
             <div className="flex items-center gap-2 font-semibold mb-2"><Building2 size={15} className="text-ink-3" />Site</div>
-            <div className="font-medium">{b.name}</div>
+            <div className="font-medium"><BuildingLink id={b.id} /></div>
             <div className="text-ink-2">{b.address}, {b.city}</div>
             {b.access && <div className="mt-2 text-[13px] rounded-md p-2 bg-sunken flex gap-2"><KeyRound size={14} className="text-ink-3 mt-0.5 shrink-0" />{b.access}</div>}
             <SiteCodes b={b} />
@@ -237,12 +238,12 @@ function QuoteFlow({ w }: { w: WorkOrder }) {
       </div>
       <ol className="flex items-center gap-1 mb-4">
         {steps.map((st, i) => (
-          <li key={st} className="flex-1 flex items-center gap-1">
+          <li key={st} className="flex-1 min-w-0 flex items-center gap-1" aria-current={i === idx ? "step" : undefined}>
             <span className={clsx("grid place-items-center w-6 h-6 rounded-full text-[12px] font-semibold shrink-0",
               i < idx ? "bg-primary text-primary-fg" : i === idx ? "ring-2 ring-primary text-primary bg-primary-soft" : "bg-sunken text-ink-3")}>
               {i < idx ? <Check size={13} /> : i + 1}
             </span>
-            <span className={clsx("text-[12.5px] font-medium", i === idx ? "text-ink" : "text-ink-3")}>{{ Draft: "Tech drafts", Pricing: "Coordinator prices", Sent: "On customer portal", Approved: "Approved", Declined: "Declined" }[st]}</span>
+            <span className={clsx("text-[12.5px] font-medium", i === idx ? "text-ink" : "text-ink-3 sr-only sm:not-sr-only")}>{{ Draft: "Tech drafts", Pricing: "Coordinator prices", Sent: "On customer portal", Approved: "Approved", Declined: "Declined" }[st]}</span>
             {i < steps.length - 1 && <span className="flex-1 h-px bg-line mx-1" />}
           </li>
         ))}

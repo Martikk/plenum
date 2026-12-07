@@ -1,5 +1,6 @@
 "use client";
 /* People in the Classic (GamePlanPro) layout: search screen and person card. New contacts keep the modern form. */
+import { BuildingLink } from "@/components/building-ui";
 import { MergeInto } from "@/components/admin-tools";
 import Link from "next/link";
 import { useState } from "react";
@@ -48,7 +49,7 @@ export function ClassicPersonCard({ id, setLayout }: { id: number; setLayout: (l
   const past = roles.filter((x) => !active.includes(x));
   const grid = (rows: typeof roles, label: string) => <CTable label={label} empty="None." rows={rows} cols={[
     { h: "WO", c: ({ w }) => <Link className="num text-primary font-medium" href={`/work-orders/view?id=${w.id}`}>{w.id}</Link> },
-    { h: "Building", c: ({ w }) => L.building(w.buildingId)?.name },
+    { h: "Building", c: ({ w }) => <BuildingLink id={w.buildingId} /> },
     { h: "Role", c: ({ r }) => r.type },
     { h: "Scheduled", c: ({ r }) => <span className="num">{r.start ? fmtDateTime(r.start) : ""}</span> },
     { h: "Status", c: ({ r }) => <RoleStatusBadge s={r.status} size="sm" /> },

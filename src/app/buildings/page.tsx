@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { LayoutSwitch, useLayout, type Layout } from "@/components/classic";
 import { ClassicBuildingCard, ClassicBuildingSearch } from "./classic";
+import { BuildingCard } from "./card";
 import { LocateAll, NewBuildingButton, SiteZone } from "@/components/building-ui";
 import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, fmtDate } from "@/lib/logic";
@@ -16,10 +17,12 @@ function Page() {
   const [layout, setLayout] = useLayout();
   const sp = useSearchParams();
   const [hashId, setHashId] = useState(0);
-  useEffect(() => { const m = /^#b(\d+)$/.exec(window.location.hash); if (m) setHashId(Number(m[1])); }, []);
-  const id = Number(sp.get("id")) || hashId;
-  if (layout === "classic") return id ? <ClassicBuildingCard key={id} id={id} setLayout={setLayout} /> : <ClassicBuildingSearch setLayout={setLayout} />;
-  return <Buildings layout={layout} setLayout={setLayout} id={id} />;
+  useEffect(() => { const read = () => { const m = /^#b(\d+)$/.exec(window.location.hash); setHashId(m ? Number(m[1]) : 0); }; read(); window.addEventListener("hashchange", read); return () => window.removeEventListener("hashchange", read); }, [sp]);
+  const id = Number(sp.get("id"));
+  if (layout === "classic") return id || hashId ? <ClassicBuildingCard key={id || hashId} id={id || hashId} setLayout={setLayout} /> : <ClassicBuildingSearch setLayout={setLayout} />;
+  // Modern: ?id= opens the building page; #b<id> (the page's Back link) returns to that card in the list.
+  if (id) return <><LayoutSwitch layout={layout} setLayout={setLayout} className="float-right ml-3" /><BuildingCard key={id} id={id} /></>;
+  return <Buildings layout={layout} setLayout={setLayout} id={hashId} />;
 }
 export default function BuildingsPage() { return <Suspense><Page /></Suspense>; }
 
@@ -47,8 +50,8 @@ function Buildings({ layout, setLayout, id }: { layout: Layout; setLayout: (l: L
           const eq = s.equipment.filter((e) => e.buildingId === b.id);
           const recent = s.workOrders.filter((w) => w.buildingId === b.id && w.kind === "WO").sort((a, c) => c.id - a.id).slice(0, 3);
           return (
-            <div key={b.id} id={`b${b.id}`} className="card p-4 target:ring-2 target:ring-primary">
-              <div className="font-semibold">{b.name}</div>
+            <div key={b.id} id={`b${b.id}`} className="card p-4 min-w-0 target:ring-2 target:ring-primary">
+              <Link href={`/buildings?id=${b.id}`} className="font-semibold hover:text-primary break-words">{b.name}</Link>
               <div className="text-ink-2">{b.address}, {b.city}</div>
               <Link href={`/orgs?id=${b.orgId}`} className="block text-[12.5px] text-ink-3 hover:text-primary">{L.org(b.orgId)?.name}</Link>
               <SiteZone b={b} />
@@ -62,7 +65,7 @@ function Buildings({ layout, setLayout, id }: { layout: Layout; setLayout: (l: L
               <div className="mt-3"><MergeInto kind="building" keepId={b.id} /></div>
               {recent.length > 0 && (
                 <ul className="mt-3 border-t border-line pt-2 space-y-1.5">
-                  {recent.map((w) => <li key={w.id} className="flex items-center gap-2 text-[13px]"><Link href={`/work-orders/view?id=${w.id}`} className="num text-primary font-medium">#{w.id}</Link><span className="truncate flex-1 text-ink-2">{w.customerRequest}</span><WOStatusBadge s={deriveStatus(w)} size="sm" /></li>)}
+                  {recent.map((w) => <li key={w.id} className="flex items-center gap-2 text-[13px]"><Link href={`/work-orders/view?id=${w.id}`} className="num text-primary font-medium">#{w.id}</Link><span className="truncate flex-1 min-w-0 text-ink-2">{w.customerRequest}</span><WOStatusBadge s={deriveStatus(w)} size="sm" /></li>)}
                 </ul>
               )}
             </div>

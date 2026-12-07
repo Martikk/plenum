@@ -1,4 +1,5 @@
 "use client";
+import { BuildingLink } from "@/components/building-ui";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Search, Download, Bookmark, Link2, Plus } from "lucide-react";
@@ -115,7 +116,7 @@ function WorkOrders() {
                       <div className="text-[11.5px] text-ink-3 font-mono">{typeCode(c, "WO")}</div>
                     </td>
                     <td className="max-w-[420px]">
-                      <div className="font-medium truncate">{b?.name} <span className="text-ink-3 font-normal">· {b?.city}</span></div>
+                      <div className="font-medium truncate"><BuildingLink id={b?.id} /> <span className="text-ink-3 font-normal">· {b?.city}</span></div>
                       <div className="text-ink-2 truncate">{w.customerRequest}</div>
                     </td>
                     <td><WOStatusBadge s={st} size="sm" />{w.onHold && <div className="text-[11.5px] mt-1" style={{ color: "var(--warn)" }}>On hold</div>}</td>

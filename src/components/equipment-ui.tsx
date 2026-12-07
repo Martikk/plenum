@@ -1,4 +1,5 @@
 "use client";
+import { BuildingLink } from "@/components/building-ui";
 import { whenSaved } from "@/lib/api";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -41,11 +42,11 @@ export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean
   const codes = [...new Set(s.priceBook.filter((p) => p.category === "belt").map((p) => p.size!))];
   return (
     <section className={classic ? "" : "card p-4"}>
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <h2 className={classic ? "sr-only" : "font-semibold"}>Specifications {e.status === "Inactive" && <span className="ml-1 text-[12px] px-1.5 rounded align-middle" style={{ background: "var(--danger-bg)", color: "var(--danger)" }}>Inactive</span>}</h2>
         {s.persona !== "customer" as string && (edit
           ? <div className="flex gap-2"><button className="btn btn-sm" onClick={() => { setF(e); setEdit(false); }}>Cancel</button><button className="btn btn-primary btn-sm" disabled={!f.tag || !f.type} onClick={save}><Check size={13} />Save</button></div>
-          : <div className="flex gap-2">
+          : <div className="flex flex-wrap gap-2">
               <Link className="btn btn-sm" href={`/labels?ids=${e.id}`}><QrCode size={13} />QR label</Link>
               {(e.filters || e.filterItems?.length) && <button className="btn btn-sm" title="Record that filters were replaced today" onClick={() => s.markFiltersChanged(e.id)}>Filters changed</button>}
               <button className="btn btn-sm" onClick={() => { setF(e); setEdit(true); }}><Pencil size={13} />Edit</button>
@@ -179,7 +180,7 @@ export function EquipmentList() {
                 <td>{e.type}</td>
                 <td className="text-ink-2">{[e.manufacturer, e.model].filter(Boolean).join(" ") || "—"}</td>
                 <td className="font-mono text-[12.5px]">{e.serial ?? "—"}{isDup(e) && <span title="Same serial on another unit" className="inline-flex ml-1 align-middle" style={{ color: "var(--warn)" }}><AlertTriangle size={12} /></span>}</td>
-                <td><div>{L.building(e.buildingId)?.name}</div><div className="text-[12px] text-ink-3">{e.location}</div></td>
+                <td><div><BuildingLink id={e.buildingId} /></div><div className="text-[12px] text-ink-3">{e.location}</div></td>
                 <td className="text-ink-2 num">{e.refrigerant ? `${e.refrigerant}${e.refrigerantLbs ? ` · ${e.refrigerantLbs} lb` : ""}` : "—"}</td>
                 <td className="text-ink-2 text-[12.5px]">{e.filters ?? "—"}</td>
               </tr>))}

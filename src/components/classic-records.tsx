@@ -1,5 +1,6 @@
 "use client";
 /* GPP-style grids of related records, used inside the classic cards (Work Orders, Quotes, Invoices, Contracts, Equipment, People tabs). */
+import { BuildingLink } from "@/components/building-ui";
 import Link from "next/link";
 import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, fmtDate, invoiceSubtotal, money } from "@/lib/logic";
@@ -15,7 +16,7 @@ export function WoGrid({ rows, label, empty = "None." }: { rows: WorkOrder[]; la
   return <CTable label={label} empty={empty} rows={sorted} cols={[
     { h: "ID", c: (w) => <Link className="num text-primary font-medium" href={`/work-orders/view?id=${w.id}`}>{w.id}</Link> },
     { h: "WO/QO", c: (w) => w.kind },
-    { h: "Building", c: (w) => L.building(w.buildingId)?.name },
+    { h: "Building", c: (w) => <BuildingLink id={w.buildingId} /> },
     { h: "Request", c: (w) => <span className="line-clamp-2">{w.customerRequest}</span> },
     { h: "Urgency", c: (w) => w.urgency },
     { h: "Technician", c: (w) => techOf(w, (id) => L.person(id)?.name) },
@@ -42,7 +43,7 @@ export function ContractGrid({ rows, label }: { rows: Contract[]; label: string 
     { h: "ID", c: (c) => <Link className="num text-primary font-medium" href={`/contracts/view?id=${c.id}`}>{c.id}</Link> },
     { h: "Contract", c: (c) => `${c.type}-${c.serviceType}` },
     { h: "Customer", c: (c) => L.org(c.orgId)?.name },
-    { h: "Building(s)", c: (c) => c.buildingIds.map((b) => L.building(b)?.name).join(", ") },
+    { h: "Building(s)", c: (c) => c.buildingIds.map((b, i) => <span key={b}>{i ? ", " : ""}<BuildingLink id={b} /></span>) },
     { h: "Start", c: (c) => <span className="num">{fmtDate(c.start)}</span> },
     { h: "End", c: (c) => <span className="num">{c.end ? fmtDate(c.end) : ""}</span> },
     { h: "Status", c: (c) => (c.active ? "Active" : "Inactive") },

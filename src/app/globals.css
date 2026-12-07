@@ -170,3 +170,6 @@ a.text-primary:not(.btn):hover, a.text-primary:not(.btn):focus-visible { text-de
 
 /* Hide the host's "Powered by Netlify" badge (an iframe it injects on the free plan): it covered buttons on phones. */
 #nl-badge-frame { display: none !important; }
+
+/* T-46: on a phone a wide table scrolls inside its own box instead of widening the page or hiding columns. */
+@media (max-width: 767px) { :has(> .tbl) { overflow-x: auto; } }

@@ -560,5 +560,15 @@
   "^10 profile: 503,501 2 \\[3,2\\] PO-R2-TEST true 5,11,12 \\| axe: clean$",
   "^11 unit from another building: 400$",
   "^12 generated: true PO-R2-TEST 2 503,501 true$"
+ ],
+ "wave44-parity-r3": [
+  "^1 page: true \\| true \\| Open work orders,Equipment,Contracts,Open quotes,People \\| axe: clean$",
+  "^2 back: true \\| in view: true$",
+  "^3 from WO header: true \\| New work order: /work-orders/new\\?building=105$",
+  "^4 edit saved: Concierge has the mechanical room key \\(R3\\) \\| tech edit button: 0 \\| phone fits: true \\| axe phone: clean$",
+  "^5 routes at 375 px: 72 \\| too wide: none$",
+  "^6 failed save: The Larchway \\(R3 retry\\) \\| footer: 1 \\| alert: 1 \\| server still: The Larchway$",
+  "^7 retry: The Larchway \\(R3 retry\\) \\| alert gone: true \\| footer: 1$",
+  "^8 refused: 1 \\| rolled back: true \\| not-saved footer: 0$"
  ]
 }

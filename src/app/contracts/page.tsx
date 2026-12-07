@@ -1,4 +1,5 @@
 "use client";
+import { BuildingLink } from "@/components/building-ui";
 import Link from "next/link";
 import { useLookups, useStore } from "@/lib/store";
 import { fmtDate, money, pct, typeCode } from "@/lib/logic";
@@ -22,7 +23,7 @@ function ModernContracts({ layout, setLayout }: { layout: Layout; setLayout: (l:
   const [adding, setAdding] = useState(false);
   return (
     <div>
-      <PageHeader title="Contracts" sub="Contracts carry the business rules: rates, markups, PO policy, default roles and buildings." actions={<div className="flex gap-2 items-center"><LayoutSwitch layout={layout} setLayout={setLayout} className="" /><CanEditContracts><button className="btn btn-primary" onClick={() => setAdding(!adding)}><Plus size={15} />New contract</button></CanEditContracts><button className="btn" onClick={() => downloadCSV("contracts", ["ID", "Type", "Service", "Customer", "Buildings", "Journeyman rate", "Apprentice rate", "Material markup", "Subtrade markup", "Installation markup", "Quote markup", "PO required", "All-inclusive", "Rates locked", "Start", "End", "Active"],
+      <PageHeader title="Contracts" sub="Contracts carry the business rules: rates, markups, PO policy, default roles and buildings." actions={<div className="flex flex-wrap gap-2 items-center"><LayoutSwitch layout={layout} setLayout={setLayout} className="" /><CanEditContracts><button className="btn btn-primary" onClick={() => setAdding(!adding)}><Plus size={15} />New contract</button></CanEditContracts><button className="btn" onClick={() => downloadCSV("contracts", ["ID", "Type", "Service", "Customer", "Buildings", "Journeyman rate", "Apprentice rate", "Material markup", "Subtrade markup", "Installation markup", "Quote markup", "PO required", "All-inclusive", "Rates locked", "Start", "End", "Active"],
         s.contracts.map((c) => [c.id, c.type, c.serviceType, L.org(c.orgId)?.name, c.buildingIds.map((b) => L.building(b)?.name).join("; "), c.rates.journeyman, c.rates.apprentice, c.materialMarkup, c.subtradeMarkup, c.installationMarkup, c.quoteMarkup, c.poRequired ? "yes" : "", c.allInclusive ? "yes" : "", c.lockRates ? "yes" : "", c.start, c.end, c.active ? "yes" : "no"]))}><Download size={15} />CSV</button></div>} />
       {adding && <NewContract onClose={() => setAdding(false)} />}
       <div className="card overflow-x-auto">
@@ -36,7 +37,7 @@ function ModernContracts({ layout, setLayout }: { layout: Layout; setLayout: (l:
                 <tr key={c.id}>
                   <td><Link href={`/contracts/view?id=${c.id}`} className="num font-semibold text-primary">{c.id}</Link></td>
                   <td><div className="font-medium">{c.type}-{c.serviceType} <span className="font-mono text-[12px] text-ink-3">{typeCode(c, "WO").replace("-WO", "")}</span></div><div className="text-ink-2">{o.name}{c.businessUnit ? <span className="text-ink-3"> · {c.businessUnit}</span> : null}</div></td>
-                  <td className="text-ink-2">{c.buildingIds.map((id) => L.building(id)?.name).join(", ")}</td>
+                  <td className="text-ink-2">{c.buildingIds.map((id, i) => <span key={id}>{i ? ", " : ""}<BuildingLink id={id} /></span>)}</td>
                   <td className="text-right num">{money(c.rates.journeyman)}</td>
                   <td className="text-right num">{pct(c.type === "Installation" ? c.installationMarkup : c.materialMarkup)}</td>
                   <td className="text-[12.5px] space-x-1.5 whitespace-nowrap">

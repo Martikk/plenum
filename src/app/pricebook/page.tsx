@@ -71,10 +71,10 @@ export default function PriceBook() {
     <div className="space-y-4 max-w-5xl">
       <PageHeader title="Price book" sub="Purchase costs (before tax) for common parts and materials. When a tech or coordinator adds a material with a matching name, the cost fills in automatically, so quotes don't go out with missing costs." actions={<LayoutSwitch layout="modern" setLayout={setLayout} className="" />} />
       <div className="card">
-        <div className="p-3 border-b border-line flex items-center gap-2">
-          <div className="relative flex-1 max-w-sm"><Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />
+        <div className="p-3 border-b border-line flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-48 max-w-sm"><Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />
             <input className="field !pl-8" placeholder="Search SKU, name, vendor" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <div className="flex gap-1" role="tablist" aria-label="Catalog">{([["", "All"], ["parts", "Parts & materials"], ["filter", "Filters"], ["belt", "Belts"]] as [typeof cat, string][]).map(([k, l]) => (
+          <div className="flex flex-wrap gap-1" role="tablist" aria-label="Catalog">{([["", "All"], ["parts", "Parts & materials"], ["filter", "Filters"], ["belt", "Belts"]] as [typeof cat, string][]).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={cat === k} className={`btn btn-sm ${cat === k ? "btn-primary" : ""}`} onClick={() => setCat(k)}>{l}{k && <span className="num opacity-70">{n(k)}</span>}</button>))}</div>
           <span className="text-ink-3 text-[12.5px] ml-auto">{list.length} of {s.priceBook.length}</span>
         </div>

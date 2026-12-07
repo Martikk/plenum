@@ -1,5 +1,6 @@
 "use client";
 /** Maintenance reports (GPP "Maintenance Reports"): premiums by month, hours by profile and by tech, monthly tracking. */
+import { BuildingLink } from "@/components/building-ui";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AlertTriangle, Download } from "lucide-react";
@@ -109,7 +110,7 @@ export function MaintenanceReports() {
             <table className="tbl text-[13px]">
               <thead><tr><th>Profile</th><th>Building</th><th>Techs</th><th>WO</th><th>Status</th><th className="text-right">Est h</th><th className="text-right">Actual h</th><th className="text-right">Price</th></tr></thead>
               <tbody>{tracking.map(({ p, wo, est, act, status }) => (
-                <tr key={p.id}><td>{p.name}</td><td>{L.building(p.buildingId)?.name}</td><td>{p.techIds.map((id) => L.person(id)?.initials).join(", ")}</td>
+                <tr key={p.id}><td>{p.name}</td><td><BuildingLink id={p.buildingId} /></td><td>{p.techIds.map((id) => L.person(id)?.initials).join(", ")}</td>
                   <td>{wo ? <Link className="num text-primary font-medium" href={`/work-orders/view?id=${wo.id}`}>{wo.id}</Link> : "—"}</td>
                   <td style={!wo ? { color: "var(--warn)" } : undefined}>{status}</td>
                   <td className="text-right num">{h1(est)}</td><td className="text-right num" style={act > est ? { color: "var(--warn)" } : undefined}>{h1(act)}</td><td className="text-right num">{p.price != null ? money(p.price) : "—"}</td></tr>))}</tbody>

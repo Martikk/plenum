@@ -1,4 +1,5 @@
 "use client";
+import { BuildingLink } from "@/components/building-ui";
 import { CopyProfile } from "@/components/copy-record";
 import Link from "next/link";
 import { Suspense, useState } from "react";
@@ -59,7 +60,7 @@ function Maintenance({ layout, setLayout }: { layout: Layout; setLayout: (l: Lay
               { h: "ID", c: (p) => <Link className="num text-primary font-medium" href={`/maintenance?id=${p.id}`}>{p.id}</Link> },
               { h: "Profile", c: (p) => p.name },
               { h: "Contract", c: (p) => { const c = L.contract(p.contractId); return c && <Link className="text-primary" href={`/contracts/view?id=${c.id}`}>{c.type}-{c.serviceType} | {L.org(c.orgId)?.name}</Link>; } },
-              { h: "Building", c: (p) => L.building(p.buildingId)?.name },
+              { h: "Building", c: (p) => <BuildingLink id={p.buildingId} /> },
               { h: "Months", c: (p) => p.months.map((m) => M[m - 1]).join(", ") },
               { h: "Hours", right: true, c: (p) => p.hours },
               { h: "Price", right: true, c: (p) => (p.price ? money(p.price) : "") },

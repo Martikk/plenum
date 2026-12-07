@@ -1,4 +1,5 @@
 "use client";
+import { BuildingLink } from "@/components/building-ui";
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -54,7 +55,7 @@ function Issues() {
         { h: "Severity", c: (i) => <Sev s={i.severity} /> },
         { h: "Issue", c: (i) => <><div className="font-medium">{i.title}</div>{i.detail && <div className="text-[12.5px] text-ink-2 line-clamp-2">{i.detail}</div>}</> },
         { h: "Type", c: (i) => i.kind },
-        { h: "Building", c: (i) => L.building(i.buildingId)?.name },
+        { h: "Building", c: (i) => <BuildingLink id={i.buildingId} /> },
         { h: "WO", c: (i) => (i.woId ? <Link className="num text-primary" href={`/work-orders/view?id=${i.woId}`}>{i.woId}</Link> : "") },
         { h: "Owner", c: (i) => L.person(i.ownerId)?.name ?? "Unassigned" },
         { h: "Due", c: (i) => (i.due ? <span className="num" style={issueOverdue(i) ? { color: "var(--danger)" } : undefined}>{fmtDate(i.due + "T12:00")}</span> : "") },

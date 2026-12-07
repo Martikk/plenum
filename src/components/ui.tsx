@@ -130,7 +130,7 @@ export function PageHeader({ title, sub, actions }: { title: ReactNode; sub?: Re
         <h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>
         {sub && <p className="text-ink-2 mt-0.5">{sub}</p>}
       </div>
-      {actions && <div className="flex gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }

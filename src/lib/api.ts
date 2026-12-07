@@ -25,9 +25,12 @@ interface SyncState {
   tenant: TenantInfo | null; platformAdmin: boolean;
   /** Company policy requires two-factor sign-in for this user and it isn't set up yet. */
   must2fa: boolean;
+  /** Saves the server failed on (5xx, timeout): the edit stays on screen until Retry (or the 30-second retry) gets it through. */
+  failed: FailedSave[];
   set: (p: Partial<SyncState>) => void;
 }
-export const useSync = create<SyncState>()((set) => ({ ready: !apiEnabled, pending: 0, error: null, user: null, offline: false, queued: 0, notice: null, archive: null, tenant: null, platformAdmin: false, must2fa: false, set: (p) => set(p) }));
+export const useSync = create<SyncState>()((set) => ({ ready: !apiEnabled, pending: 0, error: null, user: null, offline: false, queued: 0, notice: null, archive: null, tenant: null, platformAdmin: false, must2fa: false, failed: [], set: (p) => set(p) }));
+export interface FailedSave { key: string; kind: PushKind; id?: number; message: string; at: string }
 
 class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 
@@ -107,7 +110,7 @@ export async function pull(background = false): Promise<void> {
     data = await call<Record<string, unknown>>("/api/bootstrap");
     // The 30-second refresh skips a response that raced a local save (the next one picks the change up).
     // Explicit pulls (after a merge, a conflict, sign-in) always apply.
-    if (background && (seq !== saveSeq || useSync.getState().pending > 0)) return;
+    if (background && (seq !== saveSeq || useSync.getState().pending > 0 || useSync.getState().failed.length > 0)) return;
   }
   catch (e) {
     // Offline at start: work from what this device already has.
@@ -227,6 +230,7 @@ function push(kind: PushKind, item: WorkOrder | Invoice | MaintProfile | object,
       applying = false;
     }
     const ob = readOutbox(); if (ob[key]) { delete ob[key]; writeOutbox(ob); }
+    const f = useSync.getState().failed; if (f.some((x) => x.key === key)) useSync.getState().set({ failed: f.filter((x) => x.key !== key) });
   };
   const run = async () => {
     try {
@@ -238,6 +242,13 @@ function push(kind: PushKind, item: WorkOrder | Invoice | MaintProfile | object,
         const ob = readOutbox();
         if (!ob[key]) { const base = serverCopies.get(key); ob[key] = { kind, id, base, baseV: (base as { _v?: number } | undefined)?._v, at: new Date().toISOString() }; writeOutbox(ob); }
         useSync.getState().set({ offline: true });
+        return;
+      }
+      if (err.status >= 500 || err.status === 408 || err.status === 429) {
+        // The server failed, not the rules: keep the edit here (no rollback) and offer Retry.
+        lastSent.delete(key);
+        const f = useSync.getState().failed.filter((x) => x.key !== key);
+        useSync.getState().set({ failed: [...f, { key, kind, id, message: err.message, at: new Date().toISOString() }] });
         return;
       }
       const entry = readOutbox()[key];
@@ -270,6 +281,14 @@ function push(kind: PushKind, item: WorkOrder | Invoice | MaintProfile | object,
   const next = (queues.get(key) ?? Promise.resolve()).then(run);
   queues.set(key, next);
   return next;
+}
+
+/** Send the saves the server failed on again, with the latest local copy of each record. */
+export async function retryFailed() {
+  const f = useSync.getState().failed;
+  await Promise.all(f.map((e) => { const c = COLL_OF[e.kind]; const item = c ? (useStore.getState()[c] as { id: number }[]).find((x) => x.id === e.id) : e.kind === "settings" ? useStore.getState().settings : undefined;
+    if (!item) { useSync.getState().set({ failed: useSync.getState().failed.filter((x) => x.key !== e.key) }); return Promise.resolve(); }
+    return push(e.kind, item, e.id); }));
 }
 
 /** Send everything waiting in the outbox (on reconnect), then refresh from the server. */
@@ -330,9 +349,10 @@ export function startSync(onAuthRequired: () => void) {
   useSync.getState().set({ queued: outboxSize() });
   window.addEventListener("online", () => { flushOutbox().catch(() => {}); });
   window.addEventListener("offline", () => useSync.getState().set({ offline: true }));
+  window.addEventListener("beforeunload", (e) => { if (useSync.getState().failed.length) e.preventDefault(); });
   setInterval(() => {
     if (document.visibilityState !== "visible" || useSync.getState().pending !== 0) return;
-    if (outboxSize()) flushOutbox().catch(() => {}); else pull(true).catch(() => {});
+    if (outboxSize()) flushOutbox().catch(() => {}); else if (useSync.getState().failed.length) retryFailed().catch(() => {}); else pull(true).catch(() => {});
   }, 30000);
 }
 

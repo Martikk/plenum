@@ -1,4 +1,5 @@
 "use client";
+import { BuildingLink } from "@/components/building-ui";
 import { LockMark } from "@/components/period-lock";
 import { apiEnabled, whenSaved } from "@/lib/api";
 import { InvoiceEmail } from "@/components/email";
@@ -63,7 +64,7 @@ function Review({ inv }: { inv: Invoice }) {
       <div className="p-4 border-b border-line flex flex-wrap items-start gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2"><span className="num text-ink-3">{inv.credit ? "Credit note" : "Invoice"}</span><span className="num font-semibold text-[18px]">{inv.id}</span><InvoiceStatusBadge s={inv.status} />{inv.creditFor && <span className="text-[12.5px] text-ink-3">against <a className="text-primary num" href={`/invoices?open=${inv.creditFor}`}>{inv.creditFor}</a></span>}</div>
-          <div className="text-ink-2 mt-0.5"><Link href={`/work-orders/view?id=${w.id}`} className="text-primary num">WO #{w.id}</Link> · {b.name} · {L.org(w.orgId)?.name}</div>
+          <div className="text-ink-2 mt-0.5"><Link href={`/work-orders/view?id=${w.id}`} className="text-primary num">WO #{w.id}</Link> · <BuildingLink id={b.id} /> · {L.org(w.orgId)?.name}</div>
         </div>
         <div className="text-right">
           <div className="num text-[22px] font-semibold">{money2(sub * (1 + GST))}</div>
@@ -264,7 +265,7 @@ function ClassicInvoiceCard({ id, setLayout }: { id: number; setLayout: (l: Layo
           <CRow label="PO #"><RO>{w?.po}</RO></CRow>
           <CRow label="Invoice Date"><RO>{fmtDate(inv.date)}</RO></CRow>
           <CRow label="Customer Request" wide><RO>{w?.customerRequest}</RO></CRow>
-          <CRow label="Buildings"><RO>{b?.name}</RO></CRow>
+          <CRow label="Buildings" href={b ? `/buildings?id=${b.id}` : undefined}><RO>{b?.name}</RO></CRow>
           <CRow label="Sub Amount"><RO><span className="num">{money2(sub)}</span></RO></CRow>
           <CRow label={`GST @ ${GST}`}><RO><span className="num">{money2(sub * GST)}</span></RO></CRow>
           <CRow label="Amount Due"><RO><span className="num font-semibold">{money2(sub * (1 + GST))}</span></RO></CRow>

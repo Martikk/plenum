@@ -19,7 +19,7 @@ import { installErrorReporting } from "@/lib/monitor";
 import { WhatsNewButton } from "@/components/whats-new";
 import { TenantBanner } from "@/components/tenancy";
 import { Notifications } from "./notifications";
-import { apiEnabled, logout, outboxSize, resetRemote, startSync, useSync } from "@/lib/api";
+import { apiEnabled, logout, outboxSize, resetRemote, retryFailed, startSync, useSync } from "@/lib/api";
 import { LogOut, CloudOff, Cloud, X, Map as MapIcon, FolderKanban, FileDown, TriangleAlert, Download, LifeBuoy } from "lucide-react";
 import { downloadMyData } from "./privacy";
 
@@ -283,7 +283,7 @@ export function Shell({ children }: { children: ReactNode }) {
           })}
         </nav>
         <div className="p-3 text-[11.5px] text-ink-3 border-t border-line inline-flex items-center gap-1.5">
-          {apiEnabled ? (sync.offline || sync.queued ? <><CloudOff size={13} />{sync.offline ? "Offline" : "Syncing"}{sync.queued ? ` · ${sync.queued} waiting` : ""}</> : <><Cloud size={13} />{sync.pending ? "Saving…" : "Synced"}</>) : <><CloudOff size={13} />Local demo · fictional data</>}
+          {apiEnabled ? (sync.failed.length ? <span className="inline-flex items-center gap-1.5 font-medium" style={{ color: "var(--danger)" }}><CloudOff size={13} />Not saved · {sync.failed.length}</span> : sync.offline || sync.queued ? <><CloudOff size={13} />{sync.offline ? "Offline" : "Syncing"}{sync.queued ? ` · ${sync.queued} waiting` : ""}</> : <><Cloud size={13} />{sync.pending ? "Saving…" : "Synced"}</>) : <><CloudOff size={13} />Local demo · fictional data</>}
         </div>
       </aside>
       <div className="flex-1 min-w-0 flex flex-col">
@@ -318,6 +318,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <button aria-label="Dismiss" onClick={() => sync.set({ notice: null })}><X size={15} /></button>
           </div>
         )}
+        {sync.failed.length > 0 && <SaveFailed />}
         {sync.error && (
           <div className="fixed bottom-5 right-5 z-50 card shadow-pop px-4 py-3 flex items-start gap-2 max-w-md" style={{ background: "var(--danger-bg)", color: "var(--danger)", borderColor: "var(--danger)" }}>
             <span className="font-medium flex-1">{sync.error}</span>
@@ -325,6 +326,18 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** A save the server failed on (T-48): the edit stays on screen, and Retry sends it again. */
+function SaveFailed() {
+  const sync = useSync(); const [busy, setBusy] = useState(false);
+  const n = sync.failed.length;
+  return (
+    <div role="alert" className="fixed bottom-5 left-5 right-5 sm:left-auto z-50 card shadow-pop px-4 py-3 flex flex-wrap items-center gap-2 sm:max-w-md" style={{ background: "var(--danger-bg)", color: "var(--danger)", borderColor: "var(--danger)" }}>
+      <span className="font-medium flex-1 min-w-48">{n === 1 ? "A change wasn't saved" : `${n} changes weren't saved`} — the server had a problem ({sync.failed[0].message}). Your edits are still here.</span>
+      <button className="btn btn-sm" disabled={busy || sync.pending > 0} onClick={async () => { setBusy(true); try { await retryFailed(); } finally { setBusy(false); } }}>{busy ? "Retrying…" : "Retry"}</button>
     </div>
   );
 }

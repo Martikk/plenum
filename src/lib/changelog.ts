@@ -8,6 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-07", title: "Building page, phone-size screens, no lost edits",
+    items: [
+      "Building page: click any building name to see the site at a glance: access and codes, open work orders and quotes, equipment, contracts, contacts and invoices. Office can edit it there; Back returns to the same building in the list.",
+      "Phones: every screen now fits a phone without sideways scrolling; wide tables scroll inside their own box.",
+      "If the server has a problem saving a change, your edit stays on screen, the sidebar says \"Not saved\" and a Retry button sends it again (it also retries by itself every 30 seconds).",
+    ],
+  },
+  {
     date: "2026-12-07", title: "Safety alerts from the server, units on jobs, fuller maintenance profiles",
     items: [
       "Lone-worker safety alerts (Settings): sent by the server every 15 minutes, evenings and weekends too: a tech on site past the safety-check hours with no update, a tech who worked today and hasn't closed the day by the hour you set, and a day closed without \"off site and safe\". Push to the tech and the office, email to the tech and your on-call list.",
