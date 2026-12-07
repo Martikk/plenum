@@ -17,8 +17,8 @@ Standard for every task (not repeated below):
 |---|---|---|---|
 | R1 | Quick P1 wins | T-1 ✔, T-2 ✔, T-3 ✔, T-4 ✔, T-5 ✔, T-6 ✔, T-7 ✔, T-44 ✔, T-47 ✔ (branch `claude/parity-r1`) | P1 |
 | R2 | Lone-worker safety and equipment on jobs | T-8 ✔, T-9 ✔, T-10 ✔ (branch `claude/parity-r2`) | P1 |
-| R3 | Usability blockers from the design review | T-45, T-46, T-48 | P1 |
-| R4 | Contract parties and billing routing | T-11, T-12, T-13, T-14 | P1 + P2 |
+| R3 | Usability blockers from the design review | T-45 ✔, T-46 ✔, T-48 ✔ (branch `claude/parity-r3`) | P1 |
+| R4 | Contract parties and billing routing | T-11 ✔, T-12 ✔, T-13 ✔, T-14 ✔ (branch `claude/parity-r4`) | P1 + P2 |
 | R5 | Accounting exports (QuickBooks, payroll) | T-15, T-16, T-17, T-18 | P1 |
 | R6 | Sign-in, roles, business units | T-19, T-20, T-21, T-22 | P1 + P2 |
 | R7 | Email and documents | T-23, T-24, T-25 | P1 + P2 |
@@ -170,35 +170,35 @@ Tests: unit on `generatePM`; e2e in the maintenance wave.
 
 ## R3 — Usability blockers from the design review
 
-### T-45 Add a building page to the modern layout
+### T-45 Add a building page to the modern layout  ✔ done on `claude/parity-r3`
 Buildings & equipment · P1 · Effort M · Owner: both
 Why: D-2 — GPP's most-used card; in Modern names aren't links and `?id=` falls back to the list.
 What: `/buildings?id=` with access and keys, people, equipment, contracts, open quotes, WOs, invoices, history and files
 (T-36), print/email report (T-37 later). Building names link here from every card, WO site panel, equipment and invoice.
 Acceptance criteria:
-- [ ] Every building name in the app opens the page; back returns to the list position.
-- [ ] Usable at 375 px without sideways scroll.
+- [x] Every building name in the app opens the page; back returns to the list position.
+- [x] Usable at 375 px without sideways scroll.
 Tests: e2e wave.
 
-### T-46 Make every list and card fit a 375 px phone
+### T-46 Make every list and card fit a 375 px phone  ✔ done on `claude/parity-r3`
 Cross-area · P1 · Effort M · Owner: both
 Why: D-4 — sideways scroll on Buildings (760 px), Reports, Contracts, Equipment card and Quote; WO list hides Status.
 What: below 640 px render list rows as stacked label/value cards with an Open action; wrap chip rows; tables max 100%.
 Acceptance criteria:
-- [ ] Scripted check: `scrollWidth <= 375` on every route for office and tech roles.
+- [x] Scripted check: `scrollWidth <= 375` on every route for office and tech roles.
 Tests: e2e wave looping all routes at 375 px.
 
-### T-48 Keep unsaved edits and offer Retry when a save fails
+### T-48 Keep unsaved edits and offer Retry when a save fails  ✔ done on `claude/parity-r3`
 Cross-area · P1 · Effort M · Owner: both
 Why: D-6 — failed saves roll back silently and the footer still says "Synced".
 What: keep the field value marked unsaved; toast "Couldn't save #n — reason. Retry / Copy text"; footer "1 change not saved".
 Acceptance criteria:
-- [ ] With the API returning 500, the typed text stays and Retry succeeds once the API is back.
+- [x] With the API returning 500, the typed text stays and Retry succeeds once the API is back.
 Tests: e2e with routed failure.
 
 ## R4 — Contract parties and billing routing
 
-### T-11 Edit contract contact roles with their type
+### T-11 Edit contract contact roles with their type  ✔ done on `claude/parity-r4`
 Contracts & maintenance · Customers · P1 · Effort M · Owner: both
 Why: M-426, M-312 — roles grid is read-only; every default person becomes "Property Contact" on new WOs and is also added
 to PM WOs (GPP excludes), so invoice and quote contacts are wrong.
@@ -206,37 +206,37 @@ What: model `{personId, roleType, status, addToNewWOs}` replacing `defaultRolePe
 Property Contact); editor on the contract card; WO creation and PM generation honour type and flag; email recipients
 pick Invoice/Quote Contact.
 Acceptance criteria:
-- [ ] Invoice Contact is preselected in the invoice email; Quote Contact in the quote email.
-- [ ] PM WOs don't receive contacts unless flagged.
-- [ ] CSV import keeps roles instead of resetting them.
+- [x] Invoice Contact is preselected in the invoice email; Quote Contact in the quote email.
+- [x] PM WOs don't receive contacts unless flagged.
+- [x] CSV import keeps roles instead of resetting them.
 Tests: integration (migration), unit, e2e step.
 
-### T-12 Add a care-of organisation to contracts, work orders and invoices
+### T-12 Add a care-of organisation to contracts, work orders and invoices  ✔ done on `claude/parity-r4`
 Contracts · Invoicing · P1 · Effort M · Owner: both
 Why: M-398, M-122, M-487, M-471 — "Strata Plan X c/o management company" invoices can't be produced.
 What: `coOrgId` on contract, copied to WO and invoice; printed in the invoice parties block; used as QuickBooks customer
 when set; invoice register filter.
 Acceptance criteria:
-- [ ] Invoice print shows "Org c/o CoOrg" and the c/o address.
-- [ ] Changing it on the WO before invoicing updates the draft invoice.
+- [x] Invoice print shows "Org c/o CoOrg" and the c/o address.
+- [x] Changing it on the WO before invoicing updates the draft invoice.
 Tests: unit (print data), e2e step.
 
-### T-13 Add a pre-authorized amount per work order
+### T-13 Add a pre-authorized amount per work order  ✔ done on `claude/parity-r4`
 Contracts & maintenance · P1 · Effort M · Owner: both
 Why: M-421 — techs can't see the spending limit before doing extra work.
 What: `contract.preAuth` copied to new WOs, editable on the WO; shown on the tech job screen; warning when time +
 materials pass it.
 Acceptance criteria:
-- [ ] Tech sees the limit on `/my`; office sees "over pre-auth by $X" on the WO.
+- [x] Tech sees the limit on `/my`; office sees "over pre-auth by $X" on the WO.
 Tests: unit, e2e step.
 
-### T-14 Add invoice note, invoice procedure and credit hold to contracts
+### T-14 Add invoice note, invoice procedure and credit hold to contracts  ✔ done on `claude/parity-r4`
 Contracts & maintenance · P2 · Effort S · Owner: both
 Why: M-407, M-408, M-412.
 What: `invoiceNote` printed on invoices, `invoiceProcedure` shown in invoice review, `accountIssue` + note banner on
 new-WO, WO view and dispatch.
 Acceptance criteria:
-- [ ] Each field shows in the place listed; banner announced to screen readers.
+- [x] Each field shows in the place listed; banner announced to screen readers.
 Tests: e2e step.
 
 ## R5 — Accounting exports
