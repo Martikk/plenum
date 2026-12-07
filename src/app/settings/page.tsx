@@ -14,7 +14,7 @@ import { OfficeDefaults } from "@/components/wave6";
 import { AccessGroups, CompanySettings } from "@/components/wave7";
 import { DocTemplatesSettings } from "@/components/doc-templates";
 import { PeriodLock } from "@/components/period-lock";
-import { AutoEmailSettings, MailSettings } from "@/components/email";
+import { AutoEmailSettings, EmailPresetSettings, MailSettings } from "@/components/email";
 import { AssistantSettings } from "@/components/assistant";
 import { QboSettings } from "@/components/qbo";
 import { PayrollSettings } from "@/components/wave6";
@@ -78,6 +78,7 @@ export default function Settings() {
       <PeriodLock />
       <MailSettings />
       <AutoEmailSettings />
+      <EmailPresetSettings />
       <AssistantSettings />
       {canEdit && (
         <section className="card p-5 flex items-center gap-4">

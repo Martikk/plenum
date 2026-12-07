@@ -536,11 +536,21 @@ export const saveSecureCodes = (buildingId: number, text: string) => call<{ ok: 
 
 /* ---- Email */
 export interface MailStatus { provider: "postmark" | "resend" | "none"; from: string; sentToday: number; limit: number }
-export interface MailLogRow { id: number; at: string; kind: string; entity_id: number | null; recipients: string[]; subject: string; status: "sent" | "not-sent" | "failed"; provider: string; error: string | null; by: string | null }
+export interface MailLogRow { id: number; at: string; kind: string; entity_id: number | null; recipients: string[]; bcc?: string[] | null; attachments?: { name: string; size: number }[] | null; subject: string; status: "sent" | "not-sent" | "failed"; provider: string; error: string | null; by: string | null }
 export const mailStatus = () => call<MailStatus>("/api/mail/status");
 export const mailLog = (wo?: number) => call<MailLogRow[]>(`/api/mail/log${wo ? `?wo=${wo}` : ""}`);
-export const sendEmail = (m: { kind: string; woId?: number; invoiceId?: number; to: string[]; cc?: string[]; subject: string; body: string }) =>
-  call<{ status: "sent" | "not-sent" | "failed"; provider: string; error?: string }>("/api/mail/send", { method: "POST", body: JSON.stringify(m) });
+/** A customer document as the server makes it for email (T-24): downloaded as a PDF file. */
+export async function downloadPdf(doc: "invoice" | "quote" | "report" | "statement", id: number, q: Record<string, string> = {}) {
+  const qs = new URLSearchParams(q).toString();
+  const res = await fetch(`${API_URL}/api/pdf/${doc}/${id}${qs ? `?${qs}` : ""}`, { headers: { authorization: `Bearer ${getToken() ?? ""}` } });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `PDF failed (${res.status})`);
+  const blob = await res.blob(); const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? `${doc}-${id}.pdf`;
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+export type MailAttachment = { fileId: number } | { name: string; mime: string; data: string };
+export const MAIL_ATTACH_LIMIT = 8 * 1024 * 1024;
+export const sendEmail = (m: { kind: string; woId?: number; invoiceId?: number; about?: { type: "org" | "person" | "building"; id: number }; to: string[]; cc?: string[]; bcc?: string[]; attachments?: MailAttachment[]; pdf?: boolean; subject: string; body: string }) =>
+  call<{ status: "sent" | "not-sent" | "failed"; provider: string; error?: string; fileId?: number }>("/api/mail/send", { method: "POST", body: JSON.stringify(m) });
 
 /* ---- Assistant */
 export interface AiStatus { configured: boolean; enabled: boolean; used: number; limit: number; model: string }

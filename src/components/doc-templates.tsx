@@ -3,26 +3,11 @@ import { useState } from "react";
 import { Check, FileText, Pencil, Plus, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
-import { DOC_LABEL, DOC_SLOTS, fmtDate, MERGE_FIELDS, mergeFields, money2, pickTemplate, SLOT_LABEL } from "@/lib/logic";
+import { DOC_LABEL, DOC_SLOTS, MERGE_FIELDS, pickTemplate, SLOT_LABEL } from "@/lib/logic";
 import { Field } from "./ui";
 import type { ContractType, DocKind, DocSlot, DocTemplate, WorkOrder } from "@/lib/types";
 
-type DocState = Pick<ReturnType<typeof useStore.getState>, "contracts" | "buildings" | "orgs" | "people" | "docTemplates">;
-/** Text blocks for a printed document: the picked or default template per slot, with merge fields filled. */
-export function docTextFor(s: DocState, company: { name: string; phone: string }, doc: DocKind, w: WorkOrder | undefined, total?: number): Partial<Record<DocSlot, string>> {
-  if (!w) return {};
-  const c = s.contracts.find((k) => k.id === w.contractId);
-  const b = s.buildings.find((x) => x.id === w.buildingId);
-  const contactRole = w.roles.find((r) => (r.type === "Quote Contact" || r.type === "Property Contact" || r.type === "Key Contact") && r.personId);
-  const vals = {
-    customer: s.orgs.find((o) => o.id === w.orgId)?.name, site: b?.name, address: b ? `${b.address}, ${b.city}` : undefined, wo: String(w.id), po: w.po,
-    date: fmtDate(new Date().toISOString()), valid_until: w.validUntil ? fmtDate(w.validUntil + (w.validUntil.length === 10 ? "T12:00" : "")) : undefined,
-    total: total != null ? money2(total) : undefined, contact: s.people.find((p) => p.id === contactRole?.personId)?.name, company: company.name, phone: company.phone,
-  };
-  const out: Partial<Record<DocSlot, string>> = {};
-  for (const slot of DOC_SLOTS[doc]) { const t = pickTemplate(s.docTemplates, doc, slot, w.docText, c); if (t) out[slot] = mergeFields(t.body, vals); }
-  return out;
-}
+export { docTextFor } from "@/lib/logic";
 /** Printed text block (no label for opening/closing). */
 export function DocSlotText({ text, label }: { text?: string; label?: string }) {
   if (!text) return null;

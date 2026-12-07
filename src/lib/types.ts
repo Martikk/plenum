@@ -53,7 +53,9 @@ export type Skill =
 
 export interface Org { id: number; name: string; category: string; accountCode?: string; parentId?: number; phone?: string; email?: string; address?: string;
   /** Suppliers: the vendor name/code QuickBooks knows them by (bills must match it exactly). */
-  vendorCode?: string; }
+  vendorCode?: string;
+  /** Opt-outs from automatic emails: no unpaid-invoice reminders / no quote follow-ups to this customer (T-25). */
+  noInvoiceReminder?: boolean; noQuoteReminder?: boolean; }
 
 export interface Building {
   id: number; name: string; address: string; city: string; orgId: number;
@@ -171,6 +173,8 @@ export interface Invoice {
   id: number; woId: number; date: string; status: InvoiceStatus; progress: boolean;
   lines: InvoiceLine[]; reviewNote?: string;
   credit?: boolean; creditFor?: number; // credit note against invoice `creditFor`
+  /** Last automatic "unpaid invoice" reminder (set by the server; T-25). */
+  remindedAt?: string; reminders?: number;
   /** Put in a QuickBooks export file (set by the server when the file is made). Exported invoices are skipped by later
    *  exports and their lines are frozen, until someone with Approve invoices prepares a re-export. */
   qboExportedAt?: string; qboExportedBy?: string; qboReexport?: boolean;
@@ -200,6 +204,8 @@ export interface WorkOrder {
   signature?: { name: string; at: string; image: string; by?: string };
   /** Automatic emails already sent for this record (so each goes once). */
   autoFollowUpAt?: string; visitReminderFor?: string;
+  /** Second automatic quote follow-up sent (T-25). */
+  autoFollowUp2At?: string;
   /** Status emails already sent to the customer ("Assigned", "Complete"). */
   statusMailed?: string[];
   requestedOnline?: { by: string; phone?: string; preferred?: string; at: string };

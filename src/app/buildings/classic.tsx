@@ -8,6 +8,7 @@ import { useCan } from "@/lib/perms";
 import { hasPos } from "@/lib/logic";
 import type { Building } from "@/lib/types";
 import { Empty } from "@/components/ui";
+import { EmailAboutButton } from "@/components/email";
 import { SiteCodes } from "@/components/site-codes";
 import { MergeInto } from "@/components/admin-tools";
 import { ClassicCard, ClassicSearch, CRow, RO, type Layout } from "@/components/classic";
@@ -53,7 +54,7 @@ export function ClassicBuildingCard({ id, setLayout }: { id: number; setLayout: 
   const quotes = wos.filter((w) => w.kind === "QO"); const orders = wos.filter((w) => w.kind === "WO");
   return <ClassicCard icon={Building2} id={b.id} title={b.name} sub={`[${b.address} ${b.city}]`} back={{ href: "/buildings", label: "Buildings" }} sections="Building sections" setLayout={setLayout}
     badges={<Link className="text-[12.5px] text-primary" href={`/orgs?id=${b.orgId}`}>{L.org(b.orgId)?.name}</Link>}
-    actions={eq.length > 0 ? <Link href={`/labels?building=${b.id}`} className="btn btn-sm"><Tags size={14} />QR labels</Link> : undefined}
+    actions={<>{eq.length > 0 && <Link href={`/labels?building=${b.id}`} className="btn btn-sm"><Tags size={14} />QR labels</Link>}<EmailAboutButton about={{ type: "building", id: b.id }} /></>}
     tabs={[
       { key: "main", label: "Main", render: () => <BuildingMain key={JSON.stringify(b)} b={b} quotes={quotes.filter((q) => !["Approved", "Declined"].includes(q.quoteStatus ?? "")).length} /> },
       { key: "people", label: "People", count: people.length, render: () => <PeopleGrid rows={people} label="People at this building" /> },

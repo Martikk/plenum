@@ -1,7 +1,8 @@
 "use client";
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Printer } from "lucide-react";
+import { FileDown, Printer } from "lucide-react";
+import { apiEnabled, downloadPdf } from "@/lib/api";
 import { useLookups, useStore } from "@/lib/store";
 import { companyForUnit, economics, fmtDate, invoiceSubtotal, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd } from "@/lib/logic";
 import { Logo } from "@/components/shell";
@@ -202,6 +203,17 @@ function Doc() {
   );
 }
 
+/** The same PDF that is attached when the document is emailed (made on the server). */
+function PdfButton() {
+  const q = useSearchParams(); const [err, setErr] = useState<string | null>(null);
+  const doc = q.get("doc"); const kind = doc === "wo" ? "report" : doc;
+  if (!apiEnabled || !kind || !["invoice", "quote", "report", "statement"].includes(kind)) return null;
+  const id = Number(kind === "statement" ? q.get("org") : q.get("id"));
+  const extra: Record<string, string> = {}; if (q.get("unit")) extra.unit = q.get("unit")!; if (q.get("detail")) extra.detail = q.get("detail")!;
+  return <>{err && <span role="alert" className="text-[13px] self-center" style={{ color: "var(--danger)" }}>{err}</span>}
+    <button className="btn" onClick={() => { setErr(null); downloadPdf(kind as "invoice", id, extra).catch((e) => setErr((e as Error).message)); }}><FileDown size={15} />Download PDF</button></>;
+}
+
 export default function Print() {
   useEffect(() => {
     // Documents are always printed in light theme
@@ -214,6 +226,7 @@ export default function Print() {
       <div className="max-w-[800px] mx-auto px-8 py-8 bg-white print:shadow-none shadow-pop rounded-md print:rounded-none" style={{ colorScheme: "light" }}>
         <div className="flex justify-end gap-2 mb-4 print:hidden">
           <button className="btn" onClick={() => history.back()}>Back</button>
+          <Suspense><PdfButton /></Suspense>
           <button className="btn btn-primary" onClick={() => window.print()}><Printer size={15} />Print / Save as PDF</button>
         </div>
         <Suspense><Doc /></Suspense>

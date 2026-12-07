@@ -9,6 +9,7 @@ import { useCan } from "@/lib/perms";
 import { fmtDate, invoiceSubtotal, money } from "@/lib/logic";
 import type { Org } from "@/lib/types";
 import { Empty } from "@/components/ui";
+import { EmailAboutButton } from "@/components/email";
 import { MergeInto } from "@/components/admin-tools";
 import { ClassicCard, ClassicSearch, CRow, CTable, RO, type Layout } from "@/components/classic";
 import { ContractGrid, InvGrid, PeopleGrid, WoGrid } from "@/components/classic-records";
@@ -69,6 +70,7 @@ export function ClassicOrgCard({ id, setLayout }: { id: number; setLayout: (l: L
   return <ClassicCard icon={Building} id={o.id} title={o.name} sub={o.category} back={{ href: "/orgs", label: "Organizations" }} sections="Organization sections" setLayout={setLayout}
     badges={outstanding > 0 ? <span className="text-[12.5px] text-ink-2">Outstanding <span className="num font-medium">{money(outstanding)}</span></span> : undefined}
     actions={<><Link className="btn btn-sm" href={`/print?doc=statement&org=${id}`}><FileText size={14} />Statement</Link>
+      <EmailAboutButton about={{ type: "org", id: o.id }} />
       {can("office.records") && <Link href={`/people?new=1&org=${id}`} className="btn btn-sm"><Plus size={13} />Add contact</Link>}</>}
     tabs={[
       { key: "main", label: "Main", render: () => <OrgMain key={JSON.stringify(o)} o={o} ids={ids} /> },

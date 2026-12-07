@@ -342,7 +342,7 @@
   "^1 quote draft: Quote #\\d+ – The Larchway \\| body starts: Hello, \\| warning: 1 \\| button: Record \\(not sent\\)$",
   "^2 recipients offered: 2 \\| preselected: 0$",
   "^3 dialog closed: true$",
-  "^4 history: Email recorded, not sent \\(no provider\\) — Quote #\\d+ – The Larchway → ADDR$",
+  "^4 history: Email recorded, not sent \\(no provider\\) — Quote #\\d+ – The Larchway → ADDR \\(1 attachment\\)$",
   "^5 invoice draft: Invoice #N – Lynn Creek Elementary \\(WO #N\\) \\| has totals: true$",
   "^6 report draft: Service report – Lynn Creek Elementary – WO #\\d+ \\| mentions work performed: true$",
   "^7 settings status: No email provider is set up yet: the message is recorded but$",
@@ -616,5 +616,15 @@
   "^3 invoice: Plenum Demo Mechanical — Island 2 Harbour Rd, Nanaimo BC · 250-555-0199 \\| other unit keeps the company header: true \\| axe: clean$",
   "^4 quote: true \\| field report: true \\| statement: true 1$",
   "^5 QBO location: unit unit \\| bad: 400$"
+ ],
+ "wave50-parity-r7-email": [
+  "^1 preset saved: \\[\"Access needed\"\\] \\| axe: clean$",
+  "^2 composer: Access for Lynn Creek Elementary \\(#\\d+\\) \\| PDF ticked: true \\| axe: clean$",
+  "^3 sent: ap@mock\\.example pm@mock\\.example files@mock\\.example \\| Progress invoice \\d+\\.pdf application/pdf %PDF- \\+ site-photo\\.png image/png PNG \\| portal link: true$",
+  "^4 copy kept: true application/pdf \\| log: files@mock\\.example Progress invoice \\d+\\.pdf, site-photo\\.png \\| history note: true$",
+  "^5 limit: Attachments are 9\\.0 MB; the limit is 8\\.0 MB \\| send disabled: true \\| server: 413 Attachments are 9\\.0 MB; the limit is 8\\.0 MB \\| other job's file: 400$",
+  "^6 org email: true Statement 4104 DATE\\.pdf \\| logged as: note:org true \\| no portal link: true$",
+  "^7 download: Progress invoice \\d+\\.pdf %PDF- true \\| tech: 403$",
+  "^8 reminders: Reminder: invoice #\\d+ is past due – Lynn Creek Elementary ap@mock\\.example \\| every: 10 \\| opted out: true 0 \\| bad interval: 400$"
  ]
 }

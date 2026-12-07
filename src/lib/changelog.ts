@@ -8,6 +8,16 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-11", title: "Email: copies, attachments, PDFs and reminders", for: ["office", "management"],
+    items: [
+      "Email composer: Cc and Bcc, saved messages (Settings › Saved email messages), and attachments: files on the work order or from your computer, up to 8 MB per message.",
+      "Email an organization, a contact or a building straight from its page, not only from a work order.",
+      "Quotes, invoices and field reports go out with the document attached as a PDF. A copy of each sent invoice, quote or report is kept in the work order's Files with the date it was sent. \"Download PDF\" on every printed document.",
+      "Unpaid-invoice reminders (Settings › Automatic emails): once an invoice is past its terms, then every 14 days (adjustable) until paid. Optional second quote follow-up.",
+      "Organizations can be opted out of invoice reminders or quote follow-ups.",
+    ],
+  },
+  {
     date: "2026-12-10", title: "Sign-in, roles and business units",
     items: [
       "\"Forgot password?\" on the sign-in page emails a link that works once, for an hour. Setting a new password signs you out everywhere else.",

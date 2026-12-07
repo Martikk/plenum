@@ -12,6 +12,8 @@ import { TECH_ROLES } from "./types";
 export interface CalcSettings {
   pst: number; gst: number; marginThreshold: number;
   labourCost: { Journeyman: number; Apprentice: number; Office: number };
+  /** Saved messages for the email composer; {contact}, {site}, {wo} and {company} are filled in (T-23). */
+  emailPresets?: EmailPreset[];
   /** Reusable note snippets offered in the note box. */
   noteTemplates?: string[];
   /** Days a sent quote stays approvable. */
@@ -26,7 +28,11 @@ export interface CalcSettings {
     /** Customer emails when a work order is scheduled and when the work is done (only for work orders opened after statusSince). */
     statusEmails?: boolean; statusSince?: string;
     /** Daily list of work orders nobody is assigned to after staleDays days. */
-    staleAlert?: boolean; staleTo?: string[]; staleDays?: number };
+    staleAlert?: boolean; staleTo?: string[]; staleDays?: number;
+    /** A second quote follow-up this many days after the first (T-25). */
+    quoteFollowUp2?: boolean;
+    /** Unpaid-invoice reminders: sent invoices past their payment terms, again every invoiceReminderDays (T-25). */
+    invoiceReminder?: boolean; invoiceReminderDays?: number };
   /** Assistant features (summaries, drafts) — sends record text to the AI provider, so the company opts in. */
   aiEnabled?: boolean;
   /** Books closed through this date (YYYY-MM-DD): time and invoices dated on or before it can't change. */
@@ -61,6 +67,9 @@ export interface CalcSettings {
   payroll?: { codes?: Partial<Record<TimeType, string>>; periodDays?: number; periodAnchor?: string };
 }
 export interface CompanyInfo { name: string; address: string; phone: string; email?: string; gstNo: string; paymentTerms: string; footer?: string }
+export interface EmailPreset { name: string; subject?: string; body: string }
+/** Fill a preset's fields; unknown fields stay as typed. */
+export const fillPreset = (text: string, v: Record<string, string | undefined>) => text.replace(/\{(contact|site|wo|company)\}/g, (m, k: string) => v[k] ?? m);
 export interface UnitProfile { code?: string; name?: string; address?: string; phone?: string; email?: string; gstNo?: string; paymentTerms?: string; footer?: string }
 /** The letterhead for a business unit: its own details where filled in, the company's otherwise. */
 export function companyForUnit(company: CompanyInfo, profiles: Record<string, UnitProfile> | undefined, unit: string | undefined): CompanyInfo {
@@ -705,3 +714,20 @@ export function lockedInvoiceChange(before: Invoice | null, after: Invoice, lock
   return onlyPaid ? null : msg;
 }
 export const isLocked = (date: string | undefined, lock?: string) => !!lock && !!date && d10(date) <= lock;
+
+export interface DocState { contracts: Contract[]; buildings: Building[]; orgs: Org[]; people: Person[]; docTemplates: DocTemplate[] }
+/** Text blocks for a printed document: the picked or default template per slot, with merge fields filled. */
+export function docTextFor(s: DocState, company: { name: string; phone: string }, doc: DocKind, w: WorkOrder | undefined, total?: number): Partial<Record<DocSlot, string>> {
+  if (!w) return {};
+  const c = s.contracts.find((k) => k.id === w.contractId);
+  const b = s.buildings.find((x) => x.id === w.buildingId);
+  const contactRole = w.roles.find((r) => (r.type === "Quote Contact" || r.type === "Property Contact" || r.type === "Key Contact") && r.personId);
+  const vals = {
+    customer: s.orgs.find((o) => o.id === w.orgId)?.name, site: b?.name, address: b ? `${b.address}, ${b.city}` : undefined, wo: String(w.id), po: w.po,
+    date: fmtDate(new Date().toISOString()), valid_until: w.validUntil ? fmtDate(w.validUntil + (w.validUntil.length === 10 ? "T12:00" : "")) : undefined,
+    total: total != null ? money2(total) : undefined, contact: s.people.find((p) => p.id === contactRole?.personId)?.name, company: company.name, phone: company.phone,
+  };
+  const out: Partial<Record<DocSlot, string>> = {};
+  for (const slot of DOC_SLOTS[doc]) { const t = pickTemplate(s.docTemplates, doc, slot, w.docText, c); if (t) out[slot] = mergeFields(t.body, vals); }
+  return out;
+}

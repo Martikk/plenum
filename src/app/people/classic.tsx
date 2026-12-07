@@ -9,6 +9,7 @@ import { useLookups, useStore } from "@/lib/store";
 import { fmtDateTime } from "@/lib/logic";
 import type { Person } from "@/lib/types";
 import { Empty, RoleStatusBadge } from "@/components/ui";
+import { EmailAboutButton } from "@/components/email";
 import { PrivacyPanel } from "@/components/privacy";
 import { BulkHandoff } from "@/components/wave7";
 import { ClassicCard, ClassicSearch, CRow, CTable, RO, type Layout } from "@/components/classic";
@@ -55,6 +56,7 @@ export function ClassicPersonCard({ id, setLayout }: { id: number; setLayout: (l
     { h: "Status", c: ({ r }) => <RoleStatusBadge s={r.status} size="sm" /> },
   ]} />;
   return <ClassicCard icon={UserRound} id={p.id} title={p.name} sub={[p.title, p.kind === "staff" ? p.group : L.org(p.orgId)?.name].filter(Boolean).join(" · ")} back={{ href: "/people", label: "People" }} sections="Person sections" setLayout={setLayout}
+    actions={p.kind === "contact" && p.email && !p.anonymizedAt ? <EmailAboutButton about={{ type: "person", id: p.id }} /> : undefined}
     tabs={[
       { key: "main", label: "Main", render: () => <PersonMain key={JSON.stringify(p)} p={p} /> },
       { key: "active", label: "Active Assignments", count: active.length, render: () => <>{grid(active, "Active assignments")}{p.kind === "staff" && <div className="mt-4"><BulkHandoff personId={p.id} /></div>}{!p.anonymizedAt && <div className="mt-4"><MergeInto kind="person" keepId={p.id} /></div>}</> },

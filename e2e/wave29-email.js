@@ -18,8 +18,8 @@ const H = (t) => ({ authorization: 'Bearer ' + t, 'content-type': 'application/j
   await c.getByRole('button', { name: 'Email', exact: true }).click(); await c.waitForTimeout(800);
   const d = c.getByRole('dialog', { name: 'Send email' });
   console.log('1 quote draft:', await d.getByRole('textbox', { name: /^Subject/ }).inputValue(), '| body starts:', (await d.getByRole('textbox', { name: /^Message/ }).inputValue()).split('\n')[0].slice(0, 40), '| warning:', await d.getByText('No email provider is set up yet').count(), '| button:', await d.getByRole('button', { name: /Record \(not sent\)|Send/ }).innerText());
-  const checked = await d.locator('fieldset input[type=checkbox]:checked').count();
-  console.log('2 recipients offered:', await d.locator('fieldset label').count(), '| preselected:', checked);
+  const to = d.getByRole('group', { name: 'To' }); const checked = await to.locator('input[type=checkbox]:checked').count();
+  console.log('2 recipients offered:', await to.locator('label').count(), '| preselected:', checked);
   await d.getByLabel('Other addresses').fill('board@strata-example.com');
   await d.getByRole('button', { name: /Record \(not sent\)/ }).click(); await c.waitForTimeout(2000);
   console.log('3 dialog closed:', await c.getByRole('dialog', { name: 'Send email' }).count() === 0);

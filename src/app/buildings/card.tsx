@@ -11,6 +11,7 @@ import type { Building } from "@/lib/types";
 import { Avatar, Empty, Field, InvoiceStatusBadge, WOStatusBadge } from "@/components/ui";
 import { SiteCodes } from "@/components/site-codes";
 import { SiteZone } from "@/components/building-ui";
+import { EmailAboutButton } from "@/components/email";
 import { MergeInto } from "@/components/admin-tools";
 
 export function BuildingCard({ id }: { id: number }) {
@@ -42,6 +43,7 @@ export function BuildingCard({ id }: { id: number }) {
           <div className="flex flex-wrap gap-2">
             <Link className="btn btn-primary" href={`/work-orders/new?building=${id}`}><Plus size={14} />New work order</Link>
             {office && !f && <button className="btn" onClick={() => setF(b)}><Pencil size={14} />Edit building</button>}
+            <EmailAboutButton about={{ type: "building", id: b.id }} />
           </div>
         </div>
         {f && (

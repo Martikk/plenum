@@ -10,6 +10,7 @@ import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, fmtDate, invoiceSubtotal, money } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { Avatar, Empty, Field, InvoiceStatusBadge, PageHeader, WOStatusBadge } from "@/components/ui";
+import { EmailAboutButton } from "@/components/email";
 import type { Org } from "@/lib/types";
 import { MergeInto } from "@/components/admin-tools";
 import { FileText } from "lucide-react";
@@ -98,6 +99,7 @@ function OrgCard({ id }: { id: number }) {
             <p className="text-ink-2 flex flex-wrap gap-x-4">{o.phone && <span className="inline-flex items-center gap-1"><Phone size={13} />{o.phone}</span>}{o.email && <span className="inline-flex items-center gap-1"><Mail size={13} />{o.email}</span>}{o.address && <span>{o.address}</span>}</p>
           </div>
           <Link className="btn" href={`/print?doc=statement&org=${id}`}><FileText size={14} />Statement</Link>
+          <EmailAboutButton about={{ type: "org", id: o.id }} />
           {canEdit && !edit && <button className="btn" onClick={() => { setF(o); setEdit(true); }}><Pencil size={14} />Edit</button>}
         </div>
         {edit && f && (
@@ -107,6 +109,9 @@ function OrgCard({ id }: { id: number }) {
             <Field label="Parent organization"><select className="field" value={f.parentId ?? ""} onChange={(e) => setF({ ...f, parentId: e.target.value ? Number(e.target.value) : undefined })}>
               <option value="">— none —</option>{s.orgs.filter((x) => !d.ids.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
             <Field label="Account code"><input className="field font-mono" value={f.accountCode ?? ""} onChange={(e) => setF({ ...f, accountCode: e.target.value || undefined })} /></Field>
+            {f.category !== "Supplier" && <div className="sm:col-span-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+              <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={!!f.noInvoiceReminder} onChange={(e) => setF({ ...f, noInvoiceReminder: e.target.checked || undefined })} />No unpaid-invoice reminders</label>
+              <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={!!f.noQuoteReminder} onChange={(e) => setF({ ...f, noQuoteReminder: e.target.checked || undefined })} />No quote follow-ups</label></div>}
             {f.category === "Supplier" && <Field label="QuickBooks vendor name"><input className="field" value={f.vendorCode ?? ""} placeholder={f.name} onChange={(e) => setF({ ...f, vendorCode: e.target.value || undefined })} /></Field>}
             <Field label="Phone"><input className="field" value={f.phone ?? ""} onChange={(e) => setF({ ...f, phone: e.target.value || undefined })} /></Field>
             <Field label="Email"><input className="field" type="email" value={f.email ?? ""} onChange={(e) => setF({ ...f, email: e.target.value || undefined })} /></Field>
