@@ -1,4 +1,5 @@
 "use client";
+import { linkableOrgs } from "@/lib/logic";
 import { useEffect, useState } from "react";
 import { Trash2, KeyRound, UserPlus } from "lucide-react";
 import { users, type Role, type UserRow } from "@/lib/api";
@@ -49,7 +50,7 @@ export function Users() {
         <Field label="Role"><select className="field" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role, personId: 0 })}>
           {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></Field>
         {f.role === "customer" && <Field label="Organization"><select className="field" value={f.orgId} onChange={(e) => setF({ ...f, orgId: Number(e.target.value) })}>
-          <option value={0}>Select…</option>{s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>}
+          <option value={0}>Select…</option>{linkableOrgs(s.orgs, Number(f.orgId) || undefined).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>}
         <Field label="Temporary password"><input className="field" type="text" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
       </div>
       <button className="btn mt-3" disabled={!f.email || !f.personId || f.password.length < 10 || (f.role === "customer" && !f.orgId)}

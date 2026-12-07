@@ -55,13 +55,24 @@ export type TimeType = "Regular" | "OT 1.5" | "OT 2.0" | "Call Out 1.5" | "Call 
 export type Skill =
   | "Backflow Ticket" | "Boiler / Hydronic Specialist" | "Carpentry" | "Controls Tech" | "Drainage Tech"
   | "Gas Fitter A" | "Gas Fitter B" | "HVAC Apprentice" | "HVAC Journeyman" | "Plumber Apprentice"
-  | "Plumber Journeyman" | "Refrigeration Mechanic" | "Service Coordinator";
+  | "Plumber Journeyman" | "Refrigeration Mechanic" | "Service Coordinator" | "Island Department" | "Warehouse Assistant";
+/** GPP's 15 skills (T-41); "Boiler / Hydronic Specialist" is GPP's "Boiler Tech / Hydronic Heating Specialist". */
+export const SKILLS: Skill[] = ["Backflow Ticket", "Boiler / Hydronic Specialist", "Carpentry", "Controls Tech", "Drainage Tech", "Gas Fitter A", "Gas Fitter B", "HVAC Apprentice", "HVAC Journeyman", "Island Department", "Plumber Apprentice", "Plumber Journeyman", "Refrigeration Mechanic", "Service Coordinator", "Warehouse Assistant"];
+/** GPP spellings the importer maps onto Plenum's skill names. */
+export const SKILL_ALIASES: Record<string, Skill> = { "Boiler Tech / Hydronic Heating Specialist": "Boiler / Hydronic Specialist" };
 
 export interface Org { id: number; name: string; category: string; accountCode?: string; parentId?: number; phone?: string; email?: string; address?: string;
   /** Suppliers: the vendor name/code QuickBooks knows them by (bills must match it exactly). */
   vendorCode?: string;
   /** Opt-outs from automatic emails: no unpaid-invoice reminders / no quote follow-ups to this customer (T-25). */
-  noInvoiceReminder?: boolean; noQuoteReminder?: boolean; }
+  noInvoiceReminder?: boolean; noQuoteReminder?: boolean;
+  /** GPP org status (T-34): only Active customers can be picked for new records; Unlinkable = kept but not for new links. */
+  status?: OrgStatus;
+  /** Structured mailing address (T-34); `address` keeps the one-line form used on prints. */
+  mail?: MailAddress; }
+export const ORG_STATUSES = ["Active", "Unlinkable", "Inactive", "Defunct"] as const;
+export type OrgStatus = (typeof ORG_STATUSES)[number];
+export interface MailAddress { street1: string; street2?: string; city: string; province: string; postal: string; country: string }
 
 export interface Building {
   id: number; name: string; address: string; city: string; orgId: number;
@@ -84,6 +95,10 @@ export interface Equipment {
   filterItems?: { size: string; type?: string; qty: number }[];
   beltItems?: { code: string; qty: number }[];
   tonnage?: number; quantity?: number; customerRef?: string;
+  /** Warranty runs to this date (T-37): 'Under warranty' on the unit and its work orders. */
+  warrantyUntil?: string;
+  /** Order on the building's equipment list (GPP Sort). */
+  sort?: number;
   /** Inactive = removed / replaced; kept for history, left out of maintenance and filter orders. */
   status?: "Active" | "Inactive";
   /** Work to do on the next visit to this unit ("replace belt next PM"). */
@@ -103,7 +118,18 @@ export interface Person {
   anonymizedAt?: string;
   /** Staff: payroll employee number (payroll export). */
   employeeNo?: string;
+  /** Mobile (texts, after-hours) and a second / main line, besides the direct phone (T-35). */
+  mobile?: string; phone2?: string;
+  /** Positions at organizations and buildings (T-35): one contact can be Strata Manager at several orgs, Site Contact
+   *  at a building, etc. `orgId` above stays the primary organization. */
+  positions?: Position[];
 }
+export interface Position {
+  id: number; orgId?: number; buildingId?: number; position: string; title?: string; status: "Active" | "Inactive";
+  since?: string; until?: string;
+}
+export const ORG_POSITIONS = ["Property Manager", "Strata Manager", "Assistant Property Manager", "Building Manager", "Owner", "Council President", "Council Member", "Treasurer", "Accounts Payable", "Billing Contact", "Quote Contact", "Facilities Manager", "Maintenance Supervisor", "Operations Manager", "Purchasing", "Head Office", "Other"];
+export const BUILDING_POSITIONS = ["Property Manager", "Site Contact", "Caretaker", "Resident Manager", "Building Manager", "Concierge", "Security", "Key Holder", "Council Member", "Maintenance", "Other"];
 
 export interface Contract {
   id: number; type: ContractType; serviceType: ServiceType; orgId: number; buildingIds: number[];
@@ -147,6 +173,8 @@ export interface Role {
   remindIfNotStatus?: { status: RoleStatus; by: string };
   /** Date confirmation: office asks, the assignee confirms the scheduled visit. */
   confirmRequestedAt?: string; confirmedAt?: string;
+  /** The customer's answer in the portal (T-40): confirmed the time, or asked for another one. */
+  customerConfirmedAt?: string; customerConfirmedStart?: string; customerChange?: { at: string; note?: string; start?: string };
 }
 
 export interface TimeEntry {

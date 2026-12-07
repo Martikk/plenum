@@ -1,4 +1,6 @@
 "use client";
+import { RecordFiles } from "@/components/record-files";
+import { linkableOrgs } from "@/lib/logic";
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -182,6 +184,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
       { key: "wos", label: "Work Orders", count: r.wos.length, render: () => woSection },
       { key: "ms", label: "Milestones", count: p.milestones.length, render: () => msSection },
       { key: "wiki", label: "Wiki", render: () => wikiSection },
+      { key: "files", label: "History & Files", render: () => <RecordFiles kind="project" id={p.id} /> },
     ]} />;
 
   return (
@@ -193,7 +196,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
           <div className="grid sm:grid-cols-3 gap-3">
             <Field label="Name" className="sm:col-span-2"><input className="field" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} autoFocus /></Field>
             <Field label="Status"><select className="field" value={d.status} onChange={(e) => setD({ ...d, status: e.target.value as ProjectStatus })}>{STATUSES.map((x) => <option key={x}>{x}</option>)}</select></Field>
-            <Field label="Customer"><select className="field" value={d.orgId ?? ""} onChange={(e) => setD({ ...d, orgId: e.target.value ? Number(e.target.value) : undefined })}><option value="">—</option>{s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
+            <Field label="Customer"><select className="field" value={d.orgId ?? ""} onChange={(e) => setD({ ...d, orgId: e.target.value ? Number(e.target.value) : undefined })}><option value="">—</option>{linkableOrgs(s.orgs, Number(d.orgId) || undefined).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
             <Field label="Owner"><select className="field" value={d.ownerId ?? ""} onChange={(e) => setD({ ...d, ownerId: e.target.value ? Number(e.target.value) : undefined })}><option value="">—</option>{office.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
             <Field label="Budget ($, cost)"><input className="field num" inputMode="decimal" value={d.budget ?? ""} onChange={(e) => setD({ ...d, budget: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value) || 0) })} /></Field>
             <Field label="Start"><input type="date" className="field" value={d.start ?? ""} onChange={(e) => setD({ ...d, start: e.target.value || undefined })} /></Field>
@@ -233,6 +236,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
           {woSection}
           {msSection}
           {wikiSection}
+          {p && <RecordFiles kind="project" id={p.id} />}
         </div>
       )}
     </div>

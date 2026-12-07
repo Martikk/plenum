@@ -1,6 +1,7 @@
 "use client";
 /* Contract parties (GPP Roles grid, T-11) and billing settings: care-of organization (T-12), pre-authorized amount
    (T-13), invoice note / invoice procedure / account issue (T-14). */
+import { linkableOrgs } from "@/lib/logic";
 import Link from "next/link";
 import { useState } from "react";
 import { Plus, Save, TriangleAlert, X } from "lucide-react";
@@ -74,7 +75,7 @@ export function ContractBilling({ c }: { c: Contract }) {
   return (
     <form className="grid sm:grid-cols-2 gap-3" aria-label="Billing and account" noValidate onSubmit={(e) => { e.preventDefault(); if (bad || !dirty) return; s.saveContract(next); setMsg("Saved."); }}>
       <Field label="Billed care of (c/o)" hint="Invoices read “Customer c/o this organization” and go to its address.">
-        <select className="field" value={f.coOrgId} onChange={(e) => setF({ ...f, coOrgId: e.target.value })}><option value="">— nobody —</option>{s.orgs.filter((o) => o.id !== c.orgId).sort((a, b) => a.name.localeCompare(b.name)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
+        <select className="field" value={f.coOrgId} onChange={(e) => setF({ ...f, coOrgId: e.target.value })}><option value="">— nobody —</option>{linkableOrgs(s.orgs, Number(f.coOrgId) || undefined).filter((o) => o.id !== c.orgId).sort((a, b) => a.name.localeCompare(b.name)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
       <Field label="Pre-authorized per work order ($)" hint="Techs see it on the job; the office is warned when time + materials pass it.">
         <input className="field num" inputMode="decimal" value={f.preAuth} onChange={(e) => setF({ ...f, preAuth: e.target.value })} /></Field>
       <Field label="Invoice note" hint="Printed on every invoice for this contract." className="sm:col-span-2"><textarea className="field min-h-16" maxLength={1000} value={f.invoiceNote} onChange={(e) => setF({ ...f, invoiceNote: e.target.value })} /></Field>
@@ -112,7 +113,7 @@ export function WOBillingFields({ w, c, classic }: { w: WorkOrder; c: Contract; 
   const co = (
     <select className="field" aria-label="Billed care of (c/o)" disabled={!edit || billed} title={billed ? "Invoiced: change it on the contract or issue a credit" : undefined}
       value={w.coOrgId ?? ""} onChange={(e) => s.updateWO(w.id, { coOrgId: e.target.value ? Number(e.target.value) : undefined })}>
-      <option value="">— nobody —</option>{s.orgs.filter((o) => o.id !== w.orgId).sort((a, b) => a.name.localeCompare(b.name)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>);
+      <option value="">— nobody —</option>{linkableOrgs(s.orgs, w.coOrgId).filter((o) => o.id !== w.orgId).sort((a, b) => a.name.localeCompare(b.name)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>);
   const amount = <input className="field num" inputMode="decimal" aria-label="Pre-authorized amount ($)" disabled={!edit} value={pre} onChange={(e) => setPre(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} placeholder={c.preAuth ? `Contract ${money(c.preAuth)}` : "None"} />;
   if (classic) return <>{co}{amount}</>;
   return <>

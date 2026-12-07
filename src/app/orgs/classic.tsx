@@ -1,5 +1,6 @@
 "use client";
 /* Organizations in the Classic (GamePlanPro) layout: search screen and organization card. */
+import { linkableOrgs } from "@/lib/logic";
 import Link from "next/link";
 import { useState } from "react";
 import { Building, Check, FileText, Plus } from "lucide-react";
@@ -97,7 +98,7 @@ function OrgMain({ o, ids }: { o: Org; ids: Set<number> }) {
     <div className="space-y-0.5">
       {txt("name", "Org Name")}
       <CRow label="Parent Org" href={o.parentId ? `/orgs?id=${o.parentId}` : undefined}>{office
-        ? <select aria-label="Parent Org" className="field" value={f.parentId ?? ""} onChange={(e) => setF({ ...f, parentId: e.target.value ? Number(e.target.value) : undefined })}><option value="">— none —</option>{s.orgs.filter((x) => !ids.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+        ? <select aria-label="Parent Org" className="field" value={f.parentId ?? ""} onChange={(e) => setF({ ...f, parentId: e.target.value ? Number(e.target.value) : undefined })}><option value="">— none —</option>{linkableOrgs(s.orgs, Number(f.parentId) || undefined).filter((x) => !ids.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         : <RO>{s.orgs.find((x) => x.id === o.parentId)?.name}</RO>}</CRow>
       <CRow label="Category">{office
         ? <select aria-label="Category" className="field" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{[...new Set([f.category, ...ORG_CATEGORIES])].map((c) => <option key={c}>{c}</option>)}</select>

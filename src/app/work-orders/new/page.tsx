@@ -7,8 +7,8 @@ import { useStore } from "@/lib/store";
 import { Field, PageHeader } from "@/components/ui";
 import { CardWarning, PastWork } from "@/components/wave9";
 import { AccountIssueBanner } from "@/components/contract-parties";
-import type { BillType, Role, Urgency } from "@/lib/types";
-import { matchBuilding, nextFreeSlot, rolesFromContract } from "@/lib/logic";
+import { SKILLS, type BillType, type Role, type Urgency } from "@/lib/types";
+import { buildingDefaultRoles, matchBuilding, nextFreeSlot, rolesFromContract } from "@/lib/logic";
 import { useStaffLabel } from "@/components/wave8";
 
 /** Office: log a service call. Prefill with ?building=&equipment= (from an equipment page or QR code). */
@@ -31,7 +31,7 @@ function NewWO() {
   const b = s.buildings.find((x) => x.id === buildingId) ?? s.buildings[0];
   const poVal = po.trim() || c?.poDefault || "";
   const poMissing = !!c?.poRequired && !poVal;
-  const skills = [...new Set(s.people.flatMap((p) => p.skills ?? []))];
+  const skills = [...new Set([...SKILLS, ...s.people.flatMap((p) => p.skills ?? [])])].sort();
   // Building typeahead: words or * wildcards over name, address and city (T-50).
   const [bq, setBq] = useState(""); const [bOpen, setBOpen] = useState(false);
   const matches = bq.trim() ? s.buildings.filter((x) => matchBuilding(bq, x)).slice(0, 8) : [];
@@ -49,6 +49,7 @@ function NewWO() {
     if (!c) return;
     const roles: Role[] = [{ id: Date.now(), type: "Primary Tech", status: "Posted", ...(skill ? { skill: skill as Role["skill"] } : {}) },
       ...(() => { let n = Date.now(); return rolesFromContract(c, "new", () => ++n); })()];
+    { let n = Date.now() + 500; roles.push(...buildingDefaultRoles(s.people, buildingId, roles, () => ++n)); }
     const id = s.createWorkOrder({
       kind: "WO", contractId: c.id, buildingId, orgId: b.orgId, equipmentIds: equipIds, urgency, billType: (c.allInclusive ? "Non-Billable All-Inclusive" : "Billable") as BillType,
       estimate: "Estimate", pricePending: false, po: poVal || undefined, caller: caller.trim() || undefined, customerRequest: request.trim(), callback: callback || undefined,

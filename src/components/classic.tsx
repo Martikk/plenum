@@ -122,7 +122,7 @@ export type SField<T> =
 
 /** GPP search screen: "Search X (n)", label-left filters, Search, then the results grid (newest first, 200 at a time). */
 export function ClassicSearch<T>({ title, rows, fields, cols, rowKey, href, actions, setLayout, extra, match, initial }: {
-  title: string; rows: T[]; fields: SField<T>[]; cols: { h: string; c: (r: T) => ReactNode; right?: boolean }[];
+  title: string; rows: T[]; fields: SField<T>[]; cols: { h: string; c: (r: T) => ReactNode; right?: boolean; total?: (r: T) => number }[];
   rowKey: (r: T) => string | number; href?: (r: T) => string; actions?: ReactNode; setLayout: (l: Layout) => void; extra?: ReactNode;
   /** Custom test for a field, by label (e.g. "month is one of the profile's months"). */
   match?: Record<string, (r: T, value: string) => boolean>;
@@ -170,6 +170,10 @@ export function ClassicSearch<T>({ title, rows, fields, cols, rowKey, href, acti
             <tbody>{hits.slice(0, shown).map((r) => (
               <tr key={rowKey(r)} className={href ? "cursor-pointer" : undefined} onClick={href ? (e) => { if (!(e.target as HTMLElement).closest("a,button,input,select")) window.location.href = href(r); } : undefined}>
                 {cols.map((c) => <td key={c.h} className={c.right ? "text-right num" : undefined}>{c.c(r)}</td>)}</tr>))}</tbody>
+            {hits.length > 0 && cols.some((c) => c.total) && (
+              <tfoot className="sticky bottom-0 bg-surface"><tr className="font-semibold border-t-2 border-line">{cols.map((c, i) => (
+                <td key={c.h} className={c.right ? "text-right num" : undefined}>{c.total ? new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(hits.reduce((a, r) => a + c.total!(r), 0)) : i === 0 ? `Total (${hits.length})` : ""}</td>))}</tr></tfoot>
+            )}
           </table>
           {!hits.length && <p className="p-4 text-ink-3">Nothing matches. Clear a filter or two.</p>}
         </div>

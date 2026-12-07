@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw, GripVertical, Lock, AlertTriangle, Info, Palmtree, CheckCircle2, Map as MapIcon } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { nextFreeSlot, offOn, timeOffBlocks, ymd } from "@/lib/logic";
+import { customerVisit, nextFreeSlot, offOn, timeOffBlocks, ymd } from "@/lib/logic";
 import { TimeOffPanel } from "@/components/timeoff";
 import { Avatar, RoleStatusBadge, UrgencyTag, PageHeader } from "@/components/ui";
 import type { Person, Role, WorkOrder } from "@/lib/types";
@@ -358,7 +358,7 @@ export default function Dispatch() {
                               </div> : <div className="text-[12px] font-semibold truncate flex items-center gap-1" style={{ color: `var(--s-${st})` }}>
                                 {conflict && <AlertTriangle size={11} />}#{w.id} · {compact ? b?.name : r.status}
                               </div>}
-                              {!compact && <div className="text-[12px] truncate text-ink flex items-center gap-1">{r.confirmedAt && <CheckCircle2 size={11} style={{ color: "var(--ok)" }} />}{b?.name}</div>}
+                              {!compact && <div className="text-[12px] truncate text-ink flex items-center gap-1">{r.confirmedAt && <CheckCircle2 size={11} style={{ color: "var(--ok)" }} />}{customerVisit(r)?.kind === "change" && <span className="font-semibold" style={{ color: "var(--danger)" }} title="Customer asked for another time">↻</span>}{b?.name}</div>}
                               {!readOnly && (!selfOnly || p.id === me.id) && (
                                 <span title="Drag to change duration" className="absolute right-0 inset-y-0 w-2 cursor-ew-resize hover:bg-[var(--primary)]/30"
                                   onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
@@ -461,6 +461,7 @@ function ListView({ from }: { from: Date }) {
               {p && <Avatar initials={p.initials} size={24} title={p.name} />}
               <span className="min-w-0 flex-1"><span className="font-medium">{b?.name}</span> <span className="text-ink-3">· #{w.id} · {r.type}</span><span className="block text-[12.5px] text-ink-2 truncate">{w.customerRequest}</span></span>
               {r.confirmedAt && <span title="Date confirmed" style={{ color: "var(--ok)" }}><CheckCircle2 size={14} /></span>}
+              {(() => { const cv = customerVisit(r); return cv && <span className="text-[12px] font-medium" style={{ color: cv.kind === "confirmed" ? "var(--ok)" : "var(--danger)" }}>{cv.kind === "confirmed" ? "Customer ✓" : "Customer: move"}</span>; })()}
               <RoleStatusBadge s={r.status} size="sm" />
             </Link>); })}
         </div>

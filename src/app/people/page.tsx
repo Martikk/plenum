@@ -1,13 +1,15 @@
 "use client";
+import { duplicateIds, dupKey, linkableOrgs } from "@/lib/logic";
 import { EmailAboutButton } from "@/components/email";
 import { MergeInto } from "@/components/admin-tools";
 import { PrivacyPanel } from "@/components/privacy";
 import { whenSaved } from "@/lib/api";
 import { BulkHandoff } from "@/components/wave7";
+import { HandoverPanel, PositionsPanel } from "@/components/positions";
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Download, Pencil, Check, Plus, Search, Phone, Mail } from "lucide-react";
+import { ArrowLeft, Download, Pencil, Check, Plus, Search, Phone, Mail, Smartphone, MessageSquare } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { fmtDateTime } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
@@ -22,8 +24,10 @@ function PeopleList() {
   const s = useStore(); const L = useLookups();
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<"all" | "staff" | "contact">("all");
+  const [dupOnly, setDupOnly] = useState(false);
+  const dups = duplicateIds(s.people.filter((p) => !p.anonymizedAt), (p) => dupKey(p.name) || (p.email ?? "").toLowerCase());
   const qq = q.trim().toLowerCase();
-  const list = s.people.filter((p) => kind === "all" || p.kind === kind)
+  const list = s.people.filter((p) => kind === "all" || p.kind === kind).filter((p) => !dupOnly || dups.has(p.id))
     .filter((p) => !qq || `${p.name} ${p.title ?? ""} ${p.email ?? ""} ${p.phone ?? ""} ${L.org(p.orgId)?.name ?? ""}`.toLowerCase().includes(qq))
     .sort((a, b) => a.name.localeCompare(b.name));
   return (
@@ -38,6 +42,7 @@ function PeopleList() {
           <div className="relative flex-1 min-w-56 max-w-sm"><Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />
             <input className="field !pl-8" placeholder="Name, title, email, phone, organization" value={q} onChange={(e) => setQ(e.target.value)} /></div>
           {(["all", "staff", "contact"] as const).map((k) => <Chip key={k} active={kind === k} onClick={() => setKind(k)} count={s.people.filter((p) => k === "all" || p.kind === k).length}>{k === "all" ? "All" : k === "staff" ? "Staff" : "Customer contacts"}</Chip>)}
+          {dups.size > 0 && <Chip active={dupOnly} onClick={() => setDupOnly(!dupOnly)} count={dups.size}>Possible duplicates</Chip>}
         </div>
         <table className="tbl">
           <thead><tr><th>Name</th><th>Title</th><th>Organization</th><th>Email</th><th>Phone</th></tr></thead>
@@ -46,7 +51,7 @@ function PeopleList() {
               <td><Link href={`/people?id=${p.id}`} className="inline-flex items-center gap-2 font-medium text-primary"><Avatar initials={p.initials} />{p.name}</Link></td>
               <td className="text-ink-2">{p.title}</td>
               <td>{p.kind === "staff" ? <span className="text-ink-3">Staff · {p.group}</span> : L.org(p.orgId) ? <Link className="text-primary" href={`/orgs?id=${p.orgId}`}>{L.org(p.orgId)!.name}</Link> : "—"}</td>
-              <td className="text-ink-2">{p.email}</td><td className="text-ink-2 num">{p.phone}</td>
+              <td className="text-ink-2">{p.email}</td><td className="text-ink-2 num">{p.mobile ?? p.phone}</td>
             </tr>))}</tbody>
         </table>
       </div>
@@ -81,7 +86,7 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
             <div className="flex-1 min-w-0">
               <h1 className="text-[22px] font-semibold tracking-tight">{p.name}</h1>
               <p className="text-ink-2">{p.title}{p.kind === "staff" ? ` · ${p.group}` : L.org(p.orgId) ? <> · <Link className="text-primary" href={`/orgs?id=${p.orgId}`}>{L.org(p.orgId)!.name}</Link></> : null}</p>
-              <p className="text-ink-2 flex flex-wrap gap-x-4 mt-1">{p.phone && <a href={`tel:${p.phone}`} className="inline-flex items-center gap-1 hover:text-primary"><Phone size={13} />{p.phone}</a>}{p.email && <a href={`mailto:${p.email}`} className="inline-flex items-center gap-1 hover:text-primary"><Mail size={13} />{p.email}</a>}</p>
+              <p className="text-ink-2 flex flex-wrap gap-x-4 mt-1">{p.mobile && <><a href={`tel:${p.mobile}`} aria-label={`Call mobile ${p.mobile}`} className="inline-flex items-center gap-1 min-h-11 hover:text-primary"><Smartphone size={13} />{p.mobile}</a><a href={`sms:${p.mobile}`} className="inline-flex items-center gap-1 min-h-11 hover:text-primary"><MessageSquare size={13} />Text</a></>}{p.phone && <a href={`tel:${p.phone}`} className="inline-flex items-center gap-1 min-h-11 hover:text-primary"><Phone size={13} />{p.phone}<span className="text-ink-3 text-[12px]">direct</span></a>}{p.phone2 && <a href={`tel:${p.phone2}`} className="inline-flex items-center gap-1 min-h-11 hover:text-primary"><Phone size={13} />{p.phone2}<span className="text-ink-3 text-[12px]">main</span></a>}{p.email && <a href={`mailto:${p.email}`} className="inline-flex items-center gap-1 hover:text-primary"><Mail size={13} />{p.email}</a>}</p>
               {p.skills && p.skills.length > 0 && <div className="flex flex-wrap gap-1.5 mt-2">{p.skills.map((k) => <span key={k} className="text-[12px] px-1.5 py-0.5 rounded bg-sunken">{k}</span>)}</div>}
               {p.notes && <p className="mt-2 text-[13px] rounded-md bg-sunken p-2">{p.notes}</p>}
             </div>
@@ -95,9 +100,11 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
             <Field label="Full name *"><input className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
             <Field label="Title"><input className="field" value={f.title ?? ""} onChange={(e) => setF({ ...f, title: e.target.value || undefined })} placeholder="e.g. Strata Manager" /></Field>
             <Field label="Organization"><select className="field" value={f.orgId ?? ""} onChange={(e) => setF({ ...f, orgId: e.target.value ? Number(e.target.value) : undefined })}>
-              <option value="">— none —</option>{s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
+              <option value="">— none —</option>{linkableOrgs(s.orgs, f.orgId).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
             <Field label="Email"><input className="field" type="email" value={f.email ?? ""} onChange={(e) => setF({ ...f, email: e.target.value || undefined })} /></Field>
-            <Field label="Phone"><input className="field" value={f.phone ?? ""} onChange={(e) => setF({ ...f, phone: e.target.value || undefined })} /></Field>
+            <Field label="Mobile"><input className="field" type="tel" value={f.mobile ?? ""} onChange={(e) => setF({ ...f, mobile: e.target.value || undefined })} /></Field>
+            <Field label="Direct phone"><input className="field" type="tel" value={f.phone ?? ""} onChange={(e) => setF({ ...f, phone: e.target.value || undefined })} /></Field>
+            <Field label="Main phone"><input className="field" type="tel" value={f.phone2 ?? ""} onChange={(e) => setF({ ...f, phone2: e.target.value || undefined })} /></Field>
             <Field label="Notes" className="sm:col-span-3"><textarea className="field" value={f.notes ?? ""} onChange={(e) => setF({ ...f, notes: e.target.value || undefined })} placeholder="Access, preferred contact hours…" /></Field>
             <div className="sm:col-span-3 flex justify-end gap-2">
               {!isNew && <button className="btn" onClick={() => setEdit(false)}>Cancel</button>}
@@ -107,6 +114,8 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
         )}
       </div>
       {p && p.kind === "staff" && <BulkHandoff personId={p.id} />}
+      {p && p.kind === "contact" && <PositionsPanel p={p} canEdit={canEdit && !p.anonymizedAt} />}
+      {p && p.kind === "contact" && canEdit && !p.anonymizedAt && <HandoverPanel p={p} />}
       {p && !p.anonymizedAt && <div><MergeInto kind="person" keepId={p.id} /></div>}
       {p && <PrivacyPanel p={p} />}
       {p && (

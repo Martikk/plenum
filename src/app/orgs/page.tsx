@@ -1,4 +1,5 @@
 "use client";
+import { duplicateIds, dupKey, linkableOrgs, peopleAtOrg } from "@/lib/logic";
 import { useCan } from "@/lib/perms";
 import { whenSaved } from "@/lib/api";
 import { useArchive } from "@/lib/archive";
@@ -7,11 +8,13 @@ import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Building2, Download, Pencil, Check, Plus, Search, Users, ScrollText, Phone, Mail } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
-import { deriveStatus, economics, fmtDate, invoiceSubtotal, money } from "@/lib/logic";
+import { deriveStatus, economics, fmtDate, fmtMail, typeCode, invoiceSubtotal, mailError, money, normPostal } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
-import { Avatar, Empty, Field, InvoiceStatusBadge, PageHeader, WOStatusBadge } from "@/components/ui";
+import { Avatar, Chip, Empty, Field, InvoiceStatusBadge, PageHeader, WOStatusBadge } from "@/components/ui";
 import { EmailAboutButton } from "@/components/email";
-import type { Org } from "@/lib/types";
+import { ORG_STATUSES, type Org, type OrgStatus } from "@/lib/types";
+import { RecordFiles } from "@/components/record-files";
+import { MailFields, OrgStatusChip } from "@/components/org-fields";
 import { MergeInto } from "@/components/admin-tools";
 import { FileText } from "lucide-react";
 import { LayoutSwitch, useLayout } from "@/components/classic";
@@ -22,11 +25,15 @@ const CATEGORIES = ["Customer", "Property Management Company", "Strata Unit", "O
 function OrgList() {
   const s = useStore();
   const [q, setQ] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const [dupOnly, setDupOnly] = useState(false);
+  const dups = duplicateIds(s.orgs, (o) => dupKey(o.name));
   const [adding, setAdding] = useState(false);
   const [n, setN] = useState({ name: "", category: "Customer", accountCode: "" });
   const canEdit = useCan()("office.records");
   const qq = q.trim().toLowerCase();
-  const list = s.orgs.filter((o) => !qq || `${o.name} ${o.accountCode ?? ""} ${o.category}`.toLowerCase().includes(qq)).sort((a, b) => a.name.localeCompare(b.name));
+  const hidden = s.orgs.filter((o) => o.status === "Inactive" || o.status === "Defunct").length;
+  const list = s.orgs.filter((o) => !dupOnly || dups.has(o.id)).filter((o) => showAll || dupOnly || (o.status !== "Inactive" && o.status !== "Defunct")).filter((o) => !qq || `${o.name} ${o.accountCode ?? ""} ${o.category}`.toLowerCase().includes(qq)).sort((a, b) => a.name.localeCompare(b.name));
   const count = (id: number) => ({ b: s.buildings.filter((b) => b.orgId === id).length, c: s.contracts.filter((c) => c.orgId === id && c.active).length, w: s.workOrders.filter((w) => w.orgId === id && w.kind === "WO" && !w.closed).length });
 
   return (
@@ -47,12 +54,14 @@ function OrgList() {
       )}
       <div className="card">
         <div className="p-3 border-b border-line"><div className="relative max-w-sm"><Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />
-          <input className="field !pl-8" placeholder="Name, account code, category" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
+          <input className="field !pl-8" aria-label="Find organization" placeholder="Name, account code, category" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          {dups.size > 0 && <span className="mr-3 mt-2 inline-block"><Chip active={dupOnly} onClick={() => setDupOnly(!dupOnly)} count={dups.size}>Possible duplicates</Chip></span>}
+          {hidden > 0 && <label className="inline-flex items-center gap-1.5 text-[13px] mt-2"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />Show inactive and defunct ({hidden})</label>}</div>
         <table className="tbl">
           <thead><tr><th>Organization</th><th>Category</th><th>Account</th><th className="text-right">Buildings</th><th className="text-right">Contracts</th><th className="text-right">Open WOs</th></tr></thead>
           <tbody>{list.map((o) => { const c = count(o.id); const parent = s.orgs.find((p) => p.id === o.parentId); return (
             <tr key={o.id} className="cursor-pointer" onClick={() => (window.location.href = `/orgs?id=${o.id}`)}>
-              <td><Link href={`/orgs?id=${o.id}`} className="font-medium text-primary">{o.name}</Link>{parent && <div className="text-[12px] text-ink-3">under {parent.name}</div>}</td>
+              <td><Link href={`/orgs?id=${o.id}`} className="font-medium text-primary">{o.name}</Link>{o.status && o.status !== "Active" && <span className="ml-2"><OrgStatusChip s={o.status} /></span>}{parent && <div className="text-[12px] text-ink-3">under {parent.name}</div>}</td>
               <td className="text-ink-2">{o.category}</td><td className="font-mono text-[12.5px]">{o.accountCode ?? "—"}</td>
               <td className="text-right num">{c.b}</td><td className="text-right num">{c.c}</td><td className="text-right num">{c.w}</td>
             </tr>); })}</tbody>
@@ -69,6 +78,7 @@ function OrgCard({ id }: { id: number }) {
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState<Org | undefined>(o);
   const canEdit = useCan()("office.records");
+  const addrErr = edit && f?.mail ? mailError(f.mail) : null;
   const d = useMemo(() => {
     if (!o) return null;
     // descendants (for roll-up)
@@ -83,7 +93,7 @@ function OrgCard({ id }: { id: number }) {
   if (!o || !d) return <Empty>Organization not found. <Link className="text-primary" href="/orgs">All organizations</Link></Empty>;
   const subs = s.orgs.filter((x) => x.parentId === id);
   const parent = s.orgs.find((x) => x.id === o.parentId);
-  const people = s.people.filter((p) => p.orgId === id);
+  const people = peopleAtOrg(s.people, id);
   const buildings = s.buildings.filter((b) => d.ids.has(b.orgId));
   const contracts = s.contracts.filter((c) => d.ids.has(c.orgId));
   const openWos = d.wos.filter((w) => w.kind === "WO" && !w.closed).sort((a, b) => b.id - a.id).slice(0, 10);
@@ -95,8 +105,8 @@ function OrgCard({ id }: { id: number }) {
         <div className="flex items-start gap-3 flex-wrap">
           <div className="flex-1 min-w-0">
             <div className="text-ink-3 text-[12.5px]">{o.category}{o.accountCode ? ` · account ${o.accountCode}` : ""}{o.vendorCode ? ` · QuickBooks vendor ${o.vendorCode}` : ""}{parent ? <> · under <Link className="text-primary" href={`/orgs?id=${parent.id}`}>{parent.name}</Link></> : null}</div>
-            <h1 className="text-[22px] font-semibold tracking-tight">{o.name}</h1>
-            <p className="text-ink-2 flex flex-wrap gap-x-4">{o.phone && <span className="inline-flex items-center gap-1"><Phone size={13} />{o.phone}</span>}{o.email && <span className="inline-flex items-center gap-1"><Mail size={13} />{o.email}</span>}{o.address && <span>{o.address}</span>}</p>
+            <h1 className="text-[22px] font-semibold tracking-tight">{o.name}{o.status && o.status !== "Active" && <span className="ml-2 align-middle"><OrgStatusChip s={o.status} /></span>}</h1>
+            <p className="text-ink-2 flex flex-wrap gap-x-4">{o.phone && <span className="inline-flex items-center gap-1"><Phone size={13} />{o.phone}</span>}{o.email && <span className="inline-flex items-center gap-1"><Mail size={13} />{o.email}</span>}{(o.mail || o.address) && <span>{o.mail ? fmtMail(o.mail) : o.address}</span>}</p>
           </div>
           <Link className="btn" href={`/print?doc=statement&org=${id}`}><FileText size={14} />Statement</Link>
           <EmailAboutButton about={{ type: "org", id: o.id }} />
@@ -107,7 +117,7 @@ function OrgCard({ id }: { id: number }) {
             <Field label="Name"><input className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
             <Field label="Category"><select className="field" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{[...new Set([f.category, ...CATEGORIES])].map((c) => <option key={c}>{c}</option>)}</select></Field>
             <Field label="Parent organization"><select className="field" value={f.parentId ?? ""} onChange={(e) => setF({ ...f, parentId: e.target.value ? Number(e.target.value) : undefined })}>
-              <option value="">— none —</option>{s.orgs.filter((x) => !d.ids.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
+              <option value="">— none —</option>{linkableOrgs(s.orgs, f.parentId).filter((x) => !d.ids.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
             <Field label="Account code"><input className="field font-mono" value={f.accountCode ?? ""} onChange={(e) => setF({ ...f, accountCode: e.target.value || undefined })} /></Field>
             {f.category !== "Supplier" && <div className="sm:col-span-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
               <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={!!f.noInvoiceReminder} onChange={(e) => setF({ ...f, noInvoiceReminder: e.target.checked || undefined })} />No unpaid-invoice reminders</label>
@@ -115,9 +125,11 @@ function OrgCard({ id }: { id: number }) {
             {f.category === "Supplier" && <Field label="QuickBooks vendor name"><input className="field" value={f.vendorCode ?? ""} placeholder={f.name} onChange={(e) => setF({ ...f, vendorCode: e.target.value || undefined })} /></Field>}
             <Field label="Phone"><input className="field" value={f.phone ?? ""} onChange={(e) => setF({ ...f, phone: e.target.value || undefined })} /></Field>
             <Field label="Email"><input className="field" type="email" value={f.email ?? ""} onChange={(e) => setF({ ...f, email: e.target.value || undefined })} /></Field>
-            <Field label="Mailing address" className="sm:col-span-2"><input className="field" value={f.address ?? ""} onChange={(e) => setF({ ...f, address: e.target.value || undefined })} /></Field>
-            <div className="flex gap-2 items-end justify-end"><button className="btn" onClick={() => setEdit(false)}>Cancel</button>
-              <button className="btn btn-primary" disabled={!f.name.trim()} onClick={() => { s.saveRecord("org", f as unknown as Record<string, unknown>); setEdit(false); }}><Check size={14} />Save</button></div>
+            <Field label="Status"><select className="field" value={f.status ?? "Active"} onChange={(e) => setF({ ...f, status: e.target.value as OrgStatus })}>{ORG_STATUSES.map((x) => <option key={x}>{x}</option>)}</select></Field>
+            <MailFields m={f.mail} legacy={f.address} onChange={(m) => setF({ ...f, mail: m })} />
+            {addrErr && <p role="alert" className="sm:col-span-3 text-[13px]" style={{ color: "var(--danger)" }}>{addrErr}</p>}
+            <div className="sm:col-span-3 flex gap-2 items-end justify-end"><button className="btn" onClick={() => setEdit(false)}>Cancel</button>
+              <button className="btn btn-primary" disabled={!f.name.trim() || !!addrErr} onClick={() => { const mail = f.mail ? { ...f.mail, postal: normPostal(f.mail.postal) } : undefined; s.saveRecord("org", { ...f, mail, address: mail ? fmtMail(mail) : f.address } as unknown as Record<string, unknown>); setEdit(false); }}><Check size={14} />Save</button></div>
           </div>
         )}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-line rounded-lg overflow-hidden border border-line mt-4">
@@ -131,8 +143,9 @@ function OrgCard({ id }: { id: number }) {
       <div className="grid lg:grid-cols-2 gap-4 items-start">
         <section className="card p-4">
           <h2 className="font-semibold mb-2 inline-flex items-center gap-1.5"><Users size={15} />People ({people.length})</h2>
-          {people.length === 0 ? <p className="text-ink-3">No contacts linked.</p> : <ul className="space-y-2">{people.map((p) => (
-            <li key={p.id}><Link href={`/people?id=${p.id}`} className="flex items-center gap-2 hover:text-primary"><Avatar initials={p.initials} /><span className="font-medium">{p.name}</span><span className="text-ink-3 text-[12.5px]">{p.title}</span></Link></li>))}</ul>}
+          {people.length === 0 ? <p className="text-ink-3">No contacts linked.</p> : <ul className="space-y-2">{people.map(({ p, positions }) => (
+            <li key={p.id} className="flex items-center gap-2 flex-wrap"><Link href={`/people?id=${p.id}`} className="flex items-center gap-2 hover:text-primary"><Avatar initials={p.initials} /><span className="font-medium">{p.name}</span></Link><span className="text-ink-3 text-[12.5px]">{p.title}</span>
+              {positions.map((x) => <span key={x} className="text-[12px] px-1.5 py-0.5 rounded bg-sunken">{x}</span>)}</li>))}</ul>}
           {canEdit && <Link href={`/people?new=1&org=${id}`} className="btn btn-sm mt-3"><Plus size={13} />Add contact</Link>}
         </section>
         <section className="card p-4">
@@ -146,7 +159,7 @@ function OrgCard({ id }: { id: number }) {
         <section className="card overflow-hidden">
           <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Open work orders</div>
           {openWos.length === 0 ? <p className="p-4 text-ink-3">None.</p> : <table className="tbl"><tbody>{openWos.map((w) => (
-            <tr key={w.id}><td><Link className="num text-primary font-medium" href={`/work-orders/view?id=${w.id}`}>{w.id}</Link></td><td className="truncate max-w-64">{w.customerRequest}</td><td><WOStatusBadge s={deriveStatus(w)} size="sm" /></td></tr>))}</tbody></table>}
+            <tr key={w.id}><td><Link className="num text-primary font-medium" href={`/work-orders/view?id=${w.id}`}>{w.id}</Link></td><td className="font-mono text-[12px] text-ink-3">{(() => { const c = L.contract(w.contractId); return c ? typeCode(c, "WO").replace("-WO", "") : ""; })()}</td><td className="truncate max-w-64">{w.customerRequest}</td><td><WOStatusBadge s={deriveStatus(w)} size="sm" /></td><td className="num text-ink-3 text-[12.5px]">{fmtDate(w.createdAt)}</td></tr>))}</tbody></table>}
         </section>
       </div>
       {d.invs.length > 0 && (
@@ -157,6 +170,7 @@ function OrgCard({ id }: { id: number }) {
               <tr key={i.id}><td><Link className="num text-primary" href={`/invoices?open=${i.id}`}>{i.id}</Link></td><td className="num">{fmtDate(i.date)}</td><td className="num">{i.woId}</td><td className="text-right num">{money(invoiceSubtotal(i))}</td><td><InvoiceStatusBadge s={i.status} size="sm" /></td></tr>))}</tbody></table>
         </section>
       )}
+      <RecordFiles kind="org" id={id} />
     </div>
   );
 }

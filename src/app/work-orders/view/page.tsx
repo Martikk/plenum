@@ -18,8 +18,9 @@ import {
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import {
   billing, deriveStatus, economics, ratesFor, fmtDate, fmtDateTime, invoiceSubtotal, materialSell, money, money2, pct, typeCode, MARGIN_THRESHOLD, PST,
-  ymd,
+  ymd, underWarranty, customerVisit,
 } from "@/lib/logic";
+import { WarrantyBadge } from "@/components/equipment-ui";
 import {
   Avatar, Empty, Field, InvoiceStatusBadge, MarginMeter, QuoteStatusBadge, RoleStatusBadge, UrgencyTag, WOStatusBadge,
 } from "@/components/ui";
@@ -373,7 +374,7 @@ function Overview({ w }: { w: WorkOrder }) {
         <div className="md:col-span-2" aria-label="Equipment on this work order" role="group">
           <div className="label mb-1">Equipment on this job</div>
           {w.equipmentIds.length ? <div className="flex flex-wrap gap-2">{w.equipmentIds.map((id) => { const q = L.equip(id); return q && (
-            <Link key={id} href={`/equipment?id=${id}`} className="inline-flex items-center gap-1.5 text-[13px] px-2 py-1 rounded border border-line hover:border-primary"><span className="font-mono text-ink-2">{q.tag}</span>{q.type}{q.location ? <span className="text-ink-3">· {q.location}</span> : null}</Link>); })}</div>
+            <Link key={id} href={`/equipment?id=${id}`} className="inline-flex items-center gap-1.5 text-[13px] px-2 py-1 rounded border border-line hover:border-primary"><span className="font-mono text-ink-2">{q.tag}</span>{q.type}{q.location ? <span className="text-ink-3">· {q.location}</span> : null}{underWarranty(q) && <WarrantyBadge />}</Link>); })}</div>
             : <p className="text-[13px] text-ink-3">No equipment linked.</p>}
         </div>
       </div>
@@ -422,6 +423,7 @@ function Roles({ w }: { w: WorkOrder }) {
                       ? <span className="inline-flex items-center gap-1" style={{ color: "var(--warn)" }}><Clock size={13} />Asked {fmtDateTime(r.confirmRequestedAt)}{s.persona !== "tech" && <button className="ml-1 text-primary" onClick={() => s.confirmDate(w.id, r.id)}>Mark confirmed</button>}</span>
                       : s.persona !== "tech" ? <button className="text-primary" onClick={() => s.requestConfirm(w.id, r.id)}>Ask to confirm</button> : <span className="text-ink-3">—</span>)
                     : <span className="text-ink-3">—</span>}
+                  {tech && (() => { const cv = customerVisit(r); return cv && <div className="inline-flex items-center gap-1 mt-0.5" style={{ color: cv.kind === "confirmed" ? "var(--ok)" : "var(--danger)" }}>{cv.kind === "confirmed" ? "Customer confirmed" : `Customer asks to move${cv.note ? `: ${cv.note}` : ""}`}</div>; })()}
                 </td>
                 <td>
                   {tech ? (<>

@@ -45,6 +45,8 @@ export interface CalcSettings {
   glCodes?: Record<string, string>;
   /** Pick-lists for equipment records. */
   equipmentTypes?: string[]; manufacturers?: string[];
+  /** Short codes for equipment types ("Rooftop Unit" → RTU) and the refrigerant list (T-37). */
+  equipmentTypeCodes?: Record<string, string>; refrigerants?: string[];
   /** Alert the office when a tech has been on site (Responding) longer than this without an update. */
   safetyCheckHours?: number;
   /** Lone-worker alerts sent by the server (WorkSafeBC working alone), so nobody depends on an office browser being open:
@@ -827,4 +829,105 @@ export function docTextFor(s: DocState, company: { name: string; phone: string }
   const out: Partial<Record<DocSlot, string>> = {};
   for (const slot of DOC_SLOTS[doc]) { const t = pickTemplate(s.docTemplates, doc, slot, w.docText, c); if (t) out[slot] = mergeFields(t.body, vals); }
   return out;
+}
+
+/* ---------- Organization status and mailing address (T-34) ---------- */
+/** Organizations that can be picked for a new link (contract, contact, building…): Active ones, plus the one already chosen. */
+export function linkableOrgs<T extends { id: number; status?: string }>(orgs: T[], keepId?: number): T[] {
+  return orgs.filter((o) => !o.status || o.status === "Active" || o.id === keepId);
+}
+export const orgLinkable = (o?: { status?: string } | null) => !!o && (!o.status || o.status === "Active");
+export const PROVINCES = ["BC", "AB", "SK", "MB", "ON", "QC", "NB", "NS", "PE", "NL", "YT", "NT", "NU"];
+/** Canadian postal code A1A 1A1 (US ZIP 12345 / 12345-6789 also accepted for US addresses). */
+export function postalOk(postal: string, country: string): boolean {
+  const p = postal.trim().toUpperCase();
+  return country === "USA" ? /^\d{5}(-\d{4})?$/.test(p) : /^[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z] ?\d[ABCEGHJ-NPRSTV-Z]\d$/.test(p);
+}
+export const normPostal = (p: string) => { const x = p.trim().toUpperCase().replace(/\s+/g, ""); return /^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(x) ? `${x.slice(0, 3)} ${x.slice(3)}` : p.trim().toUpperCase(); };
+export function fmtMail(m?: { street1: string; street2?: string; city: string; province: string; postal: string; country: string }): string {
+  if (!m) return "";
+  return [m.street1, m.street2, `${m.city} ${m.province} ${m.postal}`.trim(), m.country === "Canada" ? "" : m.country].filter(Boolean).join(", ");
+}
+export function mailError(m: unknown): string | null {
+  if (m == null) return null;
+  const x = m as Record<string, unknown>;
+  const str = (k: string, max: number, req = true) => (x[k] == null || x[k] === "" ? !req : typeof x[k] === "string" && (x[k] as string).length <= max);
+  if (!str("street1", 120) || !str("street2", 120, false) || !str("city", 80) || !str("province", 40) || !str("country", 60)) return "Mailing address needs street, city, province and country";
+  if (typeof x.postal !== "string" || !postalOk(x.postal, String(x.country))) return "Postal code looks wrong (A1A 1A1)";
+  return null;
+}
+
+/* ---------- Positions and hand-over (T-35) ---------- */
+type PosPerson = { id: number; name?: string; kind?: string; orgId?: number; positions?: { id: number; orgId?: number; buildingId?: number; position: string; title?: string; status: string; since?: string; until?: string }[] };
+/** People at an organization: its primary contacts plus anyone holding an active position there. */
+export function peopleAtOrg<T extends PosPerson>(people: T[], orgId: number): { p: T; positions: string[] }[] {
+  return people.filter((p) => p.orgId === orgId || p.positions?.some((x) => x.orgId === orgId && x.status === "Active"))
+    .map((p) => ({ p, positions: (p.positions ?? []).filter((x) => x.orgId === orgId && x.status === "Active").map((x) => x.position) }));
+}
+export function peopleAtBuilding<T extends PosPerson>(people: T[], buildingId: number): { p: T; positions: string[] }[] {
+  return people.filter((p) => p.positions?.some((x) => x.buildingId === buildingId && x.status === "Active"))
+    .map((p) => ({ p, positions: (p.positions ?? []).filter((x) => x.buildingId === buildingId && x.status === "Active").map((x) => x.position) }));
+}
+/** New WO at a building: its active Property Manager / Site Contact join as Property Contact, unless the contract
+ *  already names a Property or Key Contact (contract roles override the building default — GPP rule). */
+export function buildingDefaultRoles(people: PosPerson[], buildingId: number, existing: { type: string; personId?: number }[], nid: () => number): { id: number; type: "Property Contact"; personId: number; status: "Assigned" }[] {
+  if (existing.some((r) => r.type === "Property Contact" || r.type === "Key Contact")) return [];
+  const at = peopleAtBuilding(people, buildingId);
+  const pick = at.find((x) => x.positions.includes("Property Manager")) ?? at.find((x) => x.positions.includes("Site Contact"));
+  return pick && !existing.some((r) => r.personId === pick.p.id) ? [{ id: nid(), type: "Property Contact", personId: pick.p.id, status: "Assigned" }] : [];
+}
+/** What a hand-over from one contact to another moves: active positions and contract roles. */
+export function handoverPlan(fromId: number, people: PosPerson[], contracts: { id: number; defaultRoles?: { personId: number; active: boolean }[]; defaultRolePersonIds?: number[] }[]) {
+  const from = people.find((p) => p.id === fromId);
+  const positions = (from?.positions ?? []).filter((x) => x.status === "Active");
+  const cs = contracts.filter((c) => (c.defaultRoles ?? []).some((r) => r.personId === fromId && r.active) || (!c.defaultRoles && (c.defaultRolePersonIds ?? []).includes(fromId)));
+  return { positions, contracts: cs };
+}
+export function positionsError(list: unknown): string | null {
+  if (list == null) return null;
+  if (!Array.isArray(list) || list.length > 60) return "Up to 60 positions";
+  for (const x of list as Record<string, unknown>[]) {
+    if (!x || !Number.isInteger(x.id) || typeof x.position !== "string" || !x.position.trim() || x.position.length > 60) return "Each position needs a name";
+    if ((x.orgId == null) === (x.buildingId == null)) return "A position is at an organization or a building";
+    if (x.status !== "Active" && x.status !== "Inactive") return "Position status is Active or Inactive";
+    if (x.title != null && (typeof x.title !== "string" || x.title.length > 80)) return "Position title is up to 80 characters";
+  }
+  return null;
+}
+
+/* ---------- Equipment reference data (T-37) ---------- */
+export const DEFAULT_REFRIGERANTS = ["R-410A", "R-32", "R-454B", "R-22", "R-134a", "R-407A", "R-407C", "R-407F", "R-404A", "R-417A", "R-421A", "R-422A", "R-422D", "R-438A", "R-448A", "R-290", "R-600A", "R-717", "R-744", "R-1234YF", "R-1234ZE", "R-513A", "R-507A"];
+export const refrigerantList = (settings: { refrigerants?: string[] }, current?: string) => {
+  const list = settings.refrigerants?.length ? settings.refrigerants : DEFAULT_REFRIGERANTS;
+  return current && !list.includes(current) ? [current, ...list] : list;
+};
+export const underWarranty = (e: { warrantyUntil?: string }, today = ymd(new Date())) => !!e.warrantyUntil && e.warrantyUntil >= today;
+/** "Rooftop Unit | RTU" lines ⇄ names + short codes. */
+export function parseTypeLines(text: string): { types: string[]; codes: Record<string, string> } {
+  const types: string[] = []; const codes: Record<string, string> = {};
+  for (const l of text.split("\n").map((x) => x.trim()).filter(Boolean)) {
+    const [n, c] = l.split("|").map((x) => x.trim());
+    if (!n || types.includes(n)) continue;
+    types.push(n.slice(0, 80)); if (c) codes[n.slice(0, 80)] = c.toUpperCase().slice(0, 10);
+  }
+  return { types, codes };
+}
+export const typeLines = (types: string[] = [], codes: Record<string, string> = {}) => types.map((t) => (codes[t] ? `${t} | ${codes[t]}` : t)).join("\n");
+
+/** The customer's answer to a scheduled visit (T-40), valid only for the time it was given for. */
+export function customerVisit(r: { start?: string; customerConfirmedAt?: string; customerConfirmedStart?: string; customerChange?: { at: string; note?: string; start?: string } }): { kind: "confirmed" | "change"; at: string; note?: string } | null {
+  if (!r.start) return null;
+  if (r.customerConfirmedAt && r.customerConfirmedStart === r.start) return { kind: "confirmed", at: r.customerConfirmedAt };
+  if (r.customerChange && r.customerChange.start === r.start) return { kind: "change", at: r.customerChange.at, note: r.customerChange.note };
+  return null;
+}
+
+/* ---------- Possible duplicates (M-696) ---------- */
+/** Normalized name for duplicate checks: case, punctuation, "the", company suffixes and extra spaces don't count. */
+export const dupKey = (s: string) => s.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9 ]+/g, " ").replace(/\b(the|ltd|limited|inc|incorporated|corp|corporation|co|company|llc)\b/g, " ").replace(/\s+/g, " ").trim();
+/** Ids whose key is shared with at least one other record. */
+export function duplicateIds<T extends { id: number }>(rows: T[], key: (r: T) => string): Set<number> {
+  const m = new Map<string, number[]>();
+  for (const r of rows) { const k = key(r); if (!k) continue; m.set(k, [...(m.get(k) ?? []), r.id]); }
+  return new Set([...m.values()].filter((v) => v.length > 1).flat());
 }

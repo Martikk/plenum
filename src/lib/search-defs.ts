@@ -2,8 +2,8 @@
  * Advanced search: every register is described here as filters + columns (no UI). The search page renders any of them
  * with the same features: filters kept in the URL, sorting, group-by totals ("report"), selection, CSV, saved searches.
  */
-import { deriveStatus, economics, etaLate, invoiceSubtotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
-import { DECLINE_REASONS, MATERIAL_STATUSES } from "./types";
+import { deriveStatus, economics, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
+import { DECLINE_REASONS, MATERIAL_STATUSES, SKILLS } from "./types";
 import { TECH_ROLES } from "./types";
 import type { Building, Contract, Equipment, HistoryItem, Invoice, MaterialEntry, Org, Person, PriceItem, Procedure, Role, TimeEntry, TimeOff, WorkOrder } from "./types";
 
@@ -264,6 +264,9 @@ const invoice: Entity<Invoice> = {
     { key: "po", label: "PO #", type: "text", get: (i, c) => c.wo(i.woId)?.po },
     { key: "ctype", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (i, c) => c.contract(c.wo(i.woId)?.contractId)?.type },
     { key: "unit", label: "Business unit", type: "select", options: (c) => opt(c.settings.businessUnits ?? uniq(c.contracts.map((k) => k.businessUnit))), get: (i, c) => c.contract(c.wo(i.woId)?.contractId)?.businessUnit },
+    { key: "bldg", label: "Building", type: "text", group: "Where", get: (i, c) => c.building(c.wo(i.woId)?.buildingId)?.name },
+    { key: "loc", label: "Location (address or city)", type: "text", group: "Where", get: (i, c) => { const b = c.building(c.wo(i.woId)?.buildingId); return b ? `${b.address} ${b.city}` : ""; } },
+    { key: "rep", label: "Sales rep (contract)", type: "select", group: "Where", options: staffOpts, get: (i, c) => String(c.contract(c.wo(i.woId)?.contractId)?.salesRepId ?? "") },
   ],
   columns: [
     { key: "id", label: "Invoice #", get: (i) => i.id, href: (i) => `/print?doc=invoice&id=${i.id}` },
@@ -274,6 +277,10 @@ const invoice: Entity<Invoice> = {
     { key: "wo", label: "WO", get: (i) => i.woId, href: (i) => `/work-orders/view?id=${i.woId}` },
     { key: "ctype", label: "Contract type", get: (i, c) => c.contract(c.wo(i.woId)?.contractId)?.type, group: true },
     { key: "amount", label: "Subtotal", get: (i) => invoiceSubtotal(i), kind: "money", sum: true },
+    { key: "gst", label: "GST", get: (i) => invoiceGst(i), kind: "money", sum: true },
+    { key: "total", label: "Incl GST", get: (i) => invoiceTotal(i), kind: "money", sum: true },
+    { key: "parent", label: "Parent", get: (i, c) => c.org(c.org(c.wo(i.woId)?.orgId)?.parentId)?.name, group: true },
+    { key: "building", label: "Building", get: (i, c) => c.building(c.wo(i.woId)?.buildingId)?.name, group: true },
   ],
 };
 
@@ -373,7 +380,7 @@ const person: Entity<Person> = {
     { key: "name", label: "Name", type: "text", get: (p) => p.name },
     { key: "kind", label: "Category", type: "select", options: () => [["staff", "Staff"], ["contact", "Customer contact"]], get: (p) => p.kind },
     { key: "group", label: "Group", type: "select", options: () => opt(["Journeyman", "Apprentice", "Office"]), get: (p) => p.group },
-    { key: "skill", label: "Skill", type: "select", options: (c) => opt(uniq(c.people.flatMap((p) => p.skills ?? []))), get: (p) => p.skills ?? [] },
+    { key: "skill", label: "Skill", type: "select", options: (c) => opt(uniq([...SKILLS, ...c.people.flatMap((p) => p.skills ?? [])])), get: (p) => p.skills ?? [] },
     { key: "org", label: "Organization", type: "select", options: orgOpts, get: (p) => String(p.orgId ?? "") },
     { key: "phone", label: "Phone", type: "text", get: (p) => p.phone },
     { key: "email", label: "Email", type: "text", get: (p) => p.email },

@@ -5,7 +5,8 @@ import { MergeInto } from "@/components/admin-tools";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, FileText } from "lucide-react";
+import { RecordFiles } from "@/components/record-files";
 import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, fmtDate, money, typeCode } from "@/lib/logic";
 import { Empty, MarginMeter, QuoteStatusBadge, WOStatusBadge } from "@/components/ui";
@@ -65,7 +66,8 @@ function ContractDetail() {
       <ContractEditor key={JSON.stringify(c)} c={c} />
       <BudgetBar c={c} />
       <RateLog c={c} />
-      <div className="mt-4 flex flex-wrap items-start gap-2"><CopyContract c={c} className="btn btn-sm" /><MergeInto kind="contract" keepId={c.id} /></div>
+      <div className="mt-4 flex flex-wrap items-start gap-2"><CopyContract c={c} className="btn btn-sm" /><MergeInto kind="contract" keepId={c.id} />
+        <Link className="btn btn-sm" href={`/print?doc=statement&contract=${c.id}`}><FileText size={13} />Invoice statement</Link><Link className="btn btn-sm" href={`/print?doc=quotestatement&contract=${c.id}`}><FileText size={13} />Quote statement</Link></div>
       <section className="card p-4 mt-4" aria-labelledby="cp-h"><h2 id="cp-h" className="font-semibold mb-1">Parties</h2><ContractParties c={c} />
         {(c.poDefault || c.poNote) && <div className="mt-3 text-[13px] rounded-md bg-sunken p-2">{c.poDefault && <>PO default <span className="font-mono">{c.poDefault}</span>. </>}{c.poNote}</div>}
       </section>
@@ -82,6 +84,7 @@ function ContractDetail() {
           </tbody>
         </table>
       </div>
+      <div className="mt-4"><RecordFiles kind="contract" id={c.id} title="Contract files & notes" /></div>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { downloadMyData } from "@/components/privacy";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
-import { Wrench, Plus, ThumbsUp, ThumbsDown, Printer, LogOut, FileText, ClipboardCheck, Receipt, ArrowLeft, Check, Download } from "lucide-react";
+import { Wrench, Plus, ThumbsUp, ThumbsDown, Printer, LogOut, FileText, ClipboardCheck, Receipt, ArrowLeft, Check, Download, Cog, CalendarCheck } from "lucide-react";
 import { apiEnabled, logout, portal, storedUser, type PortalData } from "@/lib/api";
 import { DECLINE_REASONS } from "@/lib/types";
 import { useStore } from "@/lib/store";
@@ -12,7 +12,7 @@ import { Logo } from "@/components/shell";
 import { Empty } from "@/components/ui";
 import { Thumb } from "@/components/files";
 
-type Tab = "requests" | "quotes" | "reports" | "invoices";
+type Tab = "requests" | "quotes" | "reports" | "invoices" | "equipment";
 
 function Pill({ tone, children }: { tone: string; children: React.ReactNode }) {
   return <span className="text-[12px] font-medium rounded-full px-2 py-0.5" style={{ color: `var(--s-${tone})`, background: `var(--s-${tone}-bg)` }}>{children}</span>;
@@ -110,6 +110,7 @@ export default function Portal() {
     ["quotes", "Quotes", <FileText key="i" size={16} />, data?.quotes.length ?? 0],
     ["reports", "Service reports", <ClipboardCheck key="i" size={16} />, data?.reports.length ?? 0],
     ["invoices", "Invoices", <Receipt key="i" size={16} />, data?.invoices.length ?? 0],
+    ["equipment", "Equipment", <Cog key="i" size={16} />, data?.equipment?.length ?? 0],
   ];
 
   return (
@@ -118,7 +119,7 @@ export default function Portal() {
         <div className="max-w-4xl mx-auto px-4 h-14 flex items-center gap-3">
           <Logo size={26} /><span className="font-semibold">{data?.company?.name ?? ""}</span><span className="text-ink-3 hidden sm:inline">· Customer portal</span>
           <div className="flex-1" />
-          {isCustomer ? <><button className="btn btn-ghost" onClick={() => void downloadMyData().catch((e) => alert((e as Error).message))}><Download size={15} /><span className="hidden sm:inline">My data</span></button><button className="btn btn-ghost" onClick={logout}><LogOut size={15} />Sign out</button></>
+          {isCustomer ? <><button className="btn btn-ghost" aria-label="Download my data" onClick={() => void downloadMyData().catch((e) => alert((e as Error).message))}><Download size={15} /><span className="hidden sm:inline">My data</span></button><button className="btn btn-ghost" onClick={logout}><LogOut size={15} />Sign out</button></>
             : <Link href="/" className="btn btn-ghost"><ArrowLeft size={15} />Back to Plenum</Link>}
         </div>
       </header>
@@ -137,7 +138,8 @@ export default function Portal() {
               <h1 className="text-[22px] font-semibold tracking-tight">{data.org.name}</h1>
               <p className="text-ink-2">{pending ? `${pending} quote${pending > 1 ? "s" : ""} waiting for your decision.` : "Nothing waiting for you right now."}</p>
             </div>
-            {flash && <div className="card p-3 flex items-center gap-2" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}><Check size={16} />{flash}</div>}
+            {flash && <div role="status" className="card p-3 flex items-center gap-2" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}><Check size={16} />{flash}</div>}
+            {!!data.visits?.length && <Visits visits={data.visits} canAnswer={isCustomer} onDone={(m) => { setFlash(m); load(); }} />}
             <nav className="flex gap-1 border-b border-line no-print overflow-x-auto">
               {tabs.map(([k, l, i, n]) => (
                 <button key={k} onClick={() => setTab(k)} className={clsx("px-3 h-10 -mb-px border-b-2 font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0", tab === k ? "border-primary text-primary" : "border-transparent text-ink-2")}>
@@ -145,6 +147,7 @@ export default function Portal() {
                 </button>
               ))}
             </nav>
+            {tab === "equipment" && <PortalEquipment data={data} />}
             {tab === "requests" && data && <Requests data={data} canRequest={isCustomer} onDone={(id) => { setFlash(`Request #${id} received. Our dispatcher will confirm a time.`); load(); }} />}
             {tab === "quotes" && (data.quotes.length ? data.quotes.map((q) => <QuoteCard key={q.id} q={q} gst={data.gst} canDecide={isCustomer} onDone={() => { setFlash(`Thanks — your decision on quote #${q.id} was sent to our office.`); load(); }} />) : <Empty>No quotes.</Empty>)}
             {tab === "reports" && (data.reports.length ? data.reports.map((r) => (
@@ -179,6 +182,56 @@ export default function Portal() {
           </>
         )}
       </main>
+    </div>
+  );
+}
+
+/** Upcoming technician visits: the customer confirms the time or asks for another one (T-40). */
+function Visits({ visits, canAnswer, onDone }: { visits: NonNullable<PortalData["visits"]>; canAnswer: boolean; onDone: (msg: string) => void }) {
+  const [asking, setAsking] = useState<string | null>(null); const [note, setNote] = useState(""); const [err, setErr] = useState<string | null>(null);
+  const when = (iso: string) => new Date(iso).toLocaleString("en-CA", { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+  const answer = async (v: (typeof visits)[number], a: "confirm" | "change") => {
+    setErr(null);
+    try { await portal.visit(v.woId, v.roleId, a, a === "change" ? note : undefined); setAsking(null); setNote(""); onDone(a === "confirm" ? `Thanks — visit on ${when(v.start)} confirmed.` : "Thanks — our dispatcher will call you with a new time."); }
+    catch (e) { setErr((e as Error).message); }
+  };
+  return (
+    <section className="card p-4 bg-surface no-print" aria-labelledby="visits-h">
+      <h2 id="visits-h" className="font-semibold mb-2 inline-flex items-center gap-1.5"><CalendarCheck size={16} />Upcoming visits</h2>
+      <ul className="divide-y divide-line">{visits.map((v) => { const k = `${v.woId}-${v.roleId}`; return (
+        <li key={k} className="py-2 flex flex-wrap items-center gap-2">
+          <div className="flex-1 min-w-48"><div className="font-medium num">{when(v.start)}</div><div className="text-[13px] text-ink-2">{v.building} · #{v.woId}{v.tech ? ` · ${v.tech}` : ""} — {v.request}</div></div>
+          {v.confirmedAt ? <Pill tone="complete">Confirmed</Pill> : v.changeAsked ? <Pill tone="incomplete">New time requested</Pill> : canAnswer && (asking === k
+            ? <span className="flex flex-wrap gap-2 items-center"><input className="field !h-11 !w-56" aria-label="What time suits you?" placeholder="What suits you? (optional)" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /><button className="btn !h-11" onClick={() => void answer(v, "change")}>Send</button><button className="btn btn-ghost !h-11" onClick={() => setAsking(null)}>Cancel</button></span>
+            : <span className="flex gap-2"><button className="btn btn-primary !h-11" onClick={() => void answer(v, "confirm")}>Confirm this time</button><button className="btn !h-11" onClick={() => setAsking(k)}>Need a different time</button></span>)}
+        </li>); })}</ul>
+      {err && <p role="alert" className="text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
+    </section>
+  );
+}
+
+/** Units at the customer's buildings, grouped by building, with search and Print / PDF (T-40). */
+function PortalEquipment({ data }: { data: PortalData }) {
+  const [q, setQ] = useState("");
+  const qq = q.trim().toLowerCase();
+  const list = (data.equipment ?? []).filter((e) => !qq || [e.tag, e.type, e.manufacturer, e.model, e.serial, e.location, e.building].join(" ").toLowerCase().includes(qq));
+  const groups = [...new Set(list.map((e) => e.building))];
+  if (!data.equipment?.length) return <Empty>No equipment on file.</Empty>;
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2 items-center no-print">
+        <input className="field !w-72" aria-label="Find equipment" placeholder="Tag, type, model, serial, location" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="btn ml-auto" onClick={() => window.print()}><Printer size={15} />Print / PDF</button>
+      </div>
+      <h2 className="hidden print:block text-[18px] font-semibold">Equipment list — {data.org.name}</h2>
+      {groups.map((g) => (
+        <section key={g} className="card bg-surface overflow-hidden" aria-label={g}>
+          <h3 className="px-4 h-11 flex items-center border-b border-line font-semibold">{g}</h3>
+          <table className="tbl max-sm:hidden"><thead><tr><th>Tag</th><th>Type</th><th>Make / model</th><th>Serial</th><th>Location</th><th>Last service</th></tr></thead>
+            <tbody>{list.filter((e) => e.building === g).map((e) => <tr key={e.id}><td className="font-mono">{e.tag}</td><td>{e.type}</td><td>{[e.manufacturer, e.model].filter(Boolean).join(" ") || "—"}</td><td className="font-mono text-[12.5px]">{e.serial ?? "—"}</td><td className="text-ink-2">{e.location ?? "—"}</td><td className="num text-ink-2">{e.lastService ? fmtDate(e.lastService) : "—"}</td></tr>)}</tbody></table>
+          <ul className="sm:hidden divide-y divide-line">{list.filter((e) => e.building === g).map((e) => <li key={e.id} className="px-4 py-2 text-[13.5px]"><div><span className="font-mono font-medium">{e.tag}</span> {e.type}</div><div className="text-ink-3">{[e.manufacturer, e.model, e.serial, e.location].filter(Boolean).join(" · ")}{e.lastService ? ` · serviced ${fmtDate(e.lastService)}` : ""}</div></li>)}</ul>
+        </section>
+      ))}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import { BuildingLink } from "@/components/building-ui";
 import Link from "next/link";
 import { useLookups, useStore } from "@/lib/store";
-import { deriveStatus, fmtDate, invoiceSubtotal, money } from "@/lib/logic";
+import { deriveStatus, fmtDate, invoiceSubtotal, money, typeCode } from "@/lib/logic";
 import type { Contract, Equipment, Invoice, Person, WorkOrder } from "@/lib/types";
 import { InvoiceStatusBadge, QuoteStatusBadge, WOStatusBadge } from "@/components/ui";
 import { CTable } from "@/components/classic";
@@ -16,6 +16,7 @@ export function WoGrid({ rows, label, empty = "None." }: { rows: WorkOrder[]; la
   return <CTable label={label} empty={empty} rows={sorted} cols={[
     { h: "ID", c: (w) => <Link className="num text-primary font-medium" href={`/work-orders/view?id=${w.id}`}>{w.id}</Link> },
     { h: "WO/QO", c: (w) => w.kind },
+    { h: "Type", c: (w) => { const c = L.contract(w.contractId); return c ? <span className="font-mono text-[12px]">{typeCode(c, w.kind).replace(/-(WO|QO)$/, "")}</span> : "—"; } },
     { h: "Building", c: (w) => <BuildingLink id={w.buildingId} /> },
     { h: "Request", c: (w) => <span className="line-clamp-2">{w.customerRequest}</span> },
     { h: "Urgency", c: (w) => w.urgency },

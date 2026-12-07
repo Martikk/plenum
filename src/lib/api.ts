@@ -204,6 +204,8 @@ export interface PortalData {
   quotes: { id: number; status: "Sent" | "Approved" | "Declined"; sentAt?: string; building: string; address: string; request: string; recommended?: string; equipment: string[]; estimate: boolean; validUntil?: string; expired?: boolean; lines: { description: string; amount: number }[]; subtotal: number }[];
   requests: { id: number; building: string; at: string; request: string; status: string; scheduled?: string; notes?: { at: string; text: string }[] }[];
   buildings: { id: number; name: string; address: string }[];
+  equipment?: { id: number; buildingId: number; building: string; tag: string; type: string; manufacturer?: string; model?: string; serial?: string; location?: string; lastService?: string }[];
+  visits?: { woId: number; roleId: number; building: string; start: string; request: string; tech?: string; confirmedAt?: string; changeAsked?: string }[];
   reports: { id: number; building: string; address: string; completedAt: string; request: string; workPerformed: string; techs: string[]; equipment: string[]; hours: number; signature?: { name: string; at: string; image: string }; notes?: { at: string; text: string }[]; files?: { id: number; name: string; mime: string }[] }[];
   invoices: { id: number; woId: number; date: string; status: "Sent" | "Paid"; building: string; po?: string; progress: boolean; lines: { kind: string; description: string; amount: number; qty?: number; rate?: number; noGst?: boolean }[]; subtotal: number; gstAmount?: number; note?: string; request?: string }[];
 }
@@ -213,6 +215,9 @@ export const portal = {
     call<{ id: number }>("/api/portal/requests", { method: "POST", body: JSON.stringify(r) }),
   decide: (id: number, decision: "approve" | "decline", name: string, comment: string, reason?: string) =>
     call(`/api/portal/quotes/${id}/decision`, { method: "POST", body: JSON.stringify({ decision, name, comment, ...(reason ? { reason } : {}) }) }),
+  /** Confirm a scheduled visit or ask for another time (T-40). */
+  visit: (woId: number, roleId: number, answer: "confirm" | "change", note?: string) =>
+    call(`/api/portal/visits/${woId}/${roleId}`, { method: "POST", body: JSON.stringify({ answer, ...(note ? { note } : {}) }) }),
 };
 
 export const users = {
@@ -432,6 +437,18 @@ export const files = {
     blobCache.set(key, u);
     return u;
   },
+};
+
+/** Files and notes on customers, buildings, units, contracts, projects and invoices (T-36). */
+export type RecordKind = "org" | "building" | "equipment" | "contract" | "project" | "invoice";
+export interface RecordNote { id: number; text: string; at: string; by: string | null }
+const VKIND: Record<RecordKind, string> = { org: "org", building: "building", equipment: "equipment", contract: "contracts", project: "project", invoice: "invoices" };
+export const recordFiles = {
+  list: (kind: RecordKind, id: number) => call<{ files: FileRow[]; notes: RecordNote[] }>(`/api/record/${kind}/${id}/attachments`),
+  upload: async (kind: RecordKind, id: number, f: File) => call<{ id: number }>(`/api/record/${kind}/${id}/files`, { method: "POST", body: JSON.stringify(await prepare(f)) }),
+  note: (kind: RecordKind, id: number, text: string) => call<RecordNote>(`/api/record/${kind}/${id}/notes`, { method: "POST", body: JSON.stringify({ text }) }),
+  removeNote: (id: number) => call(`/api/record-notes/${id}`, { method: "DELETE" }),
+  versions: (kind: RecordKind, id: number) => call<{ version: number; at: string; email: string | null }[]>(`/api/versions/${VKIND[kind]}/${id}`),
 };
 
 /** QuickBooks export bookkeeping: stamp the invoices that went into a file; prepare one for re-export. */

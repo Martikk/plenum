@@ -1,5 +1,6 @@
 "use client";
 /* Buildings in the Classic (GamePlanPro) layout: search screen and building card. */
+import { linkableOrgs } from "@/lib/logic";
 import Link from "next/link";
 import { useState } from "react";
 import { Building2, Check, MapPin, Tags } from "lucide-react";
@@ -78,7 +79,7 @@ function BuildingMain({ b, quotes }: { b: Building; quotes: number }) {
     <div className="space-y-0.5">
       <CRow label="Name">{t("name")}</CRow>
       <CRow label="Organization" href={`/orgs?id=${b.orgId}`}>{office
-        ? <select aria-label="Organization" className="field" value={f.orgId} onChange={(e) => setF({ ...f, orgId: Number(e.target.value) })}>{s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+        ? <select aria-label="Organization" className="field" value={f.orgId} onChange={(e) => setF({ ...f, orgId: Number(e.target.value) })}>{linkableOrgs(s.orgs, Number(f.orgId) || undefined).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
         : <RO>{s.orgs.find((o) => o.id === b.orgId)?.name}</RO>}</CRow>
       <CRow label="Street">{t("address")}</CRow>
       <CRow label="City">{t("city")}</CRow>

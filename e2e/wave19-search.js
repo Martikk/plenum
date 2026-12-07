@@ -51,7 +51,8 @@ const B = 'http://localhost:3000'; const D = process.argv[2];
   await go('/search?e=history&f.open=yes&f.flag=Alert'); console.log('13 open alerts:', await count());
   // 14 sort by a column
   await go('/search?e=invoice'); await p.getByRole('button', { name: /^Subtotal/ }).click(); await p.waitForTimeout(400);
-  const amts = (await p.locator('tbody tr td:last-child').allInnerTexts()).map((x) => Number(x.replace(/[$,]/g, '')));
+  const si = (await p.locator('thead th').allInnerTexts()).findIndex((h) => /^Subtotal/.test(h.trim())) + 1;
+  const amts = (await p.locator(`tbody tr td:nth-child(${si})`).allInnerTexts()).map((x) => Number(x.replace(/[$,]/g, '')));
   console.log('14 sorted by subtotal ascending:', amts.every((x, i) => i === 0 || x >= amts[i - 1]), '| rows:', amts.length);
   await p.screenshot({ path: D + '/search.png', fullPage: true });
   // 15 history: archived work included on request

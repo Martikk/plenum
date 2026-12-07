@@ -1,4 +1,5 @@
 "use client";
+import { RecordFiles } from "@/components/record-files";
 import { AccountIssueBanner } from "@/components/contract-parties";
 import { BuildingLink } from "@/components/building-ui";
 import { LockMark } from "@/components/period-lock";
@@ -175,6 +176,7 @@ function Review({ inv }: { inv: Invoice }) {
           {inv.status === "PO Requested" && <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Review Reqd")}>PO received → back to review</button>}
         </aside>
       </div>
+      <div className="mt-4"><RecordFiles kind="invoice" id={inv.id} title="Invoice files & notes" /></div>
     </div>
   );
 }
@@ -251,6 +253,10 @@ function ClassicInvoiceSearch({ setLayout }: { setLayout: (l: Layout) => void })
       { label: "Client", kind: "text", get: (i) => org(i)?.name },
       { label: "WO ID", kind: "text", get: (i) => String(i.woId) },
       { label: "PO #", kind: "text", get: (i) => wo(i)?.po },
+      { label: "Building", kind: "text", get: (i) => L.building(wo(i)?.buildingId)?.name },
+      { label: "Location", kind: "text", get: (i) => { const b = L.building(wo(i)?.buildingId); return b ? `${b.address} ${b.city}` : undefined; }, placeholder: "Address or city" },
+      { label: "Sales Rep", kind: "select", get: (i) => L.person(con(i)?.salesRepId)?.name },
+      { label: "Parent Org", kind: "select", get: (i) => L.org(org(i)?.parentId)?.name },
       { label: "Status", kind: "select", get: (i) => i.status, options: ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved", "Sent", "Paid", "Cancelled"] },
       { label: "Paid by card", kind: "select", get: (i) => (i.paidByCard ? "Yes" : "No"), options: ["Yes", "No"] },
     ]}
@@ -259,14 +265,15 @@ function ClassicInvoiceSearch({ setLayout }: { setLayout: (l: Layout) => void })
       { h: "Business Unit", c: (i) => con(i)?.businessUnit },
       { h: "Client", c: (i) => org(i)?.name },
       { h: "Accnt Code", c: (i) => <span className="font-mono text-[12.5px]">{org(i)?.accountCode}</span> },
+      { h: "Parent", c: (i) => L.org(org(i)?.parentId)?.name },
       { h: "Contract Type", c: (i) => con(i)?.type },
       { h: "WO", c: (i) => <Link className="num text-primary" href={`/work-orders/view?id=${i.woId}`}>{i.woId}</Link> },
       { h: "Building/Location", c: (i) => L.building(wo(i)?.buildingId)?.name },
       { h: "PO #", c: (i) => wo(i)?.po },
       { h: "Date", c: (i) => <span className="num">{fmtDate(i.date)}</span> },
-      { h: "Sub Amount", right: true, c: (i) => money2(invoiceSubtotal(i)) },
-      { h: "GST", right: true, c: (i) => money2(invoiceGst(i)) },
-      { h: "Incl GST", right: true, c: (i) => money2(invoiceTotal(i)) },
+      { h: "Sub Amount", right: true, c: (i) => money2(invoiceSubtotal(i)), total: (i) => invoiceSubtotal(i) },
+      { h: "GST", right: true, c: (i) => money2(invoiceGst(i)), total: (i) => invoiceGst(i) },
+      { h: "Incl GST", right: true, c: (i) => money2(invoiceTotal(i)), total: (i) => invoiceTotal(i) },
       { h: "Status", c: (i) => <InvoiceStatusBadge s={i.status} size="sm" /> },
     ]} />;
 }

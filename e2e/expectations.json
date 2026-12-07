@@ -407,7 +407,7 @@
   "^14 invoice card: Invoice ● North Shore School District \\(demo\\) - \\d+ \\| amount due shown: 1$",
   "^15 profiles in April: 3 found$",
   "^16 equipment: Boiler ● Tag: B-1 \\| tabs: Main / Pending Work / Readings / Profiles / Quotes / Work Orders$",
-  "^17 project tabs: Main / Work Orders / Milestones / Wiki$",
+  "^17 project tabs: Main / Work Orders / Milestones / Wiki / History & Files$",
   "^18 tech building: save buttons 0 \\| width ok: true$",
   "^19 tech rates disabled: true \\| width ok: true$",
   "^20 modern again: Organizations \\| on buildings too: Buildings$"
@@ -668,5 +668,15 @@
   "^6 attach chip: 1 \\| saved file: loto-procedure\\.pdf application/pdf \\| link on notice: true \\| tech can open: 200 true \\| customer: 403 \\| unknown file refused: true$",
   "^7 cols: Tech,Status,Now / next,Today,Hours logged,Open,Day \\| rows: 8 \\| header: true \\| old panel gone: true$",
   "^8 customer: true \\| person: true \\| equipment: true \\| my: true$"
+ ],
+ "wave54-parity-r11": [
+  "^1 saved: Inactive V6G 2Z6 \\| address line: 1500 West Georgia St, Vancouver BC V6G 2Z6 \\| bad postal flagged: 1 \\| header chip: 1 \\| list hides / shows: 0 1 \\| in picker: 0 \\| link refused: 400 \\| bad postal refused: 400$",
+  "^2 phones: 604-555-0199 604-555-0100 \\| sms link: 1 \\| positions: Property Manager@b106,Strata Manager@org2 \\| at org card: 1 \\| building contacts: 1 \\| new WO contact: true 41 \\| hand-over contracts: \\[42\\] \\[42\\]$",
+  "^3 file \\+ note shown: 2 1 \\| tech sees: 1 1 200 \\| tech \\(full access\\) contract files: 200 \\| customer: 403 403 \\| axe: none$",
+  "^4 refrigerants: true true true \\| saved: \\d{4}-\\d{2}-\\d{2}[T\\d:.Z]* 2 R-1234YF \\| badge: 1 \\| grid: Tag,Sort,Type,Ref #,Location,Area served,Profiles,Last inspected \\| first by sort: B-1 \\| table badge: 1 \\| add unit preset: 101 \\| report: true Work recommended,Work performed,Equipment$",
+  "^5 search larchway rows: 2 \\| parent Harbourline: 1001,1002,1003 \\| quote statement: true 1 \\| invoice statement for contract: 1$",
+  "^6 parent col: true \\| totals row: true \\| building filter narrows: true \\| sales rep filter: true$",
+  "^7 visits: 1 \\| confirmed: 1 true true \\| other org refused: 404 \\| equipment units \\(phone\\): 1 \\| on WO: true \\| axe: none$",
+  "^8 skill Warehouse Assistant offered: true \\| duplicate orgs: 2 \\| org WO type codes: true \\| axe org: none$"
  ]
 }

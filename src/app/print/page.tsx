@@ -111,20 +111,23 @@ function Doc() {
     );
   }
 
-  if (doc === "statement") {
-    const org = s.orgs.find((o) => o.id === Number(q.get("org")));
+  if (doc === "statement" || doc === "quotestatement") {
+    // ?contract= narrows the statement to one contract (T-38); its customer is the account.
+    const ctr = Number(q.get("contract")) ? s.contracts.find((c) => c.id === Number(q.get("contract"))) : undefined;
+    const org = s.orgs.find((o) => o.id === (ctr ? ctr.orgId : Number(q.get("org"))));
     if (!org) return <p>Organization not found.</p>;
+    if (doc === "quotestatement") return <QuoteStatement org={org} contractId={ctr?.id} unit={unit} />;
     const ids = new Set([org.id, ...s.orgs.filter((o) => o.parentId === org.id).map((o) => o.id)]);
     const today = new Date(); const ageOf = (d: string) => Math.floor((today.getTime() - new Date(d).getTime()) / 864e5);
     const only = q.get("unit");
-    const rows = s.invoices.filter((i) => i.status === "Sent" && ids.has(L.wo(i.woId)?.orgId ?? -1) && (!only || unitOfWo(i.woId) === only)).sort((a, b) => a.date.localeCompare(b.date))
+    const rows = s.invoices.filter((i) => i.status === "Sent" && ids.has(L.wo(i.woId)?.orgId ?? -1) && (!only || unitOfWo(i.woId) === only) && (!ctr || L.wo(i.woId)?.contractId === ctr.id)).sort((a, b) => a.date.localeCompare(b.date))
       .map((i) => { const w = L.wo(i.woId)!; const total = invoiceTotal(i); return { i, w, total, age: ageOf(i.date) }; });
     const buckets = [["Current (0–30)", 0, 30], ["31–60", 31, 60], ["61–90", 61, 90], ["Over 90", 91, 1e9]] as const;
     const sum = rows.reduce((a, r) => a + r.total, 0);
     return (
       <>
         <Header unit={unit} title="Statement" no={org.accountCode ?? String(org.id)} date={fmtDate(ymd(today))} />
-        <div className="mb-6 text-[13px]"><div className="label mb-1">Account</div><div className="font-medium">{org.name}</div>{org.address && <div className="text-ink-2">{org.address}</div>}{org.email && <div className="text-ink-2">{org.email}</div>}</div>
+        <div className="mb-6 text-[13px]"><div className="label mb-1">Account</div><div className="font-medium">{org.name}</div>{ctr && <div className="text-ink-2">Contract #{ctr.id} · {ctr.type}-{ctr.serviceType}</div>}{org.address && <div className="text-ink-2">{org.address}</div>}{org.email && <div className="text-ink-2">{org.email}</div>}</div>
         <table className="w-full text-[13px] border-collapse">
           <thead><tr className="border-b border-ink text-left"><th className="py-1.5">Date</th><th>Invoice</th><th>Site · work order</th><th>PO</th><th className="text-right">Days</th><th className="text-right">Amount incl. GST</th></tr></thead>
           <tbody>{rows.map(({ i, w, total, age }) => (
@@ -140,6 +143,8 @@ function Doc() {
       </>
     );
   }
+
+  if (doc === "building") return <BuildingReport id={id} unit={unit} />;
 
   const w = L.wo(id);
   if (!w) return <p>Record not found.</p>;
@@ -202,6 +207,60 @@ function Doc() {
           <div className="border-t border-ink pt-1">Customer signature{w.signature ? ` — ${w.signature.name}, ${fmtDate(w.signature.at)}` : ""}</div></div>
         <div className="border-t border-ink pt-1">Technician{techs.length ? ` — ${[...new Set(techs)].join(", ")}` : ""}</div>
       </div>
+    </>
+  );
+}
+
+/** Open quotes for a customer or one contract (GPP Quote Statement, T-38). */
+function QuoteStatement({ org, contractId, unit }: { org: { id: number; name: string; address?: string; accountCode?: string }; contractId?: number; unit?: string }) {
+  const s = useStore(); const L = useLookups();
+  const ids = new Set([org.id, ...s.orgs.filter((o) => o.parentId === org.id).map((o) => o.id)]);
+  const rows = s.workOrders.filter((w) => w.kind === "QO" && ids.has(w.orgId) && (!contractId || w.contractId === contractId) && !["Approved", "Declined"].includes(w.quoteStatus ?? ""))
+    .sort((a, b) => a.id - b.id).map((w) => { const c = L.contract(w.contractId); return { w, amt: c ? economics(w, c, s.people, s.invoices).quote.sell : 0 }; });
+  const sum = rows.reduce((a, r) => a + r.amt, 0);
+  return (
+    <>
+      <Header unit={unit} title="Quote statement" no={org.accountCode ?? String(org.id)} date={fmtDate(ymd(new Date()))} />
+      <div className="mb-6 text-[13px]"><div className="label mb-1">Account</div><div className="font-medium">{org.name}</div>{contractId && <div className="text-ink-2">Contract #{contractId}</div>}{org.address && <div className="text-ink-2">{org.address}</div>}</div>
+      <table className="w-full text-[13px] border-collapse">
+        <thead><tr className="border-b border-ink text-left"><th className="py-1.5">Quote</th><th>Date</th><th>Site</th><th>Description</th><th>Status</th><th className="text-right">Amount</th></tr></thead>
+        <tbody>{rows.map(({ w, amt }) => (
+          <tr key={w.id} className="border-b border-line"><td className="py-1.5 num">#{w.id}{w.quoteRevision ? ` rev ${w.quoteRevision}` : ""}</td><td className="num">{fmtDate(w.quoteSentAt ?? w.createdAt)}</td><td>{L.building(w.buildingId)?.name}</td><td>{w.customerRequest}</td><td>{w.quoteStatus ?? "Draft"}</td><td className="text-right num">{money2(amt)}</td></tr>))}
+          {!rows.length && <tr><td colSpan={6} className="py-3 text-ink-2">No open quotes.</td></tr>}</tbody>
+        <tfoot><tr className="border-t border-ink font-semibold"><td colSpan={5} className="py-1.5">Total before tax</td><td className="text-right num">{money2(sum)}</td></tr></tfoot>
+      </table>
+    </>
+  );
+}
+
+/** Customer-facing building report (GPP BldgPrint, T-37): equipment, work performed in the period and work recommended. */
+function BuildingReport({ id, unit }: { id: number; unit?: string }) {
+  const s = useStore(); const L = useLookups(); const q = useSearchParams();
+  const b = L.building(id);
+  if (!b) return <p>Building not found.</p>;
+  const from = q.get("from") ?? ymd(new Date(Date.now() - 365 * 864e5));
+  const wos = s.workOrders.filter((w) => w.buildingId === id && w.kind === "WO");
+  const done = wos.filter((w) => w.closed || w.workPerformed).filter((w) => (w.time.map((t) => t.date ?? "").sort().pop() || w.createdAt.slice(0, 10)) >= from).sort((a, z) => z.id - a.id);
+  const recommended = [...wos.filter((w) => w.workRecommended?.trim()).map((w) => ({ id: w.id, text: w.workRecommended!, kind: "From work order" })),
+    ...s.workOrders.filter((w) => w.kind === "QO" && w.buildingId === id && !["Approved", "Declined"].includes(w.quoteStatus ?? "")).map((w) => ({ id: w.id, text: w.customerRequest, kind: `Quote${w.quoteStatus ? ` · ${w.quoteStatus}` : ""}` }))];
+  const eq = s.equipment.filter((e) => e.buildingId === id && e.status !== "Inactive").sort((a, z) => (a.sort ?? 9999) - (z.sort ?? 9999) || a.tag.localeCompare(z.tag, undefined, { numeric: true }));
+  return (
+    <>
+      <Header unit={unit} title="Building report" no={String(b.id)} date={fmtDate(ymd(new Date()))} />
+      <div className="mb-6 text-[13px]"><div className="font-medium">{b.name}</div><div className="text-ink-2">{b.address}, {b.city}</div><div className="text-ink-2">{L.org(b.orgId)?.name}</div><div className="text-ink-3 mt-1">Work since {fmtDate(from)}</div></div>
+      <h2 className="font-semibold text-[14px] mb-1">Work recommended</h2>
+      {recommended.length ? <ul className="text-[13px] mb-5 list-disc pl-5">{recommended.map((r) => <li key={`${r.kind}${r.id}`}>{r.text} <span className="text-ink-3">({r.kind} #{r.id})</span></li>)}</ul> : <p className="text-[13px] text-ink-2 mb-5">Nothing outstanding.</p>}
+      <h2 className="font-semibold text-[14px] mb-1">Work performed</h2>
+      <table className="w-full text-[13px] border-collapse mb-5">
+        <thead><tr className="border-b border-ink text-left"><th className="py-1.5">WO</th><th>Request</th><th>Work performed</th></tr></thead>
+        <tbody>{done.map((w) => <tr key={w.id} className="border-b border-line align-top"><td className="py-1.5 num">#{w.id}</td><td className="pr-3">{w.customerRequest}</td><td className="whitespace-pre-line">{w.workPerformed || "—"}</td></tr>)}
+          {!done.length && <tr><td colSpan={3} className="py-3 text-ink-2">No work in this period.</td></tr>}</tbody>
+      </table>
+      <h2 className="font-semibold text-[14px] mb-1">Equipment ({eq.length})</h2>
+      <table className="w-full text-[13px] border-collapse">
+        <thead><tr className="border-b border-ink text-left"><th className="py-1.5">Tag</th><th>Type</th><th>Make / model</th><th>Serial</th><th>Location</th><th>Last inspected</th></tr></thead>
+        <tbody>{eq.map((e) => <tr key={e.id} className="border-b border-line"><td className="py-1.5 font-mono">{e.tag}</td><td>{e.type}</td><td>{[e.manufacturer, e.model].filter(Boolean).join(" ")}</td><td className="font-mono">{e.serial ?? ""}</td><td>{e.location ?? ""}</td><td className="num">{e.lastInspected ? fmtDate(e.lastInspected) : ""}</td></tr>)}</tbody>
+      </table>
     </>
   );
 }

@@ -7,23 +7,22 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, Plus, Search, AlertTriangle, Pencil, Check, QrCode, Trash2 } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
-import { beltsText, filtersText, findBeltPrice, findFilterPrice, money2, unitFilters } from "@/lib/logic";
+import { beltsText, filtersText, findBeltPrice, findFilterPrice, fmtDate, money2, refrigerantList, underWarranty, unitFilters } from "@/lib/logic";
 import { Chip, Field, PageHeader } from "./ui";
 import { CROW } from "./classic";
 import type { Equipment } from "@/lib/types";
 
-const REFRIGERANTS = ["", "R-410A", "R-32", "R-454B", "R-22", "R-134a", "R-407C", "R-404A", "R-290"];
 
 /** Editable spec sheet for one unit. Techs may edit (field data); everyone else office. */
 export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean }) {
   const s = useStore();
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState<Equipment>(e);
-  const rows: [keyof Equipment, string, "text" | "number" | "refrigerant" | "status"][] = [
+  const rows: [keyof Equipment, string, "text" | "number" | "refrigerant" | "status" | "date"][] = [
     ["tag", "Tag", "text"], ["type", "Type", "text"], ["manufacturer", "Manufacturer", "text"], ["model", "Model", "text"],
-    ["serial", "Serial #", "text"], ["installedYear", "Installed (year)", "number"], ["location", "Location", "text"], ["areaServed", "Area served", "text"],
+    ["serial", "Serial #", "text"], ["installedYear", "Installed (year)", "number"], ["warrantyUntil", "Warranty until", "date"], ["location", "Location", "text"], ["areaServed", "Area served", "text"],
     ["refrigerant", "Refrigerant", "refrigerant"], ["refrigerantLbs", "Charge (lb)", "number"], ["tonnage", "Tonnage", "number"], ["quantity", "Quantity", "number"],
-    ["customerRef", "Customer ref #", "text"], ["status", "Status", "status"], ["filtersChangedAt", "Filters changed", "text"],
+    ["customerRef", "Customer ref #", "text"], ["sort", "Sort", "number"], ["status", "Status", "status"], ["filtersChangedAt", "Filters changed", "text"],
   ];
   const num = (v: unknown) => (v === "" || v == null ? undefined : Number(v));
   const fl = f.filterItems ?? unitFilters(e);
@@ -31,7 +30,7 @@ export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean
   const save = () => {
     const filterItems = fl.filter((x) => x.size.trim()).map((x) => ({ ...x, size: x.size.trim(), type: x.type?.trim() || undefined, qty: Number(x.qty) || 1 }));
     const beltItems = bl.filter((x) => x.code.trim()).map((x) => ({ code: x.code.trim(), qty: Number(x.qty) || 1 }));
-    s.saveRecord("equipment", { ...f, installedYear: num(f.installedYear), refrigerantLbs: num(f.refrigerantLbs), tonnage: num(f.tonnage), quantity: num(f.quantity),
+    s.saveRecord("equipment", { ...f, sort: num(f.sort), installedYear: num(f.installedYear), refrigerantLbs: num(f.refrigerantLbs), tonnage: num(f.tonnage), quantity: num(f.quantity),
       filterItems: filterItems.length ? filterItems : undefined, filters: filterItems.length ? filtersText(filterItems) : undefined,
       beltItems: beltItems.length ? beltItems : undefined, belts: beltItems.length ? beltsText(beltItems) : undefined } as unknown as Record<string, unknown>);
     setEdit(false);
@@ -59,11 +58,13 @@ export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean
             <dt className={classic ? "sm:text-right text-[13.5px] sm:pt-2 text-ink-2" : "label"}>{label}{classic && ":"}</dt>
             <dd className={classic ? (edit ? "max-w-[260px]" : "field !bg-sunken !h-auto min-h-9 py-1.5 max-w-[260px]") : "mt-0.5"}>{edit
               ? kind === "refrigerant"
-                ? <select className="field" aria-label={label} value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value || undefined })}>{REFRIGERANTS.map((r) => <option key={r} value={r}>{r || "—"}</option>)}</select>
+                ? <select className="field" aria-label={label} value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value || undefined })}><option value="">—</option>{refrigerantList(s.settings, f.refrigerant).map((r) => <option key={r} value={r}>{r}</option>)}</select>
                 : kind === "status"
                 ? <select className="field" aria-label={label} value={f.status ?? "Active"} onChange={(ev) => setF({ ...f, status: ev.target.value === "Inactive" ? "Inactive" : undefined })}><option>Active</option><option>Inactive</option></select>
+                : kind === "date"
+                ? <input aria-label={label} className="field num" type="date" value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value || undefined })} />
                 : <input aria-label={label} className={`field ${kind === "number" ? "num" : ""} ${k === "serial" || k === "tag" ? "font-mono" : ""}`} type={kind === "number" ? "number" : "text"} step="0.1" value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value === "" ? undefined : ev.target.value })} />
-              : <span className={k === "serial" || k === "tag" ? "font-mono" : ""}>{k === "status" ? (e.status ?? "Active") : e[k] != null && e[k] !== "" ? String(e[k]) + (k === "refrigerantLbs" ? " lb" : k === "tonnage" ? " t" : "") : <span className="text-ink-3">—</span>}</span>}</dd>
+              : <span className={k === "serial" || k === "tag" ? "font-mono" : ""}>{k === "status" ? (e.status ?? "Active") : k === "warrantyUntil" && e.warrantyUntil ? <>{fmtDate(e.warrantyUntil)} {underWarranty(e) && <WarrantyBadge />}</> : e[k] != null && e[k] !== "" ? String(e[k]) + (k === "refrigerantLbs" ? " lb" : k === "tonnage" ? " t" : "") : <span className="text-ink-3">—</span>}</span>}</dd>
           </div>
         ))}
       </dl>
@@ -119,9 +120,12 @@ export function EquipmentList() {
   const [ref, setRef] = useState("");
   const [dupOnly, setDupOnly] = useState(false);
   const [adding, setAdding] = useState(false);
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("new") === "1") { setAdding(true); window.history.replaceState(null, "", "/equipment"); } }, []);
   const [n, setN] = useState({ buildingId: s.buildings[0]?.id ?? 0, type: "", tag: "", manufacturer: "", model: "", serial: "", location: "" });
 
+  useEffect(() => {
+    const u = new URLSearchParams(window.location.search);
+    if (u.get("new") === "1") { setAdding(true); const b = Number(u.get("building")); if (b) setN((x) => ({ ...x, buildingId: b })); window.history.replaceState(null, "", "/equipment"); }
+  }, []);
   const serialCount = useMemo(() => {
     const m = new Map<string, number>();
     for (const e of s.equipment) if (e.serial) { const k = e.serial.trim().toUpperCase(); m.set(k, (m.get(k) ?? 0) + 1); }
@@ -192,4 +196,8 @@ export function EquipmentList() {
       </div>
     </div>
   );
+}
+
+export function WarrantyBadge() {
+  return <span className="inline-flex items-center px-1.5 h-5 rounded text-[11.5px] font-medium align-middle" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>Under warranty</span>;
 }

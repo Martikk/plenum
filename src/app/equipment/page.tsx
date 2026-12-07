@@ -10,9 +10,10 @@ import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Wrench, CalendarClock, Plus } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
-import { deriveStatus, fmtDate } from "@/lib/logic";
+import { deriveStatus, fmtDate, underWarranty } from "@/lib/logic";
 import { Empty, QuoteStatusBadge, WOStatusBadge } from "@/components/ui";
-import { EquipmentList, EquipmentSpecs } from "@/components/equipment-ui";
+import { EquipmentList, EquipmentSpecs, WarrantyBadge } from "@/components/equipment-ui";
+import { RecordFiles } from "@/components/record-files";
 import { EquipmentAssistant } from "@/components/assistant";
 import { LayoutSwitch, useLayout } from "@/components/classic";
 import { ClassicEquipmentCard, ClassicEquipmentSearch } from "./classic";
@@ -45,7 +46,8 @@ function EquipmentView() {
           <span className="grid place-items-center w-10 h-10 rounded-lg bg-primary-soft text-primary"><Wrench size={19} /></span>
           <div className="flex-1 min-w-0">
             <div className="font-mono text-ink-3 text-[12.5px]">{e.tag} · #{e.id}</div>
-            <h1 className="text-[22px] font-semibold tracking-tight">{e.type}</h1>
+            <h1 className="text-[22px] font-semibold tracking-tight">{e.type} {underWarranty(e) && <WarrantyBadge />}</h1>
+            {e.warrantyUntil && <p className="text-[12.5px] text-ink-3">Warranty until {fmtDate(e.warrantyUntil)}{underWarranty(e) ? " — bill as Warranty where it applies" : " (expired)"}</p>}
             <p className="text-ink-2">{[e.manufacturer, e.model].filter(Boolean).join(" ") || "Make/model not recorded"}{e.location ? ` · ${e.location}` : ""} · <BuildingLink id={b.id} />, {b.city}</p>
           </div>
           <div className="flex gap-2 flex-wrap">{s.persona !== "tech" && <Link className="btn btn-primary" href={`/work-orders/new?equipment=${e.id}`}><Plus size={15} />Work order for this unit</Link>}<Link className="btn" href="/quotes/new"><Plus size={15} />Quote</Link><CopyEquipment e={e} /></div>
@@ -91,6 +93,7 @@ function EquipmentView() {
           <ul className="space-y-1.5">{profiles.map((p) => <li key={p.id}><Link href="/maintenance" className="text-primary">{p.name}</Link> <span className="text-ink-3">· {p.months.map((m) => M[m - 1]).join(", ")} · {p.hours} h{p.active ? "" : " · inactive"}</span></li>)}</ul>
         </section>
       )}
+      <RecordFiles kind="equipment" id={e.id} title="Photos, files & notes" />
     </div>
   );
 }

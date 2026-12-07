@@ -8,6 +8,20 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-21", title: "Customer, building and equipment records", for: ["office"],
+    items: [
+      "Organizations have a status (Active, Unlinkable, Inactive, Defunct) and a structured mailing address. Inactive and defunct customers drop out of pickers and the list (a checkbox shows them).",
+      "Contacts can hold positions at several organizations and buildings, and have mobile, direct and main phone numbers. \"Hand over\" moves a contact's positions and contract roles to someone else.",
+      "Buildings list their site contacts; a new work order takes the building's Property Manager or Site Contact unless the contract names one.",
+      "Files and notes on customers, buildings, units, contracts, projects and invoices, with the record's change history.",
+      "Equipment: full refrigerant list (editable in Settings), warranty date with an \"Under warranty\" badge, sort order, type short codes. Buildings get an equipment table with Add unit and a printable building report.",
+      "Contracts list: search, parent org, sales rep and business-unit filters; invoice and quote statements per contract.",
+      "Invoices: building, location, sales-rep and parent filters, Parent column and totals.",
+      "Customer portal: an Equipment tab (print / PDF) and Upcoming visits the customer can confirm or ask to move; dispatch shows the answer.",
+      "Possible-duplicate filters on organizations, people and buildings.",
+    ],
+  },
+  {
     date: "2026-12-14", title: "Technician phone shell, notices with files, notes that notify", for: ["tech", "office"],
     items: [
       "Technicians land on My jobs. On a phone they get a bottom bar (My jobs, Map, Time, More) and a short menu instead of the office one; one job card is open at a time.",

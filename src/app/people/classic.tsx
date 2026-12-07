@@ -1,5 +1,6 @@
 "use client";
 /* People in the Classic (GamePlanPro) layout: search screen and person card. New contacts keep the modern form. */
+import { linkableOrgs } from "@/lib/logic";
 import { BuildingLink } from "@/components/building-ui";
 import { MergeInto } from "@/components/admin-tools";
 import Link from "next/link";
@@ -80,7 +81,7 @@ function PersonMain({ p }: { p: Person }) {
       <CRow label="Category"><RO>{category(p)}</RO></CRow>
       {txt("title", "Title")}
       <CRow label="Organization" href={p.orgId ? `/orgs?id=${p.orgId}` : undefined}>{canEdit
-        ? <select aria-label="Organization" className="field" value={f.orgId ?? ""} onChange={(e) => setF({ ...f, orgId: e.target.value ? Number(e.target.value) : undefined })}><option value="">— none —</option>{s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+        ? <select aria-label="Organization" className="field" value={f.orgId ?? ""} onChange={(e) => setF({ ...f, orgId: e.target.value ? Number(e.target.value) : undefined })}><option value="">— none —</option>{linkableOrgs(s.orgs, Number(f.orgId) || undefined).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
         : <RO>{p.kind === "staff" ? "Staff" : L.org(p.orgId)?.name}</RO>}</CRow>
       {txt("phone", "Phone")}
       {txt("email", "Email")}

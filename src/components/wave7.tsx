@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRightLeft, Hand, History, Plus, RotateCcw, ShieldCheck } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { companyForUnit, DEFAULT_COMPANY, fmtDateTime, type UnitProfile, GPP_GROUPS, PERMS, ROLE_PERMS, type AccessGroup, type CompanyInfo, type Perm } from "@/lib/logic";
+import { companyForUnit, DEFAULT_COMPANY, DEFAULT_REFRIGERANTS, fmtDateTime, parseTypeLines, typeLines, type UnitProfile, GPP_GROUPS, PERMS, ROLE_PERMS, type AccessGroup, type CompanyInfo, type Perm } from "@/lib/logic";
 import { apiEnabled, saveAccessGroups, versions, type Version } from "@/lib/api";
 import { Field, UrgencyTag } from "@/components/ui";
 import { useStaffLabel } from "@/components/wave8";
@@ -28,7 +28,8 @@ export function CompanySettings() {
   const [zn, setZn] = useState((s.settings.zones ?? []).join("\n"));
   const [gl, setGl] = useState<Record<string, string>>(s.settings.glCodes ?? {});
   const [up, setUp] = useState<Record<string, UnitProfile>>(s.settings.unitProfiles ?? {});
-  const [types, setTypes] = useState((s.settings.equipmentTypes ?? []).join("\n"));
+  const [types, setTypes] = useState(typeLines(s.settings.equipmentTypes, s.settings.equipmentTypeCodes));
+  const [refr, setRefr] = useState((s.settings.refrigerants?.length ? s.settings.refrigerants : DEFAULT_REFRIGERANTS).join("\n"));
   const [mfr, setMfr] = useState((s.settings.manufacturers ?? []).join("\n"));
   const [ok, setOk] = useState(false);
   const can = useCan();
@@ -38,7 +39,7 @@ export function CompanySettings() {
     const clean = (p: UnitProfile) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, (v ?? "").trim()]).filter(([, v]) => v)) as UnitProfile;
     const unitProfiles = Object.fromEntries(units.map((u) => [u, clean(up[u] ?? {})]).filter(([, p]) => Object.keys(p as UnitProfile).length));
     s.setSettings({ ...s.settings, company: c, businessUnits: units, unitProfiles, zones: lines(zn).slice(0, 30), glCodes: Object.fromEntries(Object.entries(gl).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim().slice(0, 20)])),
-      equipmentTypes: lines(types).slice(0, 200), manufacturers: lines(mfr).slice(0, 200) });
+      ...(() => { const t = parseTypeLines(types); return { equipmentTypes: t.types.slice(0, 400), equipmentTypeCodes: t.codes }; })(), manufacturers: lines(mfr).slice(0, 200), refrigerants: lines(refr).map((x) => x.toUpperCase().slice(0, 20)).slice(0, 60) });
     setOk(true); setTimeout(() => setOk(false), 2000);
   };
   const t = (k: keyof CompanyInfo, label: string, wide = false) => (
@@ -54,7 +55,8 @@ export function CompanySettings() {
       <div className="grid sm:grid-cols-4 gap-4">
         <Field label="Dispatch zones (one per line)" hint="Each building belongs to one; filters dispatch and the map"><textarea className="field min-h-28" value={zn} onChange={(e) => setZn(e.target.value)} placeholder={"Vancouver\nNorth Shore\nRichmond"} /></Field>
         <Field label="Business units (one per line)" hint="Assigned on each contract; filters reports and search"><textarea className="field min-h-28" value={bu} onChange={(e) => setBu(e.target.value)} placeholder={"HVAC Service\nPlumbing\nProjects"} /></Field>
-        <Field label="Equipment types" hint="Offered when adding units"><textarea className="field min-h-28" value={types} onChange={(e) => setTypes(e.target.value)} placeholder={"Rooftop Unit\nBoiler\nMake-up Air Unit"} /></Field>
+        <Field label="Equipment types" hint="Offered when adding units; add a short code after | (Rooftop Unit | RTU)"><textarea className="field min-h-28" value={types} onChange={(e) => setTypes(e.target.value)} placeholder={"Rooftop Unit | RTU\nBoiler | B\nMake-up Air Unit | MUA"} /></Field>
+        <Field label="Refrigerants" hint="The list on each unit"><textarea className="field min-h-28 font-mono" value={refr} onChange={(e) => setRefr(e.target.value)} /></Field>
         <Field label="Manufacturers"><textarea className="field min-h-28" value={mfr} onChange={(e) => setMfr(e.target.value)} placeholder={"Trane\nCarrier\nLochinvar"} /></Field>
       </div>
       {lines(bu).length > 0 && <div>

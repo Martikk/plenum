@@ -1,4 +1,5 @@
 "use client";
+import { linkableOrgs } from "@/lib/logic";
 import { useCan } from "@/lib/perms";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -128,7 +129,7 @@ export function NewContract({ onClose }: { onClose: () => void }) {
       <div className="grid sm:grid-cols-3 gap-3">
         <Field label="Type"><select className="field" value={type} onChange={(e) => setType(e.target.value as ContractType)}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
         <Field label="Service"><select className="field" value={svc} onChange={(e) => setSvc(e.target.value as ServiceType)}>{SERVICES.map((t) => <option key={t}>{t}</option>)}</select></Field>
-        <Field label="Customer"><select className="field" value={orgId} onChange={(e) => { setOrgId(Number(e.target.value)); setBIds([]); }}>{s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
+        <Field label="Customer"><select className="field" value={orgId} onChange={(e) => { setOrgId(Number(e.target.value)); setBIds([]); }}>{linkableOrgs(s.orgs, Number(orgId) || undefined).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
       </div>
       <div>
         <div className="label mb-1">Buildings</div>

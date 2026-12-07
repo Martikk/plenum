@@ -1,4 +1,5 @@
 "use client";
+import { linkableOrgs } from "@/lib/logic";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Ban, Check, Copy, FlaskConical, KeyRound, LogOut, Rocket, ShieldCheck, Trash2, UserPlus, Users as UsersIcon } from "lucide-react";
 import { useStore, PERSONAS } from "@/lib/store";
@@ -8,7 +9,7 @@ import { fmtDateTime } from "@/lib/logic";
 import { Empty, Field, PageHeader } from "@/components/ui";
 import { Subscription } from "@/components/tenancy";
 import { ErrorsPanel } from "@/components/monitor-ui";
-import type { Person, Skill } from "@/lib/types";
+import { SKILLS, type Person, type Skill } from "@/lib/types";
 
 const ROLE_LABEL: Record<string, string> = { ...Object.fromEntries(Object.entries(PERSONAS).map(([k, v]) => [k, v.label])), customer: "Customer (portal)" };
 const STAFF_ROLES: Role[] = ["dispatcher", "coordinator", "tech", "manager", "ceo"];
@@ -97,7 +98,7 @@ function Logins() {
         <Field label="Role"><select className="field" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role, personId: 0 })}>{[...STAFF_ROLES, "customer" as Role].map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></Field>
         <Field label={isCustomer ? "Customer contact" : "Staff member"} hint={!people.length ? (isCustomer ? "Add the contact under People first" : "Add the staff member above first") : undefined}>
           <select className="field" value={f.personId} onChange={(e) => setF({ ...f, personId: Number(e.target.value) })}><option value={0}>Choose…</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
-        {isCustomer ? <Field label="Organization"><select className="field" value={f.orgId} onChange={(e) => setF({ ...f, orgId: Number(e.target.value) })}><option value={0}>Choose…</option>{s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field> : <span />}
+        {isCustomer ? <Field label="Organization"><select className="field" value={f.orgId} onChange={(e) => setF({ ...f, orgId: Number(e.target.value) })}><option value={0}>Choose…</option>{linkableOrgs(s.orgs, Number(f.orgId) || undefined).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field> : <span />}
       </div>
       <button className="btn btn-primary mt-3" disabled={!/^[^@\s]+@[^@\s]+$/.test(f.email) || !f.personId || (isCustomer && !f.orgId)} onClick={create}><UserPlus size={15} />Create login</button>
     </section>
@@ -108,7 +109,7 @@ const GROUPS = ["Journeyman", "Apprentice", "Office"] as const;
 function Staff() {
   const s = useStore();
   const staff = s.people.filter((p) => p.kind === "staff").sort((a, b) => a.name.localeCompare(b.name));
-  const skills = [...new Set(s.people.flatMap((p) => p.skills ?? []))].sort() as Skill[];
+  const skills = [...new Set([...SKILLS, ...s.people.flatMap((p) => p.skills ?? [])])].sort() as Skill[];
   const blank = { name: "", title: "", group: "Journeyman" as Person["group"], skills: [] as Skill[], canSendQuotes: false, canSelfSchedule: false, email: "", phone: "", employeeNo: "" };
   const [edit, setEdit] = useState<number | "new" | null>(null);
   const [f, setF] = useState(blank);
