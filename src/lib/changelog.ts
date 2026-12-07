@@ -8,6 +8,18 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-13", title: "Faster work-order entry, void and per-job rates", for: ["office", "tech", "management"],
+    items: [
+      "A \"New\" menu in the header for a work order, quote, building or unit; on the keyboard press n, then w, q, b or e.",
+      "New work order: find the building by typing part of its name or address (* matches anything), and assign a technician to the next free slot in the same step.",
+      "Move a work order to another building or contract while nothing is invoiced; labour re-prices at the new contract's rates. People who edit contracts can set this job's own journeyman and apprentice rates.",
+      "Void a work order with a reason: it leaves every list, report and search, stays in the history, and the office can restore it. \"Quote from WO\" starts a linked quote with the same site, request and rates.",
+      "Each material line has Details: who used it, an internal note, PST exempt and a manual price. Roles take an instruction when added and can be edited in place.",
+      "Removing a role, material or time line shows Undo for a few seconds.",
+      "Overview starts with the request, the work performed and the instructions; Dispatch has compact blocks; the contract page shows its term and whether it is active, ending soon or expired.",
+    ],
+  },
+  {
     date: "2026-12-12", title: "Invoice lines, milestones and new reports", for: ["office", "management"],
     items: [
       "Invoice lines can be quantity × rate, and each line can be marked \"no GST\"; the GST, the PDF, the customer portal and the QuickBooks file follow it.",

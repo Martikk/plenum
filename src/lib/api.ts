@@ -188,7 +188,7 @@ export async function pull(background = false): Promise<void> {
   delete data.me;
   const user = useSync.getState().user ?? storedUser();
   applying = true;
-  useStore.setState({ priceBook: [], profiles: [], notices: [], timeOff: [], tasks: [], procedures: [], dayDone: [], articles: [], projects: [], issues: [], docTemplates: [], savedSearches: [], ...(data as object), settings: { ...DEFAULT_SETTINGS, ...(data.settings as object) }, ...(user && user.role !== "customer" ? { persona: user.role } : {}) });
+  useStore.setState({ voidedWorkOrders: [], priceBook: [], profiles: [], notices: [], timeOff: [], tasks: [], procedures: [], dayDone: [], articles: [], projects: [], issues: [], docTemplates: [], savedSearches: [], ...(data as object), settings: { ...DEFAULT_SETTINGS, ...(data.settings as object) }, ...(user && user.role !== "customer" ? { persona: user.role } : {}) });
   applying = false;
   useSync.getState().set({ ready: true, user });
 }
@@ -266,7 +266,7 @@ function push(kind: PushKind, item: WorkOrder | Invoice | MaintProfile | object,
     if (coll && typeof res?._v === "number") {
       serverCopies.set(key, { ...content, _v: res._v });
       applying = true;
-      useStore.setState((st) => ({ [coll]: (st[coll] as { id: number }[]).map((x) => (x.id === id ? { ...x, _v: res._v } : x)) }) as never);
+      useStore.setState((st) => ({ [coll]: (st[coll] as { id: number }[]).map((x) => (x.id === id ? { ...x, _v: res._v } : x)), ...(coll === "workOrders" ? { voidedWorkOrders: st.voidedWorkOrders.map((x) => (x.id === id ? { ...x, _v: res._v } : x)) } : {}) }) as never);
       applying = false;
     }
     const ob = readOutbox(); if (ob[key]) { delete ob[key]; writeOutbox(ob); }

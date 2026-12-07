@@ -6,7 +6,7 @@ import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "
 import { ViewTracker } from "@/components/activity";
 import clsx from "clsx";
 import {
-  LayoutDashboard, CalendarRange, ClipboardList, FileText, Receipt, ScrollText, Building2, Search, Plus,
+  LayoutDashboard, CalendarRange, ClipboardList, FileText, Receipt, ScrollText, Building2, Search,
   ShoppingCart, Sun, Moon, Monitor, RotateCcw, ChevronDown, Smartphone, CalendarClock, Settings as SettingsIcon, Globe, BarChart3, Tags, Wrench, Landmark, Users, ClipboardCheck, BookOpen, ShieldCheck,
 } from "lucide-react";
 import { PERSONAS, useHydrated, useStore, type Persona } from "@/lib/store";
@@ -22,6 +22,8 @@ import { Notifications } from "./notifications";
 import { apiEnabled, logout, outboxSize, resetRemote, retryFailed, startSync, useSync } from "@/lib/api";
 import { LogOut, CloudOff, Cloud, X, Map as MapIcon, FolderKanban, FileDown, TriangleAlert, Download, LifeBuoy } from "lucide-react";
 import { downloadMyData } from "./privacy";
+import { UndoToast } from "./undo";
+import { NewMenu } from "./new-menu";
 
 export function Logo({ size = 26 }: { size?: number }) {
   // Plenum: a chamber where many ducts meet — three flows converging into one outlet.
@@ -291,7 +293,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Link href="/" className="md:hidden" aria-label="Plenum home"><Logo /></Link>
           <CommandSearch />
           <div className="flex-1" />
-          <Link href="/quotes/new" className="btn btn-primary !px-2.5 sm:!px-3" aria-label="New quote"><Plus size={16} /><span className="hidden sm:inline">New quote</span></Link>
+          {hydrated && <NewMenu />}
           {hydrated && <Notifications />}
           {hydrated && <WhatsNewButton />}
           <Hotkeys />
@@ -319,6 +321,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         )}
         {sync.failed.length > 0 && <SaveFailed />}
+        <UndoToast />
         {sync.error && (
           <div className="fixed bottom-5 right-5 z-50 card shadow-pop px-4 py-3 flex items-start gap-2 max-w-md" style={{ background: "var(--danger-bg)", color: "var(--danger)", borderColor: "var(--danger)" }}>
             <span className="font-medium flex-1">{sync.error}</span>

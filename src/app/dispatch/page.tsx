@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw, GripVertical, Lock, AlertTriangle, Info, Palmtree, CheckCircle2, Map as MapIcon } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { offOn, timeOffBlocks, ymd } from "@/lib/logic";
+import { nextFreeSlot, offOn, timeOffBlocks, ymd } from "@/lib/logic";
 import { TimeOffPanel } from "@/components/timeoff";
 import { Avatar, RoleStatusBadge, UrgencyTag, PageHeader } from "@/components/ui";
 import type { Person, Role, WorkOrder } from "@/lib/types";
@@ -31,6 +31,11 @@ export default function Dispatch() {
   const [toast, setToast] = useState<{ text: string; tone: "warn" | "ok" } | null>(null);
   const [view, setView] = useState<"day" | "7days" | "week" | "month" | "list">("day");
   const [layout, setLayout] = useLayout(); const classic = layout === "classic";
+  // Compact blocks: shorter rows, one line per visit, more technicians on screen (T-50).
+  const [compact, setCompactState] = useState(false);
+  useEffect(() => { try { setCompactState(localStorage.getItem("plenum-dispatch-compact") === "1"); } catch {} }, []);
+  const setCompact = (v: boolean) => { setCompactState(v); try { localStorage.setItem("plenum-dispatch-compact", v ? "1" : "0"); } catch {} };
+  const rowH = compact ? 34 : ROW_H;
   const [folded, setFolded] = useState<string[]>([]);
   const [resize, setResize] = useState<{ woId: number; roleId: number; pid: number; startMs: number; endMs: number; laneLeft: number; laneW: number } | null>(null);
   const [showOff, setShowOff] = useState(false);
@@ -163,7 +168,7 @@ export default function Dispatch() {
               if (min < 0 || min > SPAN * 60 - 30) { flash(`Pick a start between ${START_H}:00 and ${END_H - 1}:30`, "warn"); return; }
               place({ woId: w.id, roleId: r.id, durMin: Math.round(kb.hours * 60) }, p, min, new Date(kb.date + "T00:00")); setKb(null);
             }}>
-              <label className="col-span-2"><span className="label">Technician</span><select className="field !h-8" value={kb.pid} disabled={selfOnly} onChange={(e) => setKb({ ...kb, pid: e.target.value })} required><option value="">Choose…</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+              <label className="col-span-2"><span className="label">Technician</span><select className="field !h-8" value={kb.pid} disabled={selfOnly} onChange={(e) => { const pid = e.target.value; if (!pid) return setKb({ ...kb, pid }); const sl = new Date(nextFreeSlot(Number(pid), s.workOrders, new Date(Math.max(Date.now(), new Date(kb.date + "T00:00").getTime())), kb.hours).start); setKb({ ...kb, pid, date: ymd(sl), time: `${String(sl.getHours()).padStart(2, "0")}:${String(sl.getMinutes()).padStart(2, "0")}` }); }} required><option value="">Choose…</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
               <label><span className="label">Date</span><input type="date" className="field !h-8" value={kb.date} onChange={(e) => setKb({ ...kb, date: e.target.value })} required /></label>
               <label><span className="label">Start</span><input type="time" step={1800} className="field !h-8" value={kb.time} onChange={(e) => setKb({ ...kb, time: e.target.value })} required /></label>
               <label><span className="label">Hours</span><input type="number" min={0.5} max={12} step={0.5} className="field !h-8 num" value={kb.hours} onChange={(e) => setKb({ ...kb, hours: Number(e.target.value) || 0.5 })} /></label>
@@ -200,6 +205,7 @@ export default function Dispatch() {
           <label className="inline-flex items-center gap-1.5 text-[13px]">Colour By
             <select className="field !w-auto !h-8 !py-0 !text-[13px]" value={colorMode} onChange={(e) => { const v = e.target.value as ColorMode; setColorMode(v); try { localStorage.setItem("plenum-dispatch-color", v); } catch {} }}>
               {COLOR_OPTIONS.filter(([v]) => v !== "unit" || units.length > 0).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
+          <button className={clsx("btn btn-sm", compact && "!bg-primary-soft")} aria-pressed={compact} onClick={() => setCompact(!compact)}>Compact</button>
         </div>
       </div>
     </div>);
@@ -218,6 +224,7 @@ export default function Dispatch() {
           </div>
           <select className="field !w-auto ml-2 !h-8 !py-0 !text-[13px]" aria-label="Colour blocks by" value={colorMode} onChange={(e) => { const v = e.target.value as ColorMode; setColorMode(v); try { localStorage.setItem("plenum-dispatch-color", v); } catch {} }}>
             {COLOR_OPTIONS.filter(([v]) => v !== "unit" || units.length > 0).map(([v, t]) => <option key={v} value={v}>Colour: {t.toLowerCase()}</option>)}</select>
+          <button className={clsx("btn ml-2", compact && "!bg-primary-soft")} aria-pressed={compact} title="Shorter rows, one line per visit" onClick={() => setCompact(!compact)}>Compact</button>
           <Link href="/map" className="btn ml-2"><MapIcon size={15} />Map</Link><LayoutSwitch layout="modern" setLayout={setLayout} className="ml-2" />
           {can("timeoff.approve") && <button className={clsx("btn ml-2", showOff && "!bg-primary-soft")} aria-expanded={showOff} onClick={() => setShowOff(!showOff)}><Palmtree size={15} />Time off{pendingOff > 0 && <span className="num text-[11.5px] rounded-full px-1.5" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}>{pendingOff} to approve</span>}</button>}
         </div>} />}
@@ -309,7 +316,7 @@ export default function Dispatch() {
                   const allowed = canDropOn(p);
                   const off = offOn(s.timeOff, p.id, ymd(day));
                   return (
-                    <div key={p.id} className="flex border-b border-line last:border-0" style={{ height: ROW_H }}>
+                    <div key={p.id} className="flex border-b border-line last:border-0" style={{ height: rowH }}>
                       <div className="w-52 shrink-0 px-3 flex items-center gap-2 border-r border-line sticky left-0 z-20 bg-surface">
                         <Avatar initials={p.initials} size={26} />
                         <div className="min-w-0">
@@ -344,14 +351,14 @@ export default function Dispatch() {
                               onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag({ woId: w.id, roleId: r.id, durMin: (new Date(r.end!).getTime() - new Date(r.start!).getTime()) / 60000 }); }}
                               onDragEnd={() => { setDrag(null); setHover(null); }}
                               title={`#${w.id} ${b?.name} — ${w.customerRequest}`}
-                              className={clsx("absolute top-1.5 bottom-1.5 rounded-md px-2 py-1 overflow-hidden z-[1] border-l-[3px] hover:brightness-[.97]", conflict && "ring-2 ring-[var(--danger)]")}
+                              className={clsx("absolute rounded-md px-2 overflow-hidden", compact ? "top-1 bottom-1 py-0.5" : "top-1.5 bottom-1.5 py-1", " z-[1] border-l-[3px] hover:brightness-[.97]", conflict && "ring-2 ring-[var(--danger)]")}
                               style={{ left: `${l}%`, width: `${Math.max(wd, 2)}%`, background: `var(--s-${st}-bg)`, borderColor: `var(--s-${st})` }}>
                               {classic ? <div className="text-[12px] font-semibold truncate flex items-center gap-1" style={{ color: `var(--s-${st})` }}>
                                 {conflict && <AlertTriangle size={11} />}{w.id} {w.name} - {b?.address} - {w.customerRequest}
                               </div> : <div className="text-[12px] font-semibold truncate flex items-center gap-1" style={{ color: `var(--s-${st})` }}>
-                                {conflict && <AlertTriangle size={11} />}#{w.id} · {r.status}
+                                {conflict && <AlertTriangle size={11} />}#{w.id} · {compact ? b?.name : r.status}
                               </div>}
-                              <div className="text-[12px] truncate text-ink flex items-center gap-1">{r.confirmedAt && <CheckCircle2 size={11} style={{ color: "var(--ok)" }} />}{b?.name}</div>
+                              {!compact && <div className="text-[12px] truncate text-ink flex items-center gap-1">{r.confirmedAt && <CheckCircle2 size={11} style={{ color: "var(--ok)" }} />}{b?.name}</div>}
                               {!readOnly && (!selfOnly || p.id === me.id) && (
                                 <span title="Drag to change duration" className="absolute right-0 inset-y-0 w-2 cursor-ew-resize hover:bg-[var(--primary)]/30"
                                   onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}

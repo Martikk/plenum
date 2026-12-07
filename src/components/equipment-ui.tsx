@@ -3,7 +3,7 @@ import { useCan } from "@/lib/perms";
 import { BuildingLink } from "@/components/building-ui";
 import { whenSaved } from "@/lib/api";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Download, Plus, Search, AlertTriangle, Pencil, Check, QrCode, Trash2 } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
@@ -119,6 +119,7 @@ export function EquipmentList() {
   const [ref, setRef] = useState("");
   const [dupOnly, setDupOnly] = useState(false);
   const [adding, setAdding] = useState(false);
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("new") === "1") { setAdding(true); window.history.replaceState(null, "", "/equipment"); } }, []);
   const [n, setN] = useState({ buildingId: s.buildings[0]?.id ?? 0, type: "", tag: "", manufacturer: "", model: "", serial: "", location: "" });
 
   const serialCount = useMemo(() => {

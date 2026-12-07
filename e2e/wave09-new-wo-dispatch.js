@@ -13,7 +13,7 @@ const go = async (p, u) => { await p.goto(B + u); await p.waitForTimeout(2200); 
   // from equipment → new WO
   await go(d, '/equipment?id=506'); await d.click('a:has-text("Work order for this unit")'); await d.waitForTimeout(2000);
   console.log('1 prefilled unit checked:', await d.locator('label:has(input:checked)').count(), '| past work panel:', await d.getByText('Recent work at this site').count(), '| open-dup warning:', await d.getByText(/still open here/).count());
-  await d.fill('textarea', 'Unit tripping on high head pressure, tenant complaints.'); await d.selectOption('select >> nth=2', 'High').catch(() => {});
+  await d.fill('textarea', 'Unit tripping on high head pressure, tenant complaints.'); await d.getByLabel('Urgency').selectOption('High').catch(() => {});
   const poReq = await d.getByText('This contract requires a PO.').count();
   if (poReq) await d.fill('input.font-mono', 'HPM-12345');
   await d.click('button:has-text("Create work order")'); await d.waitForTimeout(2500);
@@ -25,9 +25,9 @@ const go = async (p, u) => { await p.goto(B + u); await p.waitForTimeout(2200); 
   await d.click('button:has-text("week")'); await d.waitForTimeout(800); console.log('5 week load bars:', await d.locator('text=/\\d+ \\/ 40 h/').count());
   await d.screenshot({ path: D + '/dispatch-week.png' });
   // card warning
-  await go(d, '/work-orders/new?building=101'); await d.selectOption('select >> nth=1', { index: 0 }).catch(() => {});
-  const cs = await d.locator('select').nth(1).locator('option').allInnerTexts(); console.log('6 contracts on 101:', cs.join(' | '));
-  for (let i = 0; i < cs.length; i++) { await d.locator('select').nth(1).selectOption({ index: i }); await d.waitForTimeout(300); const n = await d.getByText(/Card on file .* expires/).count(); if (n) { console.log('   card warning on', cs[i]); break; } }
+  await go(d, '/work-orders/new?building=101'); await d.getByLabel('Contract').selectOption({ index: 0 }).catch(() => {});
+  const cs = await d.getByLabel('Contract').locator('option').allInnerTexts(); console.log('6 contracts on 101:', cs.join(' | '));
+  for (let i = 0; i < cs.length; i++) { await d.getByLabel('Contract').selectOption({ index: i }); await d.waitForTimeout(300); const n = await d.getByText(/Card on file .* expires/).count(); if (n) { console.log('   card warning on', cs[i]); break; } }
   // reports
   const m = await signin(b, 'manager@plenum.demo'); await go(m, '/reports');
   console.log('7 KPI tiles:', (await m.locator('section:has-text("Compared with the previous")').innerText()).split('\n').slice(1, 7).join(' | '));

@@ -183,19 +183,23 @@ export function SiteArticles({ w }: { w: WorkOrder }) {
 }
 
 const GO: Record<string, [string, string]> = { t: ["/", "Today"], d: ["/dispatch", "Dispatch"], w: ["/work-orders", "Work orders"], q: ["/quotes", "Quotes"], i: ["/invoices", "Invoices"], m: ["/maintenance", "Maintenance"], r: ["/reports", "Reports"], k: ["/knowledge", "Knowledge base"], s: ["/search", "Advanced search"], j: ["/my", "My jobs"] };
-/** Keyboard shortcuts: g + letter to navigate, n for a new quote, ? for help. */
+/** New-record shortcuts and the header "New" menu share this list. */
+export const NEW: Record<string, [string, string]> = { w: ["/work-orders/new", "New work order"], q: ["/quotes/new", "New quote"], b: ["/buildings?new=1", "New building"], e: ["/equipment?new=1", "New equipment"] };
+/** Keyboard shortcuts: g + letter to navigate, n + letter for a new record, ? for help. */
 export function Hotkeys() {
   const router = useRouter();
   const [help, setHelp] = useState(false);
   useEffect(() => {
-    let g = 0;
+    let g = 0, nk = 0;
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (e.metaKey || e.ctrlKey || e.altKey || t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t.isContentEditable) return;
       const k = e.key.toLowerCase();
       if (Date.now() - g < 1200 && GO[k]) { e.preventDefault(); g = 0; router.push(GO[k][0]); return; }
+      if (Date.now() - nk < 1200 && NEW[k]) { e.preventDefault(); nk = 0; router.push(NEW[k][0]); return; }
       if (k === "g") { g = Date.now(); return; }
-      if (k === "n") { e.preventDefault(); router.push("/quotes/new"); return; }
+      // "n" then w / q / b / e: new work order, quote, building, equipment (T-50).
+      if (k === "n") { e.preventDefault(); nk = Date.now(); return; }
       if (e.key === "?") { e.preventDefault(); setHelp((x) => !x); return; }
       if (k === "escape") setHelp(false);
     };
@@ -207,7 +211,7 @@ export function Hotkeys() {
     <div className="fixed inset-0 z-50 bg-black/30 grid place-items-center px-4" onClick={() => setHelp(false)}>
       <div className="card p-5 w-full max-w-sm" role="dialog" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center mb-2"><Keyboard size={16} className="mr-2" /><h2 className="font-semibold flex-1">Keyboard shortcuts</h2><button className="btn btn-ghost btn-sm" onClick={() => setHelp(false)} aria-label="Close"><X size={14} /></button></div>
-        <div className="text-[13px]"><Row k="⌘K or /" l="Search" /><Row k="n" l="New quote" />{Object.entries(GO).map(([k, [, l]]) => <Row key={k} k={`g ${k}`} l={l} />)}<Row k="?" l="This help" /></div>
+        <div className="text-[13px]"><Row k="⌘K or /" l="Search" />{Object.entries(NEW).map(([k, [, l]]) => <Row key={k} k={`n ${k}`} l={l} />)}{Object.entries(GO).map(([k, [, l]]) => <Row key={k} k={`g ${k}`} l={l} />)}<Row k="?" l="This help" /></div>
       </div>
     </div>
   );

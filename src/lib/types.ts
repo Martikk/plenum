@@ -171,6 +171,8 @@ export interface MaterialEntry {
   paidByCard?: boolean;
   /** When this line went out in a QuickBooks bill export. */
   billExportedAt?: string;
+  /** Internal note on the line (office and techs only; never printed). */
+  note?: string;
 }
 
 export interface InvoiceLine { kind: "Labour" | "Parts" | "Per Agreement" | "Retainer" | "Truck Charge" | "Work Noted Above" | "Progress" | "Holdback" | "Less previous billing" | "Holdback release"; description: string; amount: number;
@@ -215,6 +217,12 @@ export interface WorkOrder {
   milestones?: Partial<Record<WoMilestone, Stamp>>;
   /** Quote revision letter, bumped when a sent quote is sent again; printed after the quote number. */
   quoteRevision?: string;
+  /** Per-job labour rates instead of the contract's (T-28); needs the Edit contracts permission. */
+  rateOverride?: { journeyman?: number; apprentice?: number };
+  /** Voided by mistake or as a duplicate: hidden from lists, kept for the audit trail (T-28). */
+  voided?: { at: string; by: string; reason: string };
+  /** Quote made from this work order (or the work order a quote was made from). */
+  quoteId?: number;
   /** Why the customer declined the quote (set when it is marked Declined). */
   declineReason?: DeclineReason; declineNote?: string;
   closed?: boolean; onHold?: boolean;

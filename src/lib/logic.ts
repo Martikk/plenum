@@ -184,6 +184,44 @@ export function contractName(c: Contract, orgName: string) {
 function personCost(p: Person | undefined) {
   return LABOUR_COST[p?.group ?? "Journeyman"];
 }
+/** The contract as this job prices it: per-job rate overrides replace the contract's rates (T-28). */
+export function ratesFor(w: Pick<WorkOrder, "rateOverride">, c: Contract): Contract {
+  const o = w.rateOverride; if (!o || (o.journeyman == null && o.apprentice == null)) return c;
+  return { ...c, rates: { ...c.rates, ...(o.journeyman != null ? { journeyman: o.journeyman } : {}), ...(o.apprentice != null ? { apprentice: o.apprentice } : {}) } };
+}
+/** Building and contract can change only while the work order has no invoice (cancelled ones don't count). */
+export const canRelink = (woId: number, invoices: Invoice[]) => !invoices.some((i) => i.woId === woId && i.status !== "Cancelled");
+
+/**
+ * Next free start for a technician (T-50): from now rounded up to the half hour, inside working hours (08:00–16:00,
+ * weekdays), not overlapping their scheduled roles. After hours it moves to the next working morning. Local time.
+ */
+export function nextFreeSlot(personId: number | undefined, workOrders: WorkOrder[], now = new Date(), hours = 2): { start: string; end: string } {
+  const DAY_START = 8, DAY_END = 16;
+  const busy = personId == null ? [] : workOrders.flatMap((w) => w.roles).filter((r) => r.personId === personId && r.start && r.end && r.status !== "Declined" && r.status !== "Complete")
+    .map((r) => [new Date(r.start!).getTime(), new Date(r.end!).getTime()] as const);
+  const t = new Date(now); t.setSeconds(0, 0); const m = t.getMinutes(); t.setMinutes(m === 0 || m === 30 ? m : m < 30 ? 30 : 60);
+  for (let i = 0; i < 2000; i++) {
+    const wd = t.getDay(); const h = t.getHours() + t.getMinutes() / 60;
+    if (wd === 0 || wd === 6 || h + hours > DAY_END) { t.setDate(t.getDate() + 1); t.setHours(DAY_START, 0, 0, 0); continue; }
+    if (h < DAY_START) { t.setHours(DAY_START, 0, 0, 0); continue; }
+    const s = t.getTime(), e = s + hours * 36e5;
+    const clash = busy.find(([a, b]) => a < e && b > s);
+    if (!clash) return { start: new Date(s).toISOString(), end: new Date(e).toISOString() };
+    t.setTime(clash[1]); const mm = t.getMinutes(); if (mm % 30) t.setMinutes(mm + (30 - (mm % 30)), 0, 0);
+  }
+  return { start: t.toISOString(), end: new Date(t.getTime() + hours * 36e5).toISOString() };
+}
+
+/** Building search with * wildcards ("lyn*elem", "*plaza"): name, address or city. */
+export function matchBuilding(q: string, b: Pick<Building, "name" | "address" | "city">) {
+  const s = q.trim().toLowerCase(); if (!s) return true;
+  const hay = `${b.name} ${b.address} ${b.city}`.toLowerCase();
+  if (!s.includes("*")) return s.split(/\s+/).every((w) => hay.includes(w));
+  const re = new RegExp(s.split("*").map((x) => x.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*"));
+  return re.test(b.name.toLowerCase()) || re.test(hay);
+}
+
 function personRate(p: Person | undefined, c: Contract) {
   return p?.group === "Apprentice" ? c.rates.apprentice : c.rates.journeyman;
 }
@@ -258,7 +296,8 @@ export function preAuthCheck(wo: WorkOrder, c: Contract, people: Person[]): { li
   return { limit: wo.preAuth, used, over: Math.max(0, Math.round((used - wo.preAuth) * 100) / 100) };
 }
 
-export function economics(wo: WorkOrder, c: Contract, people: Person[], invoices: Invoice[]) {
+export function economics(wo: WorkOrder, contract: Contract, people: Person[], invoices: Invoice[]) {
+  const c = ratesFor(wo, contract);
   const quote = econ(wo.quotedTime, wo.quotedMaterials, c, people, true, wo.quotedSellOverride);
   const actual = econ(wo.time, wo.materials, c, people, false);
   const invoiced = invoices.filter((i) => i.woId === wo.id && i.status !== "Cancelled")

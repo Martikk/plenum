@@ -7,7 +7,7 @@ import type {
   Building, Contract, Equipment, HistoryItem, Invoice, InvoiceStatus, MaterialEntry, Org, Person,
   QuoteStatus, DeclineReason, Role, RoleStatus, RoleType, TimeEntry, WorkOrder,
 } from "./types";
-import { applySettings, rolesFromContract, lockedInvoiceChange, lockedTimeChange, bcStatHolidays, billing, deriveStatus, DEFAULT_SETTINGS, backfillMilestones, nextRevision, stampMilestones, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
+import { canRelink, applySettings, rolesFromContract, lockedInvoiceChange, lockedTimeChange, bcStatHolidays, billing, deriveStatus, DEFAULT_SETTINGS, backfillMilestones, nextRevision, stampMilestones, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
 import { planMerge, type MergeKind } from "./merge";
 /** Append a rate-log entry when rates or markups changed. */
 function logRates(prev: Contract, next: Contract, by: string, note: string): Contract {
@@ -32,7 +32,7 @@ export const PERSONAS: Record<Persona, { label: string; personId: number; blurb:
 
 interface Data {
   orgs: Org[]; buildings: Building[]; equipment: Equipment[]; people: Person[]; contracts: Contract[];
-  workOrders: WorkOrder[]; invoices: Invoice[]; profiles: MaintProfile[]; settings: CalcSettings; priceBook: PriceItem[]; notices: Notice[]; timeOff: TimeOff[]; tasks: Task[]; procedures: Procedure[]; dayDone: DayDone[]; articles: Article[]; projects: Project[]; issues: Issue[]; docTemplates: DocTemplate[]; savedSearches: SavedSearch[];
+  workOrders: WorkOrder[]; voidedWorkOrders: WorkOrder[]; invoices: Invoice[]; profiles: MaintProfile[]; settings: CalcSettings; priceBook: PriceItem[]; notices: Notice[]; timeOff: TimeOff[]; tasks: Task[]; procedures: Procedure[]; dayDone: DayDone[]; articles: Article[]; projects: Project[]; issues: Issue[]; docTemplates: DocTemplate[]; savedSearches: SavedSearch[];
   /** Effective permissions from the server (API mode). */
   perms?: string[];
 }
@@ -44,7 +44,9 @@ interface State extends Data {
   setRoleStatus: (woId: number, roleId: number, s: RoleStatus) => void;
   completeAllRoles: (woId: number) => void;
   scheduleRole: (woId: number, roleId: number, personId: number, start: string, end: string) => void;
-  addRole: (woId: number, type: RoleType, personId?: number) => void;
+  addRole: (woId: number, type: RoleType, personId?: number, instruction?: string) => void;
+  /** Edit what a role is told to do (T-30). */
+  setRoleInstruction: (woId: number, roleId: number, instruction: string) => void;
   removeRole: (woId: number, roleId: number) => void;
   addTime: (woId: number, e: Omit<TimeEntry, "id">, quoted: boolean) => void;
   /** Hours worked on a date, split into Regular / OT / Call Out by what's already logged that day, weekends and company holidays. */
@@ -54,6 +56,17 @@ interface State extends Data {
   /** Purchasing fields on actual material lines (status stamps order/receipt dates; reconciledAt stamps who). */
   updateMaterials: (refs: { woId: number; matId: number }[], patch: Partial<MaterialEntry>) => void;
   removeEntry: (woId: number, id: number, list: "time" | "quotedTime" | "materials" | "quotedMaterials") => void;
+  /** Patch one time or material line (T-29). */
+  updateEntry: (woId: number, list: "time" | "quotedTime" | "materials" | "quotedMaterials", id: number, patch: Record<string, unknown>) => void;
+  /** Put back a removed role or line at its old place (Undo, T-30). */
+  restoreItem: (woId: number, list: "roles" | "time" | "quotedTime" | "materials" | "quotedMaterials", item: { id: number }, index: number) => void;
+  /** Void a work order with a reason: it leaves every list and stays in the audit trail (T-28). */
+  voidWO: (woId: number, reason: string) => void;
+  unvoidWO: (woId: number) => void;
+  /** Move a work order to another building/contract while it has no invoice; rates follow the new contract (T-28). */
+  relinkWO: (woId: number, buildingId: number, contractId: number) => void;
+  /** A new quote prefilled from a work order and linked to it (T-28). */
+  quoteFromWO: (woId: number) => number;
   updateWO: (woId: number, patch: Partial<WorkOrder>) => void;
   setQuoteStatus: (woId: number, s: QuoteStatus, decline?: { reason: DeclineReason; note?: string }) => void;
   convertQuote: (woId: number) => number;
@@ -138,7 +151,7 @@ interface State extends Data {
 
 const fresh = (): Data => structuredClone({
   orgs: seed.orgs, buildings: seed.buildings, equipment: seed.equipment, people: seed.people,
-  contracts: seed.contracts, workOrders: seed.workOrders.map(backfillMilestones), invoices: seed.invoices,
+  contracts: seed.contracts, workOrders: seed.workOrders.map(backfillMilestones), voidedWorkOrders: [] as WorkOrder[], invoices: seed.invoices,
   profiles: seed.profiles, settings: DEFAULT_SETTINGS, priceBook: seed.priceBook, notices: seed.notices, timeOff: seed.timeOff, tasks: seed.tasks, procedures: seed.procedures, dayDone: seed.dayDone, articles: seed.articles, projects: seed.projects, issues: seed.issues, docTemplates: seed.docTemplates, savedSearches: [],
 });
 
@@ -196,10 +209,12 @@ export const useStore = create<State>()(
             history: [hist("Change", `Scheduled ${p.name} ${new Date(start).toLocaleString("en-CA", { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })}`), ...w.history],
           });
         }),
-        addRole: (woId, type, personId) => patchWO(woId, (w) => ({
-          ...w, roles: [...w.roles, { id: nid(), type, personId, status: personId ? "Assigned" : "Holding" } as Role],
+        addRole: (woId, type, personId, instruction) => patchWO(woId, (w) => ({
+          ...w, roles: [...w.roles, { id: nid(), type, personId, status: personId ? "Assigned" : "Holding", ...(instruction?.trim() ? { instruction: instruction.trim() } : {}) } as Role],
           history: [hist("Change", `Added role ${type}`), ...w.history],
         })),
+        setRoleInstruction: (woId, roleId, instruction) => patchWO(woId, (w) => ({ ...w, roles: w.roles.map((r) => (r.id === roleId ? { ...r, instruction: instruction.trim() || undefined } : r)),
+          history: [hist("Change", `${w.roles.find((r) => r.id === roleId)?.type ?? "Role"} instruction ${instruction.trim() ? "updated" : "cleared"}`), ...w.history] })),
         removeRole: (woId, roleId) => patchWO(woId, (w) => withStatusLog(w, { ...w, roles: w.roles.filter((r) => r.id !== roleId) })),
         addTimeAuto: (woId, personId, date, hours, note) => {
           const already = get().workOrders.flatMap((w) => w.time).filter((t) => t.personId === personId && t.date === date).reduce((a, t) => a + t.hours, 0);
@@ -230,6 +245,40 @@ export const useStore = create<State>()(
           }) }));
         },
         removeEntry: (woId, id, list) => patchWO(woId, (w) => ({ ...w, [list]: (w[list] as { id: number }[]).filter((x) => x.id !== id) })),
+        updateEntry: (woId, list, id, patch) => patchWO(woId, (w) => ({ ...w, [list]: (w[list] as { id: number }[]).map((x) => (x.id === id ? { ...x, ...patch } : x)) })),
+        restoreItem: (woId, list, item, index) => patchWO(woId, (w) => {
+          const arr = (w[list] as { id: number }[]).filter((x) => x.id !== item.id); arr.splice(Math.min(index, arr.length), 0, item);
+          const next = { ...w, [list]: arr } as WorkOrder;
+          return list === "roles" ? withStatusLog(w, next) : next;
+        }),
+        voidWO: (woId, reason) => {
+          const at = new Date().toISOString();
+          patchWO(woId, (w) => ({ ...w, voided: { at, by: me(), reason }, history: [hist("Change", `Work order voided: ${reason}`), ...w.history] }));
+          // Second step: out of the working lists (the change above is already on its way to the server).
+          set((s) => { const w = s.workOrders.find((x) => x.id === woId); return w?.voided ? { workOrders: s.workOrders.filter((x) => x.id !== woId), voidedWorkOrders: [w, ...s.voidedWorkOrders.filter((x) => x.id !== woId)] } : {}; });
+        },
+        unvoidWO: (woId) => {
+          const w = get().voidedWorkOrders.find((x) => x.id === woId); if (!w) return;
+          set((s) => ({ voidedWorkOrders: s.voidedWorkOrders.filter((x) => x.id !== woId), workOrders: [w, ...s.workOrders.filter((x) => x.id !== woId)] }));
+          patchWO(woId, (x) => { const { voided, ...rest } = x; void voided; return { ...rest, history: [hist("Change", "Work order restored"), ...x.history] }; });
+        },
+        relinkWO: (woId, buildingId, contractId) => {
+          const c = get().contracts.find((x) => x.id === contractId); const b = get().buildings.find((x) => x.id === buildingId); if (!c || !b) return;
+          patchWO(woId, (w) => {
+            if (!canRelink(w.id, get().invoices)) { refuse("This work order has an invoice — cancel it before changing the building or contract."); return w; }
+            const was = `${get().buildings.find((x) => x.id === w.buildingId)?.name ?? w.buildingId} / contract ${w.contractId}`;
+            return { ...w, buildingId, contractId, orgId: c.orgId, coOrgId: c.coOrgId, preAuth: c.preAuth, equipmentIds: w.buildingId === buildingId ? w.equipmentIds : [],
+              history: [hist("Change", `Moved from ${was} to ${b.name} / contract ${c.id}; rates follow the new contract`), ...w.history] };
+          });
+        },
+        quoteFromWO: (woId) => {
+          const w = get().workOrders.find((x) => x.id === woId)!;
+          const id = get().createQuote({ kind: "QO", contractId: w.contractId, buildingId: w.buildingId, orgId: w.orgId, equipmentIds: w.equipmentIds, urgency: w.urgency, billType: "Billable", estimate: "Firm Price",
+            pricePending: false, customerRequest: w.customerRequest, workRecommended: w.workRecommended ?? w.workPerformed, quoteStatus: "Draft", roles: [], quotedTime: [], quotedMaterials: [], time: [], materials: [], previousWoId: w.id,
+            ...(w.rateOverride ? { rateOverride: w.rateOverride } : {}), ...(w.po ? { po: w.po } : {}) });
+          patchWO(woId, (x) => ({ ...x, quoteId: id, history: [hist("Change", `Quote ${id} created from this work order`), ...x.history] }));
+          return id;
+        },
         updateWO: (woId, patch) => patchWO(woId, (w) => ({ ...w, ...patch })),
         setQuoteStatus: (woId, st, decline) => patchWO(woId, (w) => ({
           ...w, quoteStatus: st, pricePending: st === "Draft" || st === "Pricing",
@@ -249,14 +298,14 @@ export const useStore = create<State>()(
           return woId;
         },
         createQuote: (input) => {
-          const id = Math.max(...get().workOrders.map((w) => w.id)) + 1;
+          const id = Math.max(...get().workOrders.map((w) => w.id), ...get().voidedWorkOrders.map((w) => w.id)) + 1;
           const b = get().buildings.find((b) => b.id === input.buildingId)!;
           const c = get().contracts.find((x) => x.id === input.contractId);
           set((s) => ({ workOrders: [{ ...fromContract(c), ...input, id, name: `${b.name}-${id}-QO`, createdAt: new Date().toISOString(), history: [hist("Change", "Quote created")] }, ...s.workOrders] }));
           return id;
         },
         createWorkOrder: (input) => {
-          const id = Math.max(...get().workOrders.map((w) => w.id)) + 1;
+          const id = Math.max(...get().workOrders.map((w) => w.id), ...get().voidedWorkOrders.map((w) => w.id)) + 1;
           const b = get().buildings.find((b) => b.id === input.buildingId)!;
           const c = get().contracts.find((x) => x.id === input.contractId);
           set((s) => ({ workOrders: [{ ...fromContract(c), ...input, id, name: `${b.name}-${id}-WO`, createdAt: new Date().toISOString(), history: [hist("Change", "Work order created")] }, ...s.workOrders] }));
@@ -590,7 +639,7 @@ export function useLookups() {
     building: (id?: number) => s.buildings.find((b) => b.id === id),
     contract: (id?: number) => s.contracts.find((c) => c.id === id),
     equip: (id?: number) => s.equipment.find((e) => e.id === id),
-    wo: (id?: number) => s.workOrders.find((w) => w.id === id),
+    wo: (id?: number) => s.workOrders.find((w) => w.id === id) ?? s.voidedWorkOrders?.find((w) => w.id === id),
   };
 }
 

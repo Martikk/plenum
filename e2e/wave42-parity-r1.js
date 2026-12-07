@@ -46,7 +46,7 @@ async function signin(b, email) {
   const d2 = m.getByRole('dialog', { name: 'New building' });
   await d2.getByLabel('Building name *').fill('Inline Site R1'); await d2.getByLabel('Customer *').selectOption('3');
   await d2.getByRole('button', { name: 'Create building' }).click(); await m.waitForTimeout(800);
-  const sel = await m.locator('select').first().evaluate((el) => el.options[el.selectedIndex].text);
+  const sel = await m.getByLabel('Find building').inputValue();
   console.log('4 inline selected:', sel.startsWith('Inline Site R1'));
 
   // 5 contract buildings: add one of the customer's buildings, remove it again; dispatcher can't (403)

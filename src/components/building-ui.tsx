@@ -1,6 +1,6 @@
 "use client";
 import { Building2, Check, MapPin, Pencil, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLookups, useStore } from "@/lib/store";
 import Link from "next/link";
 import { hasPos, parseLatLng } from "@/lib/logic";
@@ -69,6 +69,12 @@ export function NewBuildingButton({ onCreated, orgId, small }: { onCreated?: (id
   const s = useStore(); const can = useCan(); const ref = useRef<HTMLDialogElement>(null);
   const blank = { name: "", orgId: orgId ? String(orgId) : "", address: "", city: "", zone: "", access: "", keysRequired: false };
   const [f, setF] = useState(blank); const [err, setErr] = useState<Record<string, string>>({}); const [isOpen, setOpen] = useState(false);
+  // Header "New ▾ → Building" (and "n b") land on /buildings?new=1 with the form open (T-50).
+  useEffect(() => {
+    if (window.location.pathname.replace(/\/$/, "") !== "/buildings" || new URLSearchParams(window.location.search).get("new") !== "1" || !can("office.records")) return;
+    setOpen(true); ref.current?.showModal(); window.history.replaceState(null, "", "/buildings");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   if (!can("office.records")) return null;
   // The form is only rendered while open so its labels (City, Zone…) don't clash with the page's own filters.
   const open = () => { setF(blank); setErr({}); setOpen(true); ref.current?.showModal(); };

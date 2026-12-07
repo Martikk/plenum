@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
-import { deriveStatus, economics, money, typeCode } from "@/lib/logic";
+import { deriveStatus, economics, fmtDate, money, typeCode } from "@/lib/logic";
 import { Empty, MarginMeter, QuoteStatusBadge, WOStatusBadge } from "@/components/ui";
 import { ContractBuildings, ContractEditor } from "@/components/contract-tools";
 import { AccountIssueBanner, ContractBilling, ContractParties } from "@/components/contract-parties";
@@ -44,6 +44,13 @@ function ContractDetail() {
       <div className="card p-4 mb-4">
         <div className="font-mono text-[12px] text-ink-3">{typeCode(c, "WO").replace("-WO", "")} · #{c.id}</div>
         <h1 className="text-[22px] font-semibold tracking-tight">{c.type}-{c.serviceType} | {o.name}</h1>
+        {/* Term and status at a glance (T-50). */}
+        {(() => { const today = new Date().toISOString().slice(0, 10); const ended = !!c.end && c.end < today; const days = c.end ? Math.ceil((Date.parse(c.end) - Date.parse(today)) / 864e5) : null;
+          const st = !c.active ? ["Inactive", "var(--s-incomplete)", "var(--s-incomplete-bg)"] : ended ? ["Expired", "var(--danger)", "var(--danger-bg)"] : days != null && days <= 60 ? ["Ends soon", "var(--warn)", "var(--warn-bg)"] : ["Active", "var(--ok)", "var(--ok-bg)"];
+          return <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px]" aria-label="Contract term">
+            <span className="font-semibold px-2 py-0.5 rounded-full" style={{ color: st[1], background: st[2] }}>{st[0]}</span>
+            <span className="text-ink-2">Term: <span className="num">{fmtDate(c.start)}</span> – {c.end ? <span className="num">{fmtDate(c.end)}</span> : "open-ended"}{days != null && !ended && c.active ? <span className="text-ink-3"> · {days} day{days === 1 ? "" : "s"} left</span> : null}</span>
+          </div>; })()}
         <p className="text-ink-2">{c.buildingIds.map((b, i) => <span key={b}>{i ? " · " : ""}<BuildingLink id={b} /></span>)}</p>
         <CardWarning c={c} />
         <div className="mt-3"><AccountIssueBanner c={c} /></div>

@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import {
-  billing, deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, materialSell, money, money2, pct, typeCode, MARGIN_THRESHOLD, PST,
+  billing, deriveStatus, economics, ratesFor, fmtDate, fmtDateTime, invoiceSubtotal, materialSell, money, money2, pct, typeCode, MARGIN_THRESHOLD, PST,
   ymd,
 } from "@/lib/logic";
 import {
@@ -38,6 +38,9 @@ import { DeclineQuote, Milestones, ReviseQuote } from "@/components/milestones";
 import { Checklists } from "@/components/checklists";
 import { CROW, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
 import { findPrice } from "@/lib/price";
+import { MaterialDetails, QuoteFromWO, RelinkButton, VoidButton, VoidedBanner, WoRates } from "@/components/wo-r9";
+import { offerUndo } from "@/components/undo";
+import { Fragment } from "react";
 
 const ROLE_STATUSES: RoleStatus[] = ["Holding", "Posted", "Assigned", "Declined", "Responding", "Incomplete", "Complete"];
 const MAT_TYPES: MaterialType[] = ["Equipment", "Materials", "Parts", "Supplies", "Tools", "Subtrade", "Quote Fee", "Truck Charge", "Other", "Filters from Stock", "Refrigerant Purchased", "Refrigerant from Stock", "Truck Stock Purchased", "Truck Stock from Stock"];
@@ -91,6 +94,7 @@ function WODetail() {
       <LayoutSwitch layout={layout} setLayout={setLayout} label="Work order layout" />
       <Link href={isQ ? "/quotes" : "/work-orders"} className="inline-flex items-center gap-1 text-ink-2 hover:text-ink mb-3"><ArrowLeft size={15} /> {isQ ? "Quotes" : "Work orders"}</Link>
 
+      <VoidedBanner w={w} />
       <AlertBanner w={w} />
       <WhatsNew w={w} since={since} me={L.person(PERSONAS[s.persona]?.personId)?.name} />
       {/* Header */}
@@ -107,6 +111,8 @@ function WODetail() {
               {w.billType !== "Billable" && <span className="text-[12px] text-ink-3">{w.billType}</span>}
               {w.callback && <span className="text-[12px] font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--s-incomplete-bg)", color: "var(--s-incomplete)" }}>Callback</span>}
               {w.copiedFrom && <Link href={`/work-orders/view?id=${w.copiedFrom}`} className="text-[12px] text-ink-3 hover:text-primary">copy of #{w.copiedFrom}</Link>}
+              {w.voided && <span className="text-[12px] font-semibold px-2 py-0.5 rounded-full" style={{ background: "var(--danger-bg)", color: "var(--danger)" }}>Voided</span>}
+              {isQ && w.previousWoId && <Link href={`/work-orders/view?id=${w.previousWoId}`} className="text-[12px] text-ink-3 hover:text-primary">from WO #{w.previousWoId}</Link>}
             </div>
             <h1 className="text-[22px] font-semibold tracking-tight mt-1.5"><span className="num text-ink-3 mr-2">#{w.id}{isQ && w.quoteRevision ? <span className="text-[14px]"> rev {w.quoteRevision}</span> : null}</span><BuildingLink id={b.id} /></h1>
             {!isQ && <div className="mt-1"><CardWarning c={c} compact /></div>}
@@ -117,6 +123,9 @@ function WODetail() {
           <div className="flex gap-2 flex-wrap">
             <Link className="btn" href={`/print?doc=${isQ ? "quote" : "wo"}&id=${w.id}`}><FileDown size={15} />{isQ ? "Quote PDF" : "Field report"}</Link>
             {canNote("office.records") && <button className="btn" title="Copy to a new record (same site and scope, no actuals)" onClick={() => { const id = s.copyWO(w.id); router.push(`/work-orders/view?id=${id}`); }}><Copy size={15} />Copy</button>}
+            <QuoteFromWO w={w} />
+            <RelinkButton w={w} />
+            <VoidButton w={w} />
             <WatchButton w={w} />
             <EmailButton w={w} />
             {canNote("office.records") && <button className="btn" onClick={() => s.toggleHold(w.id)}><PauseCircle size={15} />{w.onHold ? "Release hold" : "Hold"}</button>}
@@ -192,8 +201,7 @@ function WODetail() {
             <div className="flex items-center gap-2 font-semibold mb-2"><ScrollText size={15} className="text-ink-3" />
               <Link href={`/contracts/view?id=${c.id}`} className="hover:text-primary">{c.type}-{c.serviceType} contract</Link></div>
             <dl className="grid grid-cols-2 gap-y-1 text-[13px]">
-              <dt className="text-ink-3">Journeyman</dt><dd className="num text-right">{money(c.rates.journeyman)}/h</dd>
-              <dt className="text-ink-3">Apprentice</dt><dd className="num text-right">{money(c.rates.apprentice)}/h</dd>
+              <WoRates key={JSON.stringify(w.rateOverride ?? {})} w={w} c={c} />
               <dt className="text-ink-3">Material markup</dt><dd className="num text-right">{pct(c.type === "Installation" ? c.installationMarkup : c.materialMarkup)}</dd>
               <dt className="text-ink-3">Subtrade markup</dt><dd className="num text-right">{pct(c.type === "Installation" ? c.installationMarkup : c.subtradeMarkup)}</dd>
               <dt className="text-ink-3">Quote markup</dt><dd className="num text-right">{pct(c.quoteMarkup)}</dd>
@@ -336,14 +344,6 @@ function Overview({ w }: { w: WorkOrder }) {
       {w.invoiceOnly && <div className="card px-4 py-3 text-[13.5px]" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Invoice-only PM visit: billed at the profile's fixed price. Time and materials are not entered on this work order.</div>}
       {w.kind === "QO" && <QuoteFlow w={w} />}
       {w.kind === "QO" && <PmProposal w={w} />}
-      <DocTextPicker w={w} />
-      <SiteArticles w={w} />
-      <WoAssistant w={w} />
-      <SignaturePad w={w} />
-      <SiteIssues w={w} />
-      <PastWork buildingId={w.buildingId} equipmentIds={w.equipmentIds} exclude={w.id} />
-      {w.kind === "WO" && <PendingWorkOnWO w={w} />}
-      {w.kind === "WO" && <Checklists w={w} />}
       <div className="card p-4 grid md:grid-cols-2 gap-4">
         <Field label="Customer request" className="md:col-span-2"><textarea className="field" value={w.customerRequest} onChange={up("customerRequest")} /></Field>
         {w.kind === "QO" ? (
@@ -369,7 +369,21 @@ function Overview({ w }: { w: WorkOrder }) {
           <select className="field" value={w.estimate} onChange={up("estimate")}><option>Firm Price</option><option>Estimate</option></select>
         </Field>
         <Field label="Due date"><input type="date" className="field" value={w.due ?? ""} onChange={up("due")} /></Field>
+        <div className="md:col-span-2" aria-label="Equipment on this work order" role="group">
+          <div className="label mb-1">Equipment on this job</div>
+          {w.equipmentIds.length ? <div className="flex flex-wrap gap-2">{w.equipmentIds.map((id) => { const q = L.equip(id); return q && (
+            <Link key={id} href={`/equipment?id=${id}`} className="inline-flex items-center gap-1.5 text-[13px] px-2 py-1 rounded border border-line hover:border-primary"><span className="font-mono text-ink-2">{q.tag}</span>{q.type}{q.location ? <span className="text-ink-3">· {q.location}</span> : null}</Link>); })}</div>
+            : <p className="text-[13px] text-ink-3">No equipment linked.</p>}
+        </div>
       </div>
+      <DocTextPicker w={w} />
+      <SiteArticles w={w} />
+      <WoAssistant w={w} />
+      <SignaturePad w={w} />
+      <SiteIssues w={w} />
+      <PastWork buildingId={w.buildingId} equipmentIds={w.equipmentIds} exclude={w.id} />
+      {w.kind === "WO" && <PendingWorkOnWO w={w} />}
+      {w.kind === "WO" && <Checklists w={w} />}
     </div>
   );
 }
@@ -379,6 +393,7 @@ function Roles({ w }: { w: WorkOrder }) {
   const L = useLookups();
   const [type, setType] = useState<RoleType>("Secondary Tech");
   const [pid, setPid] = useState<number | "">("");
+  const [ins, setIns] = useState("");
   const hasPrimary = w.roles.some((r) => r.type === "Primary Tech");
   const types: RoleType[] = (["Primary Tech", "Secondary Tech", "Team Leader", "Internal", "Service Coordinator", "Invoice Contact", "Key Contact", "Property Contact", "PO# Contact", "Quote Contact", "Copy To"] as RoleType[])
     .filter((t) => !(t === "Primary Tech" && hasPrimary));
@@ -390,14 +405,14 @@ function Roles({ w }: { w: WorkOrder }) {
       <table className="tbl">
         <thead><tr><th>Role</th><th>Person</th><th>Scheduled</th><th>Date confirmed</th><th>Status</th><th></th></tr></thead>
         <tbody>
-          {w.roles.map((r) => {
+          {w.roles.map((r, idx) => {
             const p = L.person(r.personId);
             const tech = TECH_ROLES.includes(r.type);
             return (
               <tr key={r.id}>
                 <td className="font-medium whitespace-nowrap">{r.type}{r.skill && <div className="text-[12px] text-ink-3 font-normal">{r.skill}{r.skillRequired ? " · required" : ""}</div>}</td>
                 <td>{p ? <span className="inline-flex items-center gap-2"><Avatar initials={p.initials} />{p.name}</span> : <span className="text-ink-3">Unassigned</span>}
-                  {r.instruction && <div className="text-[12px] text-ink-3 mt-1 max-w-80">{r.instruction}</div>}</td>
+                  <RoleInstruction w={w} roleId={r.id} text={r.instruction} /></td>
                 <td className="num whitespace-nowrap text-ink-2">{r.start ? <>{fmtDateTime(r.start)}<span className="text-ink-3"> – {new Date(r.end!).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}</span></> : tech ? <Link href="/dispatch" className="text-primary">Schedule</Link> : "—"}</td>
                 <td className="whitespace-nowrap text-[12.5px]">
                   {tech && r.start ? (r.confirmedAt
@@ -418,7 +433,7 @@ function Roles({ w }: { w: WorkOrder }) {
                     {s.persona !== "tech" && r.status !== "Complete" && <RoleAlert w={w} roleId={r.id} />}
                   </>) : <span className="text-ink-3 text-[12.5px]">Contact</span>}
                 </td>
-                <td className="text-right whitespace-nowrap">{r.personId && r.status !== "Complete" && <HandoffRole w={w} roleId={r.id} techOnly={tech} />}<button className="btn btn-ghost btn-sm" onClick={() => s.removeRole(w.id, r.id)} aria-label="Remove role"><Trash2 size={14} /></button></td>
+                <td className="text-right whitespace-nowrap">{r.personId && r.status !== "Complete" && <HandoffRole w={w} roleId={r.id} techOnly={tech} />}<button className="btn btn-ghost btn-sm" onClick={() => { s.removeRole(w.id, r.id); offerUndo(`Removed ${r.type}${p ? ` (${p.name})` : ""}`, () => s.restoreItem(w.id, "roles", r, idx)); }} aria-label="Remove role"><Trash2 size={14} /></button></td>
               </tr>
             );
           })}
@@ -428,10 +443,25 @@ function Roles({ w }: { w: WorkOrder }) {
         <Field label="Add role"><select className="field" value={type} onChange={(e) => { setType(e.target.value as RoleType); setPid(""); }}>{types.map((t) => <option key={t}>{t}</option>)}</select></Field>
         <Field label="Person"><select className="field" value={pid} onChange={(e) => setPid(e.target.value ? Number(e.target.value) : "")}>
           <option value="">— Leave unassigned (Holding) —</option>{candidates.map((p) => <option key={p.id} value={p.id}>{staffish ? staffLabel(p) : `${p.name}${p.title ? ` · ${p.title}` : ""}`}</option>)}</select></Field>
-        <button className="btn" onClick={() => { s.addRole(w.id, type, pid || undefined); setPid(""); }}><Plus size={15} />Add</button>
+        <Field label="Instruction" className="flex-1 min-w-48"><input className="field" maxLength={500} value={ins} onChange={(e) => setIns(e.target.value)} placeholder="What this person should do (optional)" /></Field>
+        <button className="btn" onClick={() => { s.addRole(w.id, type, pid || undefined, ins); setPid(""); setIns(""); }}><Plus size={15} />Add</button>
         {hasPrimary && <span className="text-[12px] text-ink-3 pb-2">One Primary Tech per work order.</span>}
       </div>
     </div>
+  );
+}
+
+/** A role's instruction, edited in place (T-30). */
+function RoleInstruction({ w, roleId, text }: { w: WorkOrder; roleId: number; text?: string }) {
+  const s = useStore(); const [edit, setEdit] = useState(false); const [v, setV] = useState(text ?? "");
+  if (edit) return (
+    <div className="mt-1 max-w-80">
+      <textarea className="field !text-[12.5px] min-h-14" aria-label="Role instruction" maxLength={500} value={v} autoFocus onChange={(e) => setV(e.target.value)} />
+      <div className="flex gap-2 mt-1"><button className="btn btn-sm btn-primary" onClick={() => { s.setRoleInstruction(w.id, roleId, v); setEdit(false); }}>Save</button><button className="btn btn-sm" onClick={() => { setV(text ?? ""); setEdit(false); }}>Cancel</button></div>
+    </div>
+  );
+  return (
+    <div className="text-[12px] text-ink-3 mt-1 max-w-80">{text}{!w.closed && <button className="ml-1 text-primary" onClick={() => { setV(text ?? ""); setEdit(true); }}>{text ? "Edit" : "Add instruction"}</button>}</div>
   );
 }
 
@@ -467,6 +497,7 @@ function Materials({ w }: { w: WorkOrder }) {
   const c = L.contract(w.contractId)!;
   const showQuoted = w.kind === "QO" || w.quotedMaterials.length > 0;
   const [form, setForm] = useState({ type: "Parts" as MaterialType, item: "", qty: 1, cost: "" as string, vendor: "" });
+  const [open, setOpen] = useState<number | null>(null);
   const lists: [string, "quotedMaterials" | "materials"][] = w.kind === "QO" ? [["Quoted materials", "quotedMaterials"]] : [["Actual materials", "materials"], ...(showQuoted ? [["Quoted (for comparison)", "quotedMaterials"] as [string, "quotedMaterials"]] : [])];
   return (
     <div className="space-y-4">
@@ -480,12 +511,15 @@ function Materials({ w }: { w: WorkOrder }) {
             <table className="tbl">
               <thead><tr><th>Type</th><th>Item</th>{!quoted && <th>Purchasing</th>}<th className="text-right">Qty</th><th className="text-right">Unit cost</th><th className="text-right">Cost +PST</th><th className="text-right">Sell</th><th></th></tr></thead>
               <tbody>
-                {rows.map((m) => {
+                {rows.map((m, idx) => {
                   const missing = m.unitCost == null || m.unitCost === 0;
                   return (
-                    <tr key={m.id} style={missing ? { background: "var(--warn-bg)" } : undefined}>
+                    <Fragment key={m.id}>
+                    <tr style={missing ? { background: "var(--warn-bg)" } : undefined}>
                       <td className="text-ink-2 whitespace-nowrap">{m.type}</td>
-                      <td>{m.item}{m.vendor && <div className="text-[12px] text-ink-3">{m.vendor}{m.orderRef ? ` · order ${m.orderRef}` : ""}</div>}</td>
+                      <td>{m.item}{m.vendor && <div className="text-[12px] text-ink-3">{m.vendor}{m.orderRef ? ` · order ${m.orderRef}` : ""}</div>}
+                        <div className="text-[12px] text-ink-3 flex flex-wrap gap-x-2">{m.personId && <span>{L.person(m.personId)?.name}</span>}{m.pstExempt && <span>PST exempt</span>}{m.sellPrice != null && <span>manual price</span>}{m.note && <span className="italic">“{m.note}”</span>}</div>
+                        {!ro && <button className="text-[12px] text-primary" aria-expanded={open === m.id} onClick={() => setOpen(open === m.id ? null : m.id)}>{open === m.id ? "Hide details" : "Details"}</button>}</td>
                       {!quoted && <td><PurchasingCell woId={w.id} m={m} /></td>}
                       <td className="text-right num">{m.qty}</td>
                       <td className="text-right">
@@ -501,8 +535,10 @@ function Materials({ w }: { w: WorkOrder }) {
                       </td>
                       <td className="text-right num">{m.unitCost == null ? "—" : money2(m.unitCost * m.qty * (m.pstExempt ? 1 : 1 + PST))}</td>
                       <td className="text-right num">{money2(materialSell(m, c))}</td>
-                      <td className="text-right">{!ro && <button className="btn btn-ghost btn-sm" aria-label="Remove" onClick={() => s.removeEntry(w.id, m.id, key)}><Trash2 size={14} /></button>}</td>
+                      <td className="text-right">{!ro && <button className="btn btn-ghost btn-sm" aria-label="Remove" onClick={() => { s.removeEntry(w.id, m.id, key); offerUndo(`Removed ${m.item}`, () => s.restoreItem(w.id, key, m, idx)); }}><Trash2 size={14} /></button>}</td>
                     </tr>
+                    {open === m.id && !ro && <MaterialDetails w={w} m={m} list={key} cols={quoted ? 7 : 8} />}
+                    </Fragment>
                   );
                 })}
                 {rows.length === 0 && <tr><td colSpan={quoted ? 7 : 8} className="text-center text-ink-3 py-6">No entries.</td></tr>}
@@ -547,12 +583,12 @@ function Time({ w }: { w: WorkOrder }) {
             <table className="tbl">
               <thead><tr><th>Who</th><th>Date</th><th>Type</th><th className="text-right">Hours</th><th>Note</th><th></th></tr></thead>
               <tbody>
-                {w[key].map((t) => { const p = L.person(t.personId)!; return (
+                {w[key].map((t, idx) => { const p = L.person(t.personId)!; return (
                   <tr key={t.id}>
                     <td><span className="inline-flex items-center gap-2"><Avatar initials={p.initials} />{p.name}</span></td>
                     <td className="num text-ink-2">{t.date ? <>{fmtDate(t.date)} <LockMark date={t.date} /></> : <span className="text-ink-3">estimate</span>}</td>
                     <td>{t.type}</td><td className="text-right num">{t.hours.toFixed(1)}</td><td className="text-ink-2">{t.note}</td>
-                    <td className="text-right">{!ro && <button className="btn btn-ghost btn-sm" aria-label="Remove" onClick={() => s.removeEntry(w.id, t.id, key)}><Trash2 size={14} /></button>}</td>
+                    <td className="text-right">{!ro && <button className="btn btn-ghost btn-sm" aria-label="Remove" onClick={() => { s.removeEntry(w.id, t.id, key); offerUndo(`Removed ${t.hours} h for ${p.name}`, () => s.restoreItem(w.id, key, t, idx)); }}><Trash2 size={14} /></button>}</td>
                   </tr>); })}
                 {w[key].length === 0 && <tr><td colSpan={6} className="text-center text-ink-3 py-6">No entries.</td></tr>}
               </tbody>
@@ -708,6 +744,7 @@ function ClassicWO({ w, since, setLayout }: { w: WorkOrder; since?: string | nul
     <div className="classic-wo">
       <LayoutSwitch layout="classic" setLayout={setLayout} label="Work order layout" />
       <Link href={isQ ? "/quotes" : "/work-orders"} className="inline-flex items-center gap-1 text-ink-2 hover:text-ink mb-3"><ArrowLeft size={15} /> {isQ ? "Quotes" : "Work orders"}</Link>
+      <VoidedBanner w={w} />
       <AlertBanner w={w} />
       {/* Header: number badge, "<contract> • Work Order", location in brackets */}
       <div className="flex items-start gap-3 mb-3">
@@ -725,7 +762,7 @@ function ClassicWO({ w, since, setLayout }: { w: WorkOrder; since?: string | nul
         <div className="flex flex-wrap gap-1.5 justify-end">
           <Link className="btn btn-sm" href={`/print?doc=${isQ ? "quote" : "wo"}&id=${w.id}`}><FileDown size={14} />{isQ ? "Quote PDF" : "Field report"}</Link>
           <EmailButton w={w} />
-          {can("office.records") && <button className="btn btn-sm" onClick={() => { const id = s.copyWO(w.id); router.push(`/work-orders/view?id=${id}`); }}><Copy size={14} />Copy</button>}
+          <span className="contents"><QuoteFromWO w={w} /><RelinkButton w={w} /><VoidButton w={w} /></span>{can("office.records") && <button className="btn btn-sm" onClick={() => { const id = s.copyWO(w.id); router.push(`/work-orders/view?id=${id}`); }}><Copy size={14} />Copy</button>}
           <CloseJob w={w} c={c} />
           {!isQ && !w.closed && can("invoices.edit") && <InvoiceButton w={w} small />}
         </div>
@@ -821,13 +858,14 @@ function ClassicFees({ w }: { w: WorkOrder }) {
   ];
   const fmt = (label: string, v: number | null) => (v == null ? "" : label === "Hours" ? v.toFixed(2) : money2(v));
   const box = "field !bg-sunken !h-8 !py-1 text-right num";
-  const rate: [string, string][] = [["Journeyman Rate", `${money2(c.rates.journeyman)}/h`], ["Apprentice Rate", `${money2(c.rates.apprentice)}/h`], ["Travel Rate", `${money2(c.rates.travel)}/h`], ["Travel Hours Cap", String(c.rates.travelHoursCap)],
+  const r = ratesFor(w, c).rates;
+  const rate: [string, string][] = [["Journeyman Rate", `${money2(r.journeyman)}/h${w.rateOverride?.journeyman != null ? " (this WO)" : ""}`], ["Apprentice Rate", `${money2(r.apprentice)}/h${w.rateOverride?.apprentice != null ? " (this WO)" : ""}`], ["Travel Rate", `${money2(c.rates.travel)}/h`], ["Travel Hours Cap", String(c.rates.travelHoursCap)],
     ["Response Time Hrs", c.responseTimeHrs != null ? String(c.responseTimeHrs) : "—"], ["Material Markup", pct(c.materialMarkup)], ["Subtrade Markup", pct(c.subtradeMarkup)], ["Installation Markup", pct(c.installationMarkup)], ["Quote Markup", pct(c.quoteMarkup)]];
   return (
     <div className="grid lg:grid-cols-2 gap-4 items-start">
       <fieldset className="rounded-md border border-line bg-sunken/40 p-4 min-w-0 overflow-x-auto"><legend className="font-semibold px-1">Rates</legend>
         {rate.map(([k, v]) => <div key={k} className="grid grid-cols-[170px_1fr] gap-3 items-center py-1"><div className="text-right text-[13.5px] text-ink-2">{k}:</div><div className={clsx(box, "max-w-36")}>{v}</div></div>)}
-        <p className="text-[12.5px] text-ink-3 mt-2">Rates come from the <Link className="text-primary" href={`/contracts/view?id=${c.id}`}>contract</Link>{c.lockRates ? " (locked)" : ""}.</p>
+        <p className="text-[12.5px] text-ink-3 mt-2">Rates come from the <Link className="text-primary" href={`/contracts/view?id=${c.id}`}>contract</Link>{c.lockRates ? " (locked)" : ""}{w.rateOverride ? "; labour rates marked “this WO” are overridden on this work order (Modern view → contract card)" : ""}.</p>
       </fieldset>
       <fieldset className="rounded-md border border-line bg-sunken/40 p-4 min-w-0 overflow-x-auto"><legend className="font-semibold px-1">Estimate vs Actual</legend>
         <div className="grid grid-cols-[150px_1fr_1fr_1fr] gap-2 items-center text-[13.5px]">

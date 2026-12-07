@@ -643,5 +643,20 @@
   "^10 reports: true \\| reasons: true \\| times: 1 \\| WIP: 1 \\| est/act: 1 \\| axe: clean$",
   "^11 columns: true true true true true true \\| filters: 3 true true$",
   "^12 invoice axe: clean \\| dialogs: 0$"
+ ],
+ "wave52-parity-r9": [
+  "^1 menu: Work order,Quote,Building,Equipment \\| n b → building form open: true$",
+  "^2 created: true \\| building 102: true \\| wildcard matches: 1 \\| assigned: true Assigned \\| in hours: true \\| start prefilled: true \\| clicks: 6 true$",
+  "^3 rate override: \\{\"journeyman\":175\\} \\| chip: 1 \\| tech refused: 403$",
+  "^4 details: true \\| Left spare in the mech room \\| PST exempt: true \\| price: 42\\.5 \\| axe: clean$",
+  "^5 undo: removed true \\| restored in place: true \\| details kept: true$",
+  "^6 instruction: Bring the long ladder and a drop sheet$",
+  "^7 moved: 108 1007 \\| rates note: true \\| history: true \\| invoiced refused: 403 \\| Move disabled: true$",
+  "^8 voided: true \\| in voided list: true \\| reason required: true \\| banner: true \\| not listed: true \\| tech sees none: true$",
+  "^9 restored: true \\| history: Work order restored / Work order voided$",
+  "^10 quote: QO Draft \\| same site: true \\| linked: true true \\| header link: 1$",
+  "^11 overview order: true \\| axe: clean$",
+  "^12 contract: true true \\| compact shorter: true \\| dispatch axe: clean$",
+  "^13 new WO axe: clean$"
  ]
 }

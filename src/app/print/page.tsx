@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { FileDown, Printer } from "lucide-react";
 import { apiEnabled, downloadPdf } from "@/lib/api";
 import { useLookups, useStore } from "@/lib/store";
-import { companyForUnit, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd } from "@/lib/logic";
+import { ratesFor, companyForUnit, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd } from "@/lib/logic";
 import { Logo } from "@/components/shell";
 import { lineDetail } from "@/lib/docmodel";
 import type { WorkOrder } from "@/lib/types";
@@ -90,7 +90,7 @@ function Doc() {
           <tbody>{inv.lines.map((l, i) => <tr key={i} className="border-b border-line"><td className="py-1.5 pr-4">{l.kind}</td><td>{l.description}{lineDetail(l) && <div className="text-[12px] text-ink-3 num">{lineDetail(l)}</div>}</td><td className="text-right num">{money2(l.amount)}</td></tr>)}</tbody>
         </table>
         <Totals sub={invoiceSubtotal(inv)} gst={invoiceGst(inv)} />
-        {detail && !w.invoiceOnly && (() => { const c = L.contract(w.contractId)!; return (
+        {detail && !w.invoiceOnly && (() => { const c = ratesFor(w, L.contract(w.contractId)!); return (
           <div className="mt-8">
             <div className="label mb-1">Detail · labour</div>
             <table className="w-full text-[12.5px] border-collapse mb-4">
