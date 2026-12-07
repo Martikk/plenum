@@ -16,11 +16,10 @@ import { RoleStatusBadge, UrgencyTag } from "@/components/ui";
 import { WOFiles } from "@/components/files";
 import { findPrice } from "@/lib/price";
 import { Checklists } from "@/components/checklists";
-import type { Role, WorkOrder } from "@/lib/types";
+import type { Role, TimeType, WorkOrder } from "@/lib/types";
 
-function JobCard({ w, r }: { w: WorkOrder; r: Role }) {
+function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean; setOpen: (v: boolean) => void }) {
   const s = useStore(); const L = useLookups();
-  const [open, setOpen] = useState(r.status === "Responding");
   const [notes, setNotes] = useState(w.workPerformed ?? "");
   const [mat, setMat] = useState({ item: "", qty: 1 });
   const [src, setSrc] = useState<"Taken from Truck" | "Tech to Order" | "Office to Order">("Taken from Truck");
@@ -37,7 +36,7 @@ function JobCard({ w, r }: { w: WorkOrder; r: Role }) {
 
   return (
     <div className={clsx("card overflow-hidden", r.status === "Responding" && "ring-2 ring-[var(--s-responding)]")}>
-      <button className="w-full text-left p-4 flex gap-3 items-start" onClick={() => setOpen(!open)}>
+      <button className="w-full text-left p-4 flex gap-3 items-start" aria-expanded={open} onClick={() => setOpen(!open)}>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="num font-semibold text-primary">#{w.id}</span><UrgencyTag u={w.urgency} /><RoleStatusBadge s={r.status} size="sm" />
@@ -90,10 +89,11 @@ function JobCard({ w, r }: { w: WorkOrder; r: Role }) {
           <div>
             <div className="label flex items-center gap-1 mb-1.5"><Clock size={13} />Time today: <span className="num font-semibold text-ink">{myHours.toFixed(2)} h</span>{logged && <span role="status" className="ml-2 normal-case tracking-normal font-normal" style={{ color: "var(--ok)" }}>{logged}</span>}</div>
             <div className="flex gap-2 flex-wrap">
-              {[0.5, 1, 2, 4].map((h) => <button key={h} className="btn !h-10 num" onClick={() => addHours(h)}>+{h} h</button>)}
-              <input type="number" step="0.25" inputMode="decimal" className="field !w-20 !h-10 num" placeholder="h" value={custom} onChange={(e) => setCustom(e.target.value)} />
-              <button className="btn !h-10" disabled={!custom} onClick={() => { addHours(Number(custom)); setCustom(""); }}>Add</button>
+              {[0.5, 1, 2, 4].map((h) => <button key={h} className="btn !h-10 num" aria-label={`Add ${h} hour${h === 1 ? "" : "s"} to #${w.id}`} onClick={() => addHours(h)}>+{h} h</button>)}
+              <input type="number" step="0.25" inputMode="decimal" className="field !w-20 !h-10 num" placeholder="h" aria-label={`Other hours for #${w.id}`} value={custom} onChange={(e) => setCustom(e.target.value)} />
+              <button className="btn !h-10" disabled={!custom} aria-label={`Add other hours to #${w.id}`} onClick={() => { addHours(Number(custom)); setCustom(""); }}>Add</button>
             </div>
+            <OtherTime w={w} me={me} onLogged={(t) => { setLogged(t); setTimeout(() => setLogged(null), 4000); }} />
           </div>
 
           {(w.checklists?.length ?? 0) > 0 && <div><div className="label mb-1">Procedure</div><Checklists w={w} compact /></div>}
@@ -139,6 +139,9 @@ export default function MyJobs() {
   const today = mine.filter(({ r }) => isToday(r.start) || r.status === "Responding").sort((a, b) => (a.r.start ?? "").localeCompare(b.r.start ?? ""));
   const open = mine.filter((x) => !today.includes(x) && x.r.status !== "Complete").sort((a, b) => (a.r.start ?? "z").localeCompare(b.r.start ?? "z"));
   const name = s.people.find((p) => p.id === me)?.name;
+  // One job open at a time (T-51): the one you're on, else none until tapped.
+  const [openId, setOpenId] = useState<number | null>(() => mine.find(({ r }) => r.status === "Responding")?.r.id ?? null);
+  const card = ({ w, r }: { w: WorkOrder; r: Role }) => <JobCard key={r.id} w={w} r={r} open={openId === r.id} setOpen={(v) => setOpenId(v ? r.id : null)} />;
 
   return (
     <div className="max-w-xl mx-auto space-y-4">
@@ -148,11 +151,12 @@ export default function MyJobs() {
       </div>
       <h2 className="label uppercase tracking-wide">Today ({today.length})</h2>
       {today.length === 0 && <p className="text-ink-3">Nothing scheduled today.</p>}
-      {today.map(({ w, r }) => <JobCard key={r.id} w={w} r={r} />)}
+      {today.map(card)}
       <EndOfDay me={me} />
       {me != null && <MyTimeOff personId={me} />}
       {open.length > 0 && <h2 className="label uppercase tracking-wide pt-2">Upcoming & open ({open.length})</h2>}
-      {open.map(({ w, r }) => <JobCard key={r.id} w={w} r={r} />)}
+      {open.map(card)}
+      {me != null && <MyHours me={me} />}
       <RolePool />
       <DeviceCard />
     </div>
@@ -183,5 +187,60 @@ function EndOfDay({ me }: { me?: number }) {
         {safe ? "Close my day" : "Close my day — not safe, alert the office"}</button>
       {!safe && !note.trim() && !responding && <p className="text-[12.5px] text-ink-3">Tick &quot;I&apos;m off site and safe&quot;, or describe the problem, to close the day.</p>}
     </div>
+  );
+}
+
+const TIME_TYPES = ["Regular", "OT 1.5", "OT 2.0", "Call Out 1.5", "Call Out 2.0"] as const;
+/** Past-day time with a type and a note (T-31): the last 7 days; "Auto" splits Regular / OT like the quick buttons. */
+function OtherTime({ w, me, onLogged }: { w: WorkOrder; me: number; onLogged: (t: string) => void }) {
+  const s = useStore();
+  const today = ymd(new Date()); const min = ymd(new Date(Date.now() - 7 * 864e5));
+  const [f, setF] = useState({ date: today, hours: "", type: "Auto", note: "" });
+  const h = Number(f.hours); const ok = h > 0 && h <= 16 && f.date >= min && f.date <= today;
+  return (
+    <details className="mt-2">
+      <summary className="text-[13px] text-primary cursor-pointer">Other date, type or note</summary>
+      <div className="grid grid-cols-2 gap-2 mt-2">
+        <label><span className="label">Date</span><input type="date" className="field !h-10" min={min} max={today} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+        <label><span className="label">Hours</span><input type="number" step="0.25" min={0.25} max={16} inputMode="decimal" className="field !h-10 num" value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value })} /></label>
+        <label><span className="label">Type</span><select className="field !h-10" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}><option value="Auto">Auto (by day &amp; hours)</option>{TIME_TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>
+        <label><span className="label">Note</span><input className="field !h-10" maxLength={300} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="optional" /></label>
+      </div>
+      <button className="btn btn-primary !h-10 mt-2 w-full justify-center" disabled={!ok} onClick={() => {
+        if (f.type === "Auto") { const parts = s.addTimeAuto(w.id, me, f.date, h, f.note.trim() || undefined); onLogged(`Logged ${parts.map((p) => `${p.hours} h ${p.type}`).join(" + ")} on ${fmtDate(f.date + "T12:00:00")}`); }
+        else { s.addTime(w.id, { personId: me, date: f.date, hours: h, type: f.type as TimeType, note: f.note.trim() || undefined }, false); onLogged(`Logged ${h} h ${f.type} on ${fmtDate(f.date + "T12:00:00")}`); }
+        setF({ date: today, hours: "", type: "Auto", note: "" });
+      }}>Log time</button>
+    </details>
+  );
+}
+
+/** "My hours" (T-31): this and the previous day, week and month, and each day of the week; from the jobs on this device. */
+function MyHours({ me }: { me: number }) {
+  const s = useStore();
+  const [wk, setWk] = useState(0);
+  const mine = s.workOrders.flatMap((w) => w.time.filter((t) => t.personId === me && t.date));
+  const sum = (from: string, to: string) => mine.filter((t) => t.date! >= from && t.date! <= to).reduce((a, t) => a + t.hours, 0);
+  const now = new Date(); const d = (x: Date) => ymd(x);
+  const day = (off: number) => { const x = new Date(now); x.setDate(x.getDate() + off); return d(x); };
+  const monday = (offWeeks: number) => { const x = new Date(now); const dow = (x.getDay() + 6) % 7; x.setDate(x.getDate() - dow + offWeeks * 7); return x; };
+  const wkStart = (o: number) => d(monday(o)); const wkEnd = (o: number) => { const x = monday(o); x.setDate(x.getDate() + 6); return d(x); };
+  const mStart = (o: number) => d(new Date(now.getFullYear(), now.getMonth() + o, 1)); const mEnd = (o: number) => d(new Date(now.getFullYear(), now.getMonth() + o + 1, 0));
+  const rows: [string, number][] = [["Today", sum(day(0), day(0))], ["Yesterday", sum(day(-1), day(-1))], ["This week", sum(wkStart(0), wkEnd(0))], ["Last week", sum(wkStart(-1), wkEnd(-1))], ["This month", sum(mStart(0), mEnd(0))], ["Last month", sum(mStart(-1), mEnd(-1))]];
+  const days = Array.from({ length: 7 }, (_, i) => { const x = monday(wk); x.setDate(x.getDate() + i); return x; });
+  return (
+    <section id="my-hours" aria-labelledby="mh-h" className="card p-4 scroll-mt-20">
+      <h2 id="mh-h" className="font-semibold mb-2 flex items-center gap-1.5"><Clock size={15} />My hours</h2>
+      <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2">{rows.map(([k, v]) => <div key={k} className="rounded-md bg-sunken p-2"><dt className="text-[12px] text-ink-3">{k}</dt><dd className="num text-[17px] font-semibold">{v.toFixed(2)} h</dd></div>)}</dl>
+      <div className="flex items-center justify-between mt-3 mb-1">
+        <span className="label">Week of {days[0].toLocaleDateString("en-CA", { month: "short", day: "numeric" })}</span>
+        <span className="flex gap-1"><button className="btn btn-sm" aria-label="Previous week" onClick={() => setWk(wk - 1)}>‹</button><button className="btn btn-sm" aria-label="Next week" disabled={wk >= 0} onClick={() => setWk(wk + 1)}>›</button></span>
+      </div>
+      <table className="w-full text-[13.5px]" aria-label="Hours by day">
+        <tbody>{days.map((x) => { const k = d(x); const h = sum(k, k); return <tr key={k} className="border-b border-line last:border-0"><td className="py-1">{x.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" })}</td><td className="num text-right">{h ? `${h.toFixed(2)} h` : "—"}</td></tr>; })}
+          <tr><td className="py-1 font-semibold">Week</td><td className="num text-right font-semibold">{sum(d(days[0]), d(days[6])).toFixed(2)} h</td></tr></tbody>
+      </table>
+      <p className="text-[12px] text-ink-3 mt-2">From your time entries on open jobs and recent work. Payroll uses the office&apos;s approved timesheet.</p>
+    </section>
   );
 }

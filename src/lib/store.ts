@@ -72,7 +72,7 @@ interface State extends Data {
   convertQuote: (woId: number) => number;
   createQuote: (wo: Omit<WorkOrder, "id" | "name" | "history" | "createdAt">) => number;
   createWorkOrder: (wo: Omit<WorkOrder, "id" | "name" | "history" | "createdAt">) => number;
-  addNote: (woId: number, text: string, flag?: import("./types").NoteFlag) => void;
+  addNote: (woId: number, text: string, flag?: import("./types").NoteFlag, notify?: number[]) => void;
   resolveNote: (woId: number, noteId: number) => void;
   saveContract: (c: Contract) => void;
   toggleWatch: (woId: number) => void;
@@ -311,7 +311,7 @@ export const useStore = create<State>()(
           set((s) => ({ workOrders: [{ ...fromContract(c), ...input, id, name: `${b.name}-${id}-WO`, createdAt: new Date().toISOString(), history: [hist("Change", "Work order created")] }, ...s.workOrders] }));
           return id;
         },
-        addNote: (woId, text, flag) => patchWO(woId, (w) => ({ ...w, history: [{ ...hist("Note", text), ...(flag ? { flag } : {}) }, ...w.history] })),
+        addNote: (woId, text, flag, notify) => patchWO(woId, (w) => ({ ...w, history: [{ ...hist("Note", text), ...(flag ? { flag } : {}), ...(notify?.length ? { notify } : {}) }, ...w.history] })),
         resolveNote: (woId, noteId) => patchWO(woId, (w) => ({ ...w, history: w.history.map((h) => (h.id === noteId ? { ...h, resolvedAt: new Date().toISOString(), resolvedBy: me() } : h)) })),
         saveContract: (c) => set((s) => {
           const prev = s.contracts.find((x) => x.id === c.id);

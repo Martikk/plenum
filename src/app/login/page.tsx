@@ -36,14 +36,14 @@ export default function Login() {
       const prev = storedUser(); if (prev && prev.email !== email.toLowerCase()) { try { localStorage.removeItem("plenum-demo-v1"); localStorage.removeItem("plenum-outbox"); } catch {} }
       const r = await login(email, password, remember);
       if ("twoFactor" in r) { setTicket(r.ticket); return; }
-      const u = r; const next = new URLSearchParams(window.location.search).get("next"); window.location.href = u.role === "customer" ? "/portal" : next && next.startsWith("/") && !next.startsWith("//") ? next : "/"; }
+      const u = r; const next = new URLSearchParams(window.location.search).get("next"); window.location.href = u.role === "customer" ? "/portal" : next && next.startsWith("/") && !next.startsWith("//") ? next : u.role === "tech" ? "/my" : "/"; }
     catch (x) { setErr((x as Error).message); }
     finally { setBusy(false); }
   };
 
   const submitCode = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
-    try { const u = await login2fa(ticket!, code); const next = new URLSearchParams(window.location.search).get("next"); window.location.href = u.role === "customer" ? "/portal" : next && next.startsWith("/") && !next.startsWith("//") ? next : "/"; }
+    try { const u = await login2fa(ticket!, code); const next = new URLSearchParams(window.location.search).get("next"); window.location.href = u.role === "customer" ? "/portal" : next && next.startsWith("/") && !next.startsWith("//") ? next : u.role === "tech" ? "/my" : "/"; }
     catch (x) { setErr((x as Error).message); if (/timed out/.test((x as Error).message)) setTicket(null); }
     finally { setBusy(false); }
   };

@@ -24,6 +24,7 @@ import { LogOut, CloudOff, Cloud, X, Map as MapIcon, FolderKanban, FileDown, Tri
 import { downloadMyData } from "./privacy";
 import { UndoToast } from "./undo";
 import { NewMenu } from "./new-menu";
+import { TechBottomBar } from "./tech-shell";
 
 export function Logo({ size = 26 }: { size?: number }) {
   // Plenum: a chamber where many ducts meet — three flows converging into one outlet.
@@ -37,6 +38,8 @@ export function Logo({ size = 26 }: { size?: number }) {
   );
 }
 
+/** What a technician sees in the menu. */
+const TECH_NAV = ["/my", "/map", "/dispatch", "/knowledge", "/help"];
 const NAV = [
   { href: "/", label: "Today", icon: LayoutDashboard },
   { href: "/my", label: "My jobs", icon: Smartphone },
@@ -154,7 +157,8 @@ function CommandSearch() {
   const [idx, setIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
-  const { workOrders, buildings, contracts, orgs } = useStore();
+  const { workOrders, buildings, contracts, orgs, people, equipment, persona } = useStore();
+  const meId = PERSONAS[persona]?.personId;
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -167,22 +171,34 @@ function CommandSearch() {
   }, []);
   useEffect(() => { if (open) { setQ(""); setIdx(0); setTimeout(() => inputRef.current?.focus(), 10); } }, [open]);
 
+  // Groups: work orders, buildings, contracts, customers, people, equipment (T-33). "my" = my open work orders.
   const results = useMemo(() => {
     const s = q.trim().toLowerCase();
     if (!s) return [];
     const out: { href: string; title: string; sub: string; kind: string }[] = [];
-    for (const w of workOrders) {
-      const b = buildings.find((b) => b.id === w.buildingId);
-      const hay = `${w.id} ${w.name} ${w.customerRequest} ${b?.address} ${b?.name} ${w.po ?? ""}`.toLowerCase();
-      if (hay.includes(s)) out.push({ href: `/work-orders/view?id=${w.id}`, title: `${w.id} · ${b?.name}`, sub: w.customerRequest, kind: w.kind === "QO" ? "Quote" : "WO" });
+    const bOf = (id: number) => buildings.find((b) => b.id === id);
+    if (s === "my" || s === "mine") {
+      for (const w of workOrders) if (!w.closed && w.roles.some((r) => r.personId === meId && r.status !== "Complete" && r.status !== "Declined"))
+        out.push({ href: `/work-orders/view?id=${w.id}`, title: `${w.id} · ${bOf(w.buildingId)?.name}`, sub: w.customerRequest, kind: "Mine" });
+      return out.slice(0, 20);
     }
-    for (const b of buildings) if (`${b.name} ${b.address} ${b.city}`.toLowerCase().includes(s)) out.push({ href: `/buildings?id=${b.id}#b${b.id}`, title: b.name, sub: `${b.address}, ${b.city}`, kind: "Building" });
+    const per: Record<string, number> = {};
+    const push = (r: (typeof out)[number], cap = 6) => { per[r.kind] = (per[r.kind] ?? 0) + 1; if (per[r.kind] <= cap) out.push(r); };
+    for (const w of workOrders) {
+      const b = bOf(w.buildingId);
+      const hay = `${w.id} ${w.name} ${w.customerRequest} ${b?.address} ${b?.name} ${w.po ?? ""}`.toLowerCase();
+      if (hay.includes(s)) push({ href: `/work-orders/view?id=${w.id}`, title: `${w.id} · ${b?.name}`, sub: w.customerRequest, kind: w.kind === "QO" ? "Quote" : "WO" }, 8);
+    }
+    for (const b of buildings) if (`${b.name} ${b.address} ${b.city}`.toLowerCase().includes(s)) push({ href: `/buildings?id=${b.id}#b${b.id}`, title: b.name, sub: `${b.address}, ${b.city}`, kind: "Building" });
     for (const c of contracts) {
       const o = orgs.find((o) => o.id === c.orgId);
-      if (`${c.id} ${c.type} ${c.serviceType} ${o?.name}`.toLowerCase().includes(s)) out.push({ href: `/contracts/view?id=${c.id}`, title: `${c.type}-${c.serviceType} | ${o?.name}`, sub: `Contract ${c.id}`, kind: "Contract" });
+      if (`${c.id} ${c.type} ${c.serviceType} ${o?.name}`.toLowerCase().includes(s)) push({ href: `/contracts/view?id=${c.id}`, title: `${c.type}-${c.serviceType} | ${o?.name}`, sub: `Contract ${c.id}`, kind: "Contract" }, 4);
     }
-    return out.slice(0, 12);
-  }, [q, workOrders, buildings, contracts, orgs]);
+    for (const o of orgs) if (`${o.id} ${o.name}`.toLowerCase().includes(s)) push({ href: `/orgs?id=${o.id}`, title: o.name, sub: `Customer ${o.id}`, kind: "Customer" }, 4);
+    for (const p of people) if (`${p.name} ${p.email ?? ""} ${p.phone ?? ""} ${p.title ?? ""}`.toLowerCase().includes(s)) push({ href: `/people?id=${p.id}`, title: p.name, sub: [p.kind === "staff" ? "Staff" : "Contact", p.title, p.phone].filter(Boolean).join(" · "), kind: "Person" }, 4);
+    for (const e of equipment) if (`${e.tag} ${e.serial ?? ""} ${e.model ?? ""}`.toLowerCase().includes(s)) push({ href: `/equipment?id=${e.id}`, title: `${e.tag} · ${e.type}`, sub: [bOf(e.buildingId)?.name, e.manufacturer, e.model].filter(Boolean).join(" · "), kind: "Equipment" }, 4);
+    return out.slice(0, 24);
+  }, [q, workOrders, buildings, contracts, orgs, people, equipment, meId]);
 
   const go = (href: string) => { setOpen(false); router.push(href); };
 
@@ -196,7 +212,7 @@ function CommandSearch() {
       </button>
       {open && (
         <div className="fixed inset-0 z-50 bg-black/30 flex items-start justify-center pt-[12vh] px-4" onClick={() => setOpen(false)}>
-          <div className="card shadow-pop w-full max-w-xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="Search" className="card shadow-pop w-full max-w-xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-2 px-4 border-b border-line">
               <Search size={16} className="text-ink-3" />
               <input ref={inputRef} value={q} onChange={(e) => { setQ(e.target.value); setIdx(0); }}
@@ -205,12 +221,12 @@ function CommandSearch() {
                   if (e.key === "ArrowUp") { e.preventDefault(); setIdx((i) => Math.max(i - 1, 0)); }
                   if (e.key === "Enter" && results[idx]) go(results[idx].href);
                 }}
-                placeholder="Type a WO number, building, address, PO…" className="flex-1 h-12 bg-transparent outline-none focus-visible:outline-none text-[15px]" />
+                aria-label="Search everything" placeholder="WO #, building, customer, person, unit tag, PO… or “my”" className="flex-1 h-12 bg-transparent outline-none focus-visible:outline-none text-[15px]" />
               <span className="kbd">esc</span>
             </div>
             <div className="max-h-[50vh] overflow-auto p-1">
               {q && results.length === 0 && <div className="p-6 text-center text-ink-3">No matches</div>}
-              {!q && <div className="p-4 text-ink-3 text-[13px]">One box instead of a 40-field search form. Matches IDs, names, addresses, PO numbers and request text.</div>}
+              {!q && <div className="p-4 text-ink-3 text-[13px]">One box instead of a 40-field search form. Matches work orders, buildings, contracts, customers, people and equipment tags. Type <button className="kbd" onClick={() => setQ("my")}>my</button> for your open work orders.</div>}
               {results.map((r, i) => (
                 <button key={r.href + i} onMouseEnter={() => setIdx(i)} onClick={() => go(r.href)}
                   className={clsx("w-full text-left px-3 py-2 rounded-md flex gap-3 items-start", i === idx && "bg-primary-soft")}>
@@ -243,7 +259,10 @@ export function Shell({ children }: { children: ReactNode }) {
   // Local refusals (e.g. a closed accounting period) use the same error toast as server errors.
   useEffect(() => { const on = (e: Event) => useSync.getState().set({ error: String((e as CustomEvent).detail) }); window.addEventListener("plenum-error", on); return () => window.removeEventListener("plenum-error", on); }, []);
   const canNav = useCan();
-  const nav = NAV.filter((n) => (!("perm" in n) || !n.perm || canNav(n.perm)) && (!("platform" in n) || sync.platformAdmin));
+  // Technicians get a phone-first shell: their own short menu, and on a phone a bottom bar instead of the office menu (T-51).
+  const persona = useStore((st) => st.persona);
+  const isTech = (sync.user?.role ?? persona) === "tech";
+  const nav = NAV.filter((n) => (!("perm" in n) || !n.perm || canNav(n.perm)) && (!("platform" in n) || sync.platformAdmin) && (!isTech || TECH_NAV.includes(n.href)));
   const isLogin = path === "/login";
   const isPublic = path === "/features" || path === "/signup" || path === "/reset" || path.startsWith("/legal");
   // Offline support: cache the app shell (production builds talking to the API only).
@@ -300,7 +319,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="max-[399px]:hidden"><ThemeToggle /></div>
           {hydrated && <PersonaSwitch />}
         </header>
-        <nav className="md:hidden flex gap-1 overflow-x-auto px-2 py-1.5 border-b border-line bg-surface">
+        {isTech && <TechBottomBar path={path} />}
+        <nav className={clsx("md:hidden flex gap-1 overflow-x-auto px-2 py-1.5 border-b border-line bg-surface", isTech && "hidden")}>
           {nav.map(({ href, label }) => (
             <Link key={href} href={href} className={clsx("px-3 h-8 inline-flex items-center rounded-md whitespace-nowrap text-[13px] font-medium",
               (href === "/" ? path === "/" : path.startsWith(href)) ? "bg-primary-soft text-primary" : "text-ink-2")}>{label}</Link>
@@ -313,7 +333,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         )}
         {sync.tenant?.testCopy && <div role="note" className="px-4 py-1.5 text-[13px] font-medium text-center" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Test copy of {sync.tenant.name.replace(/ \(test copy\)$/, "")} — changes here don&apos;t touch live work. Emails and phone notifications are switched off.</div>}
-        <main id="main" tabIndex={-1} className="flex-1 p-4 md:p-6 max-w-[1600px] w-full mx-auto focus:outline-none">{ready ? children : <div className="text-ink-3">Loading…</div>}</main>
+        <main id="main" tabIndex={-1} className={clsx("flex-1 p-4 md:p-6 max-w-[1600px] w-full mx-auto focus:outline-none", isTech && "max-md:pb-24")}>{ready ? children : <div className="text-ink-3">Loading…</div>}</main>
         {sync.notice && !sync.error && (
           <div className="fixed bottom-5 right-5 z-50 card shadow-pop px-4 py-3 flex items-start gap-2 max-w-md" role="status" style={{ background: "var(--ok-bg)", color: "var(--ok)", borderColor: "var(--ok)" }}>
             <span className="font-medium flex-1">{sync.notice}</span>

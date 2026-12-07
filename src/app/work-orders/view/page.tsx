@@ -40,6 +40,7 @@ import { CROW, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/componen
 import { findPrice } from "@/lib/price";
 import { MaterialDetails, QuoteFromWO, RelinkButton, VoidButton, VoidedBanner, WoRates } from "@/components/wo-r9";
 import { offerUndo } from "@/components/undo";
+import { NotifyPicker } from "@/components/notify-picker";
 import { Fragment } from "react";
 
 const ROLE_STATUSES: RoleStatus[] = ["Holding", "Posted", "Assigned", "Declined", "Responding", "Incomplete", "Complete"];
@@ -676,13 +677,15 @@ function HistoryPanel({ w, since }: { w: WorkOrder; since?: string | null }) {
   const [note, setNote] = useState("");
   const [flag, setFlag] = useState<NoteFlag | "">("");
   const [noteErr, setNoteErr] = useState<string | null>(null);
+  const [tell, setTell] = useState<number[]>([]);
+  const privateNote = flag === "Private" || flag === "Encrypted";
   const add = async () => {
     const t = note.trim(); if (!t) return;
     setNoteErr(null);
     if (flag === "Encrypted") {
       try { await addEncryptedNote(w.id, t); await pull(); } catch (e) { setNoteErr((e as Error).message); return; }
-    } else s.addNote(w.id, t, flag || undefined);
-    setNote(""); setFlag("");
+    } else s.addNote(w.id, t, flag || undefined, privateNote ? undefined : tell);
+    setNote(""); setFlag(""); setTell([]);
   };
   return (
             <div className="card">
@@ -695,6 +698,7 @@ function HistoryPanel({ w, since }: { w: WorkOrder; since?: string | null }) {
                 <button className="btn shrink-0" disabled={!note.trim()} onClick={() => void add()}><MessageSquarePlus size={15} />Add</button>
               </div>
               {noteErr && <p role="alert" className="px-3 pt-2 text-[13px]" style={{ color: "var(--danger)" }}>{noteErr}</p>}
+              {!privateNote && <NotifyPicker value={tell} onChange={setTell} />}
               <NoteTemplateChips onPick={(t) => setNote(t)} />
               <ol className="p-2">
                 {w.history.map((h) => (
@@ -702,7 +706,7 @@ function HistoryPanel({ w, since }: { w: WorkOrder; since?: string | null }) {
                     <span className="mt-1.5 w-2 h-2 rounded-full shrink-0" style={{ background: h.kind === "Alert" ? "var(--danger)" : h.kind === "Status" ? "var(--primary)" : h.kind === "Note" ? "var(--s-posted)" : "var(--border-strong)" }} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start gap-2 flex-wrap">{h.flag === "Encrypted" ? <EncryptedNote woId={w.id} h={h} /> : <span>{h.text}</span>}<FlagChip h={h} /></div>
-                      <div className="text-[12px] text-ink-3">{h.kind} · {h.by} · {fmtDateTime(h.at)}{h.resolvedAt && <> · resolved by {h.resolvedBy} {fmtDateTime(h.resolvedAt)}</>}</div>
+                      <div className="text-[12px] text-ink-3">{h.kind} · {h.by} · {fmtDateTime(h.at)}{h.notify?.length ? <> · told {h.notify.map((id) => s.people.find((p) => p.id === id)?.name ?? `#${id}`).join(", ")}</> : null}{h.resolvedAt && <> · resolved by {h.resolvedBy} {fmtDateTime(h.resolvedAt)}</>}</div>
                     </div>
                     {(h.flag === "Pending" || h.flag === "Alert") && !h.resolvedAt && s.persona !== "tech" && <button className="btn btn-sm self-start" onClick={() => s.resolveNote(w.id, h.id)}>Resolve</button>}
                   </li>

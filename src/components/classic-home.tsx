@@ -8,7 +8,8 @@ import { useState, type ReactNode } from "react";
 import { Hand, Maximize2, Plus, Trash2 } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { deriveStatus, fmtDate, fmtDateTime, ymd } from "@/lib/logic";
-import type { Role, WorkOrder } from "@/lib/types";
+import type { Notice, Role, WorkOrder } from "@/lib/types";
+import { NoticeAttach, NoticeFile } from "./notices";
 import { RoleStatusBadge, UrgencyTag, WOStatusBadge } from "@/components/ui";
 import { TechStatus } from "@/components/wave8";
 import { PendingNotes } from "@/components/wo-extra";
@@ -93,17 +94,18 @@ export function ClassicHome({ setLayout }: { setLayout: (l: Layout) => void }) {
 function NoticesGrid() {
   const s = useStore();
   const office = s.persona !== "tech";
-  const [f, setF] = useState<{ text: string; alert: boolean; until: string } | null>(null);
+  const [f, setF] = useState<{ text: string; alert: boolean; until: string; file?: Notice["file"] } | null>(null);
   const today = ymd(new Date());
   const list = s.notices.filter((n) => !n.until || n.until >= today).sort((a, b) => Number(b.alert) - Number(a.alert) || b.createdAt.localeCompare(a.createdAt));
   return (
     <Grid title="Company Notices" count={list.length} action={office && !f ? <button className="btn btn-sm" onClick={() => setF({ text: "", alert: false, until: "" })}><Plus size={13} />New notice</button> : undefined}>
       {f && (
-        <form className="p-3 space-y-2 border-b border-line" aria-label="New company notice" onSubmit={(e) => { e.preventDefault(); if (!f.text.trim()) return; s.saveNotice({ text: f.text.trim(), alert: f.alert, until: f.until || undefined }); setF(null); }}>
+        <form className="p-3 space-y-2 border-b border-line" aria-label="New company notice" onSubmit={(e) => { e.preventDefault(); if (!f.text.trim()) return; s.saveNotice({ text: f.text.trim(), alert: f.alert, until: f.until || undefined, ...(f.file ? { file: f.file } : {}) }); setF(null); }}>
           <textarea className="field" aria-label="Note" placeholder="Notice for everyone (on-call schedule, safety bulletin, office closure…)" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
           <div className="flex flex-wrap items-center gap-3 text-[13px]">
             <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={f.alert} onChange={(e) => setF({ ...f, alert: e.target.checked })} />Alert</label>
             <label className="inline-flex items-center gap-1.5">Show until <input type="date" className="field !w-auto !py-1" value={f.until} onChange={(e) => setF({ ...f, until: e.target.value })} /></label>
+            <NoticeAttach file={f.file} onChange={(file) => setF({ ...f, file })} />
             <span className="flex-1" />
             <button type="button" className="btn btn-sm" onClick={() => setF(null)}>Cancel</button>
             <button className="btn btn-primary btn-sm" disabled={!f.text.trim()}>Post</button>
@@ -114,7 +116,7 @@ function NoticesGrid() {
           <thead><tr><th>ID</th><th>Note</th><th>Alert</th><th>Until</th><th>By</th><th>Date</th>{office && <th><span className="sr-only">Delete</span></th>}</tr></thead>
           <tbody>{list.map((n) => (
             <tr key={n.id} style={n.alert ? { background: "var(--warn-bg)" } : undefined}>
-              <td className="num">{n.id}</td><td className="whitespace-pre-wrap min-w-[260px]">{n.text}</td><td>{n.alert ? "Yes" : ""}</td>
+              <td className="num">{n.id}</td><td className="whitespace-pre-wrap min-w-[260px]">{n.text}{n.file && <div><NoticeFile file={n.file} /></div>}</td><td>{n.alert ? "Yes" : ""}</td>
               <td className="num">{n.until ? fmtDate(n.until) : ""}</td><td>{n.by}</td><td className="num">{fmtDate(n.createdAt)}</td>
               {office && <td><button className="text-ink-3 hover:text-ink" aria-label={`Delete notice ${n.id}`} onClick={() => confirm("Delete this notice for everyone?") && s.removeNotice(n.id)}><Trash2 size={14} /></button></td>}
             </tr>))}</tbody>

@@ -46,7 +46,7 @@ const note = async (p, text, flag = '') => { await p.fill('input[placeholder*="o
   console.log('7 forced change screen:', await n.getByText('Choose your password').count());
   const pw = n.locator('input[type=password]'); await pw.nth(0).fill(temp); await pw.nth(1).fill('Nadia-Real-2026!'); await pw.nth(2).fill('Nadia-Real-2026!');
   await n.click('button:has-text("Save and continue")'); await n.waitForTimeout(4000);
-  console.log('8 after change, app loaded:', await n.getByText(/Good (morning|afternoon|evening)/).count());
+  console.log('8 after change, app loaded:', (await n.getByText(/Good (morning|afternoon|evening)/).count()) + (await n.getByRole('heading', { name: 'My jobs', exact: true }).count()));   // techs land on My jobs (R10)
   // 9 disable
   await go(m, '/admin'); await m.locator('tr:has-text("nadia@northline.example") button[title*="Disable"]').click(); await m.waitForTimeout(1500);
   const r = await m.evaluate(async () => (await fetch('http://localhost:4000/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'nadia@northline.example', password: 'Nadia-Real-2026!' }) })).status);

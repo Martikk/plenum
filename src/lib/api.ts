@@ -418,6 +418,8 @@ export const files = {
     const body = await prepare(f);
     return call<{ id: number }>(`/api/work-orders/${woId}/files`, { method: "POST", body: JSON.stringify({ ...body, public: isPublic }) });
   },
+  /** A company file for a notice (T-32). */
+  uploadNotice: async (f: File) => call<{ id: number; name: string; mime: string }>("/api/notice-files", { method: "POST", body: JSON.stringify(await prepare(f)) }),
   setPublic: (id: number, pub: boolean) => call(`/api/files/${id}`, { method: "PATCH", body: JSON.stringify({ public: pub }) }),
   remove: (id: number) => call(`/api/files/${id}`, { method: "DELETE" }),
   /** Object URL for an authenticated download (img src can't send headers). */

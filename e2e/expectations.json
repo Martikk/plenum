@@ -2,7 +2,7 @@
  "wave04-qr-maintenance": [
   "^1 after login via QR link: http://localhost:3000/equipment\\?id=506 \\| Rooftop Unit$",
   "^2 labels: 9 QR svgs$",
-  "^3 filters panel: Filters to order · \\w{3} \\| CSV \\| Size\tType\tQty\tUnit cost\tExt\\.\tUnits \\| 20x25x2\tMERV 8\t4\t\\$9\\.40\t\\$37\\.60\tRTU-3 \\(Lynn Creek Elementary\\)$",
+  "^3 filters panel: Filters to order · Nov \\| CSV \\| Size\tType\tQty\tUnit cost\tExt\\.\tUnits \\| 20x25x2\tMERV 8\t4\t\\$9\\.40\t\\$37\\.60\tRTU-3 \\(Lynn Creek Elementary\\)$",
   "^4 Created 4 work order\\(s\\): #\\d+#\\d+#\\d+#\\d+ · open dispatch$",
   "^5 report: 0 of 4 planned visits done · \\$185 fixed-price billing$",
   "^7 #\\d+ has checklist$",
@@ -11,7 +11,7 @@
   "^8 URL filter applied: true$",
   "^9 saved chip: 1$",
   "^10 day closed persisted: 1$",
-  "^11 dispatcher day status: Day done \\| 1/8 closed$"
+  "^11 dispatcher day status: Technicians now \\| Day done 1/8 closed$"
  ],
  "wave05-contracts-notes-merge": [
   "^1 template panel: 1$",
@@ -658,5 +658,15 @@
   "^11 overview order: true \\| axe: clean$",
   "^12 contract: true true \\| compact shorter: true \\| dispatch axe: clean$",
   "^13 new WO axe: clean$"
+ ],
+ "wave53-parity-r10": [
+  "^1 landed: /my \\| bar: My jobs,Map,Time,More \\| more: Schedule,Knowledge base,Help \\| office links: 0 \\| axe: none$",
+  "^2 cards: 2 \\| open before/after: 1 1 \\| \"\\+1 h\" labelled: true$",
+  "^3 logged: true 1\\.5 OT 1\\.5 Waited for parts \\| 30 days back refused: 403 \\| for someone else refused: 403$",
+  "^4 totals: Today,Yesterday,This week,Last week,This month,Last month \\| day rows \\+ week: 8 \\| can step back: true \\| axe: none$",
+  "^5 chips: 2 \\| saved notify: \\[1,2\\] \\| told shown: true \\| mail to tech login: true true \\| list frozen: 403$",
+  "^6 attach chip: 1 \\| saved file: loto-procedure\\.pdf application/pdf \\| link on notice: true \\| tech can open: 200 true \\| customer: 403 \\| unknown file refused: true$",
+  "^7 cols: Tech,Status,Now / next,Today,Hours logged,Open,Day \\| rows: 8 \\| header: true \\| old panel gone: true$",
+  "^8 customer: true \\| person: true \\| equipment: true \\| my: true$"
  ]
 }

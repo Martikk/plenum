@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { ArrowRight, CalendarClock, Calculator, Eye, Inbox, Send, Truck } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { deriveStatus, economics, fmtDateTime, invoiceSubtotal, money, relTime, MARGIN_THRESHOLD, ymd } from "@/lib/logic";
+import { deriveStatus, economics, fmtDateTime, invoiceSubtotal, money, relTime, MARGIN_THRESHOLD } from "@/lib/logic";
 import { Notices } from "@/components/notices";
 import { Tasks } from "@/components/tasks";
 import { PendingNotes } from "@/components/wo-extra";
@@ -161,7 +161,6 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
         </div>
         <div className="space-y-5">
         <Tasks mine title="My tasks & reminders" />
-        {persona !== "tech" && <DayStatus />}
         <TechStatus />
         <Section title="Today's schedule" action={<Link href="/dispatch" className="text-primary text-[13px] font-medium inline-flex items-center gap-1"><CalendarClock size={14} />Board</Link>}>
           {d.todays.length === 0 ? <p className="p-4 text-ink-3">Nothing scheduled today.</p> :
@@ -196,21 +195,3 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
   );
 }
 
-function DayStatus() {
-  const s = useStore();
-  const today = ymd(new Date());
-  const techs = s.people.filter((p) => p.kind === "staff" && p.group !== "Office");
-  const rows = techs.map((p) => ({ p, d: s.dayDone.find((x) => x.personId === p.id && x.date === today), hours: s.workOrders.flatMap((w) => w.time).filter((t) => t.personId === p.id && t.date === today).reduce((a, t) => a + t.hours, 0) }));
-  const closed = rows.filter((r) => r.d).length;
-  return (
-    <section className="card p-4">
-      <div className="flex items-center justify-between mb-2"><h2 className="font-semibold">Day done</h2><span className="text-[12.5px] text-ink-3 num">{closed}/{techs.length} closed</span></div>
-      <ul className="space-y-1.5">{rows.map(({ p, d, hours }) => (
-        <li key={p.id} className="flex items-center gap-2 text-[13px]">
-          <Avatar initials={p.initials} size={22} /><span className="flex-1">{p.name}</span>
-          <span className="num text-ink-3">{hours.toFixed(1)} h</span>
-          {d ? <span style={{ color: d.safe ? "var(--ok)" : "var(--danger)" }}>{d.safe ? `closed ${new Date(d.at).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}` : "NOT safe"}</span> : <span className="text-ink-3">open</span>}
-        </li>))}</ul>
-    </section>
-  );
-}

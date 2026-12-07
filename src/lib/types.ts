@@ -199,7 +199,9 @@ export interface Invoice {
 export type NoteFlag = "Public" | "Pending" | "Alert" | "Private" | "Encrypted";
 export interface HistoryItem { id: number; at: string; by: string; kind: "Note" | "Change" | "Email Sent" | "Alert" | "File" | "Status"; text: string;
   /** Notes only: Public → shown to the customer on the portal; Pending → open item for the office until resolved; Alert → banner on the work order. */
-  flag?: NoteFlag; resolvedAt?: string; resolvedBy?: string }
+  flag?: NoteFlag; resolvedAt?: string; resolvedBy?: string;
+  /** Notes only: staff told about this note (push, and email when they have one) (T-32). */
+  notify?: number[] }
 
 export interface WorkOrder {
   id: number; kind: "QO" | "WO"; name: string;
@@ -285,7 +287,9 @@ export interface PriceItem {
 }
 
 /** Company notice shown on everyone's home screen. */
-export interface Notice { id: number; text: string; alert: boolean; by: string; createdAt: string; until?: string }
+export interface Notice { id: number; text: string; alert: boolean; by: string; createdAt: string; until?: string;
+  /** One PDF or photo (e.g. the on-call schedule), stored as a company file (T-32). */
+  file?: { id: number; name: string; mime: string } }
 
 /** Time off / stat holiday. personId 0 = whole company (stat holiday). Dates inclusive, YYYY-MM-DD. */
 export type TimeOffStatus = "Requested" | "Approved" | "Rejected" | "Withdrawn";

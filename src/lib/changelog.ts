@@ -8,6 +8,17 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-14", title: "Technician phone shell, notices with files, notes that notify", for: ["tech", "office"],
+    items: [
+      "Technicians land on My jobs. On a phone they get a bottom bar (My jobs, Map, Time, More) and a short menu instead of the office one; one job card is open at a time.",
+      "On a job card, \"Other date, type or note\" logs time for today or the last 7 days with a type and a note. \"My hours\" shows today, yesterday, this and last week, this and last month, and each day of a week.",
+      "Company notices can carry one PDF or photo, such as the on-call schedule.",
+      "\"Notify…\" under a work-order note tells the chosen staff by push and email; the history shows who was told.",
+      "Home: one Technicians table with a status dot (on site, scheduled, free, off, done, not safe), now/next job, hours and whether the day is closed.",
+      "Search (⌘K) also finds customers, people and equipment tags; type \"my\" for your open work orders.",
+    ],
+  },
+  {
     date: "2026-12-13", title: "Faster work-order entry, void and per-job rates", for: ["office", "tech", "management"],
     items: [
       "A \"New\" menu in the header for a work order, quote, building or unit; on the keyboard press n, then w, q, b or e.",

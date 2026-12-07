@@ -53,6 +53,8 @@ export function ActivityFeed() {
 }
 
 /** Office: where every tech is right now, today's load and open work. */
+/** One status grid for the office (T-33): a status dot per technician, what they're on or next, jobs and hours today,
+ *  open work, and whether they closed their day (safe / not safe). */
 export function TechStatus() {
   const s = useStore();
   if (s.persona === "tech") return null;
@@ -66,18 +68,26 @@ export function TechStatus() {
     const hours = s.workOrders.flatMap((w) => w.time).filter((t) => t.personId === p.id && t.date === today).reduce((a, t) => a + t.hours, 0);
     const wip = roles.filter((x) => ["Incomplete", "Responding", "Assigned", "Holding"].includes(x.r.status)).length;
     const overdue = onsite && onsite.r.start && now - new Date(onsite.r.start).getTime() > limit && !onsite.w.history.some((h) => now - new Date(h.at).getTime() < limit);
-    return { p, onsite, todays, next, hours, wip, off: offOn(s.timeOff, p.id, today), overdue };
+    const day = s.dayDone.find((x) => x.personId === p.id && x.date === today);
+    const off = offOn(s.timeOff, p.id, today);
+    const st: [string, string] = day && !day.safe ? ["Not safe", "var(--danger)"] : overdue ? ["No check-in", "var(--danger)"] : day ? ["Done", "var(--ok)"] : off ? ["Off", "var(--border-strong)"]
+      : onsite ? ["On site", "var(--s-responding)"] : todays.length ? ["Scheduled", "var(--primary)"] : ["Free", "var(--text-3)"];
+    return { p, onsite, todays, next, hours, wip, off, overdue, day, st };
   });
+  const closed = rows.filter((r) => r.day).length;
   return (
-    <section className="card overflow-x-auto">
-      <div className="px-4 h-11 flex items-center gap-2 border-b border-line font-semibold"><HardHat size={15} />Technicians now</div>
-      <table className="tbl text-[13px]"><thead><tr><th>Tech</th><th>Now</th><th className="text-right">Today</th><th className="text-right">Hours logged</th><th className="text-right">Open</th></tr></thead>
-        <tbody>{rows.map(({ p, onsite, todays, next, hours, wip, off, overdue }) => (
-          <tr key={p.id} style={overdue ? { background: "var(--danger-bg)" } : undefined}>
+    <section className="card overflow-x-auto" aria-labelledby="ts-h">
+      <div className="px-4 h-11 flex items-center gap-2 border-b border-line"><HardHat size={15} /><h2 id="ts-h" className="font-semibold">Technicians now</h2>
+        <span className="ml-auto text-[12.5px] text-ink-3 num">Day done {closed}/{techs.length} closed</span></div>
+      <table className="tbl text-[13px]"><thead><tr><th>Tech</th><th>Status</th><th>Now / next</th><th className="text-right">Today</th><th className="text-right">Hours logged</th><th className="text-right">Open</th><th>Day</th></tr></thead>
+        <tbody>{rows.map(({ p, onsite, todays, next, hours, wip, off, overdue, day, st }) => (
+          <tr key={p.id} style={overdue || (day && !day.safe) ? { background: "var(--danger-bg)" } : undefined}>
             <td><span className="inline-flex items-center gap-2"><Avatar initials={p.initials} />{p.name}</span></td>
-            <td>{off ? <span className="text-ink-3">Off today</span> : onsite ? <><Link className="text-primary" href={`/work-orders/view?id=${onsite.w.id}`}>On site #{onsite.w.id}</Link> <span className="text-ink-3">since {onsite.r.start ? new Date(onsite.r.start).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false }) : "?"}</span>{overdue && <span className="ml-1 font-medium" style={{ color: "var(--danger)" }}>· check in</span>}</>
+            <td className="whitespace-nowrap"><span className="inline-flex items-center gap-1.5"><span aria-hidden className="w-2.5 h-2.5 rounded-full" style={{ background: st[1] }} />{st[0]}</span></td>
+            <td>{off ? <span className="text-ink-3">Off today{off.kind ? ` · ${off.kind}` : ""}</span> : onsite ? <><Link className="text-primary" href={`/work-orders/view?id=${onsite.w.id}`}>On site #{onsite.w.id}</Link> <span className="text-ink-3">since {onsite.r.start ? new Date(onsite.r.start).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false }) : "—"}</span>{overdue && <span className="ml-1 font-medium" style={{ color: "var(--danger)" }}>no check-in</span>}</>
               : next ? <span className="text-ink-2">Next {fmtDateTime(next.r.start)}</span> : <span className="text-ink-3">Free</span>}</td>
             <td className="text-right num">{todays.length}</td><td className="text-right num">{hours ? hours.toFixed(1) : "—"}</td><td className="text-right num">{wip}</td>
+            <td className="whitespace-nowrap">{day ? <span style={{ color: day.safe ? "var(--ok)" : "var(--danger)" }}>{day.safe ? `closed ${new Date(day.at).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}` : "NOT safe"}</span> : <span className="text-ink-3">open</span>}</td>
           </tr>))}</tbody></table>
     </section>
   );
