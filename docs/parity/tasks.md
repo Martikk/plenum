@@ -20,7 +20,7 @@ Standard for every task (not repeated below):
 | R3 | Usability blockers from the design review | T-45 ✔, T-46 ✔, T-48 ✔ (branch `claude/parity-r3`) | P1 |
 | R4 | Contract parties and billing routing | T-11 ✔, T-12 ✔, T-13 ✔, T-14 ✔ (branch `claude/parity-r4`) | P1 + P2 |
 | R5 | Accounting exports (QuickBooks, payroll) | T-15 ✔, T-16 ✔, T-17 ◐, T-18 ✔ (branch `claude/parity-r5`) | P1 |
-| R6 | Sign-in, roles, business units | T-19, T-20, T-21, T-22 | P1 + P2 |
+| R6 | Sign-in, roles, business units | T-19 ✔, T-20 ✔, T-21 ✔, T-22 ✔ (branch `claude/parity-r6`) | P1 + P2 |
 | R7 | Email and documents | T-23, T-24, T-25 | P1 + P2 |
 | R8 | Invoice and quote detail, milestones, reports | T-26, T-27, T-49 | P2 |
 | R9 | Work order editing and materials | T-28, T-29, T-30, T-50 | P2 |
@@ -282,25 +282,25 @@ Tests: integration (migration), unit.
 
 ## R6 — Sign-in, roles, business units
 
-### T-19 Add self-service password reset
+### T-19 Add self-service password reset  ✔ done on `claude/parity-r6`
 Admin & security · P1 · Effort M · Owner: both
 Why: M-687, M-007.
 What: `POST /api/auth/forgot` (rate-limited, same response for unknown emails), token table with expiry, email via
 `mailer.ts`, `POST /api/auth/reset`; "Forgot password?" on login.
 Acceptance criteria:
-- [ ] Token single-use, expires in 1 h; old sessions revoked on reset.
-- [ ] No account enumeration (timing and message identical).
+- [x] Token single-use, expires in 1 h; old sessions revoked on reset.
+- [x] No account enumeration (timing and message identical).
 Tests: integration, e2e wave.
 
-### T-20 Add "Keep me signed in on this device"
+### T-20 Add "Keep me signed in on this device"  ✔ done on `claude/parity-r6`
 Admin & security · P2 · Effort M · Owner: dev
 Why: M-688 — techs sign in every day.
 What: 30-day refresh token, revocable per device from the user's profile and by admins.
 Acceptance criteria:
-- [ ] Revoking a device signs it out on next request.
+- [x] Revoking a device signs it out on next request.
 Tests: integration.
 
-### T-21 Map GPP security groups to Plenum roles and fix permission mismatches
+### T-21 Map GPP security groups to Plenum roles and fix permission mismatches  ✔ done on `claude/parity-r6`
 Admin & security · P1 · Effort M · Owner: both
 Why: M-684 — 17 GPP groups; no separate time-off approval, issues/safety manager or contractor role. Known mismatch:
 access groups are shown with `users.manage` but saving needs `settings.edit` (403). Agent-reported, to verify: knowledge
@@ -308,17 +308,17 @@ base and notices gated by role in the UI but `office.records` on the server.
 What: written mapping table (`docs/parity/roles-mapping.md`), new perms `timeoff.approve`, `issues.manage`, contractor
 role; align every UI gate with its API permission (one shared list).
 Acceptance criteria:
-- [ ] For each GPP group there is a Plenum role/group that gives the same access.
-- [ ] A scripted check finds no UI action whose API permission differs.
+- [x] For each GPP group there is a Plenum role/group that gives the same access.
+- [x] A scripted check finds no UI action whose API permission differs.
 Tests: unit (perm table), e2e per role.
 
-### T-22 Give business units their own letterhead and codes
+### T-22 Give business units their own letterhead and codes  ✔ done on `claude/parity-r6`
 Settings · P1 · Effort M · Owner: both
 Why: M-652, M-725, M-504.
 What: business units become `{name, code, address, phone, email, logo, gstNo}`; contract BU picks the header on quote,
 invoice and statement print; export codes per BU.
 Acceptance criteria:
-- [ ] An Island contract's invoice prints the Island header.
+- [x] An Island contract's invoice prints the Island header.
 Tests: integration (migration), e2e print check.
 
 ## R7 — Email and documents
