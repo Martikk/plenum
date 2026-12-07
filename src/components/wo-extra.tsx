@@ -1,4 +1,5 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertOctagon, CalendarRange, Check, Eye } from "lucide-react";
@@ -111,7 +112,7 @@ export function PmProposal({ w }: { w: WorkOrder }) {
   const s = useStore();
   const pp = w.pmProposal;
   const [d, setD] = useState(pp ?? { months: [3, 9], hours: 2, pricePerVisit: 0 });
-  const office = s.persona !== "tech";
+  const office = useCan()("office.records");
   const save = (v: WorkOrder["pmProposal"]) => s.updateWO(w.id, { pmProposal: v });
   if (!office && !pp) return null;
   const profile = s.profiles.find((p) => p.buildingId === w.buildingId && p.contractId === w.contractId && w.closed);

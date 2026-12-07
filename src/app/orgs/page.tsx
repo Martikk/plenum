@@ -1,4 +1,5 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import { whenSaved } from "@/lib/api";
 import { useArchive } from "@/lib/archive";
 import Link from "next/link";
@@ -22,7 +23,7 @@ function OrgList() {
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const [n, setN] = useState({ name: "", category: "Customer", accountCode: "" });
-  const canEdit = s.persona !== "tech";
+  const canEdit = useCan()("office.records");
   const qq = q.trim().toLowerCase();
   const list = s.orgs.filter((o) => !qq || `${o.name} ${o.accountCode ?? ""} ${o.category}`.toLowerCase().includes(qq)).sort((a, b) => a.name.localeCompare(b.name));
   const count = (id: number) => ({ b: s.buildings.filter((b) => b.orgId === id).length, c: s.contracts.filter((c) => c.orgId === id && c.active).length, w: s.workOrders.filter((w) => w.orgId === id && w.kind === "WO" && !w.closed).length });
@@ -66,7 +67,7 @@ function OrgCard({ id }: { id: number }) {
   const o = L.org(id);
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState<Org | undefined>(o);
-  const canEdit = s.persona !== "tech";
+  const canEdit = useCan()("office.records");
   const d = useMemo(() => {
     if (!o) return null;
     // descendants (for roll-up)

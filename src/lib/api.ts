@@ -115,6 +115,11 @@ export const passwordReset = {
   request: (email: string) => call<{ ok: true; message: string }>("/api/auth/forgot", { method: "POST", body: JSON.stringify({ email }) }),
   confirm: (token: string, password: string) => call<{ ok: true }>("/api/auth/reset", { method: "POST", body: JSON.stringify({ token, password }) }),
 };
+/** Access groups are saved with users.manage (not settings.edit), then reloaded. */
+export async function saveAccessGroups(accessGroups: import("./logic").AccessGroup[]) {
+  await call<{ ok: true }>("/api/access-groups", { method: "PUT", body: JSON.stringify({ accessGroups }) });
+  await pull();
+}
 export interface DeviceRow { id: number; label: string; createdAt: string; lastUsed: string; current?: boolean }
 export const devices = {
   mine: () => call<DeviceRow[]>("/api/me/devices"),

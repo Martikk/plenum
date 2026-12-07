@@ -601,5 +601,13 @@
   "^6 remembered: true \\| still in after losing the session: /my \\| rotated: true \\| old device token: 401$",
   "^7 devices: 2 1 \\| after sign-out: 1 \\| other session: 401 \\| other refresh: 401 \\| axe: clean$",
   "^8 admin: <login>: 1 device signed out\\. \\| remembered browser now at: /login \\| refresh token cleared: true \\| non-admin: 403$"
+ ],
+ "wave48-parity-r6-roles": [
+  "^1 GPP groups: 17 \\| saved: Invoicing, Accounting clerk, Estimator, Field leader, Contractor, Vacation manager, Issues manager, Safety manager, Guest \\(read only\\) \\| contractor own work only: true \\| axe: clean$",
+  "^2 user admin: 200 \\| settings: 403 \\| UI save: true \\| groups intact: true$",
+  "^3 gates: scheduler/approve time off:shown scheduler/write knowledge articles:hidden scheduler/add organizations:hidden scheduler/edit maintenance profiles:hidden scheduler/post notices:hidden office-no-leave/approve time off:hidden office-no-leave/write knowledge articles:shown office-no-leave/add organizations:shown office-no-leave/edit maintenance profiles:shown office-no-leave/post notices:shown \\| mismatches: none$",
+  "^4 contractor data: true true \\| invoices: 0 \\| profiles: 0 \\| contract rates hidden: true \\| buildings only theirs: true$",
+  "^5 contractor reach: own WO 200 \\| other WO 404 \\| other files 404 \\| create 403 \\| reports 403 \\| users 403 \\| archive other 0$",
+  "^6 contractor app: only own jobs: true \\| other job page shows it: false \\| axe: clean$"
  ]
 }

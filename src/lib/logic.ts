@@ -287,6 +287,8 @@ export const PERMS = [
   ["quotes.send", "Send quotes to customers"],
   ["schedule.others", "Schedule and reassign anyone"],
   ["schedule.self", "Self-schedule onto own row"],
+  ["timeoff.approve", "Approve or reject time off"],
+  ["issues.manage", "Manage all issues and safety reports"],
   ["office.records", "Edit customers, buildings, notices, procedures, knowledge base, maintenance profiles"],
   ["pricebook.edit", "Edit the price book"],
   ["contracts.edit", "Edit contracts, rates and budgets"],
@@ -299,12 +301,36 @@ export const PERMS = [
 ] as const;
 export type Perm = (typeof PERMS)[number][0];
 const ALL = PERMS.map((p) => p[0]) as Perm[];
-const OFFICE_BASE: Perm[] = ["invoices.edit", "quotes.send", "schedule.others", "schedule.self", "office.records", "pricebook.edit"];
+const OFFICE_BASE: Perm[] = ["invoices.edit", "quotes.send", "schedule.others", "schedule.self", "timeoff.approve", "issues.manage", "office.records", "pricebook.edit"];
 /** What each built-in role can do when the user is not in a custom access group. */
 export const ROLE_PERMS: Record<string, Perm[]> = {
   dispatcher: OFFICE_BASE, coordinator: [...OFFICE_BASE, "invoices.credit"], manager: ALL, ceo: ALL, tech: [], customer: [],
 };
-export interface AccessGroup { id: string; name: string; perms: Perm[] }
+/** `ownWorkOnly`: the login sees only work orders it is on, and their sites (GPP "Contractor"); for the Tech role. */
+export interface AccessGroup { id: string; name: string; perms: Perm[]; ownWorkOnly?: boolean }
+/**
+ * GPP security group → Plenum login (T-21). Role = built-in role; group = access group to create (Admin › Access groups)
+ * with these permissions. Used for the cutover checklist and shown in Admin.
+ */
+export const GPP_GROUPS: { gpp: string; role: string; group?: { name: string; perms: Perm[]; ownWorkOnly?: boolean }; note: string }[] = [
+  { gpp: "System Admin", role: "manager", note: "Everything, incl. users and settings" },
+  { gpp: "Manager", role: "manager", note: "Everything" },
+  { gpp: "Office Staff", role: "dispatcher", note: "Dispatch, records, invoices draft, quotes" },
+  { gpp: "Invoicing", role: "coordinator", group: { name: "Invoicing", perms: ["invoices.edit", "invoices.approve", "invoices.credit", "office.records"] }, note: "Invoice review, approve, credits" },
+  { gpp: "Accounting Clerk", role: "coordinator", group: { name: "Accounting clerk", perms: ["invoices.edit", "invoices.approve", "invoices.credit", "audit.view"] }, note: "Invoices and exports, no scheduling" },
+  { gpp: "Estimator", role: "coordinator", group: { name: "Estimator", perms: ["quotes.send", "office.records", "pricebook.edit"] }, note: "Quotes and price book" },
+  { gpp: "Field Leader", role: "tech", group: { name: "Field leader", perms: ["schedule.self", "quotes.send"] }, note: "Tech who self-schedules and sends quotes" },
+  { gpp: "Technician", role: "tech", note: "Own jobs on the phone" },
+  { gpp: "Contractor", role: "tech", group: { name: "Contractor", perms: [], ownWorkOnly: true }, note: "Sees only work orders they are on" },
+  { gpp: "Vacation Manager", role: "dispatcher", group: { name: "Vacation manager", perms: ["timeoff.approve", "schedule.others"] }, note: "Approves time off" },
+  { gpp: "Posted Issues Manager", role: "dispatcher", group: { name: "Issues manager", perms: ["issues.manage", "office.records"] }, note: "Manages all issues" },
+  { gpp: "Safety Manager", role: "dispatcher", group: { name: "Safety manager", perms: ["issues.manage", "audit.view"] }, note: "Safety issues and audit; lone-worker alerts via Settings" },
+  { gpp: "Instructor", role: "tech", note: "Training: use the test copy (Admin › Test copy)" },
+  { gpp: "Guest", role: "tech", group: { name: "Guest (read only)", perms: [], ownWorkOnly: true }, note: "Read-mostly; sees only jobs they are put on" },
+  { gpp: "Customer", role: "customer", note: "Customer portal login" },
+  { gpp: "Programmer", role: "manager", note: "No equivalent needed: platform support has its own access" },
+  { gpp: "System", role: "—", note: "GPP internal account: not migrated" },
+];
 /** Effective permissions. Management roles always keep users.manage + settings.edit so nobody can lock the company out. */
 export function effectivePerms(role: string, groupId: string | null | undefined, groups: AccessGroup[] | undefined): Perm[] {
   if (role === "customer") return [];

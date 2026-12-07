@@ -1,4 +1,5 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -12,7 +13,7 @@ import type { Article } from "@/lib/types";
 function KB() {
   const s = useStore(); const router = useRouter();
   const sp = useSearchParams(); const id = Number(sp.get("id")); const isNew = sp.get("new") === "1";
-  const office = s.persona !== "tech";
+  const office = useCan()("office.records");
   const [q, setQ] = useState(""); const [tag, setTag] = useState("");
   const tags = [...new Set(s.articles.flatMap((a) => a.tags))].sort();
   if (isNew || id) {

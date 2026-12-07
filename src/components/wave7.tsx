@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRightLeft, Hand, History, Plus, RotateCcw, ShieldCheck } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { DEFAULT_COMPANY, fmtDateTime, PERMS, ROLE_PERMS, type AccessGroup, type CompanyInfo, type Perm } from "@/lib/logic";
-import { apiEnabled, versions, type Version } from "@/lib/api";
+import { DEFAULT_COMPANY, fmtDateTime, GPP_GROUPS, PERMS, ROLE_PERMS, type AccessGroup, type CompanyInfo, type Perm } from "@/lib/logic";
+import { apiEnabled, saveAccessGroups, versions, type Version } from "@/lib/api";
 import { Field, UrgencyTag } from "@/components/ui";
 import { useStaffLabel } from "@/components/wave8";
 import type { WorkOrder } from "@/lib/types";
@@ -170,8 +170,15 @@ export function AccessGroups() {
   const s = useStore(); const canG = useCan();
   const [groups, setGroups] = useState<AccessGroup[]>(s.settings.accessGroups ?? []);
   const [name, setName] = useState(""); const [from, setFrom] = useState("dispatcher");
-  const [ok, setOk] = useState(false);
+  const [ok, setOk] = useState(false); const [err, setErr] = useState<string | null>(null);
   if (!canG("users.manage")) return null;
+  const save = async () => {
+    setErr(null);
+    try { if (apiEnabled) await saveAccessGroups(groups); else s.setSettings({ ...s.settings, accessGroups: groups }); setOk(true); setTimeout(() => setOk(false), 2000); }
+    catch (e) { setErr((e as Error).message); }
+  };
+  const missingGpp = GPP_GROUPS.filter((m) => m.group && !groups.some((g) => g.name.toLowerCase() === m.group!.name.toLowerCase()));
+  const addGpp = () => setGroups([...groups, ...missingGpp.map((m) => ({ id: m.group!.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), name: m.group!.name, perms: [...m.group!.perms], ...(m.group!.ownWorkOnly ? { ownWorkOnly: true } : {}) }))]);
   const dirty = JSON.stringify(groups) !== JSON.stringify(s.settings.accessGroups ?? []);
   const toggle = (gid: string, p: Perm) => setGroups(groups.map((g) => (g.id === gid ? { ...g, perms: g.perms.includes(p) ? g.perms.filter((x) => x !== p) : [...g.perms, p] } : g)));
   const add = () => { const id = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || `group-${groups.length + 1}`; if (groups.some((g) => g.id === id)) return; setGroups([...groups, { id, name: name.trim(), perms: [...(ROLE_PERMS[from] ?? [])] }]); setName(""); };
@@ -187,7 +194,10 @@ export function AccessGroups() {
             <tr key={p}><td>{label}</td>
               {roles.map((r) => <td key={r} className="text-center text-ink-3">{(ROLE_PERMS[r] ?? []).includes(p) ? "✓" : ""}</td>)}
               {groups.map((g) => <td key={g.id} className="text-center"><input type="checkbox" aria-label={`${g.name}: ${label}`} checked={g.perms.includes(p)} onChange={() => toggle(g.id, p)} /></td>)}
-            </tr>))}</tbody>
+            </tr>))}
+            <tr><td>Sees only work orders they are on (contractors; Tech logins)</td>{roles.map((r) => <td key={r} />)}
+              {groups.map((g) => <td key={g.id} className="text-center"><input type="checkbox" aria-label={`${g.name}: own work orders only`} checked={!!g.ownWorkOnly} onChange={(e) => setGroups(groups.map((x) => (x.id === g.id ? { ...x, ownWorkOnly: e.target.checked || undefined } : x)))} /></td>)}</tr>
+          </tbody>
         </table>
       </div>
       <div className="flex flex-wrap items-end gap-2 mt-3">
@@ -196,9 +206,18 @@ export function AccessGroups() {
         <button className="btn" disabled={!name.trim()} onClick={add}><Plus size={14} />Add group</button>
         <div className="flex-1" />
         {dirty && <button className="btn" onClick={() => setGroups(s.settings.accessGroups ?? [])}>Discard</button>}
-        <button className="btn btn-primary" disabled={!dirty} onClick={() => { s.setSettings({ ...s.settings, accessGroups: groups }); setOk(true); setTimeout(() => setOk(false), 2000); }}>Save groups</button>
-        {ok && <span style={{ color: "var(--ok)" }}>Saved</span>}
+        <button className="btn btn-primary" disabled={!dirty} onClick={save}>Save groups</button>
+        {ok && <span role="status" style={{ color: "var(--ok)" }}>Saved</span>}
       </div>
+      {err && <p role="alert" className="text-[13px] mt-2" style={{ color: "var(--danger)" }}>{err}</p>}
+      <details className="mt-4">
+        <summary className="cursor-pointer font-medium text-[13.5px]">GamePlanPro security groups → Plenum</summary>
+        <div className="overflow-x-auto mt-2"><table className="tbl text-[12.5px]" aria-label="GamePlanPro group mapping">
+          <thead><tr><th>GPP group</th><th>Plenum role</th><th>Access group</th><th>Notes</th></tr></thead>
+          <tbody>{GPP_GROUPS.map((m) => <tr key={m.gpp}><td className="font-medium">{m.gpp}</td><td className="capitalize">{m.role}</td><td>{m.group ? `${m.group.name}${m.group.ownWorkOnly ? " (own work only)" : ""}` : <span className="text-ink-3">role defaults</span>}</td><td className="text-ink-2">{m.note}</td></tr>)}</tbody>
+        </table></div>
+        {missingGpp.length > 0 && <button className="btn btn-sm mt-2" onClick={addGpp}><Plus size={13} />Add the {missingGpp.length} GPP groups</button>}
+      </details>
     </section>
   );
 }

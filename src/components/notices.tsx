@@ -1,4 +1,5 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import { useEffect, useState } from "react";
 import { Megaphone, AlertTriangle, X, Plus, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -9,7 +10,7 @@ const KEY = "plenum-dismissed-notices";
 /** Company notices on the home screen. Office posts; anyone can hide a non-alert notice for themselves. */
 export function Notices() {
   const s = useStore();
-  const office = s.persona !== "tech";
+  const office = useCan()("office.records");
   const [hidden, setHidden] = useState<number[]>([]);
   const [adding, setAdding] = useState(false);
   const [f, setF] = useState({ text: "", alert: false, until: "" });

@@ -1,4 +1,5 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import { BuildingLink } from "@/components/building-ui";
 import { whenSaved } from "@/lib/api";
 import Link from "next/link";
@@ -112,7 +113,7 @@ export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean
 
 /** Equipment register: search across fields, filters, duplicate serials, CSV, add. */
 export function EquipmentList() {
-  const s = useStore(); const L = useLookups();
+  const s = useStore(); const L = useLookups(); const canRec = useCan();
   const [q, setQ] = useState("");
   const [type, setType] = useState("");
   const [ref, setRef] = useState("");
@@ -145,7 +146,7 @@ export function EquipmentList() {
         actions={<>
           <button className="btn" onClick={() => downloadCSV("equipment", ["ID", "Building", "Tag", "Type", "Manufacturer", "Model", "Serial", "Installed", "Location", "Area served", "Refrigerant", "Charge lb", "Filters", "Belts", "Last inspected"],
             list.map((e) => [e.id, L.building(e.buildingId)?.name, e.tag, e.type, e.manufacturer, e.model, e.serial, e.installedYear, e.location, e.areaServed, e.refrigerant, e.refrigerantLbs, e.filters, e.belts, e.lastInspected]))}><Download size={15} />CSV</button>
-          {s.persona !== "tech" && <button className="btn btn-primary" onClick={() => setAdding(!adding)}><Plus size={15} />Add unit</button>}
+          {canRec("office.records") && <button className="btn btn-primary" onClick={() => setAdding(!adding)}><Plus size={15} />Add unit</button>}
         </>} />
       {adding && (
         <div className="card p-4 grid sm:grid-cols-4 gap-3 items-end">

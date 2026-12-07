@@ -190,7 +190,7 @@ export default function Dispatch() {
           <span className="inline-flex"><button className="btn !px-2 !rounded-r-none" onClick={() => shift(-1)} aria-label="Previous"><ChevronLeft size={16} /></button><button className="btn !px-2 !rounded-l-none -ml-px" onClick={() => shift(1)} aria-label="Next"><ChevronRight size={16} /></button></span>
           <button className="btn" onClick={() => window.location.reload()}><RefreshCw size={14} />Refresh</button>
           <Link href="/map" className="btn"><MapIcon size={15} />Map</Link>
-          {s.persona !== "tech" && <button className={clsx("btn", showOff && "!bg-primary-soft")} aria-expanded={showOff} onClick={() => setShowOff(!showOff)}><Palmtree size={15} />Time off{pendingOff > 0 ? ` (${pendingOff})` : ""}</button>}
+          {can("timeoff.approve") && <button className={clsx("btn", showOff && "!bg-primary-soft")} aria-expanded={showOff} onClick={() => setShowOff(!showOff)}><Palmtree size={15} />Time off{pendingOff > 0 ? ` (${pendingOff})` : ""}</button>}
         </div>
         <h2 className="text-[20px] font-semibold text-center num" aria-live="polite">{title}</h2>
         <div className="flex flex-wrap items-center gap-2 lg:justify-end">
@@ -219,7 +219,7 @@ export default function Dispatch() {
           <select className="field !w-auto ml-2 !h-8 !py-0 !text-[13px]" aria-label="Colour blocks by" value={colorMode} onChange={(e) => { const v = e.target.value as ColorMode; setColorMode(v); try { localStorage.setItem("plenum-dispatch-color", v); } catch {} }}>
             {COLOR_OPTIONS.filter(([v]) => v !== "unit" || units.length > 0).map(([v, t]) => <option key={v} value={v}>Colour: {t.toLowerCase()}</option>)}</select>
           <Link href="/map" className="btn ml-2"><MapIcon size={15} />Map</Link><LayoutSwitch layout="modern" setLayout={setLayout} className="ml-2" />
-          {s.persona !== "tech" && <button className={clsx("btn ml-2", showOff && "!bg-primary-soft")} aria-expanded={showOff} onClick={() => setShowOff(!showOff)}><Palmtree size={15} />Time off{pendingOff > 0 && <span className="num text-[11.5px] rounded-full px-1.5" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}>{pendingOff} to approve</span>}</button>}
+          {can("timeoff.approve") && <button className={clsx("btn ml-2", showOff && "!bg-primary-soft")} aria-expanded={showOff} onClick={() => setShowOff(!showOff)}><Palmtree size={15} />Time off{pendingOff > 0 && <span className="num text-[11.5px] rounded-full px-1.5" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}>{pendingOff} to approve</span>}</button>}
         </div>} />}
       {holiday && view === "day" && <div className="card px-4 py-2 mb-3 text-[13.5px]" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Stat holiday: {holiday.note ?? "company closed"}. Nobody can be scheduled.</div>}
       {showOff && <TimeOffPanel />}

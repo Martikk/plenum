@@ -29,7 +29,7 @@ export function TimeOffPanel() {
   const pending = s.timeOff.filter((t) => t.status === "Requested" && t.end >= today).sort((a, b) => a.start.localeCompare(b.start));
   const upcoming = s.timeOff.filter((t) => t.end >= today && t.status !== "Requested" && t.status !== "Withdrawn").sort((a, b) => a.start.localeCompare(b.start));
   const who = (id: number) => (id === 0 ? "Whole company" : s.people.find((p) => p.id === id)?.name ?? `#${id}`);
-  const decide = can("schedule.others");
+  const decide = can("timeoff.approve");
   const year = new Date().getFullYear();
   const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(null), 3000); };
 

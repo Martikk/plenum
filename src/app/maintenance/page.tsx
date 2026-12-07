@@ -1,4 +1,5 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import { BuildingLink } from "@/components/building-ui";
 import { CopyProfile } from "@/components/copy-record";
 import Link from "next/link";
@@ -27,7 +28,7 @@ function Switch() {
 
 function Maintenance({ layout, setLayout }: { layout: Layout; setLayout: (l: Layout) => void }) {
   const s = useStore(); const L = useLookups();
-  const office = s.persona !== "tech";
+  const office = useCan()("office.records");
   const [ym, setYm] = useState(() => ymOf(new Date()));
   const [result, setResult] = useState<number[] | null>(null);
   const [adding, setAdding] = useState(false);
@@ -142,12 +143,11 @@ function Maintenance({ layout, setLayout }: { layout: Layout; setLayout: (l: Lay
 
 /* Classic (GamePlanPro) maintenance profile card: Main, Equipment, Months, Work Orders. */
 function ClassicProfileCard({ id, setLayout }: { id: number; setLayout: (l: Layout) => void }) {
-  const s = useStore(); const L = useLookups();
+  const s = useStore(); const L = useLookups(); const office = useCan()("office.records");
   const [edit, setEdit] = useState(false);
   const p = s.profiles.find((x) => x.id === id);
   if (!p) return <p className="py-10 text-center text-ink-3">Profile not found. <Link className="text-primary" href="/maintenance">All profiles</Link></p>;
   const c = L.contract(p.contractId); const b = L.building(p.buildingId);
-  const office = s.persona !== "tech";
   const wos = s.workOrders.filter((w) => w.profileId === p.id);
   const eq = s.equipment.filter((e) => p.equipmentIds.includes(e.id));
   return <ClassicCard icon={CalendarClock} id={p.id} title={p.name} sub={b ? `[${b.address} ${b.city} ${b.name}]` : undefined} back={{ href: "/maintenance", label: "Maintenance profiles" }} sections="Profile sections" setLayout={setLayout}

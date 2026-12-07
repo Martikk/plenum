@@ -94,7 +94,7 @@ type Draft = Omit<Issue, "id" | "reportedAt" | "reportedBy" | "reportedById"> & 
 function IssueView({ i, prefill, onSaved }: { i?: Issue; prefill: { woId?: number }; onSaved: (id: number) => void }) {
   const s = useStore(); const L = useLookups(); const can = useCan(); const router = useRouter();
   const me = PERSONAS[s.persona].personId;
-  const office = can("office.records");
+  const office = can("issues.manage");
   const mine = !i || i.reportedById === me;
   const editable = office || mine;
   const wo = L.wo(prefill.woId);
