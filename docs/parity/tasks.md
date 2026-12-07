@@ -25,7 +25,7 @@ Standard for every task (not repeated below):
 | R8 | Invoice and quote detail, milestones, reports | T-26 ✔, T-27 ✔, T-49 ✔ (branch `claude/parity-r8`) | P2 |
 | R9 | Work order editing and materials | T-28 ✔, T-29 ✔, T-30 ✔, T-50 ✔ (branch `claude/parity-r9`) | P2 |
 | R10 | Technician phone and home screen | T-31 ✔, T-32 ✔, T-33 ✔, T-51 ✔ (branch `claude/parity-r10`) | P2 |
-| R11 | Customer, building and equipment records | T-34 … T-42 | P2 |
+| R11 | Customer, building and equipment records | T-34 ✔, T-35 ✔, T-36 ✔, T-37 ✔, T-38 ✔, T-39 ✔, T-40 ✔, T-41 ✔, T-42 ✔ (branch `claude/parity-r11`) | P2 |
 | R12 | Design polish | T-43 (D-15 … D-21) | P3 |
 
 Cut-over gate: R1–R7 done = every P1 row closed. GPP can then run read-only in parallel while R7+ ship.
@@ -439,36 +439,36 @@ Tests: e2e at 375 px.
 
 ## R11 — Customer, building and equipment records
 
-### T-34 Add organisation status, categories and structured address
+### T-34 Add organisation status, categories and structured address  ✔ done on `claude/parity-r11`
 Customers/orgs/people · P2 · Effort M · Owner: both
 Why: M-269, M-255, M-261, M-271. Inactive/defunct orgs hidden from pickers.
 
-### T-35 Support people at several organisations, building positions and hand-over
+### T-35 Support people at several organisations, building positions and hand-over  ✔ done on `claude/parity-r11`
 Customers/orgs/people · Buildings · P2 · Effort M–L · Owner: both
 Why: M-274, M-302, M-333, M-305, M-297, M-296, M-696 (positions model, mobile + second phone, duplicates and move).
 
-### T-36 Add files and history to orgs, buildings, equipment, contracts, projects and invoices
+### T-36 Add files and history to orgs, buildings, equipment, contracts, projects and invoices  ✔ done on `claude/parity-r11`
 Cross-area · P2 · Effort M · Owner: dev
 Why: M-257, M-325, M-347, M-393, M-580, M-722, M-692.
 
-### T-37 Complete equipment reference data and building reports
+### T-37 Complete equipment reference data and building reports  ✔ done on `claude/parity-r11`
 Buildings & equipment · Settings · P2 · Effort M · Owner: both
 Why: M-353, M-358, M-664, M-334, M-340 (refrigerants, warranty date, reference lists, building equipment grid, building
 report print/email).
 
-### T-38 Add search and filters to the contract list and contract statements
+### T-38 Add search and filters to the contract list and contract statements  ✔ done on `claude/parity-r11`
 Contracts & maintenance · P2 · Effort S–M · Why: M-385, M-432.
 
-### T-39 Add filters, columns and totals to the invoice register
+### T-39 Add filters, columns and totals to the invoice register  ✔ done on `claude/parity-r11`
 Invoicing & billing · P2 · Effort S · Why: M-472, M-480.
 
-### T-40 Show equipment in the portal and let customers confirm visits
+### T-40 Show equipment in the portal and let customers confirm visits  ✔ done on `claude/parity-r11`
 Portal · P2 · Effort M · Why: M-615, M-617.
 
-### T-41 Align skills with GPP
+### T-41 Align skills with GPP  ✔ done on `claude/parity-r11`
 Settings · P2 · Effort S · Why: M-659.
 
-### T-42 Add status, type and created columns to the org work-order grid
+### T-42 Add status, type and created columns to the org work-order grid  ✔ done on `claude/parity-r11`
 Customers/orgs/people · P2 · Effort S · Why: M-278.
 
 ## R12 — Design polish
