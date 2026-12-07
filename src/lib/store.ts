@@ -80,6 +80,8 @@ interface State extends Data {
   createProgressInvoice: (woId: number, pct: number, holdbackPct: number) => number;
   /** Final invoice: full value less previous billing, plus release of held holdback. */
   createFinalInvoice: (woId: number) => number;
+  /** Local demo only (the server stamps these when the API is on). */
+  markQboExported: (ids: number[]) => void;
   setInvoiceStatus: (id: number, s: InvoiceStatus, note?: string) => void;
   updateInvoice: (id: number, patch: Partial<Invoice>) => void;
   toggleHold: (woId: number) => void;
@@ -316,6 +318,7 @@ export const useStore = create<State>()(
           patchWO(woId, (x) => ({ ...x, history: [hist("Change", `Progress invoice ${id} created (${pct}%)`), ...x.history] }));
           return id;
         },
+        markQboExported: (ids) => { const at = new Date().toISOString(); set((s) => ({ invoices: s.invoices.map((i) => (ids.includes(i.id) ? { ...i, qboExportedAt: at, qboExportedBy: me(), qboReexport: undefined } : i)) })); },
         createFinalInvoice: (woId) => {
           const st = get(); const w = st.workOrders.find((x) => x.id === woId)!; const c = st.contracts.find((x) => x.id === w.contractId)!;
           const b = billing(w, c, st.people, st.invoices);

@@ -1,0 +1,48 @@
+/**
+ * QuickBooks Online import files (Sales → Invoices → Import; credit notes as credit memos). Pure: the browser builds the
+ * files, the server stamps what went in (/api/qbo/exported) so the next export of the same period is empty (T-15).
+ */
+import { GST, type CalcSettings } from "./logic";
+import type { Building, Invoice, Org, WorkOrder } from "./types";
+
+export type QboCfg = NonNullable<CalcSettings["qbo"]>;
+export const DEFAULT_QBO: QboCfg = { dateFormat: "dd/MM/yyyy", taxCode: "GST", termsDays: 30, items: {} };
+export interface QboLookups { wo: (id?: number) => WorkOrder | undefined; org: (id?: number) => Org | undefined; building: (id?: number) => Building | undefined }
+export interface QboFilter { from?: string; to?: string; includeExported?: boolean }
+
+export function fmtQboDate(iso: string, f: QboCfg["dateFormat"]) {
+  const [y, m, d] = iso.slice(0, 10).split("-");
+  return f === "dd/MM/yyyy" ? `${d}/${m}/${y}` : f === "MM/dd/yyyy" ? `${m}/${d}/${y}` : `${y}-${m}-${d}`;
+}
+const plusDays = (iso: string, n: number) => { const d = new Date(iso.slice(0, 10) + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+/** Invoices and credit notes that go into the next export: approved/sent/paid, in the date range, not yet in QuickBooks
+ *  (or prepared for re-export), unless includeExported asks for everything again. */
+export function qboDue(invoices: Invoice[], f: QboFilter): Invoice[] {
+  return invoices.filter((i) => ["Approved", "Sent", "Paid"].includes(i.status) && (!f.from || i.date >= f.from) && (!f.to || i.date <= f.to)
+    && (f.includeExported || !i.qboExportedAt || i.qboReexport)).sort((a, b) => a.id - b.id);
+}
+
+/** The customer QuickBooks bills: the care-of organization when there is one (T-12). */
+export const qboCustomer = (w: WorkOrder | undefined, L: QboLookups) => L.org(w?.coOrgId ?? w?.orgId);
+
+export const QBO_INVOICE_HEADERS = ["*InvoiceNo", "*Customer", "*InvoiceDate", "*DueDate", "Terms", "Location", "Memo", "Item(Product/Service)", "ItemDescription", "ItemQuantity", "ItemRate", "*ItemAmount", "*ItemTaxCode", "ItemTaxAmount", "Service Date"];
+export const QBO_CREDIT_HEADERS = ["*CreditMemoNo", "*Customer", "*CreditMemoDate", "Location", "Memo", "Item(Product/Service)", "ItemDescription", "ItemQuantity", "ItemRate", "*ItemAmount", "*ItemTaxCode", "ItemTaxAmount"];
+
+export function qboInvoiceRows(invs: Invoice[], L: QboLookups, q: QboCfg): (string | number)[][] {
+  const terms = q.termsDays ?? 30;
+  return invs.filter((i) => !i.credit).flatMap((i) => {
+    const w = L.wo(i.woId); const o = qboCustomer(w, L); const b = L.building(w?.buildingId);
+    return i.lines.map((l) => [i.id, o?.name ?? "", fmtQboDate(i.date, q.dateFormat), fmtQboDate(plusDays(i.date, terms), q.dateFormat), `Net ${terms}`, b?.name ?? "", `WO #${i.woId}${w?.po ? ` · PO ${w.po}` : ""}`,
+      q.items?.[l.kind] || l.kind, l.description, 1, l.amount.toFixed(2), l.amount.toFixed(2), q.taxCode, (l.amount * GST).toFixed(2), fmtQboDate(i.date, q.dateFormat)]);
+  });
+}
+
+/** Credit notes as QuickBooks credit memos: amounts positive (a credit memo reduces what the customer owes), numbered C<id>. */
+export function qboCreditRows(invs: Invoice[], L: QboLookups, q: QboCfg): (string | number)[][] {
+  return invs.filter((i) => i.credit).flatMap((i) => {
+    const w = L.wo(i.woId); const o = qboCustomer(w, L); const b = L.building(w?.buildingId);
+    return i.lines.map((l) => { const amt = -l.amount; return [`C${i.id}`, o?.name ?? "", fmtQboDate(i.date, q.dateFormat), b?.name ?? "", `Credit against invoice ${i.creditFor ?? ""} · WO #${i.woId}`.replace("invoice  ·", "invoice ·"),
+      q.items?.[l.kind] || l.kind, l.description, 1, amt.toFixed(2), amt.toFixed(2), q.taxCode, (amt * GST).toFixed(2)]; });
+  });
+}

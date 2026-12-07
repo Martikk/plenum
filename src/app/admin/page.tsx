@@ -106,14 +106,14 @@ function Staff() {
   const s = useStore();
   const staff = s.people.filter((p) => p.kind === "staff").sort((a, b) => a.name.localeCompare(b.name));
   const skills = [...new Set(s.people.flatMap((p) => p.skills ?? []))].sort() as Skill[];
-  const blank = { name: "", title: "", group: "Journeyman" as Person["group"], skills: [] as Skill[], canSendQuotes: false, canSelfSchedule: false, email: "", phone: "" };
+  const blank = { name: "", title: "", group: "Journeyman" as Person["group"], skills: [] as Skill[], canSendQuotes: false, canSelfSchedule: false, email: "", phone: "", employeeNo: "" };
   const [edit, setEdit] = useState<number | "new" | null>(null);
   const [f, setF] = useState(blank);
-  const open = (p?: Person) => { setEdit(p ? p.id : "new"); setF(p ? { name: p.name, title: p.title ?? "", group: p.group ?? "Journeyman", skills: p.skills ?? [], canSendQuotes: !!p.canSendQuotes, canSelfSchedule: !!p.canSelfSchedule, email: p.email ?? "", phone: p.phone ?? "" } : blank); };
+  const open = (p?: Person) => { setEdit(p ? p.id : "new"); setF(p ? { name: p.name, title: p.title ?? "", group: p.group ?? "Journeyman", skills: p.skills ?? [], canSendQuotes: !!p.canSendQuotes, canSelfSchedule: !!p.canSelfSchedule, email: p.email ?? "", phone: p.phone ?? "", employeeNo: p.employeeNo ?? "" } : blank); };
   const save = () => {
     const id = edit === "new" ? Math.max(0, ...s.people.map((p) => p.id)) + 1 : (edit as number);
     const prev = s.people.find((p) => p.id === id);
-    const person = { ...(prev ?? {}), id, kind: "staff" as const, name: f.name.trim(), initials: f.name.trim().split(/\s+/).map((x) => x[0]).join("").slice(0, 2).toUpperCase(), title: f.title || undefined, group: f.group, skills: f.skills, canSendQuotes: f.canSendQuotes, canSelfSchedule: f.canSelfSchedule, email: f.email || undefined, phone: f.phone || undefined };
+    const person = { ...(prev ?? {}), id, kind: "staff" as const, name: f.name.trim(), initials: f.name.trim().split(/\s+/).map((x) => x[0]).join("").slice(0, 2).toUpperCase(), title: f.title || undefined, group: f.group, skills: f.skills, canSendQuotes: f.canSendQuotes, canSelfSchedule: f.canSelfSchedule, email: f.email || undefined, phone: f.phone || undefined, employeeNo: f.employeeNo.trim() || undefined };
     useStore.setState((st) => ({ people: prev ? st.people.map((p) => (p.id === id ? (person as Person) : p)) : [...st.people, person as Person] }));
     setEdit(null);
   };
@@ -128,6 +128,7 @@ function Staff() {
           <Field label="Group"><select className="field" value={f.group} onChange={(e) => setF({ ...f, group: e.target.value as Person["group"] })}>{GROUPS.map((g) => <option key={g}>{g}</option>)}</select></Field>
           <Field label="Email"><input className="field" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
           <Field label="Phone"><input className="field" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
+          <Field label="Employee #"><input className="field font-mono" value={f.employeeNo} onChange={(e) => setF({ ...f, employeeNo: e.target.value })} placeholder="Payroll number" /></Field>
           <div className="space-y-1 pt-5 text-[13px]">
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={f.canSendQuotes} onChange={(e) => setF({ ...f, canSendQuotes: e.target.checked })} />Can send quotes</label>
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={f.canSelfSchedule} onChange={(e) => setF({ ...f, canSelfSchedule: e.target.checked })} />Can self-schedule</label>
@@ -136,8 +137,8 @@ function Staff() {
           <div className="sm:col-span-3 flex gap-2"><button className="btn btn-primary" disabled={f.name.trim().length < 2} onClick={save}><Check size={14} />Save</button><button className="btn" onClick={() => setEdit(null)}>Cancel</button></div>
         </div>
       )}
-      <table className="tbl text-[13px]"><thead><tr><th>Name</th><th>Title</th><th>Group</th><th>Skills</th><th>Flags</th><th></th></tr></thead>
-        <tbody>{staff.map((p) => <tr key={p.id}><td className="font-medium">{p.name}</td><td className="text-ink-2">{p.title}</td><td>{p.group}</td><td className="text-ink-2">{(p.skills ?? []).join(", ")}</td>
+      <table className="tbl text-[13px]"><thead><tr><th>Name</th><th>Emp #</th><th>Title</th><th>Group</th><th>Skills</th><th>Flags</th><th></th></tr></thead>
+        <tbody>{staff.map((p) => <tr key={p.id}><td className="font-medium">{p.name}</td><td className="font-mono text-[12.5px]">{p.employeeNo ?? "—"}</td><td className="text-ink-2">{p.title}</td><td>{p.group}</td><td className="text-ink-2">{(p.skills ?? []).join(", ")}</td>
           <td className="text-[12px] text-ink-3">{[p.canSendQuotes && "sends quotes", p.canSelfSchedule && "self-schedules"].filter(Boolean).join(" · ")}</td><td className="text-right"><button className="btn btn-sm" onClick={() => open(p)}>Edit</button></td></tr>)}</tbody></table>
     </section>
   );

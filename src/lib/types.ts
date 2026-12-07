@@ -51,7 +51,9 @@ export type Skill =
   | "Gas Fitter A" | "Gas Fitter B" | "HVAC Apprentice" | "HVAC Journeyman" | "Plumber Apprentice"
   | "Plumber Journeyman" | "Refrigeration Mechanic" | "Service Coordinator";
 
-export interface Org { id: number; name: string; category: string; accountCode?: string; parentId?: number; phone?: string; email?: string; address?: string; }
+export interface Org { id: number; name: string; category: string; accountCode?: string; parentId?: number; phone?: string; email?: string; address?: string;
+  /** Suppliers: the vendor name/code QuickBooks knows them by (bills must match it exactly). */
+  vendorCode?: string; }
 
 export interface Building {
   id: number; name: string; address: string; city: string; orgId: number;
@@ -91,6 +93,8 @@ export interface Person {
   notes?: string;
   /** Set when personal details were removed on request (PIPEDA); the record stays so past work keeps its history. */
   anonymizedAt?: string;
+  /** Staff: payroll employee number (payroll export). */
+  employeeNo?: string;
 }
 
 export interface Contract {
@@ -148,7 +152,9 @@ export interface MaterialEntry {
   id: number; type: MaterialType; item: string; qty: number;
   unitCost: number | null; // purchase cost pre-tax; null = missing
   sellPrice?: number;      // manual sell price per unit; otherwise derived
-  vendor?: string; pstExempt?: boolean; personId?: number; received?: string;
+  vendor?: string; pstExempt?: boolean;
+  /** Supplier organization (category Supplier); `vendor` stays as the free-text fallback. */
+  vendorOrgId?: number; personId?: number; received?: string;
   /** Purchasing: status, supplier order and its expected date. */
   status?: MaterialStatus; orderRef?: string; orderedAt?: string; eta?: string;
   /** Supplier's invoice (bill) matched to this line; reconciled = cost checked against it. */
@@ -165,6 +171,9 @@ export interface Invoice {
   id: number; woId: number; date: string; status: InvoiceStatus; progress: boolean;
   lines: InvoiceLine[]; reviewNote?: string;
   credit?: boolean; creditFor?: number; // credit note against invoice `creditFor`
+  /** Put in a QuickBooks export file (set by the server when the file is made). Exported invoices are skipped by later
+   *  exports and their lines are frozen, until someone with Approve invoices prepares a re-export. */
+  qboExportedAt?: string; qboExportedBy?: string; qboReexport?: boolean;
 }
 
 export type NoteFlag = "Public" | "Pending" | "Alert" | "Private" | "Encrypted";

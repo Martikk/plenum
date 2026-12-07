@@ -35,10 +35,12 @@ const go = async (p, u) => { await p.goto(B + u); await p.waitForTimeout(2200); 
   console.log('6 coordinator quote reminders:', await c.getByText(/Follow up quote|expires|still in (Draft|Pricing)/).count());
   // QBO export
   await go(m, '/invoices');
-  const [dl] = await Promise.all([m.waitForEvent('download'), m.click('button:has-text("Invoices (")')]);
-  const csv = fs.readFileSync(await dl.path(), 'utf8'); console.log('7 QBO csv:', csv.split('\n').slice(0, 2).join(' || '));
+  // customers first: the invoice export stamps what it sends, after which nothing is left to export (R5)
   const [dl2] = await Promise.all([m.waitForEvent('download'), m.click('button:has-text("Customers")')]);
-  console.log('8 customers csv rows:', fs.readFileSync(await dl2.path(), 'utf8').trim().split('\n').length - 1);
+  const customers = fs.readFileSync(await dl2.path(), 'utf8').trim().split('\n').length - 1;
+  const [dl] = await Promise.all([m.waitForEvent('download'), m.getByRole('button', { name: /^Export \d+ invoice/ }).click()]);
+  const csv = fs.readFileSync(await dl.path(), 'utf8'); console.log('7 QBO csv:', csv.split('\n').slice(0, 2).join(' || '));
+  console.log('8 customers csv rows:', customers);
   // tech still blocked by server from sending invoices
   await b.close();
 })();

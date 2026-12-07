@@ -92,7 +92,7 @@ function OrgCard({ id }: { id: number }) {
       <div className="card p-4">
         <div className="flex items-start gap-3 flex-wrap">
           <div className="flex-1 min-w-0">
-            <div className="text-ink-3 text-[12.5px]">{o.category}{o.accountCode ? ` · account ${o.accountCode}` : ""}{parent ? <> · under <Link className="text-primary" href={`/orgs?id=${parent.id}`}>{parent.name}</Link></> : null}</div>
+            <div className="text-ink-3 text-[12.5px]">{o.category}{o.accountCode ? ` · account ${o.accountCode}` : ""}{o.vendorCode ? ` · QuickBooks vendor ${o.vendorCode}` : ""}{parent ? <> · under <Link className="text-primary" href={`/orgs?id=${parent.id}`}>{parent.name}</Link></> : null}</div>
             <h1 className="text-[22px] font-semibold tracking-tight">{o.name}</h1>
             <p className="text-ink-2 flex flex-wrap gap-x-4">{o.phone && <span className="inline-flex items-center gap-1"><Phone size={13} />{o.phone}</span>}{o.email && <span className="inline-flex items-center gap-1"><Mail size={13} />{o.email}</span>}{o.address && <span>{o.address}</span>}</p>
           </div>
@@ -106,6 +106,7 @@ function OrgCard({ id }: { id: number }) {
             <Field label="Parent organization"><select className="field" value={f.parentId ?? ""} onChange={(e) => setF({ ...f, parentId: e.target.value ? Number(e.target.value) : undefined })}>
               <option value="">— none —</option>{s.orgs.filter((x) => !d.ids.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
             <Field label="Account code"><input className="field font-mono" value={f.accountCode ?? ""} onChange={(e) => setF({ ...f, accountCode: e.target.value || undefined })} /></Field>
+            {f.category === "Supplier" && <Field label="QuickBooks vendor name"><input className="field" value={f.vendorCode ?? ""} placeholder={f.name} onChange={(e) => setF({ ...f, vendorCode: e.target.value || undefined })} /></Field>}
             <Field label="Phone"><input className="field" value={f.phone ?? ""} onChange={(e) => setF({ ...f, phone: e.target.value || undefined })} /></Field>
             <Field label="Email"><input className="field" type="email" value={f.email ?? ""} onChange={(e) => setF({ ...f, email: e.target.value || undefined })} /></Field>
             <Field label="Mailing address" className="sm:col-span-2"><input className="field" value={f.address ?? ""} onChange={(e) => setF({ ...f, address: e.target.value || undefined })} /></Field>

@@ -1,5 +1,5 @@
 import type {
-  Building, Project, ContractRole, Role, DocKind, DocSlot, DocTemplate, Issue, Contract, Equipment as EQ, MaterialEntry, MaterialStatus, Person, PriceItem as PI, RoleStatus, TimeEntry, TimeType, WOStatus, WorkOrder, Invoice, Procedure, UnitCheck,
+  Building, Project, ContractRole, Role, DocKind, DocSlot, DocTemplate, Issue, Contract, Equipment as EQ, MaterialEntry, MaterialStatus, Person, PriceItem as PI, RoleStatus, TimeEntry, TimeType, WOStatus, WorkOrder, Invoice, Org, Procedure, UnitCheck,
 } from "./types";
 type ME = MaterialEntry;
 import { TECH_ROLES } from "./types";
@@ -52,6 +52,8 @@ export interface CalcSettings {
   qbo?: { dateFormat: "dd/MM/yyyy" | "MM/dd/yyyy" | "yyyy-MM-dd"; taxCode: string; items?: Record<string, string>; termsDays?: number;
     /** Bills (supplier invoices): expense account per material type, tax codes, payment terms. */
     billAccounts?: Record<string, string>; billTaxCode?: string; billTaxCodeExempt?: string; billTermsDays?: number };
+  /** Payroll export: earning code per time type, pay period length and a first day of any period. */
+  payroll?: { codes?: Partial<Record<TimeType, string>>; periodDays?: number; periodAnchor?: string };
 }
 export interface CompanyInfo { name: string; address: string; phone: string; email?: string; gstNo: string; paymentTerms: string; footer?: string }
 export const DEFAULT_COMPANY: CompanyInfo = { name: "Plenum Demo Mechanical Ltd.", address: "100 – 1234 Example St, Vancouver BC", phone: "604-555-0100", gstNo: "GST # 00000 0000 RT0001", paymentTerms: "Payment due within 30 days.", footer: "Thank you for your business." };
@@ -464,16 +466,26 @@ export const DEFAULT_BILL = { billAccounts: {} as Record<string, string>, billTa
  * QuickBooks bill import rows (same columns as GPP's "QuickBooks Export - Bill"): one bill per supplier invoice,
  * one line per material. Amounts before tax; the tax code tells QuickBooks which taxes apply.
  */
-export function billRows(items: { m: ME; woId: number; site: string; unit?: string }[], q: { dateFormat: string } & Partial<typeof DEFAULT_BILL>) {
+export function billRows(items: { m: ME; woId: number; site: string; unit?: string; supplier?: string }[], q: { dateFormat: string } & Partial<typeof DEFAULT_BILL>) {
   const cfg = { ...DEFAULT_BILL, ...q };
   const fmt = (iso: string) => { const [y, mo, d] = iso.slice(0, 10).split("-"); return q.dateFormat === "MM/dd/yyyy" ? `${mo}/${d}/${y}` : q.dateFormat === "yyyy-MM-dd" ? `${y}-${mo}-${d}` : `${d}/${mo}/${y}`; };
   const due = (iso: string) => new Date(Date.parse(iso.slice(0, 10) + "T12:00:00Z") + cfg.billTermsDays * 864e5).toISOString().slice(0, 10);
-  return items.filter(({ m }) => m.vendorInvoice && m.unitCost != null).map(({ m, woId, site, unit }) => {
+  return items.filter(({ m }) => m.vendorInvoice && m.unitCost != null).map(({ m, woId, site, unit, supplier }) => {
     const date = m.vendorInvoiceDate ?? m.received ?? ymd(new Date());
-    return [m.vendorInvoice!, m.vendor ?? "", fmt(date), fmt(due(date)), `Net ${cfg.billTermsDays}`, unit ?? "", `WO #${woId} · ${site}`,
+    return [m.vendorInvoice!, supplier ?? m.vendor ?? "", fmt(date), fmt(due(date)), `Net ${cfg.billTermsDays}`, unit ?? "", `WO #${woId} · ${site}`,
       cfg.billAccounts[m.type] ?? "Job Materials", `${m.qty} × ${m.item}`, (Math.round(m.qty * (m.unitCost ?? 0) * 100) / 100).toFixed(2), m.pstExempt ? cfg.billTaxCodeExempt : cfg.billTaxCode];
   });
 }
+/** The supplier organization a material line was bought from: the picked one, else a Supplier org whose name or vendor
+ *  code matches the free text (lines entered before suppliers were organizations, T-18). */
+export function supplierOrg(m: Pick<ME, "vendor" | "vendorOrgId">, orgs: Org[]): Org | undefined {
+  if (m.vendorOrgId) return orgs.find((o) => o.id === m.vendorOrgId);
+  const v = m.vendor?.trim().toLowerCase(); if (!v) return undefined;
+  const sup = orgs.filter((o) => o.category === "Supplier");
+  return sup.find((o) => o.vendorCode?.toLowerCase() === v) ?? sup.find((o) => o.name.toLowerCase() === v) ?? sup.find((o) => o.name.toLowerCase().replace(/\s*\(.*\)$/, "") === v);
+}
+/** What the bill's Supplier column says: the org's vendor code, else its name, else the free text. */
+export const billSupplier = (m: Pick<ME, "vendor" | "vendorOrgId">, orgs: Org[]) => { const o = supplierOrg(m, orgs); return o ? (o.vendorCode?.trim() || o.name) : (m.vendor ?? ""); };
 export const BILL_HEADERS = ["BillNo", "Supplier", "BillDate", "DueDate", "Terms", "Location", "Memo", "Account", "LineDescription", "LineAmount", "LineTaxCode"];
 
 /* ---------- Statutory holidays (British Columbia) ---------- */

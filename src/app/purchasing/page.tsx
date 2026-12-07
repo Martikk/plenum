@@ -4,11 +4,11 @@ import { useMemo, useState } from "react";
 import clsx from "clsx";
 import { AlertTriangle, Check, CreditCard, Download, PackageCheck, ShoppingCart, Truck } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
-import { BILL_HEADERS, billRows, DEFAULT_BILL, etaLate, fmtDate, materialStage, money, needsBill, ymd } from "@/lib/logic";
+import { BILL_HEADERS, billRows, billSupplier, supplierOrg, DEFAULT_BILL, etaLate, fmtDate, materialStage, money, needsBill, ymd } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { useCan } from "@/lib/perms";
 import { Empty, Field, PageHeader } from "@/components/ui";
-import type { MaterialEntry, WorkOrder } from "@/lib/types";
+import type { MaterialEntry, Org, WorkOrder } from "@/lib/types";
 
 type Row = { w: WorkOrder; m: MaterialEntry };
 type Tab = "order" | "onorder" | "pickup" | "invoice" | "qb" | "exported";
@@ -40,7 +40,7 @@ export default function Purchasing() {
   const done = (t: string) => { setSel(new Set()); setMsg(t); setTimeout(() => setMsg(null), 3000); };
   const q = { ...DEFAULT_BILL, dateFormat: "dd/MM/yyyy", ...(s.settings.qbo ?? {}) };
   const exportBills = (rs: Row[], mark: boolean) => {
-    const lines = billRows(rs.map(({ w, m }) => ({ m, woId: w.id, site: L.building(w.buildingId)?.name ?? "", unit: L.contract(w.contractId)?.businessUnit })), q);
+    const lines = billRows(rs.map(({ w, m }) => ({ m, woId: w.id, site: L.building(w.buildingId)?.name ?? "", unit: L.contract(w.contractId)?.businessUnit, supplier: billSupplier(m, s.orgs) })), q);
     downloadCSV(`qbo-bills-${today()}`, BILL_HEADERS, lines, false);
     if (mark) s.updateMaterials(refs(rs), { billExportedAt: new Date().toISOString() });
     done(`${lines.length} bill line${lines.length === 1 ? "" : "s"} exported${mark ? " and marked" : ""}.`);
@@ -66,10 +66,11 @@ export default function Purchasing() {
         <section className="card p-3 flex flex-wrap items-end gap-2" aria-label="Actions on selected lines">
           <span className="text-[13px] font-medium self-center">{chosen.length} selected</span>
           {tab === "order" && <>
-            <Field label="Supplier"><input className="field !w-44" value={form.vendor} onChange={(e) => setForm({ ...form, vendor: e.target.value })} placeholder="e.g. Emco Burnaby" /></Field>
+            <Field label="Supplier"><input className="field !w-44" list="supplier-orgs" value={form.vendor} onChange={(e) => setForm({ ...form, vendor: e.target.value })} placeholder="e.g. Emco Burnaby" /></Field>
+            <datalist id="supplier-orgs">{s.orgs.filter((o) => o.category === "Supplier").map((o) => <option key={o.id} value={o.name} />)}</datalist>
             <Field label="Order / PO #"><input className="field !w-32 font-mono" value={form.orderRef} onChange={(e) => setForm({ ...form, orderRef: e.target.value })} /></Field>
             <Field label="ETA"><input type="date" className="field !w-40" value={form.eta} onChange={(e) => setForm({ ...form, eta: e.target.value })} /></Field>
-            <button className="btn btn-primary" onClick={() => { for (const r of chosen) s.updateMaterials(refs([r]), { status: r.m.status === "Tech to Order" ? "Ordered-Tech" : "Ordered-Office", ...(form.vendor ? { vendor: form.vendor } : {}), ...(form.orderRef ? { orderRef: form.orderRef } : {}), ...(form.eta ? { eta: form.eta } : {}) }); done("Marked as ordered."); }}><ShoppingCart size={14} />Mark ordered</button>
+            <button className="btn btn-primary" onClick={() => { for (const r of chosen) s.updateMaterials(refs([r]), { status: r.m.status === "Tech to Order" ? "Ordered-Tech" : "Ordered-Office", ...(form.vendor ? supplierPatch(form.vendor, s.orgs) : {}), ...(form.orderRef ? { orderRef: form.orderRef } : {}), ...(form.eta ? { eta: form.eta } : {}) }); done("Marked as ordered."); }}><ShoppingCart size={14} />Mark ordered</button>
           </>}
           {tab === "onorder" && <>
             <Field label="New ETA"><input type="date" className="field !w-40" value={form.eta} onChange={(e) => setForm({ ...form, eta: e.target.value })} /></Field>
@@ -122,3 +123,6 @@ export default function Purchasing() {
     </div>
   );
 }
+
+/** A supplier typed or picked on the order form: link the Supplier organization when it matches, keep the text either way. */
+const supplierPatch = (text: string, orgs: Org[]) => { const o = supplierOrg({ vendor: text }, orgs); return o ? { vendor: o.name, vendorOrgId: o.id } : { vendor: text.trim(), vendorOrgId: undefined }; };

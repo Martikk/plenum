@@ -6,6 +6,7 @@ import { Bell, BellOff, ClipboardList, Download, History, Plus, Search } from "l
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, money, pct, quickDate, ymd } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
+import { DEFAULT_PAY_CODES, DEFAULT_PERIOD, PAYROLL_HEADERS, TIME_TYPES, missingEmpNo, payPeriod, payrollLines, payrollRows } from "@/lib/payroll";
 import { Field } from "@/components/ui";
 import type { Contract, Equipment, WorkOrder } from "@/lib/types";
 
@@ -126,27 +127,52 @@ export function ContractReport({ from, to }: { from: string; to: string }) {
   );
 }
 
-/** Time entries for payroll: one row per entry, plus per-person totals by type. */
+/** Payroll export (T-17): pay-period presets, worker and business-unit filters, the payroll import's columns. */
 export function PayrollExport({ from: rFrom, to: rTo }: { from: string; to: string }) {
-  const s = useStore(); const L = useLookups();
-  const [mode, setMode] = useState<"range" | "day" | "week" | "month">("range");
+  const s = useStore(); const L = useLookups(); const cfg = s.settings.payroll ?? {};
+  const [mode, setMode] = useState<"pay" | "lastpay" | "day" | "week" | "month" | "range">("pay");
+  const [personId, setPersonId] = useState(0); const [bu, setBu] = useState("");
   const now = new Date(); const td = ymd(now);
   const weekStart = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)));
-  const [from, to] = mode === "day" ? [td, td] : mode === "week" ? [weekStart, td] : mode === "month" ? [td.slice(0, 8) + "01", td] : [rFrom, rTo];
-  const entries = s.workOrders.flatMap((w) => w.time.filter((t) => t.date && t.date >= from && t.date <= to).map((t) => ({ w, t })));
-  const people = [...new Set(entries.map((x) => x.t.personId))].map((id) => ({ id, name: L.person(id)?.name ?? `#${id}`,
+  const [from, to] = mode === "pay" ? payPeriod(td, cfg) : mode === "lastpay" ? payPeriod(td, cfg, -1) : mode === "day" ? [td, td] : mode === "week" ? [weekStart, td] : mode === "month" ? [td.slice(0, 8) + "01", td] : [rFrom, rTo];
+  const PL = { person: L.person, bu: (w: WorkOrder) => L.contract(w.contractId)?.businessUnit, site: (w: WorkOrder) => L.building(w.buildingId)?.name };
+  const entries = payrollLines(s.workOrders, { from, to, personId: personId || undefined, businessUnit: bu || undefined }, PL);
+  const people = [...new Set(entries.map((x) => x.t.personId))].map((id) => ({ id, name: L.person(id)?.name ?? `#${id}`, no: L.person(id)?.employeeNo,
     byType: entries.filter((x) => x.t.personId === id).reduce((a, x) => ({ ...a, [x.t.type]: (a[x.t.type] ?? 0) + x.t.hours }), {} as Record<string, number>) })).sort((a, b) => a.name.localeCompare(b.name));
-  const types = ["Regular", "OT 1.5", "OT 2.0", "Call Out 1.5", "Call Out 2.0"];
+  const missing = missingEmpNo(entries, L.person);
+  const staff = s.people.filter((p) => p.kind === "staff").sort((a, b) => a.name.localeCompare(b.name));
+  const bus = [...new Set(s.contracts.map((c) => c.businessUnit).filter((x): x is string => !!x))].sort();
   return (
-    <section className="card overflow-x-auto">
+    <section className="card overflow-x-auto" aria-label="Payroll export">
       <div className="px-4 min-h-11 py-1.5 flex flex-wrap items-center gap-2 border-b border-line font-semibold">Hours by employee <span className="text-ink-3 font-normal text-[13px]">{fmtDate(from)} – {fmtDate(to)}</span>
-        <span className="flex gap-1 font-normal">{([["day", "Today"], ["week", "This week"], ["month", "This month"], ["range", "Report period"]] as const).map(([k, l]) => <button key={k} className={`text-[12px] px-2 py-0.5 rounded-full border ${mode === k ? "border-primary text-primary bg-primary-soft" : "border-line"}`} onClick={() => setMode(k)}>{l}</button>)}</span>
-        <button className="btn btn-sm ml-auto" disabled={!entries.length} onClick={() => downloadCSV(`payroll-${from}-${to}`, ["Employee", "Group", "Date", "Work order", "Site", "Type", "Hours", "Note"],
-          entries.sort((a, b) => (L.person(a.t.personId)?.name ?? "").localeCompare(L.person(b.t.personId)?.name ?? "") || a.t.date!.localeCompare(b.t.date!))
-            .map(({ w, t }) => [L.person(t.personId)?.name, L.person(t.personId)?.group, t.date, w.id, L.building(w.buildingId)?.name, t.type, t.hours, t.note]))}><Download size={13} />Payroll CSV</button></div>
-      <table className="tbl"><thead><tr><th>Employee</th>{types.map((t) => <th key={t} className="text-right">{t}</th>)}<th className="text-right">Total</th></tr></thead>
-        <tbody>{people.map((p) => <tr key={p.id}><td>{p.name}</td>{types.map((t) => <td key={t} className="text-right num">{p.byType[t] ? p.byType[t].toFixed(2) : ""}</td>)}<td className="text-right num font-semibold">{Object.values(p.byType).reduce((a, b) => a + b, 0).toFixed(2)}</td></tr>)}
-          {!people.length && <tr><td colSpan={types.length + 2} className="text-ink-3">No dated time entries in this period.</td></tr>}</tbody></table>
+        <span className="flex flex-wrap gap-1 font-normal" role="group" aria-label="Period">{([["pay", "This pay period"], ["lastpay", "Last pay period"], ["day", "Today"], ["week", "This week"], ["month", "This month"], ["range", "Report period"]] as const).map(([k, l]) => <button key={k} aria-pressed={mode === k} className={`text-[12px] px-2 py-0.5 rounded-full border ${mode === k ? "border-primary text-primary bg-primary-soft" : "border-line"}`} onClick={() => setMode(k)}>{l}</button>)}</span>
+        <select className="field !w-auto !py-0.5 text-[12.5px] font-normal" aria-label="Employee" value={personId} onChange={(e) => setPersonId(Number(e.target.value))}><option value={0}>All employees</option>{staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        {bus.length > 0 && <select className="field !w-auto !py-0.5 text-[12.5px] font-normal" aria-label="Business unit" value={bu} onChange={(e) => setBu(e.target.value)}><option value="">All business units</option>{bus.map((b) => <option key={b}>{b}</option>)}</select>}
+        <button className="btn btn-sm ml-auto" disabled={!entries.length} onClick={() => downloadCSV(`payroll-${from}-${to}`, PAYROLL_HEADERS, payrollRows(entries, PL, cfg))}><Download size={13} />Payroll CSV</button></div>
+      {missing.length > 0 && <p role="status" className="px-4 py-2 text-[12.5px] border-b border-line" style={{ color: "var(--warn)" }}>No employee # for {missing.map((p) => p.name).join(", ")}: add it in Admin → Staff before importing.</p>}
+      <table className="tbl"><thead><tr><th>Emp #</th><th>Employee</th>{TIME_TYPES.map((t) => <th key={t} className="text-right">{t}</th>)}<th className="text-right">Total</th></tr></thead>
+        <tbody>{people.map((p) => <tr key={p.id}><td className="font-mono text-[12.5px]">{p.no ?? "—"}</td><td>{p.name}</td>{TIME_TYPES.map((t) => <td key={t} className="text-right num">{p.byType[t] ? p.byType[t].toFixed(2) : ""}</td>)}<td className="text-right num font-semibold">{Object.values(p.byType).reduce((a, b) => a + b, 0).toFixed(2)}</td></tr>)}
+          {!people.length && <tr><td colSpan={TIME_TYPES.length + 3} className="text-ink-3">No dated time entries in this period.</td></tr>}</tbody></table>
+    </section>
+  );
+}
+
+/** Settings → Payroll: earning code per time type and the pay period (T-17). */
+export function PayrollSettings() {
+  const s = useStore(); const can = useCan(); const [q, setQ] = useState(s.settings.payroll ?? {}); const [ok, setOk] = useState(false);
+  if (!can("settings.edit")) return null;
+  const days = q.periodDays ?? DEFAULT_PERIOD.days;
+  return (
+    <section className="card p-5" aria-label="Payroll">
+      <h2 className="font-semibold mb-1">Payroll export</h2>
+      <p className="text-[12.5px] text-ink-3 mb-3">Earning codes the payroll import expects for each time type, and the pay period the export presets use.</p>
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">{TIME_TYPES.map((t) => <Field key={t} label={`Code: ${t}`}><input className="field !py-1 font-mono" placeholder={DEFAULT_PAY_CODES[t]} value={q.codes?.[t] ?? ""} onChange={(e) => setQ({ ...q, codes: { ...(q.codes ?? {}), [t]: e.target.value } })} /></Field>)}</div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
+        <Field label="Pay period (days)"><select className="field" value={days} onChange={(e) => setQ({ ...q, periodDays: Number(e.target.value) })}>{[7, 14].map((d) => <option key={d} value={d}>{d === 7 ? "Weekly (7)" : "Bi-weekly (14)"}</option>)}</select></Field>
+        <Field label="A period starts on"><input type="date" className="field" value={q.periodAnchor ?? DEFAULT_PERIOD.anchor} onChange={(e) => setQ({ ...q, periodAnchor: e.target.value || undefined })} /></Field>
+        <div className="text-[12.5px] text-ink-3 self-end pb-2 sm:col-span-2">Current period: {payPeriod(ymd(new Date()), q).map((d) => fmtDate(d)).join(" – ")}</div>
+      </div>
+      <div className="flex items-center gap-3 mt-3"><button className="btn btn-primary" onClick={() => { s.setSettings({ ...s.settings, payroll: { ...q, codes: Object.fromEntries(Object.entries(q.codes ?? {}).filter(([, v]) => v?.trim()).map(([k, v]) => [k, v!.trim()])) } }); setOk(true); setTimeout(() => setOk(false), 2000); }}>Save payroll settings</button>{ok && <span role="status" style={{ color: "var(--ok)" }}>Saved</span>}</div>
     </section>
   );
 }

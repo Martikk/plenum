@@ -3,42 +3,67 @@ import { useState } from "react";
 import { Download } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
-import { GST } from "@/lib/logic";
+import { fmtDateTime } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { Field } from "@/components/ui";
-import type { CalcSettings } from "@/lib/logic";
+import { apiEnabled, qboPrepareReexport, qboStamp } from "@/lib/api";
+import { DEFAULT_QBO, fmtQboDate, qboCreditRows, qboCustomer, qboDue, qboInvoiceRows, QBO_CREDIT_HEADERS, QBO_INVOICE_HEADERS, type QboCfg } from "@/lib/qbo";
+import type { Invoice } from "@/lib/types";
 
-type Qbo = NonNullable<CalcSettings["qbo"]>;
-const DEFAULT_QBO: Qbo = { dateFormat: "dd/MM/yyyy", taxCode: "GST", termsDays: 30, items: {} };
+type Qbo = QboCfg;
 const LINE_KINDS = ["Labour", "Parts", "Per Agreement", "Retainer", "Truck Charge", "Work Noted Above", "Progress", "Holdback", "Less previous billing", "Holdback release"];
+export { fmtQboDate };
 
-export function fmtQboDate(iso: string, f: Qbo["dateFormat"]) {
-  const [y, m, d] = iso.slice(0, 10).split("-");
-  return f === "dd/MM/yyyy" ? `${d}/${m}/${y}` : f === "MM/dd/yyyy" ? `${m}/${d}/${y}` : `${y}-${m}-${d}`;
-}
-
-/** Invoices page: QuickBooks Online import files (Sales → Invoices → Import; Customers → Import). */
+/** Invoices page: QuickBooks Online import files (Sales → Invoices → Import; credit memos; Customers → Import).
+ *  What goes into a file is stamped, so the next export of the same period only has what's new (T-15). */
 export function QboExport() {
   const s = useStore(); const L = useLookups(); const can = useCan();
   const q = { ...DEFAULT_QBO, ...(s.settings.qbo ?? {}) };
-  const [from, setFrom] = useState(""); const [to, setTo] = useState("");
+  const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [again, setAgain] = useState(false);
+  const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
   if (!can("invoices.approve")) return null;
-  const invs = s.invoices.filter((i) => ["Approved", "Sent", "Paid"].includes(i.status) && !i.credit && (!from || i.date >= from) && (!to || i.date <= to));
-  const due = (iso: string) => { const d = new Date(iso + "T12:00"); d.setDate(d.getDate() + (q.termsDays ?? 30)); return d.toISOString().slice(0, 10); };
-  const invoicesCsv = () => downloadCSV(`qbo-invoices${from ? `-${from}` : ""}${to ? `-${to}` : ""}`,
-    ["*InvoiceNo", "*Customer", "*InvoiceDate", "*DueDate", "Terms", "Location", "Memo", "Item(Product/Service)", "ItemDescription", "ItemQuantity", "ItemRate", "*ItemAmount", "*ItemTaxCode", "ItemTaxAmount", "Service Date"],
-    invs.flatMap((i) => { const w = L.wo(i.woId); const o = L.org(w?.coOrgId ?? w?.orgId); const b = L.building(w?.buildingId);
-      return i.lines.map((l) => [i.id, o?.name, fmtQboDate(i.date, q.dateFormat), fmtQboDate(due(i.date), q.dateFormat), `Net ${q.termsDays ?? 30}`, b?.name, `WO #${i.woId}${w?.po ? ` · PO ${w.po}` : ""}`,
-        q.items?.[l.kind] || l.kind, l.description, 1, l.amount.toFixed(2), l.amount.toFixed(2), q.taxCode, (l.amount * GST).toFixed(2), fmtQboDate(i.date, q.dateFormat)]); }));
-  const customersCsv = () => { const ids = new Set(invs.map((i) => { const w = L.wo(i.woId); return w?.coOrgId ?? w?.orgId; })); downloadCSV("qbo-customers", ["Name", "Company", "Email", "Phone", "Billing Address", "Account No"],
+  const invs = qboDue(s.invoices, { from, to, includeExported: again });
+  const credits = invs.filter((i) => i.credit).length;
+  const look = { wo: L.wo, org: L.org, building: L.building };
+  const suffix = `${from ? `-${from}` : ""}${to ? `-${to}` : ""}`;
+  const exportFiles = async () => {
+    setBusy(true); setMsg("");
+    try {
+      if (invs.some((i) => !i.credit)) downloadCSV(`qbo-invoices${suffix}`, QBO_INVOICE_HEADERS, qboInvoiceRows(invs, look, q));
+      if (credits) downloadCSV(`qbo-credit-memos${suffix}`, QBO_CREDIT_HEADERS, qboCreditRows(invs, look, q));
+      const ids = invs.map((i) => i.id);
+      const n = apiEnabled ? await qboStamp(ids) : (s.markQboExported(ids), ids.length);
+      setMsg(`${invs.length} exported${n < invs.length ? ` (${invs.length - n} were already in QuickBooks)` : ""}. They won't be in the next export unless prepared for re-export.`);
+    } catch (e) { setMsg(`Files downloaded, but the export wasn't recorded: ${(e as Error).message}. Don't import them twice.`); }
+    finally { setBusy(false); }
+  };
+  const customersCsv = () => { const ids = new Set(invs.map((i) => qboCustomer(L.wo(i.woId), look)?.id)); downloadCSV("qbo-customers", ["Name", "Company", "Email", "Phone", "Billing Address", "Account No"],
     s.orgs.filter((o) => ids.has(o.id)).map((o) => [o.name, o.name, o.email, o.phone, o.address, o.accountCode])); };
   return (
-    <div className="card p-3 mb-3 flex flex-wrap items-end gap-2">
-      <div className="mr-2"><div className="font-semibold">QuickBooks Online</div><div className="text-[12px] text-ink-3">Approved, sent and paid invoices. Import customers first, then invoices. Credit notes are not included.</div></div>
-      <Field label="From"><input type="date" className="field !py-1" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
-      <Field label="To"><input type="date" className="field !py-1" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
-      <button className="btn btn-sm" disabled={!invs.length} onClick={customersCsv}><Download size={13} />Customers</button>
-      <button className="btn btn-sm" disabled={!invs.length} onClick={invoicesCsv}><Download size={13} />Invoices ({invs.length})</button>
+    <section className="card p-3 mb-3" aria-label="QuickBooks Online export">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="mr-2"><div className="font-semibold">QuickBooks Online</div><div className="text-[12px] text-ink-3">Approved, sent and paid invoices not yet in QuickBooks; credit notes as credit memos. Import customers first.</div></div>
+        <Field label="From"><input type="date" className="field !py-1" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+        <Field label="To"><input type="date" className="field !py-1" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+        <label className="inline-flex items-center gap-1.5 text-[12.5px] pb-1.5"><input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} />Include already exported</label>
+        <button className="btn btn-sm" disabled={!invs.length} onClick={customersCsv}><Download size={13} />Customers</button>
+        <button className="btn btn-sm btn-primary" disabled={!invs.length || busy} onClick={exportFiles}><Download size={13} />Export {invs.length - credits} invoice{invs.length - credits === 1 ? "" : "s"}{credits ? ` + ${credits} credit${credits === 1 ? "" : "s"}` : ""}</button>
+      </div>
+      {again && <p className="text-[12px] mt-2" style={{ color: "var(--warn)" }}>Includes invoices already in QuickBooks — importing them again creates duplicates.</p>}
+      {msg && <p role="status" className="text-[12.5px] mt-2 text-ink-2">{msg}</p>}
+    </section>
+  );
+}
+
+/** On an invoice: when it went to QuickBooks, and (Approve invoices) prepare it for re-export after a correction. */
+export function QboStatus({ inv }: { inv: Invoice }) {
+  const s = useStore(); const can = useCan(); const [err, setErr] = useState("");
+  if (!inv.qboExportedAt) return null;
+  return (
+    <div className="text-[12.5px] rounded-md p-2 bg-sunken flex flex-wrap items-center gap-2" role="note" aria-label="QuickBooks">
+      <span className="flex-1 min-w-48">In QuickBooks since {fmtDateTime(inv.qboExportedAt)}{inv.qboExportedBy ? ` (${inv.qboExportedBy})` : ""}.{inv.qboReexport ? " Prepared for re-export: it goes into the next file." : " Lines are frozen."}</span>
+      {!inv.qboReexport && can("invoices.approve") && <button className="btn btn-sm" onClick={async () => { setErr(""); try { if (apiEnabled) await qboPrepareReexport(inv.id); else s.updateInvoice(inv.id, { qboReexport: true }); } catch (e) { setErr((e as Error).message); } }}>Prepare for re-export</button>}
+      {err && <span role="alert" style={{ color: "var(--danger)" }}>{err}</span>}
     </div>
   );
 }

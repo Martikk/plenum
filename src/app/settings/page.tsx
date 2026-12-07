@@ -17,6 +17,7 @@ import { PeriodLock } from "@/components/period-lock";
 import { AutoEmailSettings, MailSettings } from "@/components/email";
 import { AssistantSettings } from "@/components/assistant";
 import { QboSettings } from "@/components/qbo";
+import { PayrollSettings } from "@/components/wave6";
 import { UsageMetrics } from "@/components/admin-tools";
 
 const pctIn = (v: number) => Math.round(v * 1000) / 10;
@@ -86,6 +87,7 @@ export default function Settings() {
       )}
       <AccessGroups />
       <QboSettings />
+      <PayrollSettings />
       {apiEnabled && can("users.manage") && <section className="card p-5 flex items-center gap-4"><div className="flex-1"><h2 className="font-semibold">Users & staff</h2><p className="text-[12.5px] text-ink-3">Logins, temporary passwords, staff records and going live moved to Admin.</p></div><Link className="btn" href="/admin">Open Admin</Link></section>}
       <MyPassword />
       <TwoFactorCard />

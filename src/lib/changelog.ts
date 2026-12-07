@@ -8,6 +8,16 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-09", title: "QuickBooks and payroll exports", for: ["office", "management"],
+    items: [
+      "QuickBooks export remembers what went in: the next export only has new approved, sent and paid invoices (credit notes go as credit memos). Invoices › \"Not yet in QuickBooks\" filter.",
+      "An invoice already in QuickBooks says so and its lines are locked. \"Prepare for re-export\" unlocks it and puts it in the next file.",
+      "Invoice date can be changed until the invoice is sent, but never into a period whose books are closed.",
+      "Payroll export: employee # (Admin › Staff), earning code per time type (Settings › Payroll export), \"This pay period\" / \"Last pay period\" presets, employee and business-unit filters; the file has Emp #, earning code, rate, hours, business unit and time ID.",
+      "Suppliers as organizations: set the QuickBooks vendor name on a Supplier organization; the order form suggests your suppliers and the bills export uses the vendor name QuickBooks expects. Older lines typed with the supplier's name are matched automatically.",
+    ],
+  },
+  {
     date: "2026-12-08", title: "Contract parties, billing c/o, pre-authorized amounts, account issues", for: ["office", "management"],
     items: [
       "Contracts › Parties: list who is on the account and as what (Invoice Contact, Quote Contact, Property Contact…), and tick whether each is added to new work orders and to PM work orders. Invoice and quote emails go to the Invoice and Quote Contact.",

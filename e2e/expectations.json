@@ -582,5 +582,14 @@
   "^8 invoice: true true \\| procedure: true \\| c/o filter: true$",
   "^9 PM: true true true$",
   "^10 import: 200 \\| kept: 2 1 500 true \\| updated: Imported note$"
+ ],
+ "wave46-parity-r5": [
+  "^1 invoice date: true \\| inline closed-books error: 1 \\| server: 403 \\| axe: clean$",
+  "^2 not in QBO: true true \\| draft hidden: true$",
+  "^3 export: Export 3 invoices \\| true true true \\| stamped: true \\| next: Export 0 invoices true$",
+  "^4 frozen: 403 This invoice is already in QuickBooks: prepare it for re-export before changing its lines \\| stamp kept: 200 true$",
+  "^5 re-export: true true \\| export now: Export 1 invoice \\| dispatcher: 403 \\| axe: clean$",
+  "^6 payroll: Time ID,Person ID,Emp #,Person,Work Date,WO,Contract,Hours,Rate,Earning,Type,Note,Bus Unit,Site \\| true \\| only this worker: true \\| dup emp #: 400 \\| bad period: 400 \\| axe: clean$",
+  "^7 supplier: Supplier Andrew Sheret Ltd\\. \\(Vancouver\\) \\| offered: 1 \\| linked: true \\| bill supplier: Andrew Sheret Ltd\\. \\(Vancouver\\) \\| axe: clean$"
  ]
 }

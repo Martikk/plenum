@@ -392,6 +392,10 @@ export const files = {
   },
 };
 
+/** QuickBooks export bookkeeping: stamp the invoices that went into a file; prepare one for re-export. */
+export async function qboStamp(ids: number[]) { const r = await call<{ stamped: Invoice[] }>("/api/qbo/exported", { method: "POST", body: JSON.stringify({ ids }) }); await pull(); return r.stamped.length; }
+export async function qboPrepareReexport(id: number) { await call(`/api/invoices/${id}/qbo-reexport`, { method: "POST" }); await pull(); }
+
 export const importItems = (kind: string, items: { id: number }[]) =>
   call<{ count: number }>("/api/import", { method: "POST", body: JSON.stringify({ kind, items }) });
 

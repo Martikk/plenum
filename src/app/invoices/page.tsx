@@ -4,7 +4,7 @@ import { BuildingLink } from "@/components/building-ui";
 import { LockMark } from "@/components/period-lock";
 import { apiEnabled, whenSaved } from "@/lib/api";
 import { InvoiceEmail } from "@/components/email";
-import { QboExport } from "@/components/qbo";
+import { QboExport, QboStatus } from "@/components/qbo";
 import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -66,6 +66,8 @@ function Review({ inv }: { inv: Invoice }) {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2"><span className="num text-ink-3">{inv.credit ? "Credit note" : "Invoice"}</span><span className="num font-semibold text-[18px]">{inv.id}</span><InvoiceStatusBadge s={inv.status} />{inv.creditFor && <span className="text-[12.5px] text-ink-3">against <a className="text-primary num" href={`/invoices?open=${inv.creditFor}`}>{inv.creditFor}</a></span>}</div>
           <div className="text-ink-2 mt-0.5"><Link href={`/work-orders/view?id=${w.id}`} className="text-primary num">WO #{w.id}</Link> · <BuildingLink id={b.id} /> · {L.org(w.orgId)?.name}{w.coOrgId && <> c/o {L.org(w.coOrgId)?.name}</>}</div>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]"><InvoiceDate inv={inv} /></div>
+          <div className="mt-2 empty:hidden"><QboStatus inv={inv} /></div>
           {c.accountIssue && <div className="mt-2"><AccountIssueBanner c={c} /></div>}
           {c.invoiceProcedure && <div role="note" aria-label="Invoice procedure" className="mt-2 rounded-md p-2 bg-sunken text-[13px] whitespace-pre-wrap"><span className="label block">Invoice procedure (contract)</span>{c.invoiceProcedure}</div>}
         </div>
@@ -162,11 +164,11 @@ function InvoicesInner() {
   const params = useSearchParams();
   const [f, setF] = useState<(typeof FILTERS)[number]>("queue");
   const [sel, setSel] = useState<number | null>(null);
-  const [coOnly, setCoOnly] = useState(false);
+  const [coOnly, setCoOnly] = useState(false); const [notQbo, setNotQbo] = useState(false);
   useEffect(() => { const o = params.get("open"); if (o) { setSel(Number(o)); setF("all"); } }, [params]);
 
   const inQueue = (i: Invoice) => ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved"].includes(i.status);
-  const list = s.invoices.filter((i) => (f === "all" ? true : f === "queue" ? inQueue(i) : i.status === f) && (!coOnly || !!L.wo(i.woId)?.coOrgId)).sort((a, b) => b.id - a.id);
+  const list = s.invoices.filter((i) => (f === "all" ? true : f === "queue" ? inQueue(i) : i.status === f) && (!coOnly || !!L.wo(i.woId)?.coOrgId) && (!notQbo || (["Approved", "Sent", "Paid"].includes(i.status) && (!i.qboExportedAt || !!i.qboReexport)))).sort((a, b) => b.id - a.id);
   const current = s.invoices.find((i) => i.id === sel) ?? list[0];
 
   return (
@@ -179,6 +181,7 @@ function InvoicesInner() {
       <div className="flex flex-wrap gap-2 mb-3">
         {FILTERS.map((k) => <Chip key={k} active={f === k} onClick={() => setF(k)} count={s.invoices.filter((i) => (k === "all" ? true : k === "queue" ? inQueue(i) : i.status === k)).length}>{k === "queue" ? "Review queue" : k === "all" ? "All" : k}</Chip>)}
         <label className="inline-flex items-center gap-1.5 text-[13px] ml-auto"><input type="checkbox" checked={coOnly} onChange={(e) => setCoOnly(e.target.checked)} />Billed c/o only</label>
+        <label className="inline-flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={notQbo} onChange={(e) => { setNotQbo(e.target.checked); if (e.target.checked) setF("all"); }} />Not yet in QuickBooks</label>
       </div>
       <div className="grid xl:grid-cols-[380px_1fr] gap-4 items-start">
         <div className="card overflow-hidden">
@@ -268,7 +271,7 @@ function ClassicInvoiceCard({ id, setLayout }: { id: number; setLayout: (l: Layo
           <CRow label="Business Unit"><RO>{c?.businessUnit}</RO></CRow>
           <CRow label="Caller"><RO>{caller}</RO></CRow>
           <CRow label="PO #"><RO>{w?.po}</RO></CRow>
-          <CRow label="Invoice Date"><RO>{fmtDate(inv.date)}</RO></CRow>
+          <CRow label="Invoice Date"><InvoiceDate inv={inv} classic /></CRow>
           <CRow label="Customer Request" wide><RO>{w?.customerRequest}</RO></CRow>
           <CRow label="Buildings" href={b ? `/buildings?id=${b.id}` : undefined}><RO>{b?.name}</RO></CRow>
           <CRow label="Sub Amount"><RO><span className="num">{money2(sub)}</span></RO></CRow>
@@ -278,3 +281,20 @@ function ClassicInvoiceCard({ id, setLayout }: { id: number; setLayout: (l: Layo
       { key: "review", label: "Lines & Review", count: inv.lines.length, render: () => <Review inv={inv} /> },
     ]} />;
 }
+
+/** Invoice date: editable until the invoice is sent; never into closed books (T-16; the server checks too). */
+function InvoiceDate({ inv, classic }: { inv: Invoice; classic?: boolean }) {
+  const s = useStore(); const can = useCan(); const [err, setErr] = useState("");
+  const lock = s.settings.booksClosedThrough;
+  const open = ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved"].includes(inv.status) && can("invoices.edit") && !(lock && inv.date <= lock);
+  if (!open) return classic ? <RO>{fmtDate(inv.date)}</RO> : <span className="text-ink-3">Dated {fmtDate(inv.date)}</span>;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <label className="inline-flex items-center gap-2"><span className={classic ? "sr-only" : "text-ink-3"}>Invoice date</span>
+        <input type="date" className="field !w-auto !py-1" aria-label="Invoice date" value={inv.date} min={lock ? nextDay(lock) : undefined}
+          onChange={(e) => { const d = e.target.value; setErr(""); if (!d) return; if (lock && d <= lock) { setErr(`Books are closed through ${fmtDate(lock)}: pick a later date`); return; } s.updateInvoice(inv.id, { date: d }); }} /></label>
+      {err && <span role="alert" className="text-[12.5px]" style={{ color: "var(--danger)" }}>{err}</span>}
+    </span>
+  );
+}
+const nextDay = (iso: string) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
