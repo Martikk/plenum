@@ -243,7 +243,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const canNav = useCan();
   const nav = NAV.filter((n) => (!("perm" in n) || !n.perm || canNav(n.perm)) && (!("platform" in n) || sync.platformAdmin));
   const isLogin = path === "/login";
-  const isPublic = path === "/features" || path === "/signup" || path.startsWith("/legal");
+  const isPublic = path === "/features" || path === "/signup" || path === "/reset" || path.startsWith("/legal");
   // Offline support: cache the app shell (production builds talking to the API only).
   useEffect(() => { if (apiEnabled && process.env.NODE_ENV === "production" && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {}); }, []);
   usePushKeepAlive();

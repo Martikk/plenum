@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { AlertTriangle, Ban, Check, Copy, FlaskConical, KeyRound, Rocket, ShieldCheck, Trash2, UserPlus, Users as UsersIcon } from "lucide-react";
+import { AlertTriangle, Ban, Check, Copy, FlaskConical, KeyRound, LogOut, Rocket, ShieldCheck, Trash2, UserPlus, Users as UsersIcon } from "lucide-react";
 import { useStore, PERSONAS } from "@/lib/store";
-import { admin, apiEnabled, users, type AdminStatus, type Role, type TestCopyInfo, type UserRow } from "@/lib/api";
+import { admin, apiEnabled, devices, users, type AdminStatus, type Role, type TestCopyInfo, type UserRow } from "@/lib/api";
 import { useCan } from "@/lib/perms";
 import { fmtDateTime } from "@/lib/logic";
 import { Empty, Field, PageHeader } from "@/components/ui";
@@ -55,6 +55,7 @@ function Logins() {
   const [rows, setRows] = useState<UserRow[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [shown, setShown] = useState<{ email: string; pw: string } | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const [f, setF] = useState({ email: "", personId: 0, role: "tech" as Role, orgId: 0 });
   const load = () => users.list().then(setRows).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
@@ -69,6 +70,7 @@ function Logins() {
       <p className="text-[12.5px] text-ink-3 mb-3">Each login belongs to a person (staff for the office and field, a customer contact for the portal). New logins get a temporary password they must change at first sign-in.</p>
       {err && <p className="mb-2 text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
       {shown && <div className="mb-3"><Shown {...shown} onClose={() => setShown(null)} /></div>}
+      {note && <p role="status" className="mb-2 text-[13px] text-ink-2">{note}</p>}
       <div className="overflow-x-auto">
         <table className="tbl text-[13px] mb-4">
           <thead><tr><th>Email</th><th>Person</th><th>Role</th><th>Access</th><th>2-step</th><th>Last sign-in</th><th>Status</th><th></th></tr></thead>
@@ -83,6 +85,7 @@ function Logins() {
               <td className="whitespace-nowrap">{u.disabled ? <span style={{ color: "var(--danger)" }}>Disabled</span> : u.must_change ? <span style={{ color: "var(--warn)" }}>Temp password</span> : <span style={{ color: "var(--ok)" }}>Active</span>}</td>
               <td className="text-right whitespace-nowrap">
                 <button className="btn btn-ghost btn-sm" title="New temporary password" onClick={() => reset(u)}><KeyRound size={14} /></button>
+                <button className="btn btn-ghost btn-sm" title="Sign out remembered devices" aria-label={`Sign out remembered devices of ${u.email}`} onClick={() => { if (confirm(`Sign ${u.email} out of every device where they stay signed in? They sign in again with their password.`)) devices.signOutUser(u.id).then((r) => setNote(`${u.email}: ${r.count} device${r.count === 1 ? "" : "s"} signed out.`)).catch((e) => setErr(e.message)); }}><LogOut size={14} /></button>
                 <button className="btn btn-ghost btn-sm" title={u.disabled ? "Enable" : "Disable (keeps history)"} onClick={() => run(users.update(u.id, { disabled: !u.disabled }))}>{u.disabled ? <Check size={14} /> : <Ban size={14} />}</button>
                 <button className="btn btn-ghost btn-sm" title="Delete login" onClick={() => { if (confirm(`Delete the login ${u.email}? The person's records and history stay.`)) run(users.remove(u.id)); }}><Trash2 size={14} /></button>
               </td>

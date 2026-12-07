@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Check, ShieldCheck } from "lucide-react";
-import { apiEnabled, auditLog, logout, passwordChanged, twoFactor, type AuditRow, users } from "@/lib/api";
+import { apiEnabled, auditLog, devices, logout, passwordChanged, twoFactor, type AuditRow, type DeviceRow, users } from "@/lib/api";
 import { fmtDateTime } from "@/lib/logic";
 import { Field } from "./ui";
 
@@ -26,6 +26,28 @@ export function MyPassword() {
         <button className="btn" disabled={!cur || next.length < 10 || !rep} onClick={save}>Change password</button>
         {msg && <span className="inline-flex items-center gap-1 text-[13px]" style={{ color: msg.ok ? "var(--ok)" : "var(--danger)" }}>{msg.ok && <Check size={14} />}{msg.t}</span>}
       </div>
+    </section>
+  );
+}
+
+/** Devices where this account stays signed in ("Keep me signed in", T-20): sign any of them out. */
+export function MyDevices() {
+  const [rows, setRows] = useState<DeviceRow[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const load = () => devices.mine().then(setRows).catch((e) => setErr(e.message));
+  useEffect(() => { if (apiEnabled) load(); }, []);
+  if (!apiEnabled) return null;
+  return (
+    <section className="card p-5" aria-label="Signed-in devices">
+      <h2 className="font-semibold mb-1">Devices that stay signed in</h2>
+      <p className="text-[12.5px] text-ink-3 mb-3">Where you ticked &quot;Keep me signed in on this device&quot; (30 days). Lost a phone? Sign it out here.</p>
+      {err && <p role="alert" className="text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
+      {rows && !rows.length && <p className="text-ink-3 text-[13px]">None.</p>}
+      <ul className="divide-y divide-line">{(rows ?? []).map((d) => (
+        <li key={d.id} className="py-2 flex flex-wrap items-center gap-2 text-[13px]">
+          <span className="font-medium">{d.label}</span>{d.current && <span className="text-[11.5px] rounded-full px-1.5 bg-primary-soft text-primary">this device</span>}
+          <span className="text-ink-3">last used {fmtDateTime(d.lastUsed)} · since {fmtDateTime(d.createdAt)}</span>
+          <button className="btn btn-sm ml-auto" onClick={() => (d.current ? logout() : devices.signOut(d.id).then(load).catch((e) => setErr(e.message)))}>Sign out</button>
+        </li>))}</ul>
     </section>
   );
 }

@@ -591,5 +591,15 @@
   "^5 re-export: true true \\| export now: Export 1 invoice \\| dispatcher: 403 \\| axe: clean$",
   "^6 payroll: Time ID,Person ID,Emp #,Person,Work Date,WO,Contract,Hours,Rate,Earning,Type,Note,Bus Unit,Site \\| true \\| only this worker: true \\| dup emp #: 400 \\| bad period: 400 \\| axe: clean$",
   "^7 supplier: Supplier Andrew Sheret Ltd\\. \\(Vancouver\\) \\| offered: 1 \\| linked: true \\| bill supplier: Andrew Sheret Ltd\\. \\(Vancouver\\) \\| axe: clean$"
+ ],
+ "wave47-parity-r6-signin": [
+  "^1 forgot: true \\| If that email has an account, a reset link is on its way\\. It works once, for 1 hour\\. \\| timing gap under \\d+(\\.\\d+)? ?ms: true \\| links on file: 2 only newest open: 1 \\| axe: clean$",
+  "^2 before: 200 200 \\| refresh token: true$",
+  "^3 reset: Password changed\\. You're signed out everywhere else\\. \\| mismatch: The two passwords don't match \\| token in URL after load: false \\| axe: clean$",
+  "^4 after: 400 This reset link is invalid or has expired\\. Ask for a new one\\. \\| old sessions: 401 401 \\| old device refresh: 401 \\| old password: 401 \\| new password: 200$",
+  "^5 expired: 400 This reset link is invalid or has expired\\. Ask for a new one\\. \\| too many for this email: 429 429$",
+  "^6 remembered: true \\| still in after losing the session: /my \\| rotated: true \\| old device token: 401$",
+  "^7 devices: 2 1 \\| after sign-out: 1 \\| other session: 401 \\| other refresh: 401 \\| axe: clean$",
+  "^8 admin: <login>: 1 device signed out\\. \\| remembered browser now at: /login \\| refresh token cleared: true \\| non-admin: 403$"
  ]
 }

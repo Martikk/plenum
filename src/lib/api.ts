@@ -11,6 +11,23 @@ export const apiEnabled = !!API_URL;
 const TOKEN_KEY = "plenum-token";
 export const getToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
 const setToken = (t: string | null) => { try { if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); } catch {} };
+/** "Keep me signed in on this device": a refresh token that gets a new session when the 12-hour one ends (T-20). */
+const REFRESH_KEY = "plenum-refresh";
+const getRefresh = () => { try { return localStorage.getItem(REFRESH_KEY); } catch { return null; } };
+const setRefresh = (t: string | null) => { try { if (t) localStorage.setItem(REFRESH_KEY, t); else localStorage.removeItem(REFRESH_KEY); } catch {} };
+let refreshing: Promise<boolean> | null = null;
+/** Swap the device's refresh token for a fresh session (one request at a time); false when the device was signed out. */
+export function refreshSession(): Promise<boolean> {
+  const rt = getRefresh(); if (!apiEnabled || !rt) return Promise.resolve(false);
+  refreshing ??= fetch(API_URL + "/api/auth/refresh", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refreshToken: rt }) })
+    .then(async (r) => {
+      if (r.status === 401) { setRefresh(null); return false; }
+      if (!r.ok) return false;
+      const b = await r.json(); setToken(b.token); setRefresh(b.refreshToken); try { localStorage.setItem("plenum-user", JSON.stringify(b.user)); } catch {}
+      return true;
+    }).catch(() => false).finally(() => { refreshing = null; });
+  return refreshing;
+}
 
 export type Role = Persona | "customer";
 export const storedUser = (): { email: string; role: Role } | null => { try { return JSON.parse(localStorage.getItem("plenum-user") ?? "null"); } catch { return null; } };
@@ -34,7 +51,7 @@ export interface FailedSave { key: string; kind: PushKind; id?: number; message:
 
 class ApiError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function call<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
   let res: Response;
   try {
     res = await fetch(API_URL + path, {
@@ -45,20 +62,21 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new ApiError(0, "No connection — your changes are kept on this device and will sync when you're back online");
   }
   const body = await res.json().catch(() => ({}));
+  if (res.status === 401 && !retried && !path.startsWith("/api/auth/") && getRefresh() && (await refreshSession())) return call<T>(path, init, true);
   if (!res.ok) throw new ApiError(res.status, body.error ?? `HTTP ${res.status}`);
   return body as T;
 }
 
 type SessionUser = { email: string; role: Role; mustChange?: boolean };
-function startSession(r: { token: string; user: SessionUser }) {
-  setToken(r.token);
+function startSession(r: { token: string; user: SessionUser; refreshToken?: string }) {
+  setToken(r.token); setRefresh(r.refreshToken ?? null);
   try { localStorage.setItem("plenum-user", JSON.stringify(r.user)); } catch {}
   useSync.getState().set({ user: r.user });
   return r.user;
 }
 /** Password step. Returns the user, or { twoFactor, ticket } when a code from the authenticator app is needed next. */
-export async function login(email: string, password: string): Promise<SessionUser | { twoFactor: true; ticket: string }> {
-  const r = await call<{ token: string; user: SessionUser } | { twoFactor: true; ticket: string }>("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+export async function login(email: string, password: string, remember = false): Promise<SessionUser | { twoFactor: true; ticket: string }> {
+  const r = await call<{ token: string; user: SessionUser } | { twoFactor: true; ticket: string }>("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password, remember }) });
   return "twoFactor" in r ? r : startSession(r);
 }
 export async function login2fa(ticket: string, code: string) {
@@ -92,7 +110,24 @@ export const twoFactor = {
   disable: (password: string) => call<{ ok: true; token: string }>("/api/me/2fa/disable", { method: "POST", body: JSON.stringify({ password }) }).then(refreshed),
 };
 
+/** Forgot password: always the same answer, whether or not the email has an account. */
+export const passwordReset = {
+  request: (email: string) => call<{ ok: true; message: string }>("/api/auth/forgot", { method: "POST", body: JSON.stringify({ email }) }),
+  confirm: (token: string, password: string) => call<{ ok: true }>("/api/auth/reset", { method: "POST", body: JSON.stringify({ token, password }) }),
+};
+export interface DeviceRow { id: number; label: string; createdAt: string; lastUsed: string; current?: boolean }
+export const devices = {
+  mine: () => call<DeviceRow[]>("/api/me/devices"),
+  signOut: (id: number) => call<{ ok: true }>(`/api/me/devices/${id}`, { method: "DELETE" }),
+  ofUser: (userId: number) => call<DeviceRow[]>(`/api/users/${userId}/devices`),
+  signOutUser: (userId: number) => call<{ ok: true; count: number }>(`/api/users/${userId}/devices`, { method: "DELETE" }),
+};
+
 export function logout() {
+  // Signing out forgets this device on the server too (best effort: works offline as a local sign-out).
+  const rt = getRefresh(); const did = rt ? Number(rt.split(".")[0]) : 0;
+  if (did && getToken()) fetch(`${API_URL}/api/me/devices/${did}`, { method: "DELETE", headers: { authorization: `Bearer ${getToken()}` }, keepalive: true }).catch(() => {});
+  setRefresh(null);
   setToken(null);
   try { localStorage.removeItem("plenum-user"); } catch {}
   useSync.getState().set({ user: null, ready: false });
@@ -306,7 +341,7 @@ let started = false;
 /** Start syncing the local store with the API: initial pull, push on change, poll every 30 s. */
 export function startSync(onAuthRequired: () => void) {
   if (!apiEnabled || started) return;
-  if (!getToken()) { onAuthRequired(); return; }
+  if (!getToken()) { if (getRefresh()) { refreshSession().then((ok) => (ok ? startSync(onAuthRequired) : onAuthRequired())); return; } onAuthRequired(); return; }
   if (storedUser()?.role === "customer") { useSync.getState().set({ ready: true, user: storedUser() }); return; }
   started = true;
   pull().then(() => (outboxSize() && navigator.onLine ? flushOutbox() : undefined)).catch((e: ApiError) => { started = false; if (e.status === 401) logout(); else useSync.getState().set({ error: e.message }); });

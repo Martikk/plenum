@@ -41,7 +41,7 @@ async function reset() {
     DELETE FROM users WHERE tenant_id = 1 AND email NOT LIKE '%@plenum.demo';
     UPDATE users SET group_id = NULL, must_change = false, disabled = false, totp_enabled = false, totp_secret = NULL, recovery_codes = NULL WHERE tenant_id = 1;
     UPDATE entities SET data = data - 'accessGroups' - 'require2fa' - 'equipmentTypes' - 'manufacturers' WHERE tenant_id = 1 AND kind = 'settings';
-    DELETE FROM errors; DELETE FROM push_subs;`);
+    DELETE FROM errors; DELETE FROM push_subs; DELETE FROM devices; DELETE FROM password_resets;`);
 }
 
 /** Turn an output line into a pattern: exact text, with dates, times, ids and timings allowed to vary. */
