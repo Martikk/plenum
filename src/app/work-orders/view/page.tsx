@@ -11,7 +11,7 @@ import { useState } from "react";
 import clsx from "clsx";
 import {
   ArrowLeft, Building2, KeyRound, MessageSquarePlus, PauseCircle, CheckCheck, Receipt, Trash2, Plus, AlertTriangle,
-  Calculator, Send, ThumbsUp, FileDown, Copy, CheckCircle2, Clock, ThumbsDown, ArrowRightLeft, Check, ScrollText, Wrench, Phone, Mail, ClipboardList, Maximize2, MapPin,
+  Calculator, Send, ThumbsUp, FileDown, Copy, CheckCircle2, Clock, ThumbsDown, ArrowRightLeft, Check, ScrollText, Wrench, Phone, Mail, ClipboardList, Maximize2, MapPin, Bell,
 } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import {
@@ -400,14 +400,15 @@ function Roles({ w }: { w: WorkOrder }) {
                     : <span className="text-ink-3">—</span>}
                 </td>
                 <td>
-                  {tech ? (
+                  {tech ? (<>
                     <div className="flex items-center gap-2">
                       <RoleStatusBadge s={r.status} size="sm" />
                       <select className="field !w-auto !py-0.5 !text-[12.5px]" value={r.status} onChange={(ev) => s.setRoleStatus(w.id, r.id, ev.target.value as RoleStatus)} aria-label="Change status">
                         {ROLE_STATUSES.map((x) => <option key={x}>{x}</option>)}
                       </select>
                     </div>
-                  ) : <span className="text-ink-3 text-[12.5px]">Contact</span>}
+                    {s.persona !== "tech" && r.status !== "Complete" && <RoleAlert w={w} roleId={r.id} />}
+                  </>) : <span className="text-ink-3 text-[12.5px]">Contact</span>}
                 </td>
                 <td className="text-right whitespace-nowrap">{r.personId && r.status !== "Complete" && <HandoffRole w={w} roleId={r.id} techOnly={tech} />}<button className="btn btn-ghost btn-sm" onClick={() => s.removeRole(w.id, r.id)} aria-label="Remove role"><Trash2 size={14} /></button></td>
               </tr>
@@ -425,6 +426,32 @@ function Roles({ w }: { w: WorkOrder }) {
     </div>
   );
 }
+
+/** GPP role alert: "alert if not <status> by <time>"; the server sends it to the coordinator (or office) and the tech. */
+function RoleAlert({ w, roleId }: { w: WorkOrder; roleId: number }) {
+  const s = useStore(); const r = w.roles.find((x) => x.id === roleId)!;
+  const [open, setOpen] = useState(false);
+  const [st, setSt] = useState<RoleStatus>(r.remindIfNotStatus?.status ?? "Responding");
+  const [by, setBy] = useState(r.remindIfNotStatus?.by ? toLocalInput(r.remindIfNotStatus.by) : "");
+  const set = (v: WorkOrder["roles"][number]["remindIfNotStatus"]) => s.updateWO(w.id, { roles: w.roles.map((x) => (x.id === roleId ? { ...x, remindIfNotStatus: v } : x)) });
+  const ra = r.remindIfNotStatus;
+  if (!open) return (
+    <div className="text-[12px] mt-1">{ra
+      ? <span className="inline-flex items-center gap-1" style={{ color: new Date(ra.by) < new Date() ? "var(--danger)" : "var(--text-2)" }}><Bell size={12} />Alert if not {ra.status} by {fmtDateTime(ra.by)}
+          <button className="text-primary ml-1" onClick={() => setOpen(true)} aria-label={`Change alert for ${r.type}`}>Change</button>
+          <button className="text-primary ml-1" onClick={() => set(undefined)} aria-label={`Remove alert for ${r.type}`}>Remove</button></span>
+      : <button className="text-primary inline-flex items-center gap-1" onClick={() => setOpen(true)} aria-label={`Add alert for ${r.type}`}><Bell size={12} />Alert</button>}</div>);
+  return (
+    <div className="mt-1 flex flex-wrap items-end gap-1.5 text-[12px]" role="group" aria-label={`Alert for ${r.type}`}>
+      <label className="block"><span className="sr-only">Alert if not</span><select className="field !w-auto !py-0.5 !text-[12px]" value={st} onChange={(e) => setSt(e.target.value as RoleStatus)}>
+        {(["Assigned", "Responding", "Complete"] as RoleStatus[]).map((x) => <option key={x} value={x}>if not {x}</option>)}</select></label>
+      <label className="block"><span className="sr-only">by</span><input type="datetime-local" className="field !w-auto !py-0.5 !text-[12px]" value={by} onChange={(e) => setBy(e.target.value)} aria-label="Alert time" /></label>
+      <button className="btn btn-sm" disabled={!by} onClick={() => { set({ status: st, by: new Date(by).toISOString() }); setOpen(false); }}>Set</button>
+      <button className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>Cancel</button>
+    </div>
+  );
+}
+const toLocalInput = (iso: string) => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 
 function Materials({ w }: { w: WorkOrder }) {
   const s = useStore();

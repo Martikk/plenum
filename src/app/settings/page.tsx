@@ -1,4 +1,5 @@
 "use client";
+import { SafetyAlertsSettings } from "@/components/safety";
 import { useCan } from "@/lib/perms";
 import { useState } from "react";
 import Link from "next/link";
@@ -70,6 +71,7 @@ export default function Settings() {
         </div>
       )}
       <OfficeDefaults />
+      <SafetyAlertsSettings />
       <CompanySettings />
       <DocTemplatesSettings />
       <PeriodLock />

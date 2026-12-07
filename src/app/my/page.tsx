@@ -82,7 +82,7 @@ function JobCard({ w, r }: { w: WorkOrder; r: Role }) {
             <textarea className="field mt-1 !min-h-24" value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (w.workPerformed ?? "") && s.updateWO(w.id, { workPerformed: notes })} placeholder="What you found and what you did" />
           </label>
 
-          {w.equipmentIds.length > 0 && <UnitTasks w={w} compact />}
+          <UnitTasks w={w} compact />
 
           {w.invoiceOnly ? <p className="text-[12.5px] text-ink-3">Fixed-price PM visit: no time or materials to enter.</p> : <>
           <div>
@@ -162,17 +162,24 @@ function EndOfDay({ me }: { me?: number }) {
   const today = new Date().toISOString().slice(0, 10);
   const hours = s.workOrders.flatMap((w) => w.time).filter((t) => t.personId === me && t.date === today).reduce((a, t) => a + t.hours, 0);
   const done = s.dayDone.find((d) => d.personId === me && d.date === today);
-  const [safe, setSafe] = useState(true);
+  // Starts unticked: the tech confirms it each day (WorkSafeBC working alone); the server alerts the office otherwise.
+  const [safe, setSafe] = useState(false);
   const [note, setNote] = useState("");
+  const responding = s.workOrders.find((w) => !w.closed && w.roles.some((r) => r.personId === me && r.status === "Responding"));
   if (!me) return null;
   if (done) return <div className="card p-3 text-[13.5px]" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>Day closed at {new Date(done.at).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })} · {done.hours.toFixed(2)} h logged{done.safe ? "" : " · safety issue reported"}</div>;
   return (
     <div className="card p-4 space-y-2">
       <div className="flex items-center justify-between"><span className="font-semibold">End of day</span><span className="num text-ink-2">{hours.toFixed(2)} h logged today</span></div>
       {hours === 0 && <p className="text-[12.5px]" style={{ color: "var(--warn)" }}>No time entered today. Add your hours on each job first.</p>}
-      <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" className="w-5 h-5" checked={safe} onChange={(e) => setSafe(e.target.checked)} />I'm off site and safe</label>
-      {!safe && <textarea className="field" placeholder="What happened? The office will call you." value={note} onChange={(e) => setNote(e.target.value)} />}
-      <button className="btn btn-primary w-full justify-center !h-11" onClick={() => s.closeDay({ personId: me, hours, safe, note: note || undefined })}>Close my day</button>
+      {responding && <p role="alert" className="text-[13px]" style={{ color: "var(--danger)" }}>You&apos;re still Responding on <Link className="underline" href={`/work-orders/view?id=${responding.id}`}>#{responding.id}</Link>. Mark it Complete or Incomplete before closing the day.</p>}
+      <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" className="w-5 h-5" checked={safe} onChange={(e) => setSafe(e.target.checked)} />I&apos;m off site and safe</label>
+      {!safe && <label className="block"><span className="text-[12.5px] text-ink-2">Not safe or not off site? Say what happened and close the day: the office is alerted and will call you.</span>
+        <textarea className="field mt-1" value={note} onChange={(e) => setNote(e.target.value)} /></label>}
+      <button className="btn btn-primary w-full justify-center !h-11" disabled={!!responding || (!safe && !note.trim())}
+        onClick={() => { if (hours === 0 && !window.confirm("No time logged today. Close the day anyway?")) return; s.closeDay({ personId: me, hours, safe, note: note.trim() || undefined }); }}>
+        {safe ? "Close my day" : "Close my day — not safe, alert the office"}</button>
+      {!safe && !note.trim() && !responding && <p className="text-[12.5px] text-ink-3">Tick &quot;I&apos;m off site and safe&quot;, or describe the problem, to close the day.</p>}
     </div>
   );
 }

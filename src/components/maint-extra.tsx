@@ -15,17 +15,46 @@ export function ProfileEditor({ p, onClose }: { p: MaintProfile; onClose: () => 
   const s = useStore();
   const [f, setF] = useState(p);
   const techs = s.people.filter((x) => x.kind === "staff" && x.group !== "Office");
+  const units = s.equipment.filter((e) => e.buildingId === p.buildingId);
+  const contract = s.contracts.find((c) => c.id === p.contractId);
   return (
     <div className="card p-4 grid sm:grid-cols-4 gap-3 items-end">
       <div className="sm:col-span-4 flex items-center justify-between"><h3 className="font-semibold">{p.name}</h3><button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close"><X size={14} /></button></div>
       <Field label="Name" className="sm:col-span-2"><input className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-      <Field label="Hours per visit"><input type="number" step="0.5" className="field num" value={f.hours} onChange={(e) => setF({ ...f, hours: Number(e.target.value) })} /></Field>
-      <Field label="Preferred tech"><select className="field" value={f.techIds[0] ?? 0} onChange={(e) => setF({ ...f, techIds: Number(e.target.value) ? [Number(e.target.value)] : [] })}>
-        <option value={0}>— unassigned —</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
+      <Field label="Hours per visit"><input type="number" step="0.5" className="field num" value={f.hours} onChange={(e) => { const h = Number(e.target.value); setF({ ...f, hours: h, techHours: f.techHours ? [h, ...f.techHours.slice(1)] : undefined }); }} /></Field>
+      <Field label="PO" hint={contract?.poDefault ? `Empty: contract default ${contract.poDefault}` : undefined}><input className="field" value={f.po ?? ""} onChange={(e) => setF({ ...f, po: e.target.value || undefined })} /></Field>
       <Field label="Procedure"><select className="field" value={f.procedureId ?? ""} onChange={(e) => setF({ ...f, procedureId: e.target.value ? Number(e.target.value) : undefined })}>
         <option value="">— none —</option>{s.procedures.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
       <label className="flex items-center gap-2 text-[13.5px] pb-2"><input type="checkbox" checked={!!f.invoiceOnly} onChange={(e) => setF({ ...f, invoiceOnly: e.target.checked })} />Invoice-only (fixed price)</label>
       <Field label="Price per visit (CAD)" hint={f.invoiceOnly ? "Billed at this price" : "Maintenance fee per visit (Reports → Maintenance premiums)"}><input type="number" step="0.01" className="field num" value={f.price ?? ""} onChange={(e) => setF({ ...f, price: e.target.value === "" ? undefined : Number(e.target.value) })} /></Field>
+      <fieldset className="sm:col-span-4"><legend className="label mb-1">Technicians</legend>
+        <div className="space-y-1.5">{[0, 1, 2].map((i) => {
+          const role = ["Primary tech", "Apprentice / second tech", "Additional tech"][i];
+          if (i > 0 && !f.techIds[i - 1]) return null;
+          const setTech = (pid: number, hrs?: number) => {
+            const ids = [...f.techIds]; const hs = f.techIds.map((_, k) => f.techHours?.[k] ?? (k === 0 ? f.hours : 0));
+            if (pid) { ids[i] = pid; hs[i] = hrs ?? hs[i] ?? (i === 0 ? f.hours : 0); } else { ids.splice(i); hs.splice(i); }
+            setF({ ...f, techIds: ids, techHours: hs, hours: hs[0] ?? f.hours });
+          };
+          return (
+            <div key={i} className="flex flex-wrap gap-2 items-end">
+              <label className="block"><span className="text-[12px] text-ink-2">{role}</span>
+                <select className="field mt-0.5 !w-auto" value={f.techIds[i] ?? 0} onChange={(e) => setTech(Number(e.target.value))}>
+                  <option value={0}>— {i === 0 ? "unassigned" : "none"} —</option>{techs.filter((t) => t.id === f.techIds[i] || !f.techIds.includes(t.id)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+              {f.techIds[i] ? <label className="block"><span className="text-[12px] text-ink-2">Hours</span>
+                <input type="number" step="0.5" min={0} className="field mt-0.5 !w-24 num" value={f.techHours?.[i] ?? (i === 0 ? f.hours : 0)} onChange={(e) => setTech(f.techIds[i], Number(e.target.value))} aria-label={`${role} hours`} /></label> : null}
+            </div>);
+        })}</div>
+      </fieldset>
+      <fieldset className="sm:col-span-4"><legend className="label mb-1">Units ({f.equipmentIds.length} of {units.length} at this building)</legend>
+        {units.length === 0 ? <p className="text-[13px] text-ink-3">No equipment on file for this building.</p> : (
+          <div className="grid sm:grid-cols-2 gap-x-4 gap-y-1">{units.map((e) => (
+            <label key={e.id} className="flex items-start gap-2 text-[13px]"><input type="checkbox" className="mt-0.5" checked={f.equipmentIds.includes(e.id)}
+              onChange={(ev) => setF({ ...f, equipmentIds: ev.target.checked ? [...f.equipmentIds, e.id] : f.equipmentIds.filter((x) => x !== e.id) })} />
+              <span><span className="font-mono">{e.tag}</span> {e.type}{e.filters ? <span className="text-ink-3"> · filters {e.filters}</span> : null}{e.belts ? <span className="text-ink-3"> · belts {e.belts}</span> : null}</span></label>))}</div>)}
+      </fieldset>
+      <Field label="Instructions (printed on each visit's work order)" className="sm:col-span-2"><textarea className="field min-h-16" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
+      <Field label="Filter order instructions" className="sm:col-span-2"><textarea className="field min-h-16" value={f.filterInstructions ?? ""} onChange={(e) => setF({ ...f, filterInstructions: e.target.value || undefined })} placeholder="e.g. order from supplier X, deliver to site" /></Field>
       <Field label="Months" className="sm:col-span-4">
         <div className="flex flex-wrap gap-1.5">{M.map((m, i) => {
           const on = f.months.includes(i + 1);
@@ -69,6 +98,9 @@ export function FiltersToOrder({ ym }: { ym: string }) {
             <td className="text-ink-2 text-[12.5px]">{r.units.join(", ")}</td></tr>)}</tbody>
           <tfoot><tr className="font-semibold"><td colSpan={4}>Total{unpriced ? <span className="font-normal text-[12px]" style={{ color: "var(--warn)" }}> · {unpriced} size{unpriced === 1 ? "" : "s"} not in the price book</span> : null}</td><td className="text-right num">{money2(total)}</td><td /></tr></tfoot></table>
       )}
+      {s.profiles.some((p) => p.active && p.months.includes(month) && p.filterInstructions) && (
+        <div className="px-4 py-3 border-t border-line text-[13px]"><div className="label mb-1">Ordering instructions</div>
+          <ul className="space-y-0.5">{s.profiles.filter((p) => p.active && p.months.includes(month) && p.filterInstructions).map((p) => <li key={p.id}><span className="font-medium">{p.name}:</span> {p.filterInstructions}</li>)}</ul></div>)}
     </section>
   );
 }

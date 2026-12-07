@@ -546,5 +546,19 @@
   "^10 board: 1 1 \\| scrolled: true$",
   "^11 service types: 11$",
   "^12 invoice: \\d+ Total contract value \\| button now: true$"
+ ],
+ "wave43-safety-units-profiles": [
+  "^1 settings: true \\{\"to\":\\[\"oncall@example\\.com\"\\],\"enabled\":true,\"dayEndHour\":19\\} \\| axe: clean$",
+  "^2 bad hour: 400$",
+  "^3 responding alert: true true \\| tech refused preview: 403$",
+  "^4 preview shown: true$",
+  "^5 server: 409 \\| phone message: 1 \\| button disabled: true \\| safe ticked: false$",
+  "^6 needs tick: true \\| closed: 1 \\| saved safe: true \\| axe: clean$",
+  "^7 role alert: true true$",
+  "^8 new unit: Enter the unit type \\| true Exhaust Fan \\| on job: true \\| width ok: true$",
+  "^9 removed: true \\| still on file: true$",
+  "^10 profile: 503,501 2 \\[3,2\\] PO-R2-TEST true 5,11,12 \\| axe: clean$",
+  "^11 unit from another building: 400$",
+  "^12 generated: true PO-R2-TEST 2 503,501 true$"
  ]
 }

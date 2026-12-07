@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import clsx from "clsx";
-import { AlertTriangle, CheckCircle2, ChevronDown, ListChecks, Wrench } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ListChecks, Plus, Wrench, X } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { fmtDateTime, newUnitCheck, procedureForType, specText, unitDone, unitProgress } from "@/lib/logic";
 import type { WorkOrder } from "@/lib/types";
@@ -60,7 +60,8 @@ function UnitPanel({ w, eqId, compact }: { w: WorkOrder; eqId: number; compact?:
 export function UnitTasks({ w, compact }: { w: WorkOrder; compact?: boolean }) {
   const s = useStore(); const L = useLookups();
   const [open, setOpen] = useState<number | null>(null);
-  if (!w.equipmentIds.length) return null;
+  const edit = !w.closed;
+  if (!w.equipmentIds.length && !edit) return null;
   const prog = unitProgress(w, (id) => L.equip(id)?.type, s.procedures);
   return (
     <div className={clsx(!compact && "card p-4")}>
@@ -68,7 +69,8 @@ export function UnitTasks({ w, compact }: { w: WorkOrder; compact?: boolean }) {
         <span className="font-semibold inline-flex items-center gap-1.5"><Wrench size={15} className="text-ink-3" />Equipment</span>
         {prog.total > 0 && <span className="text-[12.5px] text-ink-3">{prog.done} of {prog.total} unit{prog.total === 1 ? "" : "s"} done</span>}
         {prog.out > 0 && <span className="text-[12.5px] font-medium inline-flex items-center gap-1" style={{ color: "var(--danger)" }}><AlertTriangle size={12} aria-hidden />{prog.out} reading{prog.out === 1 ? "" : "s"} out of spec</span>}
-      </div>
+      {edit && <AddUnit w={w} compact={compact} />}</div>
+      {!w.equipmentIds.length && <p className="text-[13px] text-ink-3">No units on this work order yet.</p>}
       <ul className="divide-y divide-line">
         {w.equipmentIds.map((id) => {
           const q = L.equip(id); if (!q) return null;
@@ -90,6 +92,11 @@ export function UnitTasks({ w, compact }: { w: WorkOrder; compact?: boolean }) {
                     Tasks <span className="num">{n}/{total}</span><ChevronDown size={13} className={clsx("transition-transform", isOpen && "rotate-180")} aria-hidden />
                   </button>
                 ) : <span className="text-[12px] text-ink-3 shrink-0">no tasks</span>}
+                {edit && <button className={clsx("btn btn-ghost btn-sm shrink-0", compact && "!h-10")} aria-label={`Remove ${q.tag || q.type} from this work order`}
+                  onClick={() => {
+                    if (c?.items.some((x) => x.done || x.value != null)) { window.alert(`${q.tag || q.type} has tasks or readings recorded on this job, so it stays on the work order.`); return; }
+                    s.updateWO(w.id, { equipmentIds: w.equipmentIds.filter((x) => x !== id) });
+                  }}><X size={13} aria-hidden /></button>}
               </div>
               {isOpen && <div id={`unit-${w.id}-${id}`}><UnitPanel w={w} eqId={id} compact={compact} /></div>}
             </li>
@@ -115,5 +122,54 @@ export function UnitReadings({ eqId, workOrders, emptyText }: { eqId: number; wo
             <td className="text-ink-3">{specText(i.min, i.max, i.unit)}</td><td className="text-ink-2">{i.by}</td>
             <td><Link className="num text-primary" href={`/work-orders/view?id=${w.id}`}>{w.id}</Link></td></tr>))}</tbody></table>
     </section>
+  );
+}
+
+/** Add a unit found on site: one of the building's units, or a new one created here (GPP "Lookup Equip" / "New Equip"). */
+function AddUnit({ w, compact }: { w: WorkOrder; compact?: boolean }) {
+  const s = useStore();
+  const [mode, setMode] = useState<"" | "pick" | "new">("");
+  const [pick, setPick] = useState("");
+  const blank = { type: "", tag: "", manufacturer: "", model: "", serial: "", location: "" };
+  const [f, setF] = useState(blank); const [err, setErr] = useState("");
+  const others = s.equipment.filter((e) => e.buildingId === w.buildingId && !w.equipmentIds.includes(e.id));
+  const types = s.settings.equipmentTypes ?? [];
+  const add = (id: number) => { s.updateWO(w.id, { equipmentIds: [...w.equipmentIds, id] }); setMode(""); setPick(""); setF(blank); setErr(""); };
+  const h = compact ? " !h-10" : "";
+  if (!mode) return <button className={"btn btn-sm ml-auto" + h} onClick={() => setMode(others.length ? "pick" : "new")}><Plus size={13} aria-hidden />Add unit</button>;
+  return (
+    <div className="w-full mt-2 p-3 rounded-md bg-sunken space-y-2" role="group" aria-label="Add a unit to this work order">
+      <div className="flex gap-2 text-[13px]" role="tablist">
+        <button role="tab" aria-selected={mode === "pick"} className={clsx("btn btn-sm" + h, mode === "pick" && "btn-primary")} disabled={!others.length} onClick={() => setMode("pick")}>Unit at this building</button>
+        <button role="tab" aria-selected={mode === "new"} className={clsx("btn btn-sm" + h, mode === "new" && "btn-primary")} onClick={() => setMode("new")}>New unit</button>
+        <button className={"btn btn-ghost btn-sm ml-auto" + h} onClick={() => { setMode(""); setErr(""); }}>Cancel</button>
+      </div>
+      {mode === "pick" ? (
+        <div className="flex flex-wrap gap-2 items-end">
+          <label className="block flex-1 min-w-48"><span className="label">Unit</span>
+            <select className="field mt-1" value={pick} onChange={(e) => setPick(e.target.value)}><option value="">Choose…</option>
+              {others.map((e) => <option key={e.id} value={e.id}>{[e.tag, e.type, e.location].filter(Boolean).join(" · ")}</option>)}</select></label>
+          <button className={"btn btn-primary btn-sm" + h} disabled={!pick} onClick={() => add(Number(pick))}>Add to job</button>
+        </div>
+      ) : (
+        <form noValidate onSubmit={(e) => {
+          e.preventDefault();
+          if (!f.type.trim()) { setErr("Enter the unit type"); return; }
+          if (f.tag.trim() && s.equipment.some((x) => x.buildingId === w.buildingId && x.tag.toLowerCase() === f.tag.trim().toLowerCase())) { setErr(`Tag ${f.tag.trim()} is already used at this building: pick it from "Unit at this building"`); return; }
+          const id = s.saveRecord("equipment", { buildingId: w.buildingId, type: f.type.trim(), tag: f.tag.trim(),
+            ...Object.fromEntries((["manufacturer", "model", "serial", "location"] as const).filter((k) => f[k].trim()).map((k) => [k, f[k].trim()])) });
+          add(id);
+        }} className="grid sm:grid-cols-3 gap-2">
+          <label className="block"><span className="label">Type *</span>
+            <input className="field mt-1" list={`types-${w.id}`} value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} aria-invalid={!!err && !f.type.trim()} />
+            <datalist id={`types-${w.id}`}>{types.map((x) => <option key={x} value={x} />)}</datalist></label>
+          {(["tag", "manufacturer", "model", "serial", "location"] as const).map((k) => (
+            <label key={k} className="block"><span className="label">{{ tag: "Tag", manufacturer: "Make", model: "Model", serial: "Serial", location: "Location" }[k]}</span>
+              <input className="field mt-1" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>))}
+          {err && <p role="alert" className="sm:col-span-3 text-[12.5px]" style={{ color: "var(--danger)" }}>{err}</p>}
+          <div className="sm:col-span-3"><button type="submit" className={"btn btn-primary btn-sm" + h}>Create and add to job</button></div>
+        </form>
+      )}
+    </div>
   );
 }

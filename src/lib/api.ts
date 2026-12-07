@@ -485,4 +485,5 @@ export const aiWorkOrder = (id: number, task: "summary" | "draft-work") => call<
 export const aiReport = (from: string, to: string) => call<{ text: string; from: string; to: string }>("/api/ai/report", { method: "POST", body: JSON.stringify({ from, to }) });
 export const aiEquipment = (id: number) => call<{ text: string; workOrders: number }>(`/api/ai/equipment/${id}`, { method: "POST", body: "{}" });
 export const geocodeBuildings = (ids: number[]) => call<{ id: number; found: boolean; lat?: number; lng?: number; label?: string; error?: string }[]>("/api/geo/buildings", { method: "POST", body: JSON.stringify({ ids }) });
+export const safetyPreview = () => call<{ provider: string; alerts: { kind: string; woId?: number; to: string[]; subject: string; body: string }[] }>("/api/safety/preview");
 export const autoMailPreview = () => call<{ provider: string; messages: { kind: string; woId?: number; to: string[]; subject: string; body: string }[] }>("/api/mail/auto/preview");

@@ -38,6 +38,10 @@ export interface CalcSettings {
   equipmentTypes?: string[]; manufacturers?: string[];
   /** Alert the office when a tech has been on site (Responding) longer than this without an update. */
   safetyCheckHours?: number;
+  /** Lone-worker alerts sent by the server (WorkSafeBC working alone), so nobody depends on an office browser being open:
+   *  on site past safetyCheckHours with no update, day not closed by dayEndHour, a day closed as "not safe".
+   *  Push to the tech and the office; email to the tech and to `to` when an email provider is configured. */
+  safetyAlerts?: { enabled?: boolean; dayEndHour?: number; to?: string[] };
   /** Which roles must use two-factor sign-in. */
   require2fa?: "none" | "management" | "office" | "all";
   /** Custom access groups; users not in a group get their role's defaults. */

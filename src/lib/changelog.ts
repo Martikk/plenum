@@ -8,6 +8,16 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2026-12-07", title: "Safety alerts from the server, units on jobs, fuller maintenance profiles",
+    items: [
+      "Lone-worker safety alerts (Settings): sent by the server every 15 minutes, evenings and weekends too: a tech on site past the safety-check hours with no update, a tech who worked today and hasn't closed the day by the hour you set, and a day closed without \"off site and safe\". Push to the tech and the office, email to the tech and your on-call list.",
+      "Close my day: \"I'm off site and safe\" starts unticked and must be ticked (or the problem described); closing is blocked while you're still Responding on a job, and asks first if no time is logged.",
+      "Role alerts: on a work order role, \"Alert if not Responding / Complete by …\" notifies the coordinator (or the office) and the tech when the time passes.",
+      "Work orders: add a unit found on site (one of the building's units or a new one) and remove units added by mistake, also from the phone.",
+      "Maintenance profiles: choose the units, up to three techs with hours each, a PO and filter-ordering instructions; generated PM work orders carry all of them.",
+    ],
+  },
+  {
     date: "2026-12-07", title: "New buildings, contract buildings, quote price, 24-hour schedule",
     items: [
       "New building: add a site from Buildings or straight from the New work order form.",

@@ -207,6 +207,12 @@ export interface MaintProfile {
   /** Invoice-only: the visit is billed at `price`; time and materials can't be entered on its work orders. */
   invoiceOnly?: boolean; price?: number;
   procedureId?: number;        // checklist attached to generated work orders
+  /** Hours per visit for each tech in techIds (same order); missing → `hours` for the first tech. GPP: primary / apprentice / additional tech + hrs. */
+  techHours?: number[];
+  /** PO for the generated work orders (falls back to the contract's PO default). */
+  po?: string;
+  /** Instructions for whoever orders the filters (shown on Filters to order and on the work order). */
+  filterInstructions?: string;
 }
 
 /** Price book entry: purchase cost used to fill material lines automatically. */
