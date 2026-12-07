@@ -23,7 +23,7 @@ Standard for every task (not repeated below):
 | R6 | Sign-in, roles, business units | T-19 ✔, T-20 ✔, T-21 ✔, T-22 ✔ (branch `claude/parity-r6`) | P1 + P2 |
 | R7 | Email and documents | T-23 ✔, T-24 ✔, T-25 ✔ (branch `claude/parity-r7`) | P1 + P2 |
 | R8 | Invoice and quote detail, milestones, reports | T-26 ✔, T-27 ✔, T-49 ✔ (branch `claude/parity-r8`) | P2 |
-| R9 | Work order editing and materials | T-28, T-29, T-30, T-50 | P2 |
+| R9 | Work order editing and materials | T-28 ✔, T-29 ✔, T-30 ✔, T-50 ✔ (branch `claude/parity-r9`) | P2 |
 | R10 | Technician phone and home screen | T-31, T-32, T-33, T-51 | P2 |
 | R11 | Customer, building and equipment records | T-34 … T-42 | P2 |
 | R12 | Design polish | T-43 (D-15 … D-21) | P3 |
@@ -379,26 +379,26 @@ Tests: extend wave41.
 
 ## R9 — Work order editing and materials
 
-### T-28 Allow changing building/contract on a WO, rate overrides, void, and quote-from-WO
+### T-28 Allow changing building/contract on a WO, rate overrides, void, and quote-from-WO  ✔ done on `claude/parity-r9`
 Work orders & quotes · P2 · Effort M · Owner: both
 Why: M-103, M-106, M-164, M-180, M-181.
 Acceptance criteria:
-- [ ] Building/contract change allowed only while no invoice exists; rates re-priced.
-- [ ] Void needs a reason, hides the WO from lists, keeps it in audit.
+- [x] Building/contract change allowed only while no invoice exists; rates re-priced.
+- [x] Void needs a reason, hides the WO from lists, keeps it in audit.
 Tests: unit (rules), e2e.
 
-### T-29 Complete material lines: worker, internal note, PST exempt, manual price
+### T-29 Complete material lines: worker, internal note, PST exempt, manual price  ✔ done on `claude/parity-r9`
 Work orders & quotes · Purchasing · P2 · Effort S · Owner: both
 Why: M-145, M-152, M-153, M-529.
 Tests: unit (costing), e2e.
 
-### T-30 Edit role instructions and undo removals
+### T-30 Edit role instructions and undo removals  ✔ done on `claude/parity-r9`
 Work orders & quotes · Home · P2 · Effort S · Owner: both
 Why: M-134, M-044.
 What: instruction textarea on role add/edit; "Undo" toast after removing a role, material or time line.
 Tests: e2e.
 
-### T-50 Speed up work-order creation and the WO overview
+### T-50 Speed up work-order creation and the WO overview  ✔ done on `claude/parity-r9`
 Work orders & quotes · Dispatch · P2 · Effort M · Owner: both
 Why: D-8, D-9, D-10, D-12, D-13 — header "New" makes a quote only; request/work performed sit below the fold; schedule
 defaults to 08:00 even after hours and short blocks truncate; building is a plain select; Modern contract lacks term
@@ -407,7 +407,7 @@ What: `New ▾` split button (WO, Quote, Building, Equipment) with hotkeys; Over
 instructions → PO/bill/urgency → equipment; next-free-slot default and compact blocks/backlog; building typeahead with
 wildcards and optional "Assign & schedule" on create; contract term and status in Modern.
 Acceptance criteria:
-- [ ] Create + assign a WO in ≤ 6 clicks (design-review section 2 method).
+- [x] Create + assign a WO in ≤ 6 clicks (design-review section 2 method).
 Tests: e2e wave measuring the flow.
 
 ## R10 — Technician phone and home screen
