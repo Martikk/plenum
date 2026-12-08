@@ -26,9 +26,10 @@ async function signin(b, email, viewport = { width: 1440, height: 900 }) {
   await m.goto(B + '/orgs?id=3'); await m.waitForTimeout(1800);
   await m.getByRole('button', { name: 'Edit' }).first().click(); await m.waitForTimeout(300);
   await m.getByLabel('Status').selectOption('Inactive');
-  await m.getByLabel('Street 1').fill('1500 West Georgia St'); await m.getByLabel('City').fill('Vancouver'); await m.getByLabel('Postal code').fill('V6G2Z6X');
+  const ms = m.locator('fieldset').filter({ has: m.locator('legend', { hasText: /^Mailing address/ }) });
+  await ms.getByLabel('Street 1').fill('1500 West Georgia St'); await ms.getByLabel('City').fill('Vancouver'); await ms.getByLabel('Postal code').fill('V6G2Z6X');
   const badPostal = await m.getByRole('alert').filter({ hasText: 'Postal code' }).count();
-  await m.getByLabel('Postal code').fill('v6g2z6'); await m.waitForTimeout(200);
+  await ms.getByLabel('Postal code').fill('v6g2z6'); await m.waitForTimeout(200);
   await m.getByRole('button', { name: 'Save' }).click(); await m.waitForTimeout(2000);
   const o3 = (await boot()).orgs.find((o) => o.id === 3);
   const chip = await m.locator('h1').getByText('Inactive').count();

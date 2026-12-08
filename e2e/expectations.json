@@ -431,7 +431,7 @@
   "^16 modern again: Dispatch \\| home: greeting$"
  ],
  "wave35-classic-find": [
-  "^2 time off: Search Time Off \\(7\\) \\| Search Results \\(1 to 7 of 7\\) \\| filters: Vac ID: Worker: Start Date: End Date: Type: Vac Note: Created By: Created Date: Status:$",
+  "^2 time off: Search Time Off \\(7\\) \\| Search Results \\(1 to 7 of 7\\) \\| filters: Vac ID: Worker: Start Date: End Date: Type: Vac Note: Created By: Created Date: Paid Date: Status:$",
   "^3 find registers: Work Orders & Quotes / Roles / Time Entries / Material Entries / Invoices/Credits / Equipment / Buildings / Organizations / People / Contracts / History / Time Off / Procedures / Equipment Types / Filter Definitions / Belts / User Activity$",
   "^4 requested: Search Results \\(1 to 1 of 1\\) \\| columns: ID,Time Off For Worker,Type,Time Off Begin Date ↓,Time Off End Date,Time Off Days,Note,Created,By,Status$",
   "^5 procedures: Search Procedures \\(1\\) \\| Search Results \\(1 to 1 of 1\\) \\| row: Boiler PM \\(commercial\\) · Work Order · WO \\d+$",
