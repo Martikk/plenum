@@ -702,5 +702,10 @@
   "^4 categories saved / bad: 200 400 \\| shown: true$",
   "^5 unit logo saved / gif refused: 200 400 \\| on letterhead: 1 \\| PDF has image: true \\| settings upload fields: true \\| axe: none$",
   "^6 building PDF: 200 application/pdf %PDF- \\| missing: 404 \\| PM saved: 200 \\| PM report file: Maintenance report \\| PM rows printed: 2 \\| download: Building report n n-n-n\\.pdf \\| tech: 403 \\| axe: none$"
+ ],
+ "wave58-parity-m471": [
+  "^1 advanced C/O: true \\| column: 1 \\| parent org: true \\| axe: none$",
+  "^2 classic C/O filter: 1 \\| rows: 1 \\| axe: none$",
+  "^0 saved: 200$"
  ]
 }

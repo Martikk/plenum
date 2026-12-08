@@ -265,6 +265,8 @@ const invoice: Entity<Invoice> = {
     { key: "amount", label: "Amount $ (before tax)", type: "num", get: (i) => invoiceSubtotal(i) },
     { key: "woIds", label: "WO ID(s)", type: "ids", get: (i) => i.woId },
     { key: "org", label: "Customer", type: "select", options: orgOpts, get: (i, c) => String(c.wo(i.woId)?.orgId ?? "") },
+    { key: "coOrg", label: "C/O Org", type: "select", options: orgOpts, get: (i, c) => String(c.wo(i.woId)?.coOrgId ?? "") },
+    { key: "parentOrg", label: "Parent Org", type: "select", options: orgOpts, get: (i, c) => String(c.org(c.wo(i.woId)?.orgId)?.parentId ?? "") },
     { key: "acct", label: "Accounting code", type: "text", get: (i, c) => c.org(c.wo(i.woId)?.orgId)?.accountCode },
     { key: "po", label: "PO #", type: "text", get: (i, c) => c.wo(i.woId)?.po },
     { key: "ctype", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (i, c) => c.contract(c.wo(i.woId)?.contractId)?.type },
@@ -285,6 +287,7 @@ const invoice: Entity<Invoice> = {
     { key: "gst", label: "GST", get: (i) => invoiceGst(i), kind: "money", sum: true },
     { key: "total", label: "Incl GST", get: (i) => invoiceTotal(i), kind: "money", sum: true },
     { key: "parent", label: "Parent", get: (i, c) => c.org(c.org(c.wo(i.woId)?.orgId)?.parentId)?.name, group: true },
+    { key: "coOrg", label: "C/O", get: (i, c) => c.org(c.wo(i.woId)?.coOrgId)?.name, group: true },
     { key: "building", label: "Building", get: (i, c) => c.building(c.wo(i.woId)?.buildingId)?.name, group: true },
   ],
 };

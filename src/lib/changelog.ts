@@ -8,6 +8,10 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-12", title: "Invoice search by care-of and parent organization", for: ["office"],
+    items: ["Invoices (Classic and Advanced search) filter by C/O Org and Parent Org, next to Accounting code; both show a C/O column."],
+  },
+  {
     date: "2027-01-11", title: "Payroll exports, unit logos and building / maintenance PDFs", for: ["office", "management"],
     items: [
       "Reports › Payroll: new Payroll (Service) and Labour transactions CSVs (cost rate × multiplier per entry).",
