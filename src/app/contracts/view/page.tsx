@@ -44,7 +44,7 @@ function ContractDetail() {
       <Link href="/contracts" className="inline-flex items-center gap-1 text-ink-2 hover:text-ink mb-3"><ArrowLeft size={15} />Contracts</Link>
       <div className="card p-4 mb-4">
         <div className="font-mono text-[12px] text-ink-3">{typeCode(c, "WO").replace("-WO", "")} · #{c.id}</div>
-        <h1 className="text-[22px] font-semibold tracking-tight">{c.type}-{c.serviceType} | {o.name}</h1>
+        <h1 className="text-[22px] font-semibold tracking-tight">{c.type}-{c.serviceType} | {o.name}{c.nameSuffix ? ` – ${c.nameSuffix}` : ""}</h1>
         {/* Term and status at a glance (T-50). */}
         {(() => { const today = new Date().toISOString().slice(0, 10); const ended = !!c.end && c.end < today; const days = c.end ? Math.ceil((Date.parse(c.end) - Date.parse(today)) / 864e5) : null;
           const st = !c.active ? ["Inactive", "var(--s-incomplete)", "var(--s-incomplete-bg)"] : ended ? ["Expired", "var(--danger)", "var(--danger-bg)"] : days != null && days <= 60 ? ["Ends soon", "var(--warn)", "var(--warn-bg)"] : ["Active", "var(--ok)", "var(--ok-bg)"];

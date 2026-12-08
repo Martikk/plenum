@@ -181,7 +181,7 @@ export function typeCode(c: Contract | undefined, kind: "QO" | "WO") {
 }
 
 export function contractName(c: Contract, orgName: string) {
-  return `${c.type}-${c.serviceType} | ${orgName}`;
+  return `${c.type}-${c.serviceType} | ${orgName}${c.nameSuffix ? ` – ${c.nameSuffix}` : ""}`;
 }
 
 function personCost(p: Person | undefined) {
@@ -959,3 +959,38 @@ export function orgCategoriesError(v: unknown): string | null {
 export const LOGO_MAX = 140_000;
 export const logoError = (v: unknown): string | null => v == null || v === "" ? null
   : typeof v === "string" && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= LOGO_MAX ? null : "Logo must be a PNG or JPEG up to 100 KB";
+
+/** Extra record fields from GPP (R14): equipment electrical data, org web / phone 2 / physical address, contact second
+ *  email / address / signature, contract flags, time-off paid date. Null when fine. */
+export function recordExtrasError(kind: string, b: Record<string, unknown>): string | null {
+  const str = (v: unknown, n: number) => v == null || (typeof v === "string" && v.length <= n);
+  const bool = (v: unknown) => v == null || typeof v === "boolean";
+  if (kind === "equipment") {
+    if (!str(b.voltage, 20)) return "Voltage is up to 20 characters";
+    if (b.phase != null && b.phase !== "1" && b.phase !== "3") return "Phase is 1 or 3";
+    if (!bool(b.economizer)) return "Economizer is yes/no";
+    if (b.mfgYear != null && !(Number.isInteger(b.mfgYear) && (b.mfgYear as number) >= 1900 && (b.mfgYear as number) <= 2100)) return "Year manufactured is a year";
+  }
+  if (kind === "org") {
+    if (b.web != null && !(typeof b.web === "string" && b.web.length <= 200 && /^(https?:\/\/)?[^\s/]+\.[^\s]+$/i.test(b.web))) return "Website must be an address like example.com";
+    if (!str(b.phone2, 40)) return "Phone numbers are up to 40 characters";
+    if (b.physical != null) { const e = mailError(b.physical); if (e) return `Physical address: ${e}`; }
+  }
+  if (kind === "contact" || kind === "person" || kind === "staff") {
+    if (b.email2 != null && !(typeof b.email2 === "string" && b.email2.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email2))) return "Second email is not an email address";
+    if (b.mail != null) { const e = mailError(b.mail); if (e) return `Address: ${e}`; }
+    if (!str(b.signature, 1000)) return "Signature is up to 1,000 characters";
+  }
+  if (kind === "contract") {
+    if (!str(b.nameSuffix, 40)) return "Name suffix is up to 40 characters";
+    if (!["creditApproved", "autoRenew", "internal", "kpiExclude"].every((k) => bool(b[k]))) return "Contract flags are yes/no";
+  }
+  if (kind === "timeoff" && b.paidDate != null && !(typeof b.paidDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.paidDate))) return "Paid date must be a date";
+  return null;
+}
+/** Organizations whose names match once case, punctuation and "Ltd / Inc" are ignored (GPP Duplicates filter). */
+export function duplicateOrgIds(orgs: { id: number; name: string }[]): Set<number> {
+  const key = (n: string) => n.toLowerCase().replace(/\b(ltd|inc|corp|co|limited|the)\b/g, "").replace(/[^a-z0-9]/g, "");
+  const by = new Map<string, number[]>(); for (const o of orgs) { const k = key(o.name); if (k) by.set(k, [...(by.get(k) ?? []), o.id]); }
+  return new Set([...by.values()].filter((v) => v.length > 1).flat());
+}

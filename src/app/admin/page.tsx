@@ -110,14 +110,14 @@ function Staff() {
   const s = useStore();
   const staff = s.people.filter((p) => p.kind === "staff").sort((a, b) => a.name.localeCompare(b.name));
   const skills = [...new Set([...SKILLS, ...s.people.flatMap((p) => p.skills ?? [])])].sort() as Skill[];
-  const blank = { name: "", title: "", group: "Journeyman" as Person["group"], skills: [] as Skill[], canSendQuotes: false, canSelfSchedule: false, email: "", phone: "", employeeNo: "" };
+  const blank = { name: "", title: "", group: "Journeyman" as Person["group"], skills: [] as Skill[], canSendQuotes: false, canSelfSchedule: false, email: "", phone: "", employeeNo: "", signature: "" };
   const [edit, setEdit] = useState<number | "new" | null>(null);
   const [f, setF] = useState(blank);
-  const open = (p?: Person) => { setEdit(p ? p.id : "new"); setF(p ? { name: p.name, title: p.title ?? "", group: p.group ?? "Journeyman", skills: p.skills ?? [], canSendQuotes: !!p.canSendQuotes, canSelfSchedule: !!p.canSelfSchedule, email: p.email ?? "", phone: p.phone ?? "", employeeNo: p.employeeNo ?? "" } : blank); };
+  const open = (p?: Person) => { setEdit(p ? p.id : "new"); setF(p ? { name: p.name, title: p.title ?? "", group: p.group ?? "Journeyman", skills: p.skills ?? [], canSendQuotes: !!p.canSendQuotes, canSelfSchedule: !!p.canSelfSchedule, email: p.email ?? "", phone: p.phone ?? "", employeeNo: p.employeeNo ?? "", signature: p.signature ?? "" } : blank); };
   const save = () => {
     const id = edit === "new" ? Math.max(0, ...s.people.map((p) => p.id)) + 1 : (edit as number);
     const prev = s.people.find((p) => p.id === id);
-    const person = { ...(prev ?? {}), id, kind: "staff" as const, name: f.name.trim(), initials: f.name.trim().split(/\s+/).map((x) => x[0]).join("").slice(0, 2).toUpperCase(), title: f.title || undefined, group: f.group, skills: f.skills, canSendQuotes: f.canSendQuotes, canSelfSchedule: f.canSelfSchedule, email: f.email || undefined, phone: f.phone || undefined, employeeNo: f.employeeNo.trim() || undefined };
+    const person = { ...(prev ?? {}), id, kind: "staff" as const, name: f.name.trim(), initials: f.name.trim().split(/\s+/).map((x) => x[0]).join("").slice(0, 2).toUpperCase(), title: f.title || undefined, group: f.group, skills: f.skills, canSendQuotes: f.canSendQuotes, canSelfSchedule: f.canSelfSchedule, email: f.email || undefined, phone: f.phone || undefined, employeeNo: f.employeeNo.trim() || undefined, signature: f.signature.trim() || undefined };
     useStore.setState((st) => ({ people: prev ? st.people.map((p) => (p.id === id ? (person as Person) : p)) : [...st.people, person as Person] }));
     setEdit(null);
   };
@@ -133,6 +133,7 @@ function Staff() {
           <Field label="Email"><input className="field" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
           <Field label="Phone"><input className="field" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
           <Field label="Employee #"><input className="field font-mono" value={f.employeeNo} onChange={(e) => setF({ ...f, employeeNo: e.target.value })} placeholder="Payroll number" /></Field>
+          <Field label="Email signature" className="sm:col-span-3"><textarea className="field min-h-16" maxLength={1000} value={f.signature} onChange={(e) => setF({ ...f, signature: e.target.value })} placeholder={"Name\nTitle · direct line"} /></Field>
           <div className="space-y-1 pt-5 text-[13px]">
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={f.canSendQuotes} onChange={(e) => setF({ ...f, canSendQuotes: e.target.checked })} />Can send quotes</label>
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={f.canSelfSchedule} onChange={(e) => setF({ ...f, canSelfSchedule: e.target.checked })} />Can self-schedule</label>

@@ -8,7 +8,7 @@ import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Building2, Download, Pencil, Check, Plus, Search, Users, ScrollText, Phone, Mail } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
-import { deriveStatus, economics, fmtDate, fmtMail, typeCode, invoiceSubtotal, mailError, money, normPostal } from "@/lib/logic";
+import { deriveStatus, economics, fmtDate, fmtMail, typeCode, invoiceSubtotal, mailError, money, normPostal, recordExtrasError } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { Avatar, Chip, Empty, Field, InvoiceStatusBadge, PageHeader, WOStatusBadge } from "@/components/ui";
 import { EmailAboutButton } from "@/components/email";
@@ -78,7 +78,7 @@ function OrgCard({ id }: { id: number }) {
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState<Org | undefined>(o);
   const canEdit = useCan()("office.records");
-  const addrErr = edit && f?.mail ? mailError(f.mail) : null;
+  const addrErr = edit && f ? recordExtrasError("org", f as unknown as Record<string, unknown>) ?? (f.mail ? mailError(f.mail) : null) : null;
   const d = useMemo(() => {
     if (!o) return null;
     // descendants (for roll-up)
@@ -106,7 +106,8 @@ function OrgCard({ id }: { id: number }) {
           <div className="flex-1 min-w-0">
             <div className="text-ink-3 text-[12.5px]">{orgCategories(o).join(" · ")}{o.accountCode ? ` · account ${o.accountCode}` : ""}{o.vendorCode ? ` · QuickBooks vendor ${o.vendorCode}` : ""}{parent ? <> · under <Link className="text-primary" href={`/orgs?id=${parent.id}`}>{parent.name}</Link></> : null}</div>
             <h1 className="text-[22px] font-semibold tracking-tight">{o.name}{o.status && o.status !== "Active" && <span className="ml-2 align-middle"><OrgStatusChip s={o.status} /></span>}</h1>
-            <p className="text-ink-2 flex flex-wrap gap-x-4">{o.phone && <span className="inline-flex items-center gap-1"><Phone size={13} />{o.phone}</span>}{o.email && <span className="inline-flex items-center gap-1"><Mail size={13} />{o.email}</span>}{(o.mail || o.address) && <span>{o.mail ? fmtMail(o.mail) : o.address}</span>}</p>
+            <p className="text-ink-2 flex flex-wrap gap-x-4">{o.phone && <span className="inline-flex items-center gap-1"><Phone size={13} />{o.phone}</span>}{o.email && <span className="inline-flex items-center gap-1"><Mail size={13} />{o.email}</span>}{o.phone2 && <span className="inline-flex items-center gap-1"><Phone size={13} />{o.phone2}</span>}{(o.mail || o.address) && <span>{o.mail ? fmtMail(o.mail) : o.address}</span>}{o.web && <a className="text-primary" href={/^https?:/i.test(o.web) ? o.web : `https://${o.web}`} target="_blank" rel="noopener noreferrer">{o.web}</a>}</p>
+            {o.physical && <p className="text-ink-3 text-[12.5px]">Physical: {fmtMail(o.physical)}</p>}
           </div>
           <Link className="btn" href={`/print?doc=statement&org=${id}`}><FileText size={14} />Statement</Link>
           <EmailAboutButton about={{ type: "org", id: o.id }} />
@@ -125,12 +126,15 @@ function OrgCard({ id }: { id: number }) {
               <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={!!f.noQuoteReminder} onChange={(e) => setF({ ...f, noQuoteReminder: e.target.checked || undefined })} />No quote follow-ups</label></div>}
             {f.category === "Supplier" && <Field label="QuickBooks vendor name"><input className="field" value={f.vendorCode ?? ""} placeholder={f.name} onChange={(e) => setF({ ...f, vendorCode: e.target.value || undefined })} /></Field>}
             <Field label="Phone"><input className="field" value={f.phone ?? ""} onChange={(e) => setF({ ...f, phone: e.target.value || undefined })} /></Field>
+            <Field label="Phone 2"><input className="field" value={f.phone2 ?? ""} onChange={(e) => setF({ ...f, phone2: e.target.value || undefined })} /></Field>
             <Field label="Email"><input className="field" type="email" value={f.email ?? ""} onChange={(e) => setF({ ...f, email: e.target.value || undefined })} /></Field>
+            <Field label="Website"><input className="field" placeholder="example.com" value={f.web ?? ""} onChange={(e) => setF({ ...f, web: e.target.value.trim() || undefined })} /></Field>
             <Field label="Status"><select className="field" value={f.status ?? "Active"} onChange={(e) => setF({ ...f, status: e.target.value as OrgStatus })}>{ORG_STATUSES.map((x) => <option key={x}>{x}</option>)}</select></Field>
             <MailFields m={f.mail} legacy={f.address} onChange={(m) => setF({ ...f, mail: m })} />
+            <MailFields legend="Physical address" m={f.physical} onChange={(m) => setF({ ...f, physical: m })} extra={f.mail && <button type="button" className="btn btn-sm w-fit" onClick={() => setF({ ...f, physical: { ...f.mail! } })}>Copy from mailing address</button>} />
             {addrErr && <p role="alert" className="sm:col-span-3 text-[13px]" style={{ color: "var(--danger)" }}>{addrErr}</p>}
             <div className="sm:col-span-3 flex gap-2 items-end justify-end"><button className="btn" onClick={() => setEdit(false)}>Cancel</button>
-              <button className="btn btn-primary" disabled={!f.name.trim() || !!addrErr} onClick={() => { const mail = f.mail ? { ...f.mail, postal: normPostal(f.mail.postal) } : undefined; s.saveRecord("org", { ...f, mail, address: mail ? fmtMail(mail) : f.address } as unknown as Record<string, unknown>); setEdit(false); }}><Check size={14} />Save</button></div>
+              <button className="btn btn-primary" disabled={!f.name.trim() || !!addrErr} onClick={() => { const mail = f.mail ? { ...f.mail, postal: normPostal(f.mail.postal) } : undefined; const physical = f.physical ? { ...f.physical, postal: normPostal(f.physical.postal) } : undefined; s.saveRecord("org", { ...f, mail, physical, address: mail ? fmtMail(mail) : f.address } as unknown as Record<string, unknown>); setEdit(false); }}><Check size={14} />Save</button></div>
           </div>
         )}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-line rounded-lg overflow-hidden border border-line mt-4">

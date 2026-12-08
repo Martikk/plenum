@@ -225,7 +225,10 @@ export type KpiKey = (typeof KPIS)[number]["key"];
 const econMemo = new WeakMap<WorkOrder, ReturnType<typeof economics>>();
 const econOf = (w: WorkOrder, c: Contract, src: ReportInput) => { let e = econMemo.get(w); if (!e) { e = economics(w, c, src.people, src.invoices); econMemo.set(w, e); } return e; };
 /** KPI values as of a date. `windowOnly` skips the current-state KPIs (they can't be recomputed for the past). */
-export function computeKpis(src: ReportInput, asOf: string, windowOnly = false): Partial<Record<KpiKey, number | null>> {
+export function computeKpis(input: ReportInput, asOf: string, windowOnly = false): Partial<Record<KpiKey, number | null>> {
+  // Contracts flagged "KPI Exclusion" (M-411) — e.g. shop or warranty work — don't count towards any KPI.
+  const skip = new Set(input.contracts.filter((c) => c.kpiExclude).map((c) => c.id));
+  const src = skip.size ? { ...input, workOrders: input.workOrders.filter((w) => !skip.has(w.contractId)) } : input;
   const end = Date.parse(asOf + "T00:00:00Z") + DAY;
   const since = (d: number) => end - d * DAY;
   const contract = new Map(src.contracts.map((c) => [c.id, c]));

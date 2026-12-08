@@ -27,7 +27,7 @@ export function ContractEditor({ c }: { c: Contract }) {
   const mk = (k: "materialMarkup" | "subtradeMarkup" | "installationMarkup" | "quoteMarkup") => (
     <input className="field num" disabled={!mgmt || c.lockRates} defaultValue={Math.round(d[k] * 1000) / 10} onChange={(e) => { const n = num(e.target.value); if (n != null && n >= 0 && n < 500) setD({ ...d, [k]: n / 100 }); }} />
   );
-  const flag = (k: "allInclusive" | "poRequired" | "lockRates" | "ratesTemplate" | "invoiceDetail", label: string, desc: string) => (
+  const flag = (k: "allInclusive" | "poRequired" | "lockRates" | "ratesTemplate" | "invoiceDetail" | "creditApproved" | "autoRenew" | "internal" | "kpiExclude", label: string, desc: string) => (
     <label key={k} className="flex items-start gap-3 cursor-pointer">
       <input type="checkbox" className="mt-1" disabled={!mgmt} checked={!!d[k]} onChange={(e) => setD({ ...d, [k]: e.target.checked })} />
       <span><span className="font-medium">{label}</span><span className="block text-[12.5px] text-ink-3">{desc}</span></span>
@@ -59,6 +59,11 @@ export function ContractEditor({ c }: { c: Contract }) {
           {flag("lockRates", "Lock Rates", "Protected from bulk rate updates and fee increases")}
           {flag("ratesTemplate", "Rates Template", "Template for new contracts of the same type & service")}
           {flag("invoiceDetail", "Invoice Detail", "Invoices print with the labour & material detail")}
+          {flag("creditApproved", "Credit Approved", "Accounting approved credit terms for this account")}
+          {flag("autoRenew", "Auto-Renew", "Renews automatically at the end date")}
+          {flag("internal", "Internal", "Own work (shop, warranty, training): not customer revenue")}
+          {flag("kpiExclude", "KPI Exclusion", "Work orders on this contract are left out of KPIs")}
+          <Field label="Name suffix" hint="Shown after the contract name, e.g. Phase 2"><input className="field" maxLength={40} disabled={!mgmt} value={d.nameSuffix ?? ""} onChange={(e) => setD({ ...d, nameSuffix: e.target.value || undefined })} /></Field>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2">
           <Field label="Card on file"><input className="field" disabled={!mgmt} placeholder="Visa" value={d.cardOnFile?.brand ?? ""} onChange={(e) => setD({ ...d, cardOnFile: e.target.value || d.cardOnFile?.last4 ? { brand: e.target.value, last4: d.cardOnFile?.last4 ?? "", expires: d.cardOnFile?.expires ?? "" } : undefined })} /></Field>

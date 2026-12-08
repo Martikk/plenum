@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Mail, Paperclip, Send, X } from "lucide-react";
 import { apiEnabled, autoMailPreview, files, mailLog, mailStatus, MAIL_ATTACH_LIMIT, sendEmail, type FileRow, type MailAttachment, type MailLogRow, type MailStatus } from "@/lib/api";
-import { useStore } from "@/lib/store";
+import { PERSONAS, useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
 import { economics, fillPreset, type EmailPreset, fmtDate, fmtDateTime, invoiceGst, invoiceSubtotal, invoiceTotal, money2 } from "@/lib/logic";
 import { docTextFor } from "./doc-templates";
@@ -68,7 +68,10 @@ function Composer({ w, about, onClose, company, s, initial, onSent }: { w?: Work
   }, [w, about, aboutOrgId, s.people, s.orgs]);
   const pick = (k: Kind) => new Set(contacts.filter((x) => PREFERRED[k].includes(x.role)).map((x) => x.email).slice(0, 1).concat(contacts.length === 1 ? [contacts[0].email] : []));
   const aboutName = about?.type === "org" ? s.orgs.find((o) => o.id === about.id)?.name : about?.type === "person" ? s.people.find((p) => p.id === about.id)?.name : b?.name;
-  const draft = (k: Kind, iid?: number) => {
+  // The sender's own signature (Admin › Staff, M-299) closes every draft.
+  const mySig = s.people.find((p) => p.id === PERSONAS[s.persona]?.personId)?.signature;
+  const draft = (k: Kind, iid?: number) => { const d = draft0(k, iid); return mySig ? { ...d, body: `${d.body.replace(/\s+$/, "")}\n\n${mySig}` } : d; };
+  const draft0 = (k: Kind, iid?: number) => {
     const site = b?.name ?? "your site"; const who = contacts.find((x) => PREFERRED[k].includes(x.role))?.name.split(" ")[0] ?? (about?.type === "person" ? contacts[0]?.name.split(" ")[0] : undefined);
     const hi = `Hello${who ? ` ${who}` : ""},\n\n`;
     if (!w) return { subject: aboutName ? `${aboutName} – ${company.name}` : company.name, body: hi };

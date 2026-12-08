@@ -8,6 +8,16 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-13", title: "More record fields and filters from GamePlanPro", for: ["office", "management"],
+    items: [
+      "Equipment: Voltage, Phase, Economizer and Year mfg on the spec sheet and in Advanced search.",
+      "Organizations: Website, Phone 2 and a Physical address (copy from the mailing address); a Duplicates filter for similar names.",
+      "Contacts: a second email and a postal address. Staff: an email signature that closes every email you draft.",
+      "Contracts: Name suffix and Credit approved, Auto-renew, Internal and KPI exclusion flags. Work on excluded contracts is left out of KPIs.",
+      "Time off: Paid date. Invoices: Service type and WO closed date filters. Buildings: contract business unit and status filters.",
+    ],
+  },
+  {
     date: "2027-01-12", title: "Invoice search by care-of and parent organization", for: ["office"],
     items: ["Invoices (Classic and Advanced search) filter by C/O Org and Parent Org, next to Accounting code; both show a C/O column."],
   },

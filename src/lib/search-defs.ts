@@ -2,7 +2,7 @@
  * Advanced search: every register is described here as filters + columns (no UI). The search page renders any of them
  * with the same features: filters kept in the URL, sorting, group-by totals ("report"), selection, CSV, saved searches.
  */
-import { deriveStatus, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
+import { deriveStatus, duplicateOrgIds, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
 import { DECLINE_REASONS, MATERIAL_STATUSES, SKILLS } from "./types";
 import { TECH_ROLES } from "./types";
 import type { Building, Contract, Equipment, Invoice, MaterialEntry, Org, Person, PriceItem, Procedure, Project, Role, TimeEntry, TimeOff, WorkOrder } from "./types";
@@ -62,6 +62,8 @@ const wo: Entity<WorkOrder> = {
     { key: "service", label: "Service type", type: "select", options: (c) => opt(uniq(c.contracts.map((k) => k.serviceType))), get: (w, c) => c.contract(w.contractId)?.serviceType },
     { key: "bill", label: "Bill type", type: "select", options: () => opt(["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"]), get: (w) => w.billType },
     { key: "urgency", label: "Urgency", type: "select", options: () => opt(["High", "Medium", "Low"]), get: (w) => w.urgency },
+    { key: "internal", label: "Internal (contract)", type: "bool", get: (w, c) => !!c.contract(w.contractId)?.internal },
+    { key: "kpiExcl", label: "KPI exclusion (contract)", type: "bool", get: (w, c) => !!c.contract(w.contractId)?.kpiExclude },
     { key: "estimate", label: "Estimate type", type: "select", options: () => opt(["Firm Price", "Estimate"]), get: (w) => w.estimate },
     { key: "org", label: "Customer", type: "select", group: "Where", options: orgOpts, get: (w) => String(w.orgId) },
     { key: "building", label: "Building", type: "select", group: "Where", options: (c) => c.buildings.map((b) => [String(b.id), b.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1])), get: (w) => String(w.buildingId) },
@@ -268,6 +270,8 @@ const invoice: Entity<Invoice> = {
     { key: "coOrg", label: "C/O Org", type: "select", options: orgOpts, get: (i, c) => String(c.wo(i.woId)?.coOrgId ?? "") },
     { key: "parentOrg", label: "Parent Org", type: "select", options: orgOpts, get: (i, c) => String(c.org(c.wo(i.woId)?.orgId)?.parentId ?? "") },
     { key: "acct", label: "Accounting code", type: "text", get: (i, c) => c.org(c.wo(i.woId)?.orgId)?.accountCode },
+    { key: "service", label: "Service type", type: "select", options: (c) => opt(uniq(c.contracts.map((k) => k.serviceType))), get: (i, c) => c.contract(c.wo(i.woId)?.contractId)?.serviceType },
+    { key: "woClosed", label: "WO closed date", type: "date", get: (i, c) => c.wo(i.woId)?.milestones?.closed?.at.slice(0, 10) },
     { key: "po", label: "PO #", type: "text", get: (i, c) => c.wo(i.woId)?.po },
     { key: "ctype", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (i, c) => c.contract(c.wo(i.woId)?.contractId)?.type },
     { key: "unit", label: "Business unit", type: "select", options: (c) => opt(c.settings.businessUnits ?? uniq(c.contracts.map((k) => k.businessUnit))), get: (i, c) => c.contract(c.wo(i.woId)?.contractId)?.businessUnit },
@@ -313,6 +317,10 @@ const equipment: Entity<Equipment> = {
     { key: "filters", label: "Filters", type: "text", get: (e) => e.filters },
     { key: "belts", label: "Belts", type: "text", get: (e) => e.belts },
     { key: "year", label: "Year installed", type: "num", get: (e) => e.installedYear },
+    { key: "mfgYear", label: "Year mfg", type: "num", get: (e) => e.mfgYear },
+    { key: "voltage", label: "Voltage", type: "text", get: (e) => e.voltage },
+    { key: "phase", label: "Phase", type: "select", options: () => [["1", "1-phase"], ["3", "3-phase"]], get: (e) => e.phase },
+    { key: "economizer", label: "Economizer", type: "bool", get: (e) => !!e.economizer },
     { key: "pending", label: "Has work for next visit", type: "bool", get: (e) => (e.pendingWork ?? []).some((p) => !p.doneAt) },
     { key: "bldg", label: "Building", type: "text", get: (e, c) => `${c.building(e.buildingId)?.name ?? ""} ${c.building(e.buildingId)?.address ?? ""}` },
     { key: "org", label: "Customer", type: "select", options: orgOpts, get: (e, c) => String(c.building(e.buildingId)?.orgId ?? "") },
@@ -345,6 +353,8 @@ const building: Entity<Building> = {
     { key: "city", label: "City", type: "select", options: cityOpts, get: (b) => b.city },
     { key: "org", label: "Customer", type: "select", options: orgOpts, get: (b) => String(b.orgId) },
     { key: "ctype", label: "Has contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (b, c) => c.contracts.filter((k) => k.active && k.buildingIds.includes(b.id)).map((k) => k.type) },
+    { key: "cbu", label: "Contract business unit", type: "select", options: (c) => opt(uniq(c.contracts.map((k) => k.businessUnit))), get: (b, c) => c.contracts.filter((k) => k.active && k.buildingIds.includes(b.id)).map((k) => k.businessUnit ?? "") },
+    { key: "cstatus", label: "Contract status", type: "select", options: () => [["Active", "Active"], ["Inactive", "Inactive"]], get: (b, c) => c.contracts.filter((k) => k.buildingIds.includes(b.id)).map((k) => (k.active ? "Active" : "Inactive")) },
     { key: "noContract", label: "No active contract", type: "bool", get: (b, c) => !c.contracts.some((k) => k.active && k.buildingIds.includes(b.id)) },
     { key: "keys", label: "Keys required", type: "bool", get: (b) => !!b.keysRequired },
     { key: "zone", label: "Zone", type: "select", options: (c) => opt(c.settings.zones ?? uniq(c.buildings.map((b) => b.zone))), get: (b) => b.zone },
@@ -370,6 +380,8 @@ const org: Entity<Org> = {
     { key: "parent", label: "Parent", type: "select", options: orgOpts, get: (o) => String(o.parentId ?? "") },
     { key: "ctype", label: "Has contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (o, c) => c.contracts.filter((k) => k.active && k.orgId === o.id).map((k) => k.type) },
     { key: "city", label: "City", type: "select", options: cityOpts, get: (o, c) => c.buildings.filter((b) => b.orgId === o.id).map((b) => b.city) },
+    { key: "dups", label: "Duplicates (similar name)", type: "bool", get: (o, c) => duplicateOrgIds(c.orgs).has(o.id) },
+    { key: "web", label: "Website", type: "text", get: (o) => o.web },
   ],
   columns: [
     { key: "name", label: "Organization", get: (o) => o.name, href: (o) => `/orgs?id=${o.id}` },
@@ -422,6 +434,10 @@ const contract: Entity<Contract> = {
     { key: "poRequired", label: "PO required", type: "bool", get: (k) => k.poRequired },
     { key: "allIncl", label: "All-inclusive", type: "bool", get: (k) => k.allInclusive },
     { key: "card", label: "Card on file", type: "bool", get: (k) => !!k.cardOnFile },
+    { key: "autoRenew", label: "Auto-renew", type: "bool", get: (k) => !!k.autoRenew },
+    { key: "credit", label: "Credit approved", type: "bool", get: (k) => !!k.creditApproved },
+    { key: "internal", label: "Internal", type: "bool", get: (k) => !!k.internal },
+    { key: "kpiExcl", label: "KPI exclusion", type: "bool", get: (k) => !!k.kpiExclude },
     { key: "start", label: "Start date", type: "date", get: (k) => k.start },
     { key: "end", label: "End date", type: "date", get: (k) => k.end },
   ],
@@ -455,6 +471,7 @@ const timeoff: Entity<TimeOff> = {
     { key: "note", label: "Vac Note", type: "text", get: (t) => t.note },
     { key: "by", label: "Created By", type: "text", get: (t) => t.requestedBy },
     { key: "created", label: "Created Date", type: "date", get: (t) => t.requestedAt?.slice(0, 10) },
+    { key: "paid", label: "Paid Date", type: "date", get: (t) => t.paidDate },
     { key: "status", label: "Status", type: "select", options: () => opt(["Requested", "Approved", "Declined"]), get: (t) => t.status ?? "Approved" },
   ],
   columns: [

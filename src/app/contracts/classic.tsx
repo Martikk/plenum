@@ -81,7 +81,7 @@ function ContractForm({ c, part }: { c: Contract; part: "main" | "fees" }) {
   const [msg, setMsg] = useState<string | null>(null);
   const dirty = JSON.stringify(d) !== JSON.stringify(c);
   const ratesOff = !mgmt || c.lockRates;
-  const box = (k: "allInclusive" | "poRequired" | "lockRates" | "ratesTemplate" | "active" | "invoiceDetail", label: string) => (
+  const box = (k: "allInclusive" | "poRequired" | "lockRates" | "ratesTemplate" | "active" | "invoiceDetail" | "creditApproved" | "autoRenew" | "internal" | "kpiExclude", label: string) => (
     <CRow label={label}><input type="checkbox" aria-label={label} className="mt-2.5" disabled={!mgmt} checked={!!d[k]} onChange={(e) => setD({ ...d, [k]: e.target.checked })} /></CRow>);
   const rate = (k: keyof Contract["rates"], label: string) => (
     <CRow label={label}><input aria-label={label} className="field num" disabled={ratesOff} defaultValue={d.rates[k]} onChange={(e) => { const n = num(e.target.value); if (n != null && n >= 0) setD({ ...d, rates: { ...d.rates, [k]: n } }); }} /></CRow>);
@@ -119,6 +119,11 @@ function ContractForm({ c, part }: { c: Contract; part: "main" | "fees" }) {
       {box("allInclusive", "All-Inclusive")}
       {box("poRequired", "PO Required")}
       {box("invoiceDetail", "Invoice Detail")}
+      <CRow label="Name Suffix"><input aria-label="Name Suffix" className="field" maxLength={40} disabled={!mgmt} value={d.nameSuffix ?? ""} placeholder="e.g. Phase 2" onChange={(e) => setD({ ...d, nameSuffix: e.target.value || undefined })} /></CRow>
+      {box("creditApproved", "Credit Approved")}
+      {box("autoRenew", "Auto-Renew")}
+      {box("internal", "Internal")}
+      {box("kpiExclude", "KPI Exclusion")}
       <CRow label="PO Default"><input aria-label="PO Default" className="field font-mono" disabled={!mgmt} value={d.poDefault ?? ""} onChange={(e) => setD({ ...d, poDefault: e.target.value || undefined })} /></CRow>
       <CRow label="PO Note" wide><textarea aria-label="PO Note" className="field min-h-16" disabled={!mgmt} value={d.poNote ?? ""} onChange={(e) => setD({ ...d, poNote: e.target.value || undefined })} /></CRow>
       <CRow label="Card on File" wide><div className="flex gap-2 flex-wrap">

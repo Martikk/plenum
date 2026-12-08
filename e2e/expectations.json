@@ -707,5 +707,12 @@
   "^1 advanced C/O: true \\| column: 1 \\| parent org: true \\| axe: none$",
   "^2 classic C/O filter: 1 \\| rows: 1 \\| axe: none$",
   "^0 saved: 200$"
+ ],
+ "wave59-parity-r14": [
+  "^1 equipment saved: 575 3 true 2014 \\| shown: true \\| bad phase: 400 \\| search: 1 result \\| axe: none$",
+  "^2 org web/phone2/physical: cedarpoint\\.example 604-555-0199 true \\| header: 2 \\| bad web: 400 \\| duplicates listed: true$",
+  "^3 contact email2/address: 200 400 true \\| staff signature: 200 \\| draft ends with it: true \\| axe: none$",
+  "^4 contract flags: 200 400 \\| contract search: 1 result \\| internal WOs match: true \\| suffix shown: true$",
+  "^5 paid date: 200 400 \\| search: 1 result \\| invoice service type: true \\| buildings with an active contract: 8 results \\| axe: none$"
  ]
 }

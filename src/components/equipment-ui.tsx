@@ -18,11 +18,11 @@ export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean
   const s = useStore();
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState<Equipment>(e);
-  const rows: [keyof Equipment, string, "text" | "number" | "refrigerant" | "status" | "date"][] = [
+  const rows: [keyof Equipment, string, "text" | "number" | "refrigerant" | "status" | "date" | "phase" | "yesno"][] = [
     ["tag", "Tag", "text"], ["type", "Type", "text"], ["manufacturer", "Manufacturer", "text"], ["model", "Model", "text"],
-    ["serial", "Serial #", "text"], ["installedYear", "Installed (year)", "number"], ["warrantyUntil", "Warranty until", "date"], ["location", "Location", "text"], ["areaServed", "Area served", "text"],
+    ["serial", "Serial #", "text"], ["mfgYear", "Year mfg", "number"], ["installedYear", "Installed (year)", "number"], ["warrantyUntil", "Warranty until", "date"], ["location", "Location", "text"], ["areaServed", "Area served", "text"],
     ["refrigerant", "Refrigerant", "refrigerant"], ["refrigerantLbs", "Charge (lb)", "number"], ["tonnage", "Tonnage", "number"], ["quantity", "Quantity", "number"],
-    ["customerRef", "Customer ref #", "text"], ["sort", "Sort", "number"], ["status", "Status", "status"], ["filtersChangedAt", "Filters changed", "text"],
+    ["voltage", "Voltage", "text"], ["phase", "Phase", "phase"], ["economizer", "Economizer", "yesno"], ["customerRef", "Customer ref #", "text"], ["sort", "Sort", "number"], ["status", "Status", "status"], ["filtersChangedAt", "Filters changed", "text"],
   ];
   const num = (v: unknown) => (v === "" || v == null ? undefined : Number(v));
   const fl = f.filterItems ?? unitFilters(e);
@@ -30,7 +30,7 @@ export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean
   const save = () => {
     const filterItems = fl.filter((x) => x.size.trim()).map((x) => ({ ...x, size: x.size.trim(), type: x.type?.trim() || undefined, qty: Number(x.qty) || 1 }));
     const beltItems = bl.filter((x) => x.code.trim()).map((x) => ({ code: x.code.trim(), qty: Number(x.qty) || 1 }));
-    s.saveRecord("equipment", { ...f, sort: num(f.sort), installedYear: num(f.installedYear), refrigerantLbs: num(f.refrigerantLbs), tonnage: num(f.tonnage), quantity: num(f.quantity),
+    s.saveRecord("equipment", { ...f, sort: num(f.sort), installedYear: num(f.installedYear), mfgYear: num(f.mfgYear), refrigerantLbs: num(f.refrigerantLbs), tonnage: num(f.tonnage), quantity: num(f.quantity),
       filterItems: filterItems.length ? filterItems : undefined, filters: filterItems.length ? filtersText(filterItems) : undefined,
       beltItems: beltItems.length ? beltItems : undefined, belts: beltItems.length ? beltsText(beltItems) : undefined } as unknown as Record<string, unknown>);
     setEdit(false);
@@ -61,10 +61,14 @@ export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean
                 ? <select className="field" aria-label={label} value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value || undefined })}><option value="">—</option>{refrigerantList(s.settings, f.refrigerant).map((r) => <option key={r} value={r}>{r}</option>)}</select>
                 : kind === "status"
                 ? <select className="field" aria-label={label} value={f.status ?? "Active"} onChange={(ev) => setF({ ...f, status: ev.target.value === "Inactive" ? "Inactive" : undefined })}><option>Active</option><option>Inactive</option></select>
+                : kind === "phase"
+                ? <select className="field" aria-label={label} value={f.phase ?? ""} onChange={(ev) => setF({ ...f, phase: (ev.target.value || undefined) as Equipment["phase"] })}><option value="">—</option><option value="1">1-phase</option><option value="3">3-phase</option></select>
+                : kind === "yesno"
+                ? <select className="field" aria-label={label} value={f[k] == null ? "" : f[k] ? "Yes" : "No"} onChange={(ev) => setF({ ...f, [k]: ev.target.value === "" ? undefined : ev.target.value === "Yes" })}><option value="">—</option><option>Yes</option><option>No</option></select>
                 : kind === "date"
                 ? <input aria-label={label} className="field num" type="date" value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value || undefined })} />
                 : <input aria-label={label} className={`field ${kind === "number" ? "num" : ""} ${k === "serial" || k === "tag" ? "font-mono" : ""}`} type={kind === "number" ? "number" : "text"} step="0.1" value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value === "" ? undefined : ev.target.value })} />
-              : <span className={k === "serial" || k === "tag" ? "font-mono" : ""}>{k === "status" ? (e.status ?? "Active") : k === "warrantyUntil" && e.warrantyUntil ? <>{fmtDate(e.warrantyUntil)} {underWarranty(e) && <WarrantyBadge />}</> : e[k] != null && e[k] !== "" ? String(e[k]) + (k === "refrigerantLbs" ? " lb" : k === "tonnage" ? " tons (TR)" : "") : <span className="text-ink-3">—</span>}</span>}</dd>
+              : <span className={k === "serial" || k === "tag" ? "font-mono" : ""}>{k === "status" ? (e.status ?? "Active") : kind === "yesno" ? (e[k] == null ? "—" : e[k] ? "Yes" : "No") : k === "phase" ? (e.phase ? `${e.phase}-phase` : "—") : k === "warrantyUntil" && e.warrantyUntil ? <>{fmtDate(e.warrantyUntil)} {underWarranty(e) && <WarrantyBadge />}</> : e[k] != null && e[k] !== "" ? String(e[k]) + (k === "refrigerantLbs" ? " lb" : k === "tonnage" ? " tons (TR)" : "") : <span className="text-ink-3">—</span>}</span>}</dd>
           </div>
         ))}
       </dl>

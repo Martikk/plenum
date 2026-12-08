@@ -69,7 +69,9 @@ export interface Org { id: number; name: string; category: string; /** More cate
   /** GPP org status (T-34): only Active customers can be picked for new records; Unlinkable = kept but not for new links. */
   status?: OrgStatus;
   /** Structured mailing address (T-34); `address` keeps the one-line form used on prints. */
-  mail?: MailAddress; }
+  mail?: MailAddress;
+  /** Website, a second phone and the physical (street) address when it differs from the mailing one (M-264/266/273). */
+  web?: string; phone2?: string; physical?: MailAddress; }
 export const ORG_STATUSES = ["Active", "Unlinkable", "Inactive", "Defunct"] as const;
 export type OrgStatus = (typeof ORG_STATUSES)[number];
 export interface MailAddress { street1: string; street2?: string; city: string; province: string; postal: string; country: string }
@@ -107,6 +109,8 @@ export interface Equipment {
   status?: "Active" | "Inactive";
   /** Work to do on the next visit to this unit ("replace belt next PM"). */
   pendingWork?: { id: number; text: string; by: string; at: string; doneAt?: string; doneBy?: string; doneWO?: number }[];
+  /** Electrical and build data (M-354…357): supply voltage, phase, economizer fitted, year manufactured. */
+  voltage?: string; phase?: "1" | "3"; economizer?: boolean; mfgYear?: number;
 }
 
 export interface Person {
@@ -127,6 +131,8 @@ export interface Person {
   /** Positions at organizations and buildings (T-35): one contact can be Strata Manager at several orgs, Site Contact
    *  at a building, etc. `orgId` above stays the primary organization. */
   positions?: Position[];
+  /** Second email, a postal address (contacts) and the signature added to emails this staff member sends (M-298/299/301). */
+  email2?: string; mail?: MailAddress; signature?: string;
 }
 export interface Position {
   id: number; orgId?: number; buildingId?: number; position: string; title?: string; status: "Active" | "Inactive";
@@ -143,6 +149,9 @@ export interface Contract {
   installationMarkup: number; subtradeMarkup: number; quoteMarkup: number; materialMarkup: number;
   responseTimeHrs?: number; lockRates: boolean; ratesTemplate: boolean;
   businessUnit?: string;
+  /** GPP contract flags (M-395/406/409/410/411): name suffix, credit approved, auto-renews at the end date, internal
+   *  (own work, e.g. shop or warranty) and left out of KPIs. */
+  nameSuffix?: string; creditApproved?: boolean; autoRenew?: boolean; internal?: boolean; kpiExclude?: boolean;
   /** Salesperson credited with this account (staff person id) — Sales report. */
   salesRepId?: number;
   /** Not-to-exceed budget for the contract (project); revenue is tracked against it. */
@@ -328,7 +337,7 @@ export type TimeOffStatus = "Requested" | "Approved" | "Rejected" | "Withdrawn";
 /** Time off for a person, or a company holiday (personId 0). No status = approved (entered by the office). */
 export interface TimeOff {
   id: number; personId: number; start: string; end: string; kind: "Vacation" | "Sick" | "Training" | "Stat holiday" | "Other"; note?: string;
-  status?: TimeOffStatus; requestedAt?: string; requestedBy?: string; decidedAt?: string; decidedBy?: string; decisionNote?: string;
+  status?: TimeOffStatus; /** Paid out in payroll on this date (M-224). */ paidDate?: string; requestedAt?: string; requestedBy?: string; decidedAt?: string; decidedBy?: string; decisionNote?: string;
 }
 
 /** Task / reminder on a record (or standalone), assigned to a staff member. */

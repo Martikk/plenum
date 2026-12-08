@@ -70,6 +70,7 @@ export function TimeOffPanel() {
                 <li key={t.id} className="py-1.5 flex items-center gap-3">
                   <span className="num text-ink-2 w-36 shrink-0">{span(t)}</span>
                   <span className="flex-1 min-w-0 truncate"><span className="font-medium">{who(t.personId)}</span> · {t.kind}{t.note ? ` · ${t.note}` : ""}<TimeOffStatus t={t} />{t.status === "Rejected" && t.decisionNote ? <span className="text-ink-3"> — {t.decisionNote}</span> : null}</span>
+                  {t.personId !== 0 && <input type="date" className="field !w-36 !h-8 num text-[12.5px]" aria-label={`Paid date for ${who(t.personId)} ${span(t)}`} title="Paid in payroll on" value={t.paidDate ?? ""} onChange={(e) => s.saveTimeOff({ ...t, paidDate: e.target.value || undefined })} />}
                   <button className="text-ink-3 hover:text-ink" aria-label={`Remove ${who(t.personId)} ${span(t)}`} onClick={() => s.removeTimeOff(t.id)}><Trash2 size={14} /></button>
                 </li>
               ))}

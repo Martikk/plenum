@@ -1,5 +1,6 @@
 "use client";
-import { duplicateIds, dupKey, linkableOrgs } from "@/lib/logic";
+import { duplicateIds, dupKey, linkableOrgs, normPostal, recordExtrasError } from "@/lib/logic";
+import { MailFields } from "@/components/org-fields";
 import { EmailAboutButton } from "@/components/email";
 import { MergeInto } from "@/components/admin-tools";
 import { PrivacyPanel } from "@/components/privacy";
@@ -11,7 +12,7 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Download, Pencil, Check, Plus, Search, Phone, Mail, Smartphone, MessageSquare } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
-import { fmtDateTime } from "@/lib/logic";
+import { fmtDateTime, fmtMail } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { Avatar, Chip, Empty, Field, PageHeader, RoleStatusBadge } from "@/components/ui";
 import type { Person } from "@/lib/types";
@@ -66,12 +67,13 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
   const [edit, setEdit] = useState(isNew);
   const [f, setF] = useState<Person>(p ?? blank);
   const canEdit = s.persona !== "tech" && (isNew || p?.kind === "contact");
+  const extrasErr = edit ? recordExtrasError("contact", f as unknown as Record<string, unknown>) : null;
   if (!isNew && !p) return <Empty>Person not found. <Link className="text-primary" href="/people">People</Link></Empty>;
 
   const roles = p ? s.workOrders.flatMap((w) => w.roles.filter((r) => r.personId === p.id).map((r) => ({ w, r }))) : [];
   const active = roles.filter(({ w, r }) => !w.closed && r.status !== "Complete" && r.status !== "Declined").sort((a, b) => b.w.id - a.w.id);
   const save = () => {
-    const nid = s.saveRecord("contact", { ...f, id: isNew ? undefined : f.id, initials: initialsOf(f.name), kind: "contact" } as unknown as Record<string, unknown>);
+    const nid = s.saveRecord("contact", { ...f, mail: f.mail ? { ...f.mail, postal: normPostal(f.mail.postal) } : undefined, id: isNew ? undefined : f.id, initials: initialsOf(f.name), kind: "contact" } as unknown as Record<string, unknown>);
     setEdit(false);
     if (isNew) whenSaved(() => { window.location.href = `/people?id=${nid}`; });
   };
@@ -88,6 +90,7 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
               <p className="text-ink-2">{p.title}{p.kind === "staff" ? ` · ${p.group}` : L.org(p.orgId) ? <> · <Link className="text-primary" href={`/orgs?id=${p.orgId}`}>{L.org(p.orgId)!.name}</Link></> : null}</p>
               <p className="text-ink-2 flex flex-wrap gap-x-4 mt-1">{p.mobile && <><a href={`tel:${p.mobile}`} aria-label={`Call mobile ${p.mobile}`} className="inline-flex items-center gap-1 min-h-11 hover:text-primary"><Smartphone size={13} />{p.mobile}</a><a href={`sms:${p.mobile}`} className="inline-flex items-center gap-1 min-h-11 hover:text-primary"><MessageSquare size={13} />Text</a></>}{p.phone && <a href={`tel:${p.phone}`} className="inline-flex items-center gap-1 min-h-11 hover:text-primary"><Phone size={13} />{p.phone}<span className="text-ink-3 text-[12px]">direct</span></a>}{p.phone2 && <a href={`tel:${p.phone2}`} className="inline-flex items-center gap-1 min-h-11 hover:text-primary"><Phone size={13} />{p.phone2}<span className="text-ink-3 text-[12px]">main</span></a>}{p.email && <a href={`mailto:${p.email}`} className="inline-flex items-center gap-1 hover:text-primary"><Mail size={13} />{p.email}</a>}</p>
               {p.skills && p.skills.length > 0 && <div className="flex flex-wrap gap-1.5 mt-2">{p.skills.map((k) => <span key={k} className="text-[12px] px-1.5 py-0.5 rounded bg-sunken">{k}</span>)}</div>}
+              {(p.email2 || p.mail) && <p className="text-ink-3 text-[12.5px]">{p.email2 && <a className="hover:text-primary" href={`mailto:${p.email2}`}>{p.email2}</a>}{p.email2 && p.mail ? " · " : ""}{p.mail && fmtMail(p.mail)}</p>}
               {p.notes && <p className="mt-2 text-[13px] rounded-md bg-sunken p-2">{p.notes}</p>}
             </div>
             {canEdit && <button className="btn" onClick={() => { setF(p); setEdit(true); }}><Pencil size={14} />Edit</button>}
@@ -102,13 +105,16 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
             <Field label="Organization"><select className="field" value={f.orgId ?? ""} onChange={(e) => setF({ ...f, orgId: e.target.value ? Number(e.target.value) : undefined })}>
               <option value="">— none —</option>{linkableOrgs(s.orgs, f.orgId).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
             <Field label="Email"><input className="field" type="email" value={f.email ?? ""} onChange={(e) => setF({ ...f, email: e.target.value || undefined })} /></Field>
+            <Field label="Email 2"><input className="field" type="email" value={f.email2 ?? ""} onChange={(e) => setF({ ...f, email2: e.target.value.trim() || undefined })} /></Field>
             <Field label="Mobile"><input className="field" type="tel" value={f.mobile ?? ""} onChange={(e) => setF({ ...f, mobile: e.target.value || undefined })} /></Field>
             <Field label="Direct phone"><input className="field" type="tel" value={f.phone ?? ""} onChange={(e) => setF({ ...f, phone: e.target.value || undefined })} /></Field>
             <Field label="Main phone"><input className="field" type="tel" value={f.phone2 ?? ""} onChange={(e) => setF({ ...f, phone2: e.target.value || undefined })} /></Field>
+            <MailFields legend="Address" m={f.mail} onChange={(m) => setF({ ...f, mail: m })} />
+            {extrasErr && <p role="alert" className="sm:col-span-3 text-[13px]" style={{ color: "var(--danger)" }}>{extrasErr}</p>}
             <Field label="Notes" className="sm:col-span-3"><textarea className="field" value={f.notes ?? ""} onChange={(e) => setF({ ...f, notes: e.target.value || undefined })} placeholder="Access, preferred contact hours…" /></Field>
             <div className="sm:col-span-3 flex justify-end gap-2">
               {!isNew && <button className="btn" onClick={() => setEdit(false)}>Cancel</button>}
-              <button className="btn btn-primary" disabled={f.name.trim().length < 2} onClick={save}><Check size={14} />Save</button>
+              <button className="btn btn-primary" disabled={f.name.trim().length < 2 || !!extrasErr} onClick={save}><Check size={14} />Save</button>
             </div>
           </div>
         )}
