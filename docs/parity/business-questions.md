@@ -28,6 +28,13 @@ We have never seen GPP's customer view.
 2. Go live with the Plenum portal as is. Collect feedback in the first month.
 3. Keep the portal off at go-live. Customers keep getting email only.
 
+
+**Draft answer — option 1 (compare with a GPP test customer), go-live portal on.**
+- Ask Ucora/the GPP admin for one *test* customer login on test.allied.ucora.com (never a real customer's), linked to a demo strata. Read-only walkthrough, 30 min, screenshots of each screen.
+- Rule for go-live: Plenum's portal is switched **on** for customers who already use GPP's; for everyone else it stays off until the office sends them an invite (Admin › Logins › "Invite customer").
+- Must-match list if GPP has them: invoice PDF download, quote approve/decline, service history per building, equipment list. Anything else GPP shows goes to the backlog, not a go-live blocker.
+- Owner: Office manager (gets the login) + dev (comparison). Effort after comparison: S–M.
+
 ### M-643 — What customers receive by email
 **Now in Plenum:**
 - Quote, invoice, field / maintenance report, statement and building report go out with the PDF attached.
@@ -40,6 +47,13 @@ We have never seen GPP's customer view.
 1. **Send us one real GPP email of each kind (forwarded, customer details removed). We match subject, file name and sender.**
 2. Use Plenum's format and tell key customers in advance.
 
+
+**Draft answer — option 1 (match GPP's format).**
+- Office forwards one real sent email of each kind: Quote, Invoice, Field report, Statement, Building report. Customer name / address blacked out before forwarding.
+- Plenum will match: **From** = `service@<company domain>` with display name of the company (Reply-To = the sender's own address); **Subject** = `Invoice #<no> – <site> (WO #<wo>)` style kept unless GPP's differs; **PDF file name** = `Invoice <no>.pdf` (accounting rules in mail clients often key on this).
+- Sending domain: SPF/DKIM set up for the company domain before go-live (IT task), otherwise mail lands in spam.
+- Owner: Office manager (samples), IT (DNS), dev (templates). Effort: S.
+
 ### M-699 — Staff logins at cut-over
 **Now in Plenum:**
 - Admin › Logins creates users with access groups that mirror GPP's groups.
@@ -50,6 +64,14 @@ We have never seen GPP's customer view.
 **Options:**
 1. **Export from GPP the username, email and group(s) for active staff only. We create the logins and everyone sets a password from an invite email.**
 2. The office creates the logins by hand in Plenum (fine for under about 20 people).
+
+
+**Draft answer — option 1 (export from GPP, invite emails).**
+- GPP admin exports: username, email, GPP group(s), active yes/no. Active staff only.
+- Group mapping: Technician → Technician; Dispatcher → Dispatch; Service Coordinator → Coordinator; Accounting → Coordinator + invoices.credit; Management → Manager; Owner → CEO. Anything unmapped → Dispatch (least office access) and flagged for review.
+- Every login gets an invite email (link valid 7 days) to set their own password; 2-step sign-in required for Manager/CEO roles.
+- Leavers in GPP are **not** created. Shared logins (e.g. "office") are split into personal ones.
+- Owner: GPP admin (export), Office manager (review list). Effort: S (import script exists).
 
 ## B. How people work (P2)
 
@@ -66,6 +88,13 @@ We have never seen GPP's customer view.
 2. Automatically for every scheduled visit with a customer email.
 3. Automatically, for maintenance (PM) visits only.
 
+
+**Draft answer — option 3 (automatic for maintenance visits only), others on click.**
+- PM visits are planned weeks ahead and often need building access → the customer contact on the contract gets a "please confirm" email automatically **5 business days** before the visit.
+- Service calls are same/next-day → no automatic email; the office can still click "Request confirmation".
+- No reply after 2 business days → dispatch sees "Unconfirmed" on the board (no further emails to the customer).
+- Effort: S (rule in automatic emails).
+
 ### M-645 — Note emails: "Email TO staff", Reminder, Watch
 **Now in Plenum:**
 - A note can email staff.
@@ -78,6 +107,13 @@ We have never seen GPP's customer view.
 1. **Watch: one email per change. Reminders: a daily digest at 7:00.**
 2. Both as a daily digest.
 3. Both immediately.
+
+
+**Draft answer — option 1.**
+- **Watch:** one email per change, but grouped: changes on the same record within 15 minutes go out as one email. Your own changes never email you.
+- **Reminders / pending notes:** a daily digest at **7:00** (Mon–Fri) listing what is due today and overdue; nothing on weekends.
+- **"Email TO staff" on a note:** sent immediately (it's a direct message).
+- Everyone can switch watch emails off in My settings. Effort: S.
 
 ### M-700 — What a technician may see and do
 **Now in Plenum:**
@@ -96,6 +132,14 @@ We have never seen GPP's customer view.
 2. Let every tech see all jobs, but not prices.
 3. Have someone with a Technician login walk through GPP with us for 20 minutes, then decide.
 
+
+**Draft answer — option 1 (Plenum default), plus phone numbers.**
+- Techs see: their own assigned work orders and quotes, the building, its equipment and full history, site contacts' **names and phone numbers** (needed to get access), customer requests and notes marked internal.
+- Techs do **not** see: prices, rates, margins, invoices, other techs' jobs (except via the team leader's crew view), customer emails/billing addresses.
+- Techs can: log time and materials (no prices), fill unit tasks and readings, write work performed/recommended, take photos and signatures, create a quote request (office prices it).
+- **Lead techs** (named list): Full access to all jobs + can send quotes (already "Can send quotes" in Admin › Staff).
+- 20-minute walkthrough in GPP with a Technician login still recommended to catch anything missed. Effort: none / S.
+
 ### M-727 — Who can change prices, rates, markups and status
 **Now in Plenum:** separate permissions for:
 - invoice edit, approve, credit;
@@ -112,6 +156,12 @@ Missing: a permission to override a material's sell price on a work order.
 2. Managers only.
 3. Anyone with office access, no log.
 
+
+**Draft answer — option 1 (office yes, techs no, always logged).**
+- Override of a material sell price on a work order: Dispatch, Coordinator, Manager, CEO. Not technicians.
+- Every override writes a history line: old price → new price, who, when; overrides more than **25 % below** the calculated price also show on the invoice review queue as "Price overridden".
+- Price book, rates, markups, settings: Manager/CEO only (as now). Invoice approve: Manager/CEO; credit notes: Coordinator and up (as now). Effort: S.
+
 ## C. Accounting
 
 ### M-644 — Statements and bulk status changes
@@ -125,6 +175,13 @@ Missing: a permission to override a material's sell price on a work order.
 1. **Add a bulk "Mark sent" / "Mark paid" for selected invoices on the Invoices page (office managers only).**
 2. Not needed. The QuickBooks export marks invoices as exported, and payment status stays in QuickBooks.
 
+
+**Draft answer — option 1 (bulk "Mark sent / Mark paid"), managers only.**
+- On Invoices (Classic and Modern): select rows → "Mark sent" or "Mark paid" with a date; Manager/CEO only; each invoice gets a history line.
+- On Quotes (contract card): select → "Mark sent" / "Mark approved", same rule — GPP has it (M-433), it's cheap.
+- QuickBooks stays the master for payments: when payments are synced later, "Mark paid" is still useful for cheques recorded outside QB.
+- Effort: S.
+
 ### M-726 — Closing out a progress-billed job
 **Now in Plenum:** the final invoice deducts previous progress billing and releases the holdback.
 
@@ -136,6 +193,13 @@ Missing: a permission to override a material's sell price on a work order.
 1. **A separate "Holdback release" invoice, created as a reminder 55 days after the final invoice.**
 2. Release the holdback on the final invoice, as now.
 3. Holdback is handled manually in QuickBooks; Plenum only reports it.
+
+
+**Draft answer — option 1 (separate holdback release invoice, reminder at day 55).**
+- Progress invoices hold back **10 %** (BC Builders Lien Act).
+- The final invoice deducts previous billing and **keeps** the holdback.
+- 55 days after the final invoice (lien period for substantial completion), the office gets a task "Release holdback for WO #…"; one click creates a separate "Holdback release" invoice for the held amount.
+- If a lien is filed, the task is snoozed by the office. Accounting to confirm 10 % and the 55-day count from the final invoice date (vs. certificate of completion). Effort: S–M.
 
 ### M-660 — Time types and payroll codes
 **Now in Plenum:**
@@ -152,6 +216,13 @@ GPP has seven types. The two Plenum lacks:
 **Options:**
 1. **Send us the payroll earning-code list. We add the missing types with their codes.**
 2. The five types are enough. Accounting maps the codes in the payroll system.
+
+
+**Draft answer — option 1 (add the two missing types with codes from payroll).**
+- Add types: **"OT 1.5 (accounting only)"** — not billed to the customer, paid at 1.5; and split call-out into **"Call Out – first 8 h (1.5)"** / **"Call Out – over 8 h (2.0)"** applied automatically as now.
+- Default earning codes (to be replaced by payroll's list): REG, OT15, OT20, CO15, CO20, OT15A.
+- Accounting sends the earning-code list from the payroll provider; codes are editable in Settings › Payroll without a release.
+- Effort: S.
 
 ### M-091 — Work-order report options
 **Now in Plenum:**
@@ -172,6 +243,13 @@ Missing:
 2. Add all four.
 3. None. The existing reports and Excel export are enough.
 
+
+**Draft answer — option 1 (pull-through and total WIP now).**
+- **Pull-through:** quotes sent in the period → % approved and turned into work orders, and $ value; by sales rep and by business unit.
+- **Total WIP:** open work orders with labour/material logged but not invoiced — count and $ at sell price, by business unit; links to the list.
+- Est. vs actual time and average milestone times: added later if management asks (data is already captured).
+- Shown on Reports and in the monthly KPI email to management. Effort: S–M.
+
 ## D. Data to migrate
 
 ### M-675 — Document templates, wiki, mind map
@@ -182,6 +260,12 @@ Missing:
 **Options:**
 1. **Export them from GPP (copy and paste is fine). We load what's still current.**
 2. Start fresh in Plenum.
+
+
+**Draft answer — option 1 (export, load what's current).**
+- Office exports GPP document templates (quote / invoice / report wording) and wiki pages as copy-paste into one document.
+- Load into Plenum: templates → Settings › Document templates; wiki → Knowledge base (tagged "from GPP").
+- Rule: anything not used in the last 12 months is left behind. Mind map: not migrated. Effort: S (manual load).
 
 ### M-720 — History and open invoices of migrated work orders
 **Now in Plenum:** the import loads:
@@ -197,5 +281,14 @@ It does not load notes/history or invoices.
 2. Everything from the last 2 years.
 3. Open work orders only. Unpaid invoices stay in QuickBooks.
 
+
+**Draft answer — option 1 (open work orders with notes + unpaid invoices).**
+- Migrate: all organizations, people, buildings, equipment, contracts, maintenance profiles; **open** work orders and quotes **with their notes/history**; **unpaid invoices** (status, amounts, dates) so statements and reminders work from day one.
+- Closed work orders: stay in GPP read-only for 12 months; equipment carries "last serviced" date so PM history isn't lost.
+- Cut-over: data frozen in GPP on a Friday after close; import over the weekend; Monday start in Plenum; GPP read-only from then.
+- Needs: extend the importer with notes/history and invoices. Effort: M.
+
 ---
+Draft answers below each question are my proposal — edit them in place (or reply by email); anything left unchanged ships as written.
+
 Answers can go straight into this file or come back by email. Each answer maps to one task of size S or M, apart from M-618 and M-643: those depend on what the GPP comparison turns up.
