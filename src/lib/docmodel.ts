@@ -7,10 +7,10 @@ import { ratesFor, companyForUnit, DEFAULT_COMPANY, docTextFor, economics, fmtDa
 import type { Building, Contract, DocTemplate, Equipment, Invoice, Org, Person, WorkOrder } from "./types";
 
 export interface DocData { settings: CalcSettings; workOrders: WorkOrder[]; invoices: Invoice[]; contracts: Contract[]; buildings: Building[]; orgs: Org[]; people: Person[]; equipment: Equipment[]; docTemplates: DocTemplate[] }
-export interface DocTable { label?: string; head: string[]; right: number[]; rows: string[][]; note?: string }
+export interface DocTable { label?: string; head: string[]; right: number[]; rows: string[][]; note?: string; /** column shares of the width, summing to 1 */ widths?: number[] }
 export type DocBlock = { label?: string; text: string } | { table: DocTable };
 export interface DocModel {
-  kind: "invoice" | "quote" | "report" | "statement"; title: string; no: string; date: string; letterhead: CompanyInfo;
+  kind: "invoice" | "quote" | "report" | "statement" | "building"; title: string; no: string; date: string; letterhead: CompanyInfo;
   parties: { label: string; lines: string[] }[]; blocks: DocBlock[]; totals?: { label: string; value: string; strong?: boolean }[];
   after: DocBlock[]; signatures?: string[]; footer?: string; woId?: number; fileName: string;
 }
@@ -21,7 +21,20 @@ const totals = (sub: number, gst = round2(sub * GST)) => [{ label: "Subtotal", v
 export const lineDetail = (l: { qty?: number; rate?: number; noGst?: boolean }) => [l.qty != null && l.rate != null ? `${l.qty} × ${money2(l.rate)}` : "", l.noGst ? "no GST" : ""].filter(Boolean).join(" · ");
 const unitOf = (d: DocData, w?: WorkOrder) => d.contracts.find((c) => c.id === w?.contractId)?.businessUnit;
 const head = (d: DocData, unit?: string) => companyForUnit(d.settings.company ?? DEFAULT_COMPANY, d.settings.unitProfiles, unit);
+/** Units on the work order, for the invoice (M-504). */
+const eqBlock = (d: DocData, w: WorkOrder): DocBlock[] => { const eq = w.equipmentIds.map((x) => d.equipment.find((q) => q.id === x)).filter((q): q is Equipment => !!q); return eq.length ? [{ label: "Equipment", text: eq.map((q) => [q.tag, q.type, q.location].filter(Boolean).join(" · ")).join("\n") }] : []; };
 const safe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, "-");
+
+/** Maintenance (PM) results per unit: tasks done and readings against their range (GPP Maintenance Report, M-624). */
+export function maintenanceTables(equipment: Equipment[], w: WorkOrder): DocTable[] {
+  const fmtV = (i: { value?: number | null; unit?: string; min?: number; max?: number; out?: boolean }) => i.value == null ? "" : `${i.value}${i.unit ? ` ${i.unit}` : ""}${i.out ? " — out of range" : ""}`;
+  const range = (i: { min?: number; max?: number }) => i.min != null || i.max != null ? `${i.min ?? ""}–${i.max ?? ""}` : "";
+  const units = Object.entries(w.unitChecks ?? {}).map(([eid, c]) => { const q = equipment.find((e) => e.id === Number(eid));
+    return { label: `${q ? [q.tag, q.type, q.location].filter(Boolean).join(" · ") : `Unit ${eid}`} — ${c.name}`, head: ["Task / reading", "Done", "Value", "Range"], right: [], widths: [0.5, 0.1, 0.25, 0.15],
+      rows: c.items.map((i) => [i.text, i.done ? "Yes" : "No", fmtV(i), range(i)]) }; });
+  const lists = (w.checklists ?? []).map((c) => ({ label: `Checklist — ${c.name}`, head: ["Task", "Done", "Note"], right: [], widths: [0.55, 0.1, 0.35], rows: c.items.map((i) => [i.text, i.done ? "Yes" : "No", i.note ?? ""]) }));
+  return [...units, ...lists];
+}
 
 function parties(d: DocData, w: WorkOrder) {
   const o = d.orgs.find((x) => x.id === w.orgId); const co = w.coOrgId ? d.orgs.find((x) => x.id === w.coOrgId) : undefined; const b = d.buildings.find((x) => x.id === w.buildingId);
@@ -41,7 +54,7 @@ export function invoiceDoc(d: DocData, id: number, opts: { detail?: boolean } = 
   const title = inv.credit ? "Credit note" : inv.progress ? "Progress invoice" : "Invoice";
   return {
     kind: "invoice", title, no: String(inv.id), date: fmtDate(inv.date), letterhead: L, parties: parties(d, w), woId: w.id,
-    blocks: [...(inv.creditFor ? [{ text: `Issued against invoice #${inv.creditFor}` }] : []), ...tx(undefined, dt.intro), { label: "Work order", text: `#${w.id} ${typeCode(c, "WO")}` }, ...tx(undefined, inv.note), ...tx("Your request", w.customerRequest), ...tx("Work performed", w.workPerformed),
+    blocks: [...(inv.creditFor ? [{ text: `Issued against invoice #${inv.creditFor}` }] : []), ...tx(undefined, dt.intro), { label: "Work order", text: `#${w.id} ${typeCode(c, "WO")}` }, ...tx(undefined, inv.note), ...tx("Your request", w.customerRequest), ...tx("Caller", w.caller), ...eqBlock(d, w), ...tx("Work performed", w.workPerformed),
       { table: { head: ["Item", "Description", "Amount"], right: [2], rows: inv.lines.map((l) => [l.kind, [l.description, lineDetail(l)].filter(Boolean).join("\n"), money2(l.amount)]) } }],
     totals: totals(sub, invoiceGst(inv)),
     after: [
@@ -81,15 +94,16 @@ export function reportDoc(d: DocData, woId: number, today = new Date()): DocMode
   const techs = [...new Set(w.roles.filter((r) => r.personId && ["Primary Tech", "Secondary Tech", "Team Leader"].includes(r.type)).map((r) => name(r.personId)))];
   const eq = w.equipmentIds.map((x) => d.equipment.find((q) => q.id === x)).filter((q): q is Equipment => !!q);
   return {
-    kind: "report", title: "Field report", no: String(w.id), date: fmtDate(today.toISOString()), letterhead: L, parties: parties(d, w), woId: w.id,
+    kind: "report", title: Object.keys(w.unitChecks ?? {}).length ? "Maintenance report" : "Field report", no: String(w.id), date: fmtDate(today.toISOString()), letterhead: L, parties: parties(d, w), woId: w.id,
     blocks: [...tx(undefined, dt.intro), { label: "Request", text: w.customerRequest }, { label: "Work performed", text: w.workPerformed || "—" },
       ...(techs.length ? [{ label: "Technicians", text: techs.join(", ") }] : []),
       ...(eq.length ? [{ label: "Equipment serviced", text: eq.map((q) => `${q.tag} ${q.type}${q.location ? ` (${q.location})` : ""}`).join(", ") }] : []),
       ...(w.time.length ? [{ label: "Time on site", text: w.time.map((t) => `${fmtDate(t.date)} — ${name(t.personId)}: ${t.hours.toFixed(1)} h${t.type !== "Regular" ? ` (${t.type})` : ""}`).join("\n") }] : []),
-      ...(w.materials.length ? [{ label: "Materials used", text: w.materials.map((m) => `${m.qty} × ${m.item}`).join("\n") }] : [])],
+      ...(w.materials.length ? [{ label: "Materials used", text: w.materials.map((m) => `${m.qty} × ${m.item}`).join("\n") }] : []),
+      ...maintenanceTables(d.equipment, w).map((table) => ({ table }))],
     after: tx(undefined, dt.closing),
     signatures: [`Customer signature${w.signature ? ` — ${w.signature.name}, ${fmtDate(w.signature.at)}` : ""}`, `Technician${techs.length ? ` — ${techs.join(", ")}` : ""}`],
-    fileName: safe(`Field report ${w.id}.pdf`),
+    fileName: safe(`${Object.keys(w.unitChecks ?? {}).length ? "Maintenance report" : "Field report"} ${w.id}.pdf`),
   };
 }
 
@@ -113,5 +127,25 @@ export function statementDoc(d: DocData, orgId: number, unit?: string, today = n
     totals: [...buckets.map(([label, lo, hi]) => ({ label, value: money2(rows.filter((r) => r.age >= lo && r.age <= hi).reduce((a, r) => a + r.total, 0)) })), { label: "Balance due", value: money2(sum), strong: true }],
     after: [], footer: `Please remit within 30 days of invoice date. ${L.gstNo}. Questions about this statement: ${L.phone}.`,
     fileName: safe(`Statement ${org.accountCode ?? org.id} ${ymd}.pdf`),
+  };
+}
+
+/** Customer building report (GPP BldgPrint, M-624): work recommended, work performed since `from`, active equipment. Mirrors the print page. */
+export function buildingDoc(d: DocData, buildingId: number, from: string, unit?: string, today = new Date()): DocModel | null {
+  const b = d.buildings.find((x) => x.id === buildingId); if (!b) return null;
+  const wos = d.workOrders.filter((w) => w.buildingId === b.id && w.kind === "WO");
+  const done = wos.filter((w) => w.closed || w.workPerformed).filter((w) => (w.time.map((t) => t.date ?? "").sort().pop() || w.createdAt.slice(0, 10)) >= from).sort((a, z) => z.id - a.id);
+  const rec = [...wos.filter((w) => w.workRecommended?.trim()).map((w) => `${w.workRecommended} (From work order #${w.id})`),
+    ...d.workOrders.filter((w) => w.kind === "QO" && w.buildingId === b.id && !["Approved", "Declined"].includes(w.quoteStatus ?? "")).map((w) => `${w.customerRequest} (Quote${w.quoteStatus ? ` · ${w.quoteStatus}` : ""} #${w.id})`)];
+  const eq = d.equipment.filter((e) => e.buildingId === b.id && e.status !== "Inactive").sort((a, z) => (a.sort ?? 9999) - (z.sort ?? 9999) || a.tag.localeCompare(z.tag, undefined, { numeric: true }));
+  const org = d.orgs.find((o) => o.id === b.orgId); const ymd = today.toISOString().slice(0, 10);
+  return {
+    kind: "building", title: "Building report", no: String(b.id), date: fmtDate(ymd), letterhead: head(d, unit),
+    parties: [{ label: "Building", lines: [b.name, `${b.address}, ${b.city}`, org?.name ?? "", `Work since ${fmtDate(from)}`] }],
+    blocks: [{ label: "Work recommended", text: rec.length ? rec.map((r) => `• ${r}`).join("\n") : "Nothing outstanding." },
+      { table: { label: "Work performed", head: ["WO", "Request", "Work performed"], right: [], widths: [0.1, 0.4, 0.5], rows: done.length ? done.map((w) => [`#${w.id}`, w.customerRequest, w.workPerformed || "—"]) : [["", "No work in this period.", ""]] } },
+      { table: { label: `Equipment (${eq.length})`, head: ["Tag", "Type", "Make / model", "Serial", "Location", "Last inspected"], right: [], widths: [0.1, 0.18, 0.24, 0.16, 0.18, 0.14],
+        rows: eq.map((e) => [e.tag, e.type, [e.manufacturer, e.model].filter(Boolean).join(" "), e.serial ?? "", e.location ?? "", e.lastInspected ? fmtDate(e.lastInspected) : ""]) } }],
+    after: [], fileName: safe(`Building report ${b.id} ${ymd}.pdf`),
   };
 }

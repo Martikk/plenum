@@ -203,7 +203,7 @@ function Visits({ visits, canAnswer, onDone }: { visits: NonNullable<PortalData[
           <div className="flex-1 min-w-48"><div className="font-medium num">{when(v.start)}</div><div className="text-[13px] text-ink-2">{v.building} · #{v.woId}{v.tech ? ` · ${v.tech}` : ""} — {v.request}</div></div>
           {v.confirmedAt ? <Pill tone="complete">Confirmed</Pill> : v.changeAsked ? <Pill tone="incomplete">New time requested</Pill> : canAnswer && (asking === k
             ? <span className="flex flex-wrap gap-2 items-center"><input className="field !h-11 !w-56" aria-label="What time suits you?" placeholder="What suits you? (optional)" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /><button className="btn !h-11" onClick={() => void answer(v, "change")}>Send</button><button className="btn btn-ghost !h-11" onClick={() => setAsking(null)}>Cancel</button></span>
-            : <span className="flex gap-2"><button className="btn btn-primary !h-11" onClick={() => void answer(v, "confirm")}>Confirm this time</button><button className="btn !h-11" onClick={() => setAsking(k)}>Need a different time</button></span>)}
+            : <span className="flex flex-wrap gap-2"><button className="btn btn-primary !h-11" onClick={() => void answer(v, "confirm")}>Confirm this time</button><button className="btn !h-11" onClick={() => setAsking(k)}>Need a different time</button></span>)}
         </li>); })}</ul>
       {err && <p role="alert" className="text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
     </section>

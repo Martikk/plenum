@@ -48,7 +48,7 @@ export function SalesReport() {
 }
 
 type Series = Record<string, { day: string; value: number | null }[]>;
-const fmtK = (unit: string, v: number | null | undefined) => v == null ? "—" : unit === "pct" ? `${(v * 100).toFixed(1)}%` : unit === "ratio" ? v.toFixed(2) : String(Math.round(v));
+const fmtK = (unit: string, v: number | null | undefined) => v == null ? "—" : unit === "pct" ? `${(v * 100).toFixed(1)}%` : unit === "ratio" ? v.toFixed(2) : unit === "money" ? money(v) : String(Math.round(v));
 
 function Spark({ pts, w = 140, h = 34, big }: { pts: { day: string; value: number | null }[]; w?: number; h?: number; big?: boolean }) {
   const vals = pts.filter((p) => p.value != null) as { day: string; value: number }[];

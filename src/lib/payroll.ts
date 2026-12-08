@@ -46,3 +46,19 @@ export function payrollRows(lines: PayrollLine[], L: PayrollLookups, cfg: Payrol
 /** Staff with hours in the export but no employee number: the payroll import would reject their rows. */
 export const missingEmpNo = (lines: PayrollLine[], person: PayrollLookups["person"]) =>
   [...new Set(lines.map((l) => l.t.personId))].map((id) => person(id)).filter((p): p is Person => !!p && !p.employeeNo);
+
+/** Payroll "Service" layout (M-718): Last Name, First Name, Person Code (employee #) per time entry. */
+export const SERVICE_HEADERS = ["Last Name", "First Name", "Person Code", "Work Date", "Hours", "Earning", "Rate", "WO", "Bus Unit"];
+export const splitName = (name: string): [string, string] => { const parts = name.trim().split(/\s+/); return parts.length > 1 ? [parts[parts.length - 1], parts.slice(0, -1).join(" ")] : [parts[0] ?? "", ""]; };
+export function serviceRows(lines: PayrollLine[], L: PayrollLookups, cfg: PayrollCfg = {}): (string | number)[][] {
+  const codes = { ...DEFAULT_PAY_CODES, ...Object.fromEntries(Object.entries(cfg.codes ?? {}).filter(([, v]) => v && v.trim())) } as Record<TimeType, string>;
+  return lines.map(({ w, t }) => { const p = L.person(t.personId); const [last, first] = splitName(p?.name ?? `#${t.personId}`);
+    return [last, first, p?.employeeNo ?? "", t.date, Number(t.hours.toFixed(2)), codes[t.type], PAY_RATE[t.type].toFixed(2), w.id, L.bu(w) ?? ""]; });
+}
+
+/** Labour job-cost transactions (M-717): hours × the person's labour cost rate × the time type's multiplier, per entry. */
+export const LABOUR_TX_HEADERS = ["Date", "WO", "Contract", "Bus Unit", "Emp #", "Person", "Type", "Hours", "Cost Rate", "Multiplier", "Cost"];
+export function labourTxRows(lines: PayrollLine[], L: PayrollLookups, costRate: (p?: Person) => number): (string | number)[][] {
+  return lines.map(({ w, t }) => { const p = L.person(t.personId); const rate = costRate(p); const mult = PAY_RATE[t.type];
+    return [t.date, w.id, w.contractId ?? "", L.bu(w) ?? "", p?.employeeNo ?? "", p?.name ?? `#${t.personId}`, t.type, Number(t.hours.toFixed(2)), rate.toFixed(2), mult.toFixed(2), (t.hours * rate * mult).toFixed(2)]; });
+}

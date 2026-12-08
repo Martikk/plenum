@@ -61,7 +61,7 @@ export const SKILLS: Skill[] = ["Backflow Ticket", "Boiler / Hydronic Specialist
 /** GPP spellings the importer maps onto Plenum's skill names. */
 export const SKILL_ALIASES: Record<string, Skill> = { "Boiler Tech / Hydronic Heating Specialist": "Boiler / Hydronic Specialist" };
 
-export interface Org { id: number; name: string; category: string; accountCode?: string; parentId?: number; phone?: string; email?: string; address?: string;
+export interface Org { id: number; name: string; category: string; /** More categories besides the main one (M-261). */ categories?: string[]; accountCode?: string; parentId?: number; phone?: string; email?: string; address?: string;
   /** Suppliers: the vendor name/code QuickBooks knows them by (bills must match it exactly). */
   vendorCode?: string;
   /** Opt-outs from automatic emails: no unpaid-invoice reminders / no quote follow-ups to this customer (T-25). */

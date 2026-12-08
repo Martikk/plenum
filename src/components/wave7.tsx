@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRightLeft, Hand, History, Plus, RotateCcw, ShieldCheck } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { companyForUnit, DEFAULT_COMPANY, DEFAULT_REFRIGERANTS, fmtDateTime, parseTypeLines, typeLines, type UnitProfile, GPP_GROUPS, PERMS, ROLE_PERMS, type AccessGroup, type CompanyInfo, type Perm } from "@/lib/logic";
+import { companyForUnit, logoError, DEFAULT_COMPANY, DEFAULT_REFRIGERANTS, fmtDateTime, parseTypeLines, typeLines, type UnitProfile, GPP_GROUPS, PERMS, ROLE_PERMS, type AccessGroup, type CompanyInfo, type Perm } from "@/lib/logic";
 import { apiEnabled, saveAccessGroups, versions, type Version } from "@/lib/api";
 import { Field, UrgencyTag } from "@/components/ui";
 import { useStaffLabel } from "@/components/wave8";
@@ -50,7 +50,7 @@ export function CompanySettings() {
       <div>
         <h2 className="font-semibold mb-1">Company & documents</h2>
         <p className="text-[12.5px] text-ink-3 mb-3">Printed on quotes, invoices, statements and field reports.</p>
-        <div className="grid sm:grid-cols-2 gap-3">{t("name", "Company name")}{t("phone", "Phone")}{t("address", "Address", true)}{t("email", "Email")}{t("gstNo", "GST registration")}{t("paymentTerms", "Payment terms", true)}{t("footer", "Footer line", true)}</div>
+        <div className="grid sm:grid-cols-2 gap-3">{t("name", "Company name")}{t("phone", "Phone")}{t("address", "Address", true)}{t("email", "Email")}{t("gstNo", "GST registration")}{t("paymentTerms", "Payment terms", true)}{t("footer", "Footer line", true)}<LogoField label="Company logo" value={c.logo} onChange={(logo) => setC({ ...c, logo })} /></div>
       </div>
       <div className="grid sm:grid-cols-4 gap-4">
         <Field label="Dispatch zones (one per line)" hint="Each building belongs to one; filters dispatch and the map"><textarea className="field min-h-28" value={zn} onChange={(e) => setZn(e.target.value)} placeholder={"Vancouver\nNorth Shore\nRichmond"} /></Field>
@@ -68,7 +68,7 @@ export function CompanySettings() {
           return (
             <details key={u} className="rounded-lg border border-line p-3" open={!!up[u] && Object.values(up[u]).some(Boolean)}>
               <summary className="cursor-pointer font-medium text-[13.5px]">{u}{p.code ? <span className="ml-2 font-mono text-ink-3">{p.code}</span> : null}</summary>
-              <div className="grid sm:grid-cols-4 gap-2 mt-2">{f("code", "Export code")}{f("name", "Name on documents")}{f("phone", "Phone")}{f("email", "Email")}{f("address", "Address", true)}{f("gstNo", "GST registration")}{f("paymentTerms", "Payment terms")}</div>
+              <div className="grid sm:grid-cols-4 gap-2 mt-2">{f("code", "Export code")}{f("name", "Name on documents")}{f("phone", "Phone")}{f("email", "Email")}{f("address", "Address", true)}{f("gstNo", "GST registration")}<LogoField label={`${u}: Logo`} value={p.logo} onChange={(logo) => setUp({ ...up, [u]: { ...p, logo } })} />{f("paymentTerms", "Payment terms")}</div>
             </details>);
         })}</div>
       </div>}
@@ -243,5 +243,25 @@ export function AccessGroups() {
         {missingGpp.length > 0 && <button className="btn btn-sm mt-2" onClick={addGpp}><Plus size={13} />Add the {missingGpp.length} GPP groups</button>}
       </details>
     </section>
+  );
+}
+
+/** Upload a PNG/JPEG letterhead logo (≤ 100 KB), stored as a data URL in Settings (M-652). */
+function LogoField({ label, value, onChange }: { label: string; value?: string; onChange: (v?: string) => void }) {
+  const [err, setErr] = useState("");
+  const pick = (f?: File) => {
+    setErr(""); if (!f) return;
+    if (!/^image\/(png|jpeg)$/.test(f.type)) return setErr("PNG or JPEG only");
+    const r = new FileReader(); r.onload = () => { const v = String(r.result); const e = logoError(v); if (e) setErr(e); else onChange(v); }; r.readAsDataURL(f);
+  };
+  return (
+    <Field label={label} className="sm:col-span-2">
+      <div className="flex flex-wrap items-center gap-3 min-w-0">
+        {value ? <img src={value} alt={label} className="h-10 max-w-40 object-contain border border-line rounded bg-white p-0.5" /> : <span className="text-[12.5px] text-ink-3">None — the company logo is used</span>}
+        <input type="file" accept="image/png,image/jpeg" aria-label={`${label} file`} className="text-[12.5px] max-w-full min-w-0" onChange={(e) => pick(e.target.files?.[0])} />
+        {value && <button type="button" className="btn btn-sm" onClick={() => onChange(undefined)}>Remove</button>}
+      </div>
+      {err && <p role="alert" className="text-[12.5px] mt-1" style={{ color: "var(--danger)" }}>{err}</p>}
+    </Field>
   );
 }

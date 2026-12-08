@@ -68,17 +68,18 @@ export interface CalcSettings {
   /** Payroll export: earning code per time type, pay period length and a first day of any period. */
   payroll?: { codes?: Partial<Record<TimeType, string>>; periodDays?: number; periodAnchor?: string };
 }
-export interface CompanyInfo { name: string; address: string; phone: string; email?: string; gstNo: string; paymentTerms: string; footer?: string }
+export interface CompanyInfo { name: string; address: string; phone: string; email?: string; gstNo: string; paymentTerms: string; footer?: string; /** PNG/JPEG data URL (M-652). */ logo?: string }
 export interface EmailPreset { name: string; subject?: string; body: string }
 /** Fill a preset's fields; unknown fields stay as typed. */
 export const fillPreset = (text: string, v: Record<string, string | undefined>) => text.replace(/\{(contact|site|wo|company)\}/g, (m, k: string) => v[k] ?? m);
-export interface UnitProfile { code?: string; name?: string; address?: string; phone?: string; email?: string; gstNo?: string; paymentTerms?: string; footer?: string }
+export interface UnitProfile { code?: string; name?: string; address?: string; phone?: string; email?: string; gstNo?: string; paymentTerms?: string; footer?: string; logo?: string }
 /** The letterhead for a business unit: its own details where filled in, the company's otherwise. */
 export function companyForUnit(company: CompanyInfo, profiles: Record<string, UnitProfile> | undefined, unit: string | undefined): CompanyInfo {
   const p = unit ? profiles?.[unit] : undefined;
   if (!p) return company;
   const pick = (k: keyof UnitProfile & keyof CompanyInfo) => (p[k]?.trim() ? p[k]!.trim() : company[k]);
-  return { ...company, name: pick("name") ?? company.name, address: pick("address") ?? "", phone: pick("phone") ?? "", email: pick("email"), gstNo: pick("gstNo") ?? "", paymentTerms: pick("paymentTerms") ?? "", footer: pick("footer") };
+  const logo = p.logo || company.logo;
+  return { ...company, ...(logo ? { logo } : {}), name: pick("name") ?? company.name, address: pick("address") ?? "", phone: pick("phone") ?? "", email: pick("email"), gstNo: pick("gstNo") ?? "", paymentTerms: pick("paymentTerms") ?? "", footer: pick("footer") };
 }
 /** A business unit as it appears in export files: its code when set, else its name. */
 export const unitCode = (profiles: Record<string, UnitProfile> | undefined, unit: string | undefined) => (unit ? profiles?.[unit]?.code?.trim() || unit : "");
@@ -945,3 +946,16 @@ export function buildingFieldsError(b: { id?: number; province?: unknown; postal
   }
   return null;
 }
+
+/** An organization's main category plus any extra ones (M-261). */
+export const orgCategories = (o: { category: string; categories?: string[] }) => [...new Set([o.category, ...(o.categories ?? [])].filter(Boolean))];
+export function orgCategoriesError(v: unknown): string | null {
+  if (v == null) return null;
+  if (!Array.isArray(v) || v.length > 10 || v.some((x) => typeof x !== "string" || !x.trim() || x.length > 60)) return "Up to 10 extra categories, each up to 60 characters";
+  return null;
+}
+
+/** A letterhead logo: PNG or JPEG data URL up to about 100 KB (M-652). */
+export const LOGO_MAX = 140_000;
+export const logoError = (v: unknown): string | null => v == null || v === "" ? null
+  : typeof v === "string" && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= LOGO_MAX ? null : "Logo must be a PNG or JPEG up to 100 KB";

@@ -2,7 +2,7 @@
  * Advanced search: every register is described here as filters + columns (no UI). The search page renders any of them
  * with the same features: filters kept in the URL, sorting, group-by totals ("report"), selection, CSV, saved searches.
  */
-import { deriveStatus, economics, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
+import { deriveStatus, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
 import { DECLINE_REASONS, MATERIAL_STATUSES, SKILLS } from "./types";
 import { TECH_ROLES } from "./types";
 import type { Building, Contract, Equipment, Invoice, MaterialEntry, Org, Person, PriceItem, Procedure, Project, Role, TimeEntry, TimeOff, WorkOrder } from "./types";
@@ -100,6 +100,7 @@ const wo: Entity<WorkOrder> = {
     { key: "quoteApproved", label: "Quote approved", type: "date", group: "Dates", get: (w) => w.milestones?.quoteApproved?.at.slice(0, 10) },
     { key: "completed", label: "Work complete", type: "date", group: "Dates", get: (w) => w.milestones?.completed?.at.slice(0, 10) },
     { key: "closedOn", label: "Closed", type: "date", group: "Dates", get: (w) => w.milestones?.closed?.at.slice(0, 10) },
+    { key: "updated", label: "Updated", type: "date", group: "Dates", get: (w) => w.history.reduce((a, h) => (h.at > a ? h.at : a), w.createdAt).slice(0, 10) },
     { key: "declineReason", label: "Decline reason", type: "select", group: "Quote", options: () => opt([...DECLINE_REASONS]), get: (w) => w.declineReason },
     { key: "created", label: "Created", type: "date", group: "Dates", get: (w) => w.createdAt.slice(0, 10) },
     { key: "due", label: "Due", type: "date", group: "Dates", get: (w) => w.due?.slice(0, 10) },
@@ -264,6 +265,7 @@ const invoice: Entity<Invoice> = {
     { key: "amount", label: "Amount $ (before tax)", type: "num", get: (i) => invoiceSubtotal(i) },
     { key: "woIds", label: "WO ID(s)", type: "ids", get: (i) => i.woId },
     { key: "org", label: "Customer", type: "select", options: orgOpts, get: (i, c) => String(c.wo(i.woId)?.orgId ?? "") },
+    { key: "acct", label: "Accounting code", type: "text", get: (i, c) => c.org(c.wo(i.woId)?.orgId)?.accountCode },
     { key: "po", label: "PO #", type: "text", get: (i, c) => c.wo(i.woId)?.po },
     { key: "ctype", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (i, c) => c.contract(c.wo(i.woId)?.contractId)?.type },
     { key: "unit", label: "Business unit", type: "select", options: (c) => opt(c.settings.businessUnits ?? uniq(c.contracts.map((k) => k.businessUnit))), get: (i, c) => c.contract(c.wo(i.woId)?.contractId)?.businessUnit },
@@ -361,14 +363,14 @@ const org: Entity<Org> = {
     { key: "ids", label: "ID(s)", type: "ids", get: (o) => o.id },
     { key: "name", label: "Name", type: "text", get: (o) => o.name },
     { key: "code", label: "Accounting code", type: "text", get: (o) => o.accountCode },
-    { key: "category", label: "Type", type: "select", options: (c) => opt(uniq(c.orgs.map((o) => o.category))), get: (o) => o.category },
+    { key: "category", label: "Type", type: "select", options: (c) => opt(uniq(c.orgs.flatMap((o) => orgCategories(o)))), get: (o) => orgCategories(o) },
     { key: "parent", label: "Parent", type: "select", options: orgOpts, get: (o) => String(o.parentId ?? "") },
     { key: "ctype", label: "Has contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (o, c) => c.contracts.filter((k) => k.active && k.orgId === o.id).map((k) => k.type) },
     { key: "city", label: "City", type: "select", options: cityOpts, get: (o, c) => c.buildings.filter((b) => b.orgId === o.id).map((b) => b.city) },
   ],
   columns: [
     { key: "name", label: "Organization", get: (o) => o.name, href: (o) => `/orgs?id=${o.id}` },
-    { key: "category", label: "Type", get: (o) => o.category, group: true },
+    { key: "category", label: "Type", get: (o) => orgCategories(o).join(" · "), group: true },
     { key: "code", label: "Account code", get: (o) => o.accountCode },
     { key: "parent", label: "Parent", get: (o, c) => c.org(o.parentId)?.name, group: true },
     { key: "buildings", label: "Buildings", get: (o, c) => c.buildings.filter((b) => b.orgId === o.id).length, kind: "num", sum: true },

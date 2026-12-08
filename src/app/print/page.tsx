@@ -6,7 +6,7 @@ import { apiEnabled, downloadPdf } from "@/lib/api";
 import { useLookups, useStore } from "@/lib/store";
 import { ratesFor, companyForUnit, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd } from "@/lib/logic";
 import { Logo } from "@/components/shell";
-import { lineDetail } from "@/lib/docmodel";
+import { lineDetail, maintenanceTables } from "@/lib/docmodel";
 import type { WorkOrder } from "@/lib/types";
 import { useCompany, useUnitCompany } from "@/components/wave7";
 import { docTextFor, DocSlotText } from "@/components/doc-templates";
@@ -17,7 +17,7 @@ function Header({ title, no, date, unit }: { title: string; no: string; date: st
   return (
     <div className="flex justify-between items-start border-b-2 border-ink pb-4 mb-6">
       <div className="flex gap-3 items-center">
-        <Logo size={40} />
+        {COMPANY.logo ? <img src={COMPANY.logo} alt={`${COMPANY.name} logo`} className="h-10 max-w-40 object-contain" /> : <Logo size={40} />}
         <div aria-label="Letterhead"><div className="text-[17px] font-semibold">{COMPANY.name}</div><div className="text-[12px] text-ink-2">{COMPANY.address} · {COMPANY.phone}{COMPANY.email ? ` · ${COMPANY.email}` : ""}</div></div>
       </div>
       <div className="text-right">
@@ -84,6 +84,8 @@ function Doc() {
         <Block label="Work order">#{w.id} {typeCode(L.contract(w.contractId), "WO")}</Block>
         {inv.note?.trim() && <div className="mb-5 whitespace-pre-wrap" aria-label="Invoice note">{inv.note}</div>}
         {w.customerRequest?.trim() && <Block label="Your request">{w.customerRequest}</Block>}
+        {w.caller?.trim() && <Block label="Caller">{w.caller}</Block>}
+        {w.equipmentIds.length > 0 && <Block label="Equipment">{w.equipmentIds.map((x) => L.equip(x)).filter(Boolean).map((q) => <div key={q!.id}>{[q!.tag, q!.type, q!.location].filter(Boolean).join(" · ")}</div>)}</Block>}
         {w.workPerformed && <Block label="Work performed">{w.workPerformed}</Block>}
         <table className="w-full text-[13px] border-collapse">
           <thead><tr className="border-b border-ink text-left"><th className="py-1.5">Item</th><th>Description</th><th className="text-right">Amount</th></tr></thead>
@@ -188,7 +190,7 @@ function Doc() {
   const techs = w.roles.filter((r) => r.personId && ["Primary Tech", "Secondary Tech", "Team Leader"].includes(r.type)).map((r) => L.person(r.personId)!.name);
   return (
     <>
-      <Header unit={unit} title="Field report" no={String(w.id)} date={fmtDate(new Date().toISOString())} />
+      <Header unit={unit} title={Object.keys(w.unitChecks ?? {}).length ? "Maintenance report" : "Field report"} no={String(w.id)} date={fmtDate(new Date().toISOString())} />
       <Parties w={w} />
       <DocSlotText text={dt.intro} />
       <Block label="Request">{w.customerRequest}</Block>
@@ -201,6 +203,10 @@ function Doc() {
         </Block>
       )}
       {w.materials.length > 0 && <Block label="Materials used">{w.materials.map((m) => `${m.qty} × ${m.item}`).join("\n")}</Block>}
+      {maintenanceTables(s.equipment, w).map((t) => (
+        <section key={t.label} aria-label={t.label} className="mb-5"><div className="label mb-1">{t.label}</div>
+          <table className="w-full text-[13px] border-collapse"><thead><tr className="border-b border-ink text-left">{t.head.map((h) => <th key={h} className="py-1.5">{h}</th>)}</tr></thead>
+            <tbody>{t.rows.map((r, i) => <tr key={i} className="border-b border-line">{r.map((c, j) => <td key={j} className="py-1.5 pr-2">{c}</td>)}</tr>)}</tbody></table></section>))}
       <DocSlotText text={dt.closing} />
       <div className="grid grid-cols-2 gap-10 mt-14 text-[12px] items-end">
         <div>{w.signature && <> <img src={w.signature.image} alt={`Signature of ${w.signature.name}`} className="h-16" /></>}
@@ -269,9 +275,9 @@ function BuildingReport({ id, unit }: { id: number; unit?: string }) {
 function PdfButton() {
   const q = useSearchParams(); const [err, setErr] = useState<string | null>(null);
   const doc = q.get("doc"); const kind = doc === "wo" ? "report" : doc;
-  if (!apiEnabled || !kind || !["invoice", "quote", "report", "statement"].includes(kind)) return null;
+  if (!apiEnabled || !kind || !["invoice", "quote", "report", "statement", "building"].includes(kind)) return null;
   const id = Number(kind === "statement" ? q.get("org") : q.get("id"));
-  const extra: Record<string, string> = {}; if (q.get("unit")) extra.unit = q.get("unit")!; if (q.get("detail")) extra.detail = q.get("detail")!;
+  const extra: Record<string, string> = {}; if (q.get("unit")) extra.unit = q.get("unit")!; if (q.get("detail")) extra.detail = q.get("detail")!; if (q.get("from")) extra.from = q.get("from")!;
   return <>{err && <span role="alert" className="text-[13px] self-center" style={{ color: "var(--danger)" }}>{err}</span>}
     <button className="btn" onClick={() => { setErr(null); downloadPdf(kind as "invoice", id, extra).catch((e) => setErr((e as Error).message)); }}><FileDown size={15} />Download PDF</button></>;
 }

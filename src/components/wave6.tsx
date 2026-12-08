@@ -4,9 +4,9 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Bell, BellOff, ClipboardList, Download, History, Plus, Search } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, money, pct, quickDate, ymd } from "@/lib/logic";
+import { DEFAULT_SETTINGS, deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, money, pct, quickDate, ymd } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
-import { DEFAULT_PAY_CODES, DEFAULT_PERIOD, PAYROLL_HEADERS, TIME_TYPES, missingEmpNo, payPeriod, payrollLines, payrollRows } from "@/lib/payroll";
+import { DEFAULT_PAY_CODES, DEFAULT_PERIOD, LABOUR_TX_HEADERS, PAYROLL_HEADERS, SERVICE_HEADERS, TIME_TYPES, labourTxRows, missingEmpNo, payPeriod, payrollLines, payrollRows, serviceRows } from "@/lib/payroll";
 import { Field } from "@/components/ui";
 import type { Contract, Equipment, WorkOrder } from "@/lib/types";
 
@@ -148,7 +148,9 @@ export function PayrollExport({ from: rFrom, to: rTo }: { from: string; to: stri
         <span className="flex flex-wrap gap-1 font-normal" role="group" aria-label="Period">{([["pay", "This pay period"], ["lastpay", "Last pay period"], ["day", "Today"], ["week", "This week"], ["month", "This month"], ["range", "Report period"]] as const).map(([k, l]) => <button key={k} aria-pressed={mode === k} className={`text-[12px] px-2 py-0.5 rounded-full border ${mode === k ? "border-primary text-primary bg-primary-soft" : "border-line"}`} onClick={() => setMode(k)}>{l}</button>)}</span>
         <select className="field !w-auto !py-0.5 text-[12.5px] font-normal" aria-label="Employee" value={personId} onChange={(e) => setPersonId(Number(e.target.value))}><option value={0}>All employees</option>{staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         {bus.length > 0 && <select className="field !w-auto !py-0.5 text-[12.5px] font-normal" aria-label="Business unit" value={bu} onChange={(e) => setBu(e.target.value)}><option value="">All business units</option>{bus.map((b) => <option key={b}>{b}</option>)}</select>}
-        <button className="btn btn-sm ml-auto" disabled={!entries.length} onClick={() => downloadCSV(`payroll-${from}-${to}`, PAYROLL_HEADERS, payrollRows(entries, PL, cfg))}><Download size={13} />Payroll CSV</button></div>
+        <button className="btn btn-sm ml-auto" disabled={!entries.length} onClick={() => downloadCSV(`payroll-${from}-${to}`, PAYROLL_HEADERS, payrollRows(entries, PL, cfg))}><Download size={13} />Payroll CSV</button>
+        <button className="btn btn-sm" disabled={!entries.length} onClick={() => downloadCSV(`payroll-service-${from}-${to}`, SERVICE_HEADERS, serviceRows(entries, PL, cfg))}><Download size={13} />Payroll (Service)</button>
+        <button className="btn btn-sm" disabled={!entries.length} onClick={() => { const lc = { ...DEFAULT_SETTINGS.labourCost, ...(s.settings.labourCost ?? {}) }; downloadCSV(`labour-transactions-${from}-${to}`, LABOUR_TX_HEADERS, labourTxRows(entries, PL, (p) => lc[p?.group ?? "Journeyman"] ?? lc.Journeyman)); }}><Download size={13} />Labour transactions</button></div>
       {missing.length > 0 && <p role="status" className="px-4 py-2 text-[12.5px] border-b border-line" style={{ color: "var(--warn)" }}>No employee # for {missing.map((p) => p.name).join(", ")}: add it in Admin → Staff before importing.</p>}
       <table className="tbl"><thead><tr><th>Emp #</th><th>Employee</th>{TIME_TYPES.map((t) => <th key={t} className="text-right">{t}</th>)}<th className="text-right">Total</th></tr></thead>
         <tbody>{people.map((p) => <tr key={p.id}><td className="font-mono text-[12.5px]">{p.no ?? "—"}</td><td>{p.name}</td>{TIME_TYPES.map((t) => <td key={t} className="text-right num">{p.byType[t] ? p.byType[t].toFixed(2) : ""}</td>)}<td className="text-right num font-semibold">{Object.values(p.byType).reduce((a, b) => a + b, 0).toFixed(2)}</td></tr>)}

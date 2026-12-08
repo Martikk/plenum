@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, Plus, Search, AlertTriangle, Pencil, Check, QrCode, Trash2 } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
-import { beltsText, filtersText, findBeltPrice, findFilterPrice, fmtDate, money2, refrigerantList, underWarranty, unitFilters } from "@/lib/logic";
+import { beltsText, duplicateIds, filtersText, findBeltPrice, findFilterPrice, fmtDate, money2, refrigerantList, underWarranty, unitFilters } from "@/lib/logic";
 import { Chip, Field, PageHeader } from "./ui";
 import { CROW } from "./classic";
 import type { Equipment } from "@/lib/types";
@@ -131,7 +131,9 @@ export function EquipmentList() {
     for (const e of s.equipment) if (e.serial) { const k = e.serial.trim().toUpperCase(); m.set(k, (m.get(k) ?? 0) + 1); }
     return m;
   }, [s.equipment]);
-  const isDup = (e: Equipment) => !!e.serial && (serialCount.get(e.serial.trim().toUpperCase()) ?? 0) > 1;
+  // M-696: the same serial anywhere, or the same building + type + tag, is a possible duplicate.
+  const sameTag = duplicateIds(s.equipment, (e) => (e.tag.trim() ? `${e.buildingId}|${e.type.trim().toLowerCase()}|${e.tag.trim().toUpperCase()}` : ""));
+  const isDup = (e: Equipment) => (!!e.serial && (serialCount.get(e.serial.trim().toUpperCase()) ?? 0) > 1) || sameTag.has(e.id);
   const types = [...new Set(s.equipment.map((e) => e.type))].sort();
   const refs = [...new Set(s.equipment.map((e) => e.refrigerant).filter(Boolean))].sort() as string[];
   const qq = q.trim().toLowerCase();
@@ -174,7 +176,7 @@ export function EquipmentList() {
             <input className="field !pl-8" placeholder="Tag, model, serial, refrigerant, filter size, address" value={q} onChange={(e) => setQ(e.target.value)} /></div>
           <select className="field !w-auto" aria-label="Equipment type" value={type} onChange={(e) => setType(e.target.value)}><option value="">All types</option>{types.map((t) => <option key={t}>{t}</option>)}</select>
           <select className="field !w-auto" aria-label="Refrigerant" value={ref} onChange={(e) => setRef(e.target.value)}><option value="">Any refrigerant</option>{refs.map((r) => <option key={r}>{r}</option>)}</select>
-          {dups > 0 && <Chip active={dupOnly} onClick={() => setDupOnly(!dupOnly)} count={dups}>Duplicate serials</Chip>}
+          {dups > 0 && <Chip active={dupOnly} onClick={() => setDupOnly(!dupOnly)} count={dups}>Possible duplicates</Chip>}
           <span className="text-ink-3 text-[12.5px] ml-auto">{list.length} of {s.equipment.length}</span>
         </div>
         <div className="overflow-x-auto">

@@ -256,6 +256,7 @@ function ClassicInvoiceSearch({ setLayout }: { setLayout: (l: Layout) => void })
       { label: "Location", kind: "text", get: (i) => { const b = L.building(wo(i)?.buildingId); return b ? `${b.address} ${b.city}` : undefined; }, placeholder: "Address or city" },
       { label: "Sales Rep", kind: "select", get: (i) => L.person(con(i)?.salesRepId)?.name },
       { label: "Parent Org", kind: "select", get: (i) => L.org(org(i)?.parentId)?.name },
+      { label: "Accnt Code", kind: "text", get: (i) => org(i)?.accountCode },
       { label: "Status", kind: "select", get: (i) => i.status, options: ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved", "Sent", "Paid", "Cancelled"] },
       { label: "Paid by card", kind: "select", get: (i) => (i.paidByCard ? "Yes" : "No"), options: ["Yes", "No"] },
     ]}

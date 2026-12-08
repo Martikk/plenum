@@ -1,4 +1,6 @@
 "use client";
+import { AlsoCategories } from "@/components/org-fields";
+import { orgCategories } from "@/lib/logic";
 /* Organizations in the Classic (GamePlanPro) layout: search screen and organization card. */
 import { linkableOrgs } from "@/lib/logic";
 import Link from "next/link";
@@ -28,7 +30,7 @@ export function ClassicOrgSearch({ setLayout }: { setLayout: (l: Layout) => void
   const s = useStore(); const can = useCan();
   const [add, setAdd] = useState(false); const [n, setN] = useState({ name: "", category: "Customer" });
   const parent = (o: Org) => s.orgs.find((p) => p.id === o.parentId)?.name;
-  return <ClassicSearch title="Organizations" setLayout={setLayout} rows={[...s.orgs].sort((a, b) => b.id - a.id)} rowKey={(o) => o.id} href={(o) => `/orgs?id=${o.id}`}
+  return <ClassicSearch title="Organizations" setLayout={setLayout} rows={[...s.orgs].sort((a, b) => b.id - a.id)} match={{ Type: (o, v) => orgCategories(o).includes(v) }} rowKey={(o) => o.id} href={(o) => `/orgs?id=${o.id}`}
     actions={can("office.records") && <button className="btn btn-sm btn-primary" aria-expanded={add} onClick={() => setAdd(!add)}><Plus size={14} />New organization</button>}
     extra={add && <div className="border border-line rounded-md p-3 my-3 max-w-[460px] space-y-0.5" role="group" aria-label="New organization">
       <CRow label="Org Name"><input aria-label="New org name" className="field" value={n.name} onChange={(e) => setN({ ...n, name: e.target.value })} /></CRow>
@@ -40,7 +42,7 @@ export function ClassicOrgSearch({ setLayout }: { setLayout: (l: Layout) => void
       { label: "Org Name", kind: "text", get: (o) => o.name },
       { label: "Accounting Code", kind: "text", get: (o) => o.accountCode },
       { label: "Parent Org", kind: "text", get: parent },
-      { label: "Type", kind: "select", get: (o) => o.category, options: ORG_CATEGORIES },
+      { label: "Type", kind: "select", get: (o) => orgCategories(o).join(" · "), options: ORG_CATEGORIES },
       { label: "Phone / Email", kind: "text", get: (o) => `${o.phone ?? ""} ${o.email ?? ""}` },
     ]}
     cols={[
@@ -101,8 +103,9 @@ function OrgMain({ o, ids }: { o: Org; ids: Set<number> }) {
         ? <select aria-label="Parent Org" className="field" value={f.parentId ?? ""} onChange={(e) => setF({ ...f, parentId: e.target.value ? Number(e.target.value) : undefined })}><option value="">— none —</option>{linkableOrgs(s.orgs, Number(f.parentId) || undefined).filter((x) => !ids.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         : <RO>{s.orgs.find((x) => x.id === o.parentId)?.name}</RO>}</CRow>
       <CRow label="Category">{office
-        ? <select aria-label="Category" className="field" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{[...new Set([f.category, ...ORG_CATEGORIES])].map((c) => <option key={c}>{c}</option>)}</select>
+        ? <select aria-label="Category" className="field" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value, categories: f.categories?.filter((x) => x !== e.target.value) })}>{[...new Set([f.category, ...ORG_CATEGORIES])].map((c) => <option key={c}>{c}</option>)}</select>
         : <RO>{o.category}</RO>}</CRow>
+      <CRow label="Also">{office ? <AlsoCategories main={f.category} value={f.categories} all={ORG_CATEGORIES} onChange={(v) => setF({ ...f, categories: v })} /> : <RO>{(o.categories ?? []).join(", ")}</RO>}</CRow>
       {txt("accountCode", "Accounting Code")}
       {txt("phone", "Phone")}
       {txt("email", "General Email")}

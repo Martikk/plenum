@@ -230,9 +230,9 @@
   "^4 tracking April: 3 visits \\| 3 visits · 0 generated · 0 done 5\\.5 0 \\$945$",
   "^5 sales: Chris Lindqvist:1 \\| Dana Whitfield:2 \\| Morgan Hale:3 \\| total: Total 6 11 2 1 3 \\$18,809 \\$0 \\$18,809$",
   "^6 after re-crediting #1003: Chris Lindqvist:2 \\| Morgan Hale:3 \\| Dana Whitfield:2$",
-  "^7 KPI cards: 11 \\| margin: 30-day gross margin \\d+\\.\\d% [−-]?[\\d.]+ pts vs 30 d$",
+  "^7 KPI cards: 14 \\| margin: 30-day gross margin \\d+\\.\\d% [−-]?[\\d.]+ pts vs 30 d$",
   "^8 detail: 90-day callbacks \\| points: true$",
-  "^9 KPI rows: true \\| kpis: 11 \\| tech sales/kpis: 403 403$",
+  "^9 KPI rows: true \\| kpis: 14 \\| tech sales/kpis: 403 403$",
   "^10 contracts by rep: Morgan Hale:3 \\| Dana Whitfield:2 \\| Chris Lindqvist:2$"
  ],
  "wave22-catalog-timeoff": [
@@ -676,7 +676,7 @@
   "^4 refrigerants: true true true \\| saved: \\d{4}-\\d{2}-\\d{2}[T\\d:.Z]* 2 R-1234YF \\| badge: 1 \\| grid: Tag,Sort,Type,Ref #,Location,Area served,Profiles,Last inspected \\| first by sort: B-1 \\| table badge: 1 \\| add unit preset: 101 \\| report: true Work recommended,Work performed,Equipment$",
   "^5 search larchway rows: 2 \\| parent Harbourline: 1001,1002,1003 \\| quote statement: true 1 \\| invoice statement for contract: 1$",
   "^6 parent col: true \\| totals row: true \\| building filter narrows: true \\| sales rep filter: true$",
-  "^7 visits: 1 \\| confirmed: 1 true true \\| other org refused: 404 \\| equipment units \\(phone\\): 1 \\| on WO: true \\| axe: none$",
+  "^7 visits: true \\| confirmed: 1 true true \\| other org refused: 404 \\| equipment units \\(phone\\): 1 \\| on WO: true \\| axe: none$",
   "^8 skill Warehouse Assistant offered: true \\| duplicate orgs: 2 \\| org WO type codes: true \\| axe org: none$"
  ],
  "wave55-parity-r12": [
@@ -694,5 +694,13 @@
   "^4 file \"manual\": boiler-manual\\.pdf Equipment \\| public files: true true$",
   "^5 updated by Morgan today: Waiting on strata approval for shutdown \\| column: true$",
   "^6 customer The Larchway org notes: Strata council prefers email before site visits \\| axe: none$"
+ ],
+ "wave57-parity-r13": [
+  "^1 payroll buttons: 1 1 \\| labour header: Date,WO,Contract,Bus Unit,Emp #,Person,Type,Hours,Cost Rate,Multiplier,Cost$",
+  "^2 invoice equipment block: true \\| accounting code field: true$",
+  "^3 Updated filter: true \\| money KPIs: true,true,true$",
+  "^4 categories saved / bad: 200 400 \\| shown: true$",
+  "^5 unit logo saved / gif refused: 200 400 \\| on letterhead: 1 \\| PDF has image: true \\| settings upload fields: true \\| axe: none$",
+  "^6 building PDF: 200 application/pdf %PDF- \\| missing: 404 \\| PM saved: 200 \\| PM report file: Maintenance report \\| PM rows printed: 2 \\| download: Building report n n-n-n\\.pdf \\| tech: 403 \\| axe: none$"
  ]
 }

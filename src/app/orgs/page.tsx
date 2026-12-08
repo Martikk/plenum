@@ -1,5 +1,5 @@
 "use client";
-import { duplicateIds, dupKey, linkableOrgs, peopleAtOrg } from "@/lib/logic";
+import { duplicateIds, dupKey, linkableOrgs, orgCategories, peopleAtOrg } from "@/lib/logic";
 import { useCan } from "@/lib/perms";
 import { whenSaved } from "@/lib/api";
 import { useArchive } from "@/lib/archive";
@@ -14,7 +14,7 @@ import { Avatar, Chip, Empty, Field, InvoiceStatusBadge, PageHeader, WOStatusBad
 import { EmailAboutButton } from "@/components/email";
 import { ORG_STATUSES, type Org, type OrgStatus } from "@/lib/types";
 import { RecordFiles } from "@/components/record-files";
-import { MailFields, OrgStatusChip } from "@/components/org-fields";
+import { AlsoCategories, MailFields, OrgStatusChip } from "@/components/org-fields";
 import { MergeInto } from "@/components/admin-tools";
 import { FileText } from "lucide-react";
 import { LayoutSwitch, useLayout } from "@/components/classic";
@@ -33,7 +33,7 @@ function OrgList() {
   const canEdit = useCan()("office.records");
   const qq = q.trim().toLowerCase();
   const hidden = s.orgs.filter((o) => o.status === "Inactive" || o.status === "Defunct").length;
-  const list = s.orgs.filter((o) => !dupOnly || dups.has(o.id)).filter((o) => showAll || dupOnly || (o.status !== "Inactive" && o.status !== "Defunct")).filter((o) => !qq || `${o.name} ${o.accountCode ?? ""} ${o.category}`.toLowerCase().includes(qq)).sort((a, b) => a.name.localeCompare(b.name));
+  const list = s.orgs.filter((o) => !dupOnly || dups.has(o.id)).filter((o) => showAll || dupOnly || (o.status !== "Inactive" && o.status !== "Defunct")).filter((o) => !qq || `${o.name} ${o.accountCode ?? ""} ${orgCategories(o).join(" ")}`.toLowerCase().includes(qq)).sort((a, b) => a.name.localeCompare(b.name));
   const count = (id: number) => ({ b: s.buildings.filter((b) => b.orgId === id).length, c: s.contracts.filter((c) => c.orgId === id && c.active).length, w: s.workOrders.filter((w) => w.orgId === id && w.kind === "WO" && !w.closed).length });
 
   return (
@@ -62,7 +62,7 @@ function OrgList() {
           <tbody>{list.map((o) => { const c = count(o.id); const parent = s.orgs.find((p) => p.id === o.parentId); return (
             <tr key={o.id} className="cursor-pointer" onClick={() => (window.location.href = `/orgs?id=${o.id}`)}>
               <td><Link href={`/orgs?id=${o.id}`} className="font-medium text-primary">{o.name}</Link>{o.status && o.status !== "Active" && <span className="ml-2"><OrgStatusChip s={o.status} /></span>}{parent && <div className="text-[12px] text-ink-3">under {parent.name}</div>}</td>
-              <td className="text-ink-2">{o.category}</td><td className="font-mono text-[12.5px]">{o.accountCode ?? "—"}</td>
+              <td className="text-ink-2">{orgCategories(o).join(" · ")}</td><td className="font-mono text-[12.5px]">{o.accountCode ?? "—"}</td>
               <td className="text-right num">{c.b}</td><td className="text-right num">{c.c}</td><td className="text-right num">{c.w}</td>
             </tr>); })}</tbody>
         </table>
@@ -104,7 +104,7 @@ function OrgCard({ id }: { id: number }) {
       <div className="card p-4">
         <div className="flex items-start gap-3 flex-wrap">
           <div className="flex-1 min-w-0">
-            <div className="text-ink-3 text-[12.5px]">{o.category}{o.accountCode ? ` · account ${o.accountCode}` : ""}{o.vendorCode ? ` · QuickBooks vendor ${o.vendorCode}` : ""}{parent ? <> · under <Link className="text-primary" href={`/orgs?id=${parent.id}`}>{parent.name}</Link></> : null}</div>
+            <div className="text-ink-3 text-[12.5px]">{orgCategories(o).join(" · ")}{o.accountCode ? ` · account ${o.accountCode}` : ""}{o.vendorCode ? ` · QuickBooks vendor ${o.vendorCode}` : ""}{parent ? <> · under <Link className="text-primary" href={`/orgs?id=${parent.id}`}>{parent.name}</Link></> : null}</div>
             <h1 className="text-[22px] font-semibold tracking-tight">{o.name}{o.status && o.status !== "Active" && <span className="ml-2 align-middle"><OrgStatusChip s={o.status} /></span>}</h1>
             <p className="text-ink-2 flex flex-wrap gap-x-4">{o.phone && <span className="inline-flex items-center gap-1"><Phone size={13} />{o.phone}</span>}{o.email && <span className="inline-flex items-center gap-1"><Mail size={13} />{o.email}</span>}{(o.mail || o.address) && <span>{o.mail ? fmtMail(o.mail) : o.address}</span>}</p>
           </div>
@@ -115,7 +115,8 @@ function OrgCard({ id }: { id: number }) {
         {edit && f && (
           <div className="grid sm:grid-cols-3 gap-3 mt-4 pt-4 border-t border-line">
             <Field label="Name"><input className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-            <Field label="Category"><select className="field" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{[...new Set([f.category, ...CATEGORIES])].map((c) => <option key={c}>{c}</option>)}</select></Field>
+            <Field label="Category"><select className="field" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value, categories: f.categories?.filter((x) => x !== e.target.value) })}>{[...new Set([f.category, ...CATEGORIES])].map((c) => <option key={c}>{c}</option>)}</select></Field>
+            <div className="sm:col-span-3"><AlsoCategories main={f.category} value={f.categories} all={CATEGORIES} onChange={(v) => setF({ ...f, categories: v })} /></div>
             <Field label="Parent organization"><select className="field" value={f.parentId ?? ""} onChange={(e) => setF({ ...f, parentId: e.target.value ? Number(e.target.value) : undefined })}>
               <option value="">— none —</option>{linkableOrgs(s.orgs, f.parentId).filter((x) => !d.ids.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
             <Field label="Account code"><input className="field font-mono" value={f.accountCode ?? ""} onChange={(e) => setF({ ...f, accountCode: e.target.value || undefined })} /></Field>

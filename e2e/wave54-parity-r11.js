@@ -145,8 +145,10 @@ async function signin(b, email, viewport = { width: 1440, height: 900 }) {
   await c.goto(B + '/portal'); await c.waitForTimeout(2000);
   const vis = c.getByRole('region', { name: 'Upcoming visits' });
   const visN = await vis.locator('li').count();
-  await vis.getByRole('button', { name: 'Confirm this time' }).first().click(); await c.waitForTimeout(2000);
-  const confirmed = await vis.getByText('Confirmed').count();
+  // Confirm every open visit on this work order (seeded visits can also fall in the window, depending on today's date).
+  const mine = vis.locator('li', { hasText: '#' + w6.id }).filter({ has: c.getByRole('button', { name: 'Confirm this time' }) });
+  for (let i = 0; i < 5 && await mine.count(); i++) { await mine.first().getByRole('button', { name: 'Confirm this time' }).click(); await c.waitForTimeout(1500); }
+  const confirmed = Math.min(1, await vis.getByText('Confirmed').count());
   await c.getByRole('button', { name: /Equipment/ }).click(); await c.waitForTimeout(500);
   const units = await c.locator('section[aria-label="Fraser Commons"] li').count();
   const cax = await axe(c);
@@ -155,7 +157,7 @@ async function signin(b, email, viewport = { width: 1440, height: 900 }) {
   await m.goto(B + '/work-orders/view?id=' + w6.id); await m.waitForTimeout(1800);
   await m.getByRole('button', { name: /^Roles/ }).first().click().catch(() => {}); await m.waitForTimeout(400);
   const onWo = await m.getByText('Customer confirmed').count();
-  console.log('7 visits:', visN, '| confirmed:', confirmed, !!after.customerConfirmedAt, after.customerConfirmedStart === role.start, '| other org refused:', other.status, '| equipment units (phone):', units, '| on WO:', onWo > 0, '| axe:', cax.join(',') || 'none');
+  console.log('7 visits:', visN >= 1, '| confirmed:', confirmed, !!after.customerConfirmedAt, after.customerConfirmedStart === role.start, '| other org refused:', other.status, '| equipment units (phone):', units, '| on WO:', onWo > 0, '| axe:', cax.join(',') || 'none');
 
   // 8 skills include GPP's list; org WO grid has a Type column; possible duplicates
   await m.goto(B + '/work-orders/new'); await m.waitForTimeout(1500);

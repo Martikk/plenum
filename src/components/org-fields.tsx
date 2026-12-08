@@ -25,3 +25,14 @@ export function MailFields({ m, legacy, onChange }: { m?: MailAddress; legacy?: 
     </fieldset>
   );
 }
+
+/** Extra categories as checkboxes (M-261): an org can be a Customer and a Supplier at once. */
+export function AlsoCategories({ main, value, all, onChange, disabled }: { main: string; value?: string[]; all: string[]; onChange: (v?: string[]) => void; disabled?: boolean }) {
+  const cur = (value ?? []).filter((c) => c !== main);
+  return (
+    <fieldset className="flex flex-wrap gap-x-3 gap-y-1 text-[13px]" disabled={disabled}><legend className="label mb-1">Also</legend>
+      {all.filter((c) => c !== main).map((c) => <label key={c} className="inline-flex items-center gap-1.5"><input type="checkbox" checked={cur.includes(c)}
+        onChange={(e) => { const n = e.target.checked ? [...cur, c] : cur.filter((x) => x !== c); onChange(n.length ? n : undefined); }} />{c}</label>)}
+    </fieldset>
+  );
+}

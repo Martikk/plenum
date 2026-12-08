@@ -8,6 +8,17 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-11", title: "Payroll exports, unit logos and building / maintenance PDFs", for: ["office", "management"],
+    items: [
+      "Reports › Payroll: new Payroll (Service) and Labour transactions CSVs (cost rate × multiplier per entry).",
+      "Invoices print the caller and the equipment worked on; invoices have an Accounting code field.",
+      "New KPIs: complete work not invoiced, unsent quotes and sent quotes waiting (in dollars). Work-order search has an Updated date filter.",
+      "Organizations can carry extra categories (e.g. a customer that is also a vendor). Equipment flags duplicate tags as well as serials.",
+      "Settings: upload a logo for the company and for each business unit; it prints on that unit's letterhead and PDFs.",
+      "Building reports download as PDF and attach to building emails. A work order with unit checks prints as a Maintenance report with tasks and readings.",
+    ],
+  },
+  {
     date: "2027-01-04", title: "History & notes search covers every record", for: ["office"],
     items: [
       "Advanced search › History & notes now finds notes and files on customers, buildings, units, contracts, projects and invoices, plus files on work orders.",

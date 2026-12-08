@@ -567,7 +567,7 @@ export interface MailLogRow { id: number; at: string; kind: string; entity_id: n
 export const mailStatus = () => call<MailStatus>("/api/mail/status");
 export const mailLog = (wo?: number) => call<MailLogRow[]>(`/api/mail/log${wo ? `?wo=${wo}` : ""}`);
 /** A customer document as the server makes it for email (T-24): downloaded as a PDF file. */
-export async function downloadPdf(doc: "invoice" | "quote" | "report" | "statement", id: number, q: Record<string, string> = {}) {
+export async function downloadPdf(doc: "invoice" | "quote" | "report" | "statement" | "building", id: number, q: Record<string, string> = {}) {
   const qs = new URLSearchParams(q).toString();
   const res = await fetch(`${API_URL}/api/pdf/${doc}/${id}${qs ? `?${qs}` : ""}`, { headers: { authorization: `Bearer ${getToken() ?? ""}` } });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `PDF failed (${res.status})`);

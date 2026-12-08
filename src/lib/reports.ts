@@ -211,6 +211,9 @@ export const KPIS = [
   { key: "quoteFollowUp30", label: "30-day quote follow-up ratio", unit: "pct", good: "up", window: true, help: "Quotes sent 7–37 days ago that were decided or followed up (a note after sending)." },
   { key: "callbacks90", label: "90-day callbacks", unit: "count", good: "down", window: true, help: "Return visits for the same problem, created in the last 90 days." },
   { key: "notInvoiced", label: "Complete service WOs not invoiced", unit: "count", good: "down", window: false, help: "Billable work orders that are complete with no invoice yet." },
+  { key: "notInvoicedValue", label: "Complete WOs not invoiced ($)", unit: "money", good: "down", window: false, help: "Sell value of billable work orders that are complete with no invoice yet." },
+  { key: "unsentQuotes", label: "Unsent quotes ($)", unit: "money", good: "down", window: false, help: "Quoted value of open quotes not yet sent to the customer (draft or pricing)." },
+  { key: "sentQuotesWaiting", label: "Sent quotes not approved ($)", unit: "money", good: "none", window: false, help: "Quoted value of quotes sent and still waiting for the customer." },
   { key: "incompleteService", label: "Incomplete service WOs", unit: "count", good: "down", window: false, help: "Service work orders waiting for a return visit." },
   { key: "unassigned", label: "Unassigned work orders", unit: "count", good: "down", window: false, help: "Work orders with nobody assigned." },
   { key: "openQuotes", label: "Open quotes", unit: "count", good: "none", window: false, help: "Quotes in draft, pricing or sent." },
@@ -259,6 +262,12 @@ export function computeKpis(src: ReportInput, asOf: string, windowOnly = false):
   out.callbacks90 = src.workOrders.filter((w) => w.callback && created(w) >= since(90) && created(w) < end).length;
   if (windowOnly) return out;
   out.notInvoiced = src.workOrders.filter((w) => w.kind === "WO" && w.billType === "Billable" && contract.get(w.contractId)?.type === "Service" && ["Complete", "Closed"].includes(deriveStatus(w)) && !inv.has(w.id)).length;
+  // M-556: dollar KPIs — complete not invoiced (actual sell), unsent quotes and sent-but-waiting quotes (quoted sell).
+  out.notInvoicedValue = src.workOrders.filter((w) => w.kind === "WO" && w.billType === "Billable" && ["Complete", "Closed"].includes(deriveStatus(w)) && !inv.has(w.id))
+    .reduce((a, w) => { const c = contract.get(w.contractId); return c ? a + econOf(w, c, src).actual.sell : a; }, 0);
+  const qSell = (w: WorkOrder) => { const c = contract.get(w.contractId); return c ? w.quotedSellOverride ?? econOf(w, c, src).quote.sell : 0; };
+  out.unsentQuotes = src.workOrders.filter((w) => w.kind === "QO" && !w.closed && ["Draft", "Pricing"].includes(w.quoteStatus ?? "Draft")).reduce((a, w) => a + qSell(w), 0);
+  out.sentQuotesWaiting = src.workOrders.filter((w) => w.kind === "QO" && !w.closed && w.quoteStatus === "Sent").reduce((a, w) => a + qSell(w), 0);
   out.incompleteService = src.workOrders.filter((w) => w.kind === "WO" && contract.get(w.contractId)?.type === "Service" && deriveStatus(w) === "Incomplete").length;
   out.unassigned = src.workOrders.filter((w) => w.kind === "WO" && !w.closed && deriveStatus(w) === "Unassigned").length;
   out.openQuotes = src.workOrders.filter((w) => w.kind === "QO" && !w.closed && ["Draft", "Pricing", "Sent"].includes(w.quoteStatus ?? "Draft")).length;

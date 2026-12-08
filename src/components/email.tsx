@@ -96,7 +96,7 @@ function Composer({ w, about, onClose, company, s, initial, onSent }: { w?: Work
   const [status, setStatus] = useState<MailStatus | null>(null);
   const [woFiles, setWoFiles] = useState<FileRow[]>([]); const [chosen, setChosen] = useState<Set<number>>(new Set());
   const [pdf, setPdf] = useState(true);
-  const pdfLabel = kind === "invoice" ? `Attach invoice #${invId} as PDF` : kind === "quote" ? "Attach the quote as PDF" : kind === "report" ? "Attach the field report as PDF" : about?.type === "org" ? "Attach the account statement as PDF" : null;
+  const pdfLabel = kind === "invoice" ? `Attach invoice #${invId} as PDF` : kind === "quote" ? "Attach the quote as PDF" : kind === "report" ? `Attach the ${Object.keys(w?.unitChecks ?? {}).length ? "maintenance" : "field"} report as PDF` : about?.type === "org" ? "Attach the account statement as PDF" : about?.type === "building" ? "Attach the building report as PDF" : null;
   const [uploads, setUploads] = useState<{ name: string; mime: string; size: number; data: string }[]>([]);
   useEffect(() => { mailStatus().then(setStatus).catch(() => {}); if (w) files.list(w.id).then(setWoFiles).catch(() => {}); }, [w]);
   const change = (k: Kind, iid = invId) => { setKind(k); setInvId(iid); setMsg(draft(k, iid)); setTo(pick(k)); };
