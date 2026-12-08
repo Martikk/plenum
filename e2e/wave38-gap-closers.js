@@ -124,7 +124,10 @@ async function signin(b, email) {
   const st = (await boot(tok)).settings.autoEmail;
   console.log('19 saved:', !!st.statusEmails, !!st.statusSince, !!st.staleAlert, (st.staleTo ?? []).join(','));
   const pv = await (await api(tok, '/api/mail/auto/preview')).json();
-  console.log('20 preview has unassigned alert:', pv.messages.some((x) => x.kind === 'auto-stale' && /unassigned for over 2 days/.test(x.subject)));
+  // The alert only goes out from 7:00 Vancouver time: before that it must be absent, after it present.
+  const vanHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Vancouver', hour: '2-digit', hour12: false }).format(new Date()));
+  const hasStale = pv.messages.some((x) => x.kind === 'auto-stale' && /unassigned for over 2 days/.test(x.subject));
+  console.log('20 preview has unassigned alert:', vanHour >= 7 ? hasStale : !hasStale);
   console.log('21 settings axe:', (await axe(m)).join(',') || 'clean');
   // leave automatic emails as they were (settings survive the demo reset between waves)
   await api(tok, '/api/settings', { method: 'PUT', body: JSON.stringify({ ...(await boot(tok)).settings, autoEmail: aeBefore }) });
