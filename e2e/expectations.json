@@ -686,5 +686,13 @@
   "^4 heading counts quotes: true \\| totals row: Total \\(4\\) \\| Quoted total matches rows: true \\| Invoiced total: true$",
   "^5 bad postal flagged: 1 true \\| saved: Rear entrance, 1520 Cedar Lane BC V7J 1A4 103 true \\| History & Files: 1 \\| refused self / loop / missing / postal: 400 400 400 400 \\| modern shows parent: 1 \\| axe: none$",
   "^6 work orders empty → cleared: 1 true \\| buildings: 1 8 \\| contracts: 1 7 \\| classic search: 1 true$"
+ ],
+ "wave56-parity-m692": [
+  "^1 api strata notes: building:106,contract:1002,org:2 \\| files: strata-letter\\.pdf \\| file filter: boiler-manual\\.pdf 0 \\| customer: 403 \\| full-access tech notes: 3$",
+  "^2 text \"strata\": 4 results \\| entities: Building,Contract,Organization,Work order$",
+  "^3 building 106: Gate code changed by strata, ask concierge \\| link: /buildings\\?id=106$",
+  "^4 file \"manual\": boiler-manual\\.pdf Equipment \\| public files: true true$",
+  "^5 updated by Morgan today: Waiting on strata approval for shutdown \\| column: true$",
+  "^6 customer The Larchway org notes: Strata council prefers email before site visits \\| axe: none$"
  ]
 }

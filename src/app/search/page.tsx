@@ -1,5 +1,5 @@
 "use client";
-import { apiEnabled } from "@/lib/api";
+import { apiEnabled, historySearch, type RecordHistory } from "@/lib/api";
 import { useArchive } from "@/lib/archive";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -120,8 +120,17 @@ function Search() {
   const auto = ent.history && (txt.length >= 3 || f.org || f.building)
     ? { q: txt.length >= 3 ? txt : undefined, orgId: f.org ? Number(f.org) : undefined, buildingId: f.building ? Number(f.building) : undefined, from: dateFrom, limit: 2000 } : null;
   const arch = useArchive(all && ent.history ? { from: dateFrom ?? "2000-01-01", ...(dateTo && ent.key === "wo" ? { to: dateTo } : {}), limit: 5000 } : auto);
-  const h = useMemo(() => helpers({ workOrders: s.workOrders, invoices: s.invoices, contracts: s.contracts, people: s.people, buildings: s.buildings, orgs: s.orgs, equipment: s.equipment, settings: s.settings, timeOff: s.timeOff, procedures: s.procedures, priceBook: s.priceBook }),
-    [s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.orgs, s.equipment, s.settings, s.timeOff, s.procedures, s.priceBook]);
+  // M-692: History & notes also lists notes and files on organizations, buildings, units, contracts, projects, invoices and WO files.
+  const [recHist, setRecHist] = useState<RecordHistory | undefined>(undefined);
+  const [recErr, setRecErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (ent.key !== "history" || !apiEnabled) return;
+    let live = true; setRecErr(null);
+    historySearch({ from: dateFrom, to: dateTo, limit: 5000 }).then((r) => { if (live) setRecHist(r); }).catch((e) => { if (live) setRecErr((e as Error).message); });
+    return () => { live = false; };
+  }, [ent.key, dateFrom, dateTo]);
+  const h = useMemo(() => helpers({ workOrders: s.workOrders, invoices: s.invoices, contracts: s.contracts, people: s.people, buildings: s.buildings, orgs: s.orgs, equipment: s.equipment, settings: s.settings, timeOff: s.timeOff, procedures: s.procedures, priceBook: s.priceBook, projects: s.projects, recordHistory: ent.key === "history" ? recHist : undefined }),
+    [s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.orgs, s.equipment, s.settings, s.timeOff, s.procedures, s.priceBook, s.projects, recHist, ent.key]);
   const rows = useMemo(() => runSearch(ent, f, h, sort), [ent, f, h, sort]);
   const groups = useMemo(() => (groupBy && ent.columns.some((c) => c.key === groupBy) ? groupRows(ent, rows, groupBy, h) : null), [ent, rows, groupBy, h]);
   const sums = ent.columns.filter((c) => c.sum);
@@ -194,6 +203,7 @@ function Search() {
         <div className="px-4 py-2 flex flex-wrap items-center gap-2 border-b border-line">
           <span className="font-semibold" style={classic ? { color: "var(--primary)" } : undefined}>{classic ? `Search Results (${rows.length ? 1 : 0} to ${Math.min(limit, rows.length).toLocaleString()} of ${rows.length.toLocaleString()})` : `${rows.length.toLocaleString()} result${rows.length === 1 ? "" : "s"}`}</span>
           {arch.loading && <span className="text-[13px] text-ink-3">· loading history…</span>}
+          {recErr && <span role="alert" className="text-[13px]" style={{ color: "var(--danger)" }}>· notes on other records: {recErr}</span>}
           {all && arch.truncated && <span className="text-[13px]" style={{ color: "var(--warn)" }} role="status">· only the newest 5,000 older work orders were loaded — add a date filter to reach further back</span>}
           {apiEnabled && ent.history && !all && <button className="btn btn-sm" onClick={() => setAll(true)} title="Load older (archived) work orders into this search">Include all history</button>}
           <span className="inline-flex items-center gap-1 text-[13px] ml-2"><Sigma size={13} aria-hidden /><label htmlFor="groupby">Report by</label>

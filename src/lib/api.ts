@@ -443,6 +443,14 @@ export const files = {
 export type RecordKind = "org" | "building" | "equipment" | "contract" | "project" | "invoice";
 export interface RecordNote { id: number; text: string; at: string; by: string | null }
 const VKIND: Record<RecordKind, string> = { org: "org", building: "building", equipment: "equipment", contract: "contracts", project: "project", invoice: "invoices" };
+/** M-692: record notes and files (incl. work-order files) for the History & notes search. */
+export interface HistoryNote { id: number; kind: RecordKind; entityId: number; text: string; at: string; by: string | null }
+export interface HistoryFile { id: number; ownerKind: RecordKind | null; ownerId: number | null; woId: number; name: string; mime: string; public: boolean; at: string; by: string | null }
+export interface RecordHistory { notes: HistoryNote[]; files: HistoryFile[] }
+export const historySearch = (p: { q?: string; file?: string; from?: string; to?: string; limit?: number } = {}) => {
+  const u = new URLSearchParams(); for (const [k, v] of Object.entries(p)) if (v != null && v !== "") u.set(k, String(v));
+  return call<RecordHistory>(`/api/history-search${u.toString() ? `?${u}` : ""}`);
+};
 export const recordFiles = {
   list: (kind: RecordKind, id: number) => call<{ files: FileRow[]; notes: RecordNote[] }>(`/api/record/${kind}/${id}/attachments`),
   upload: async (kind: RecordKind, id: number, f: File) => call<{ id: number }>(`/api/record/${kind}/${id}/files`, { method: "POST", body: JSON.stringify(await prepare(f)) }),

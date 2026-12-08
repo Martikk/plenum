@@ -8,6 +8,13 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-04", title: "History & notes search covers every record", for: ["office"],
+    items: [
+      "Advanced search › History & notes now finds notes and files on customers, buildings, units, contracts, projects and invoices, plus files on work orders.",
+      "New filters: Entity Type, Entity ID, File Name, Access (public / internal), Updated By and Updated Date. Each row links to its record.",
+    ],
+  },
+  {
     date: "2026-12-28", title: "Polish: tidier invoices, reports and lists", for: ["office"],
     items: [
       "Invoices: the QuickBooks export sits behind one \"QuickBooks Online\" button, so the review queue comes first.",

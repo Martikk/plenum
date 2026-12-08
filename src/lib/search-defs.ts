@@ -5,12 +5,15 @@
 import { deriveStatus, economics, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
 import { DECLINE_REASONS, MATERIAL_STATUSES, SKILLS } from "./types";
 import { TECH_ROLES } from "./types";
-import type { Building, Contract, Equipment, HistoryItem, Invoice, MaterialEntry, Org, Person, PriceItem, Procedure, Role, TimeEntry, TimeOff, WorkOrder } from "./types";
+import type { Building, Contract, Equipment, Invoice, MaterialEntry, Org, Person, PriceItem, Procedure, Project, Role, TimeEntry, TimeOff, WorkOrder } from "./types";
+import type { RecordHistory } from "./api";
 
 export interface Ctx {
   workOrders: WorkOrder[]; invoices: Invoice[]; contracts: Contract[]; people: Person[]; buildings: Building[]; orgs: Org[]; equipment: Equipment[];
   settings: { businessUnits?: string[]; quoteFollowUpDays?: number; zones?: string[]; equipmentTypes?: string[] };
   timeOff?: TimeOff[]; procedures?: Procedure[]; priceBook?: PriceItem[];
+  /** Notes and files on other records, loaded from the server for the History & notes register (M-692). */
+  recordHistory?: RecordHistory; projects?: Project[];
 }
 type V = string | number | boolean | null | undefined;
 export type FieldType = "text" | "ids" | "select" | "date" | "num" | "bool";
@@ -554,29 +557,69 @@ const belts: Entity<PriceItem> = {
   ],
 };
 
-/* ---------------- History (notes and changes on work orders) ---------------- */
-type NoteRow = { w: WorkOrder; h: HistoryItem };
+/* ---------------- History: notes, changes and files on every record (M-692) ---------------- */
+const ENTITY_NAME: Record<string, string> = { org: "Organization", building: "Building", equipment: "Equipment", contract: "Contract", project: "Project", invoice: "Invoice" };
+const ENTITY_HREF: Record<string, (id: number) => string> = { org: (id) => `/orgs?id=${id}`, building: (id) => `/buildings?id=${id}`, equipment: (id) => `/equipment?id=${id}`,
+  contract: (id) => `/contracts/view?id=${id}`, project: (id) => `/projects?id=${id}`, invoice: (id) => `/invoices?open=${id}` };
+type NoteRow = { id: string; entity: string; entityId: number; href: string; kind: string; text: string; flag?: string; access: string; by: string; at: string;
+  file?: string; open: boolean; updatedBy?: string; updatedAt?: string; woId?: number; orgId?: number };
+/** Which customer a record belongs to, for the Customer filter. */
+function orgOf(c: H, kind: string, id: number): number | undefined {
+  if (kind === "org") return id;
+  if (kind === "building") return c.building(id)?.orgId;
+  if (kind === "equipment") return c.building(c.equip(id)?.buildingId)?.orgId;
+  if (kind === "contract") return c.contract(id)?.orgId;
+  if (kind === "invoice") return c.wo(c.invoices.find((i) => i.id === id)?.woId ?? 0)?.orgId;
+  if (kind === "project") return c.projects?.find((p) => p.id === id)?.orgId;
+  return undefined;
+}
+function noteRows(c: H): NoteRow[] {
+  const out: NoteRow[] = c.workOrders.flatMap((w) => w.history.map((h): NoteRow => ({
+    id: `wo-${w.id}-${h.id}`, entity: w.kind === "QO" ? "Quote" : "Work order", entityId: w.id, href: `/work-orders/view?id=${w.id}`, kind: h.kind, text: h.text, flag: h.flag,
+    access: h.flag === "Public" ? "Public" : "Internal", by: h.by, at: h.at, open: (h.flag === "Pending" || h.flag === "Alert") && !h.resolvedAt,
+    updatedBy: h.resolvedBy, updatedAt: h.resolvedAt, woId: w.id, orgId: w.orgId })));
+  const rh = c.recordHistory;
+  if (rh) {
+    for (const n of rh.notes) out.push({ id: `n-${n.id}`, entity: ENTITY_NAME[n.kind] ?? n.kind, entityId: n.entityId, href: ENTITY_HREF[n.kind]?.(n.entityId) ?? "#", kind: "Note", text: n.text,
+      access: "Internal", by: n.by ?? "", at: n.at, open: false, orgId: orgOf(c, n.kind, n.entityId) });
+    for (const f of rh.files) {
+      const k = f.ownerKind; const wo = !k ? c.wo(f.woId) : undefined;
+      out.push({ id: `f-${f.id}`, entity: k ? ENTITY_NAME[k] ?? k : wo?.kind === "QO" ? "Quote" : "Work order", entityId: k ? f.ownerId ?? 0 : f.woId,
+        href: k ? ENTITY_HREF[k]?.(f.ownerId ?? 0) ?? "#" : `/work-orders/view?id=${f.woId}`, kind: "File", text: f.name, file: f.name, access: f.public ? "Public" : "Internal",
+        by: f.by ?? "", at: f.at, open: false, woId: k ? undefined : f.woId, orgId: k ? orgOf(c, k, f.ownerId ?? 0) : wo?.orgId });
+    }
+  }
+  return out;
+}
 const note: Entity<NoteRow> = {
   key: "history", label: "History & notes", gpp: "History", history: true, sort: "at", desc: true,
-  rows: (c) => c.workOrders.flatMap((w) => w.history.map((h) => ({ w, h }))), id: (x) => `${x.w.id}-${x.h.id}`,
+  rows: noteRows, id: (x) => x.id,
   fields: [
-    { key: "text", label: "Text", type: "text", get: (x) => x.h.text },
-    { key: "kind", label: "Type", type: "select", options: () => opt(["Note", "Change", "Status", "Alert", "File", "Email Sent"]), get: (x) => x.h.kind },
-    { key: "flag", label: "Flag", type: "select", options: () => opt(["Public", "Pending", "Alert", "Private"]), get: (x) => x.h.flag },
-    { key: "open", label: "Unresolved (pending / alert)", type: "bool", get: (x) => (x.h.flag === "Pending" || x.h.flag === "Alert") && !x.h.resolvedAt },
-    { key: "by", label: "By", type: "text", get: (x) => x.h.by },
-    { key: "at", label: "Date", type: "date", get: (x) => x.h.at.slice(0, 10) },
-    { key: "woIds", label: "WO ID(s)", type: "ids", get: (x) => x.w.id },
-    { key: "org", label: "Customer", type: "select", options: orgOpts, get: (x) => String(x.w.orgId) },
+    { key: "text", label: "Text", type: "text", get: (x) => x.text },
+    { key: "entity", label: "Entity Type", type: "select", options: () => opt(["Work order", "Quote", "Organization", "Building", "Equipment", "Contract", "Project", "Invoice"]), get: (x) => x.entity },
+    { key: "entityId", label: "Entity ID(s)", type: "ids", get: (x) => x.entityId },
+    { key: "kind", label: "Type", type: "select", options: () => opt(["Note", "Change", "Status", "Alert", "File", "Email Sent"]), get: (x) => x.kind },
+    { key: "file", label: "File Name", type: "text", get: (x) => x.file },
+    { key: "access", label: "Access", type: "select", options: () => opt(["Public", "Internal"]), get: (x) => x.access },
+    { key: "flag", label: "Flag", type: "select", options: () => opt(["Public", "Pending", "Alert", "Private"]), get: (x) => x.flag },
+    { key: "open", label: "Unresolved (pending / alert)", type: "bool", get: (x) => x.open },
+    { key: "by", label: "By", type: "text", get: (x) => x.by },
+    { key: "at", label: "Date", type: "date", get: (x) => x.at.slice(0, 10) },
+    { key: "updatedBy", label: "Updated By", type: "text", group: "More", get: (x) => x.updatedBy },
+    { key: "updatedAt", label: "Updated Date", type: "date", group: "More", get: (x) => x.updatedAt?.slice(0, 10) },
+    { key: "woIds", label: "WO ID(s)", type: "ids", get: (x) => x.woId },
+    { key: "org", label: "Customer", type: "select", options: orgOpts, get: (x) => (x.orgId != null ? String(x.orgId) : undefined) },
   ],
   columns: [
-    { key: "at", label: "Date", get: (x) => x.h.at.slice(0, 16).replace("T", " "), kind: "date" },
-    { key: "wo", label: "WO", get: (x) => x.w.id, href: (x) => `/work-orders/view?id=${x.w.id}`, group: true },
-    { key: "kind", label: "Type", get: (x) => x.h.kind, group: true },
-    { key: "flag", label: "Flag", get: (x) => x.h.flag ?? "", group: true },
-    { key: "by", label: "By", get: (x) => x.h.by, group: true },
-    { key: "text", label: "Text", get: (x) => x.h.text },
-    { key: "customer", label: "Customer", get: (x, c) => c.org(x.w.orgId)?.name, group: true },
+    { key: "at", label: "Date", get: (x) => x.at.slice(0, 16).replace("T", " "), kind: "date" },
+    { key: "entity", label: "Entity", get: (x) => x.entity, group: true },
+    { key: "entityId", label: "ID", get: (x) => x.entityId, href: (x) => x.href },
+    { key: "kind", label: "Type", get: (x) => x.kind, group: true },
+    { key: "flag", label: "Flag", get: (x) => x.flag ?? "", group: true },
+    { key: "by", label: "By", get: (x) => x.by, group: true },
+    { key: "text", label: "Text / file", get: (x) => x.text },
+    { key: "updated", label: "Updated", get: (x) => (x.updatedAt ? `${x.updatedAt.slice(0, 10)} ${x.updatedBy ?? ""}`.trim() : "") },
+    { key: "customer", label: "Customer", get: (x, c) => c.org(x.orgId)?.name, group: true },
   ],
 };
 
