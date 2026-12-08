@@ -27,6 +27,7 @@ Standard for every task (not repeated below):
 | R10 | Technician phone and home screen | T-31 ✔, T-32 ✔, T-33 ✔, T-51 ✔ (branch `claude/parity-r10`) | P2 |
 | R11 | Customer, building and equipment records | T-34 ✔, T-35 ✔, T-36 ✔, T-37 ✔, T-38 ✔, T-39 ✔, T-40 ✔, T-41 ✔, T-42 ✔ (branch `claude/parity-r11`) | P2 |
 | R12 | Design polish | T-43 ✔ (branch `claude/parity-r12`) | P3 |
+| R13 | Remaining P1/P2 gaps that need no business input | T-52, T-53, T-54, T-55, T-56, T-57 | P1 + P2 |
 
 Cut-over gate: R1–R7 done = every P1 row closed. GPP can then run read-only in parallel while R7+ ship.
 
@@ -481,3 +482,44 @@ recovery actions). Each is S except D-16 and D-20.
 
 Acceptance criteria and tests for R11 tasks are written in full when the release is planned; the matrix rows listed hold
 the GPP behaviour to match.
+
+## R13 — Remaining P1/P2 gaps that need no business input
+
+Planned after the R12 recount (727 rows; 24 P1/P2 rows open). Rows marked "not inspected" (M-618, M-619, M-643, M-644,
+M-645, M-675, M-699, M-700, M-720, M-726, M-727) need answers from the business and stay open. M-091 (GPP per-report
+layouts) and M-660 (extra time types) wait for accounting to confirm.
+
+### T-52 Finish the payroll exports
+Payroll · P1 · Effort S · Owner: dev
+Why: M-718, M-717. Add the payroll "Service" layout (Last Name, First Name, Person Code / Emp #, date, hours, earning code)
+and a labour job-cost transactions export (per WO and person: hours × labour cost rate).
+- [ ] Exports offers "Payroll (Service)" and "Labour transactions" CSVs for a period; totals match the time entries.
+
+### T-53 Invoice search by accounting code; fuller invoice print
+Billing · P2 · Effort S · Owner: dev
+Why: M-471, M-504. Accounting code filter in invoice searches (Classic and Advanced); the invoice print shows Caller,
+Customer request and Equipment.
+- [ ] Filter by the customer's accounting code; the print shows the three blocks when present.
+
+### T-54 "Updated" date on work orders; more KPI tiles
+Work orders / Reports · P2 · Effort S · Owner: dev
+Why: M-083, M-556. WO search gets an Updated date (last history entry); KPI history adds unsent quotes ($) and
+complete-not-invoiced ($).
+- [ ] Updated from/to narrows the WO search; the two KPI tiles show values and history.
+
+### T-55 Equipment duplicates; several categories per organization
+Customers / Equipment · P2 · Effort S · Owner: dev
+Why: M-696, M-261. "Possible duplicates" on Equipment (same building and serial, or same building, type and tag);
+organizations can carry more than one category.
+- [ ] Duplicate units are flagged; an org saved with two categories shows both and is found by either.
+
+### T-56 Logo per business unit
+Settings / Documents · P1 · Effort S · Owner: dev
+Why: M-652, M-725. Each business unit can have its own logo (PNG/JPEG ≤ 200 KB) used on its letterhead.
+- [ ] An invoice for a unit with a logo prints that logo; others keep the company logo.
+
+### T-57 Server PDFs for building and maintenance reports
+Documents · P1 · Effort M · Owner: dev
+Why: M-624, M-721. Building report and maintenance (PM) report as server PDFs, downloadable and attachable to email.
+- [ ] Download PDF on both print pages returns a PDF with the report's sections.
+
