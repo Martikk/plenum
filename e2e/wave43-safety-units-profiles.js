@@ -73,8 +73,14 @@ async function signin(b, email, opts = { viewport: { width: 1440, height: 900 } 
   const past = new Date(Date.now() - 36e5); past.setMinutes(past.getMinutes() - past.getTimezoneOffset());
   await g.getByLabel('Alert time').fill(past.toISOString().slice(0, 16)); await g.getByRole('combobox').selectOption('Complete');
   await g.getByRole('button', { name: 'Set' }).click(); await m.waitForTimeout(2000);
-  const pv2 = await (await fetch(API + '/api/safety/preview', { headers: H(tok) })).json();
-  console.log('7 role alert:', await m.getByText(/Alert if not Complete by/).count() > 0, pv2.alerts.some((a) => a.kind === 'role-alert' && a.woId === 43015));
+  // The role save can land a moment after the UI shows it on a slow runner: ask the server for up to ~10 s.
+  let planned = false;
+  for (let i = 0; i < 10 && !planned; i++) {
+    const pv2 = await (await fetch(API + '/api/safety/preview', { headers: H(tok) })).json();
+    planned = pv2.alerts.some((a) => a.kind === 'role-alert' && a.woId === 43015);
+    if (!planned) await m.waitForTimeout(1000);
+  }
+  console.log('7 role alert:', await m.getByText(/Alert if not Complete by/).count() > 0, planned);
 
   // 8 units on a job from the tech's phone: a new unit and an existing one, then remove the new one
   await t.goto(B + '/work-orders/view?id=43018'); await t.waitForTimeout(2000);
