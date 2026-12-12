@@ -128,6 +128,7 @@ function OrgCard({ id }: { id: number }) {
             <Field label="Phone"><input className="field" value={f.phone ?? ""} onChange={(e) => setF({ ...f, phone: e.target.value || undefined })} /></Field>
             <Field label="Phone 2"><input className="field" value={f.phone2 ?? ""} onChange={(e) => setF({ ...f, phone2: e.target.value || undefined })} /></Field>
             <Field label="Email"><input className="field" type="email" value={f.email ?? ""} onChange={(e) => setF({ ...f, email: e.target.value || undefined })} /></Field>
+            <Field label="Short name" hint="For tight lists and exports"><input className="field" maxLength={40} value={f.shortName ?? ""} onChange={(e) => setF({ ...f, shortName: e.target.value || undefined })} /></Field>
             <Field label="Website"><input className="field" placeholder="example.com" value={f.web ?? ""} onChange={(e) => setF({ ...f, web: e.target.value.trim() || undefined })} /></Field>
             <Field label="Status"><select className="field" value={f.status ?? "Active"} onChange={(e) => setF({ ...f, status: e.target.value as OrgStatus })}>{ORG_STATUSES.map((x) => <option key={x}>{x}</option>)}</select></Field>
             <MailFields m={f.mail} legacy={f.address} onChange={(m) => setF({ ...f, mail: m })} />

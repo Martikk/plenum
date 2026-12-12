@@ -8,6 +8,15 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-15", title: "Organizations, people, contracts and maintenance: more from GamePlanPro", for: ["office", "management"],
+    items: [
+      "Organizations: a Short name. Search by Vendor code and Org lineage (everything under a parent). The Contracts grid shows each contract's last work order.",
+      "People: search by Org position, Org type, Building position, Building and Possible duplicates. A contact's card lists the contracts they are a party on.",
+      "Contracts: the maintenance annual fee from active PM profiles; search by Team leader and Has contacts.",
+      "Maintenance profiles: a Due day for generated visits (default: the month's last day, so 31-day months are right). Search by business unit, contract and service type, equipment type and any tech.",
+    ],
+  },
+  {
     date: "2027-01-14", title: "Buildings, equipment and work orders: more from GamePlanPro", for: ["office", "management"],
     items: [
       "Equipment: Horsepower and Notes on the spec sheet; the office can move a unit to another building. A printable equipment report (Print report).",

@@ -975,6 +975,7 @@ export function recordExtrasError(kind: string, b: Record<string, unknown>): str
     if (b.notes != null && !str(b.notes, 4000)) return "Notes are up to 4,000 characters";
   }
   if (kind === "org") {
+    if (!str(b.shortName, 40)) return "Short name is up to 40 characters";
     if (b.web != null && !(typeof b.web === "string" && b.web.length <= 200 && /^(https?:\/\/)?[^\s/]+\.[^\s]+$/i.test(b.web))) return "Website must be an address like example.com";
     if (!str(b.phone2, 40)) return "Phone numbers are up to 40 characters";
     if (b.physical != null) { const e = mailError(b.physical); if (e) return `Physical address: ${e}`; }
@@ -1010,6 +1011,17 @@ export function buildingsNear(bs: { id: number; lat?: number; lng?: number }[], 
 /** PM work order's maintenance run: the stored period, or the one written in its generated instructions (older WOs). */
 export const pmPeriodOf = (w: { pmPeriod?: string; profileId?: number; internalInstructions?: string }) =>
   w.pmPeriod ?? (w.profileId != null ? w.internalInstructions?.match(/maintenance profile #\d+ for (\d{4}-\d{2})/)?.[1] : undefined);
+/** Contract's maintenance annual fee (GPP Contract Fees › Annual Fee, M-416): price per visit × visits a year over its
+ *  active profiles. `unpriced` counts active profiles with no price, so a low total can be explained. */
+export function annualMaintFee(profiles: { contractId: number; active: boolean; price?: number; months: number[] }[], contractId: number) {
+  const mine = profiles.filter((p) => p.contractId === contractId && p.active);
+  return { fee: round2(mine.reduce((a, p) => a + (p.price ?? 0) * p.months.length, 0)), profiles: mine.length, unpriced: mine.filter((p) => p.price == null).length };
+}
+/** Due date of a PM visit generated for "YYYY-MM": the profile's due day, kept inside the month; default the last day (M-449). */
+export function pmDueDate(ym: string, dueDay?: number) {
+  const [y, m] = ym.split("-").map(Number); const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${ym}-${String(Math.min(dueDay && dueDay >= 1 ? Math.floor(dueDay) : last, last)).padStart(2, "0")}`;
+}
 /** Organizations whose names match once case, punctuation and "Ltd / Inc" are ignored (GPP Duplicates filter). */
 export function duplicateOrgIds(orgs: { id: number; name: string }[]): Set<number> {
   const key = (n: string) => n.toLowerCase().replace(/\b(ltd|inc|corp|co|limited|the)\b/g, "").replace(/[^a-z0-9]/g, "");

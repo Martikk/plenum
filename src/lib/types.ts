@@ -64,6 +64,8 @@ export const SKILL_ALIASES: Record<string, Skill> = { "Boiler Tech / Hydronic He
 export interface Org { id: number; name: string; category: string; /** More categories besides the main one (M-261). */ categories?: string[]; accountCode?: string; parentId?: number; phone?: string; email?: string; address?: string;
   /** Suppliers: the vendor name/code QuickBooks knows them by (bills must match it exactly). */
   vendorCode?: string;
+  /** Short name used in tight lists and exports (GPP Org Name Short, M-258). */
+  shortName?: string;
   /** Opt-outs from automatic emails: no unpaid-invoice reminders / no quote follow-ups to this customer (T-25). */
   noInvoiceReminder?: boolean; noQuoteReminder?: boolean;
   /** GPP org status (T-34): only Active customers can be picked for new records; Unlinkable = kept but not for new links. */
@@ -324,6 +326,8 @@ export interface MaintProfile {
   po?: string;
   /** Instructions for whoever orders the filters (shown on Filters to order and on the work order). */
   filterInstructions?: string;
+  /** Day of the month generated visits are due (1–31, kept inside the month); unset = the month's last day (M-449). */
+  dueDay?: number;
 }
 
 /** Price book entry: purchase cost used to fill material lines automatically. */

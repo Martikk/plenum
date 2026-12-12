@@ -7,7 +7,7 @@ import type {
   Building, Contract, Equipment, HistoryItem, Invoice, InvoiceStatus, MaterialEntry, Org, Person,
   QuoteStatus, DeclineReason, Role, RoleStatus, RoleType, TimeEntry, WorkOrder,
 } from "./types";
-import { canRelink, applySettings, rolesFromContract, lockedInvoiceChange, lockedTimeChange, bcStatHolidays, billing, deriveStatus, DEFAULT_SETTINGS, backfillMilestones, nextRevision, stampMilestones, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
+import { canRelink, pmDueDate, applySettings, rolesFromContract, lockedInvoiceChange, lockedTimeChange, bcStatHolidays, billing, deriveStatus, DEFAULT_SETTINGS, backfillMilestones, nextRevision, stampMilestones, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
 import { planMerge, type MergeKind } from "./merge";
 /** Append a rate-log entry when rates or markups changed. */
 function logRates(prev: Contract, next: Contract, by: string, note: string): Contract {
@@ -411,7 +411,7 @@ export const useStore = create<State>()(
             const c = st.contracts.find((c) => c.id === p.contractId)!;
             const b = st.buildings.find((b) => b.id === p.buildingId)!;
             id += 1;
-            const dueDate = `${ym}-${month === 2 ? "28" : "30"}`;
+            const dueDate = pmDueDate(ym, p.dueDay);
             return {
               id, kind: "WO", name: `${b.name}-${id}-WO`, contractId: c.id, buildingId: b.id, orgId: c.orgId,
               equipmentIds: p.equipmentIds, createdAt: new Date().toISOString(), due: dueDate, urgency: "Low",

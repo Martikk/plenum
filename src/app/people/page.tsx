@@ -6,7 +6,7 @@ import { MergeInto } from "@/components/admin-tools";
 import { PrivacyPanel } from "@/components/privacy";
 import { whenSaved } from "@/lib/api";
 import { BulkHandoff } from "@/components/wave7";
-import { HandoverPanel, PositionsPanel } from "@/components/positions";
+import { ContractRolesPanel, HandoverPanel, PositionsPanel } from "@/components/positions";
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -80,7 +80,7 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
 
   return (
     <div className="space-y-4">
-      <Link href="/people" className="inline-flex items-center gap-1 text-ink-2 hover:text-ink"><ArrowLeft size={15} />People</Link>
+      <div><Link href="/people" className="inline-flex items-center gap-1 text-ink-2 hover:text-ink"><ArrowLeft size={15} />People</Link></div>
       <div className="card p-4">
         {!edit && p && (
           <div className="flex items-start gap-3 flex-wrap">
@@ -121,6 +121,7 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
       </div>
       {p && p.kind === "staff" && <BulkHandoff personId={p.id} />}
       {p && p.kind === "contact" && <PositionsPanel p={p} canEdit={canEdit && !p.anonymizedAt} />}
+      {p && p.kind === "contact" && <ContractRolesPanel p={p} />}
       {p && p.kind === "contact" && canEdit && !p.anonymizedAt && <HandoverPanel p={p} />}
       {p && !p.anonymizedAt && <div><MergeInto kind="person" keepId={p.id} /></div>}
       {p && <PrivacyPanel p={p} />}
