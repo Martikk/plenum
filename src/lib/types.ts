@@ -87,6 +87,8 @@ export interface Building {
   province?: string; postal?: string; extraAddress?: string;
   /** A parent building (e.g. tower within a complex) and whether belts are included in maintenance. */
   parentBuildingId?: number; beltsIncluded?: boolean;
+  /** Free-text description of the building (M-326): "12-storey residential tower, 2 rooftop units", searchable. */
+  description?: string;
 }
 
 export interface Equipment {
@@ -111,6 +113,8 @@ export interface Equipment {
   pendingWork?: { id: number; text: string; by: string; at: string; doneAt?: string; doneBy?: string; doneWO?: number }[];
   /** Electrical and build data (M-354…357): supply voltage, phase, economizer fitted, year manufactured. */
   voltage?: string; phase?: "1" | "3"; economizer?: boolean; mfgYear?: number;
+  /** Motor horsepower (M-352). */
+  hp?: number;
 }
 
 export interface Person {
@@ -283,6 +287,8 @@ export interface WorkOrder {
   /** Return visit for the same problem (service quality KPI). */
   callback?: boolean; copiedFrom?: number;
   invoiceOnly?: boolean; profileId?: number;
+  /** Maintenance run this PM work order was generated for, "YYYY-MM" (M-084). */
+  pmPeriod?: string;
   /** PM proposal: an approved quote becomes a maintenance profile instead of a work order. */
   /** Quote is approvable until this date (portal refuses after it). */
   validUntil?: string;

@@ -196,6 +196,7 @@ function WODetail() {
             <div className="flex items-center gap-2 font-semibold mb-2"><Building2 size={15} className="text-ink-3" />Site</div>
             <div className="font-medium"><BuildingLink id={b.id} /></div>
             <div className="text-ink-2">{b.address}, {b.city}</div>
+            {b.lat != null && s.persona !== "tech" && <Link className="text-[12.5px] text-primary" href={`/search?e=wo&f.near=${b.id}&f.open=yes`}>Open work within 5 km</Link>}
             {b.access && <div className="mt-2 text-[13px] rounded-md p-2 bg-sunken flex gap-2"><KeyRound size={14} className="text-ink-3 mt-0.5 shrink-0" />{b.access}</div>}
             <SiteCodes b={b} />
           </div>
@@ -436,7 +437,7 @@ function Roles({ w }: { w: WorkOrder }) {
                     {s.persona !== "tech" && r.status !== "Complete" && <RoleAlert w={w} roleId={r.id} />}
                   </>) : <span className="text-ink-3 text-[12.5px]">Contact</span>}
                 </td>
-                <td className="text-right whitespace-nowrap">{r.personId && r.status !== "Complete" && <HandoffRole w={w} roleId={r.id} techOnly={tech} />}<button className="btn btn-ghost btn-sm" onClick={() => { s.removeRole(w.id, r.id); offerUndo(`Removed ${r.type}${p ? ` (${p.name})` : ""}`, () => s.restoreItem(w.id, "roles", r, idx)); }} aria-label="Remove role"><Trash2 size={14} /></button></td>
+                <td className="text-right whitespace-nowrap">{r.personId && r.status !== "Complete" && <HandoffRole w={w} roleId={r.id} techOnly={tech} />}{s.persona !== "tech" && r.personId && r.status !== "Complete" && <button className="btn btn-ghost btn-sm" title="Take the person off; the role goes back to Posted" onClick={() => { s.clearAssignee(w.id, r.id); offerUndo(`${p?.name ?? "Assignee"} taken off ${r.type}`, () => s.restoreItem(w.id, "roles", r, idx)); }}>Clear</button>}<button className="btn btn-ghost btn-sm" onClick={() => { s.removeRole(w.id, r.id); offerUndo(`Removed ${r.type}${p ? ` (${p.name})` : ""}`, () => s.restoreItem(w.id, "roles", r, idx)); }} aria-label="Remove role"><Trash2 size={14} /></button></td>
               </tr>
             );
           })}
@@ -538,7 +539,7 @@ function Materials({ w }: { w: WorkOrder }) {
                       </td>
                       <td className="text-right num">{m.unitCost == null ? "—" : money2(m.unitCost * m.qty * (m.pstExempt ? 1 : 1 + PST))}</td>
                       <td className="text-right num">{money2(materialSell(m, c))}</td>
-                      <td className="text-right">{!ro && <button className="btn btn-ghost btn-sm" aria-label="Remove" onClick={() => { s.removeEntry(w.id, m.id, key); offerUndo(`Removed ${m.item}`, () => s.restoreItem(w.id, key, m, idx)); }}><Trash2 size={14} /></button>}</td>
+                      <td className="text-right whitespace-nowrap">{!ro && <button className="btn btn-ghost btn-sm" aria-label={`Copy ${m.item}`} title="Copy this line" onClick={() => s.addMaterial(w.id, { type: m.type, item: m.item, qty: m.qty, unitCost: m.unitCost, ...(m.sellPrice != null ? { sellPrice: m.sellPrice } : {}), ...(m.vendor ? { vendor: m.vendor } : {}), ...(m.vendorOrgId ? { vendorOrgId: m.vendorOrgId } : {}), ...(m.pstExempt ? { pstExempt: true } : {}), ...(m.personId ? { personId: m.personId } : {}), ...(m.note ? { note: m.note } : {}) }, quoted)}><Copy size={14} /></button>}{!ro && <button className="btn btn-ghost btn-sm" aria-label="Remove" onClick={() => { s.removeEntry(w.id, m.id, key); offerUndo(`Removed ${m.item}`, () => s.restoreItem(w.id, key, m, idx)); }}><Trash2 size={14} /></button>}</td>
                     </tr>
                     {open === m.id && !ro && <MaterialDetails w={w} m={m} list={key} cols={quoted ? 7 : 8} />}
                     </Fragment>

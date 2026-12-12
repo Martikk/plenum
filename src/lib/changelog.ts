@@ -8,6 +8,16 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-14", title: "Buildings, equipment and work orders: more from GamePlanPro", for: ["office", "management"],
+    items: [
+      "Equipment: Horsepower and Notes on the spec sheet; the office can move a unit to another building. A printable equipment report (Print report).",
+      "Buildings: a Description. Nearby buildings and Nearby work (within 5 km). New filters: street number range, province, parent org, sales rep, has contacts and possible duplicates.",
+      "Work order search: C/O Org, Parent org, Invoice (has / none / progress billed), Maint run month and Within 5 km of a building.",
+      "Work orders: Clear takes the person off a role (back to Posted, with undo); Copy duplicates a material line; large equipment lists can be filtered and sorted; previous work at the site shows quotes too and Show all.",
+      "Field reports warn on screen when no equipment is on the work order.",
+    ],
+  },
+  {
     date: "2027-01-13", title: "More record fields and filters from GamePlanPro", for: ["office", "management"],
     items: [
       "Equipment: Voltage, Phase, Economizer and Year mfg on the spec sheet and in Advanced search.",

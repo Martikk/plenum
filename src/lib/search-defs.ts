@@ -2,7 +2,7 @@
  * Advanced search: every register is described here as filters + columns (no UI). The search page renders any of them
  * with the same features: filters kept in the URL, sorting, group-by totals ("report"), selection, CSV, saved searches.
  */
-import { deriveStatus, duplicateOrgIds, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
+import { buildingsNear, deriveStatus, duplicateBuildingIds, duplicateOrgIds, pmPeriodOf, streetNumber, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
 import { DECLINE_REASONS, MATERIAL_STATUSES, SKILLS } from "./types";
 import { TECH_ROLES } from "./types";
 import type { Building, Contract, Equipment, Invoice, MaterialEntry, Org, Person, PriceItem, Procedure, Project, Role, TimeEntry, TimeOff, WorkOrder } from "./types";
@@ -40,6 +40,12 @@ export function helpers(c: Ctx): H {
 const opt = (xs: string[]): [string, string][] => xs.map((x) => [x, x]);
 const uniq = (xs: V[]) => [...new Set(xs.filter((x) => x != null && x !== "").map(String))].sort();
 const orgOpts = (c: Ctx) => c.orgs.map((o) => [String(o.id), o.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1]));
+const bldgOpts = (c: Ctx) => c.buildings.map((b) => [String(b.id), b.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1]));
+/** Organizations that are a parent of another (GPP "Org Lineage"); a record matches its own org and every ancestor. */
+const parentOpts = (c: Ctx) => c.orgs.filter((o) => c.orgs.some((x) => x.parentId === o.id)).map((o) => [String(o.id), o.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1]));
+const lineage = (c: H, orgId?: number) => { const out: string[] = []; let o = c.org(orgId); const seen = new Set<number>(); while (o && !seen.has(o.id)) { seen.add(o.id); out.push(String(o.id)); o = c.org(o.parentId); } return out; };
+let dupCache: { src: unknown; ids: Set<number> } | null = null;
+const dupBldgs = (c: Ctx) => { if (dupCache?.src !== c.buildings) dupCache = { src: c.buildings, ids: duplicateBuildingIds(c.buildings) }; return dupCache.ids; };
 const staffOpts = (c: Ctx) => c.people.filter((p) => p.kind === "staff").map((p) => [String(p.id), p.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1]));
 const cityOpts = (c: Ctx) => opt(uniq(c.buildings.map((b) => b.city)));
 const STATUSES = ["Unassigned", "Assigned", "Responding", "Incomplete", "Complete", "Closed"];
@@ -66,6 +72,9 @@ const wo: Entity<WorkOrder> = {
     { key: "kpiExcl", label: "KPI exclusion (contract)", type: "bool", get: (w, c) => !!c.contract(w.contractId)?.kpiExclude },
     { key: "estimate", label: "Estimate type", type: "select", options: () => opt(["Firm Price", "Estimate"]), get: (w) => w.estimate },
     { key: "org", label: "Customer", type: "select", group: "Where", options: orgOpts, get: (w) => String(w.orgId) },
+    { key: "coOrg", label: "C/O Org", type: "select", group: "Where", options: orgOpts, get: (w) => (w.coOrgId != null ? String(w.coOrgId) : null) },
+    { key: "parentOrg", label: "Parent org", type: "select", group: "Where", options: parentOpts, get: (w, c) => lineage(c, w.orgId) },
+    { key: "near", label: "Within 5 km of building", type: "select", group: "Where", options: bldgOpts, get: (w, c) => buildingsNear(c.buildings, w.buildingId).map(String) },
     { key: "building", label: "Building", type: "select", group: "Where", options: (c) => c.buildings.map((b) => [String(b.id), b.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1])), get: (w) => String(w.buildingId) },
     { key: "bldg", label: "Building / address", type: "text", group: "Where", get: (w, c) => `${c.building(w.buildingId)?.name ?? ""} ${c.building(w.buildingId)?.address ?? ""}` },
     { key: "city", label: "City", type: "select", group: "Where", options: cityOpts, get: (w, c) => c.building(w.buildingId)?.city },
@@ -85,6 +94,7 @@ const wo: Entity<WorkOrder> = {
     { key: "online", label: "Requested online", type: "bool", group: "Flags", get: (w) => !!w.requestedOnline },
     { key: "invoiceOnly", label: "Invoice-only PM", type: "bool", group: "Flags", get: (w) => !!w.invoiceOnly },
     { key: "pm", label: "From a maintenance profile", type: "bool", group: "Flags", get: (w) => w.profileId != null },
+    { key: "pmRun", label: "Maint run (month)", type: "select", group: "Flags", options: (c) => opt(uniq(c.workOrders.map(pmPeriodOf)).sort().reverse()), get: (w) => pmPeriodOf(w) },
     { key: "alert", label: "Has open alert note", type: "bool", group: "Flags", get: (w) => w.history.some((h) => h.flag === "Alert" && !h.resolvedAt) },
     { key: "pending", label: "Has pending note", type: "bool", group: "Flags", get: (w) => w.history.some((h) => h.flag === "Pending" && !h.resolvedAt) },
     { key: "outOfSpec", label: "Reading out of spec", type: "bool", group: "Flags", get: (w) => Object.values(w.unitChecks ?? {}).some((u) => u.items.some((i) => i.out)) },
@@ -92,6 +102,8 @@ const wo: Entity<WorkOrder> = {
     { key: "hasLabour", label: "Has labour", type: "bool", group: "Money", get: (w) => w.time.length > 0 },
     { key: "hasMaterial", label: "Has material", type: "bool", group: "Money", get: (w) => w.materials.length > 0 },
     { key: "missingCost", label: "Material without cost", type: "bool", group: "Money", get: (w) => [...w.materials, ...w.quotedMaterials].some((m) => m.unitCost == null || m.unitCost === 0) },
+    { key: "invoice", label: "Invoice", type: "select", group: "Money", options: () => [["has", "Has invoice"], ["none", "Has no invoice"], ["progress", "Progress billed"]],
+      get: (w, c) => { const mine = c.invoices.filter((i) => i.woId === w.id && i.status !== "Cancelled"); return mine.length ? ["has", ...(mine.some((i) => i.progress) ? ["progress"] : [])] : ["none"]; } },
     { key: "notInvoiced", label: "Complete but not invoiced", type: "bool", group: "Money", get: (w, c) => w.kind === "WO" && w.billType === "Billable" && ["Complete", "Closed"].includes(deriveStatus(w)) && c.invoicedFor(w.id) === 0 },
     { key: "gm", label: "GP %", type: "num", group: "Money", get: (w, c) => { const e = c.econ(w); const m = w.kind === "QO" ? e?.quote.margin : e?.actual.margin; return m == null ? null : Math.round(m * 1000) / 10; } },
     { key: "quoted", label: "Quoted amount $", type: "num", group: "Money", get: (w, c) => c.econ(w)?.quote.sell ?? null },
@@ -313,6 +325,9 @@ const equipment: Entity<Equipment> = {
     { key: "status", label: "Status", type: "select", options: () => [["Active", "Active"], ["Inactive", "Inactive"]], get: (e) => e.status ?? "Active" },
     { key: "filterSize", label: "Filter size", type: "text", get: (e) => unitFilters(e).map((f) => `${f.size} ${normSize(f.size)}`).join(" ") },
     { key: "tonnage", label: "Tonnage", type: "num", get: (e) => e.tonnage },
+    { key: "qty", label: "Quantity", type: "num", get: (e) => e.quantity ?? 1 },
+    { key: "hp", label: "Horsepower", type: "num", get: (e) => e.hp },
+    { key: "notes", label: "Notes", type: "text", get: (e) => e.notes },
     { key: "custRef", label: "Customer ref #", type: "text", get: (e) => e.customerRef },
     { key: "filters", label: "Filters", type: "text", get: (e) => e.filters },
     { key: "belts", label: "Belts", type: "text", get: (e) => e.belts },
@@ -349,9 +364,17 @@ const building: Entity<Building> = {
   rows: (c) => c.buildings, id: (b) => b.id,
   fields: [
     { key: "ids", label: "ID(s)", type: "ids", get: (b) => b.id },
-    { key: "name", label: "Name / address", type: "text", get: (b) => `${b.name} ${b.address}` },
+    { key: "name", label: "Name / address", type: "text", get: (b) => `${b.name} ${b.address} ${b.extraAddress ?? ""}` },
+    { key: "desc", label: "Description", type: "text", get: (b) => b.description },
+    { key: "streetNo", label: "Street #", type: "num", get: (b) => streetNumber(b.address) },
     { key: "city", label: "City", type: "select", options: cityOpts, get: (b) => b.city },
+    { key: "province", label: "Province", type: "select", options: (c) => opt(uniq(c.buildings.map((b) => b.province))), get: (b) => b.province },
     { key: "org", label: "Customer", type: "select", options: orgOpts, get: (b) => String(b.orgId) },
+    { key: "parentOrg", label: "Parent org", type: "select", options: parentOpts, get: (b, c) => lineage(c, b.orgId) },
+    { key: "rep", label: "Sales rep (contract)", type: "select", options: staffOpts, get: (b, c) => c.contracts.filter((k) => k.buildingIds.includes(b.id) && k.salesRepId != null).map((k) => String(k.salesRepId)) },
+    { key: "contacts", label: "Has contacts", type: "bool", get: (b, c) => c.people.some((p) => !p.anonymizedAt && (p.positions ?? []).some((x) => x.buildingId === b.id && x.status === "Active")) },
+    { key: "dups", label: "Possible duplicates", type: "bool", get: (b, c) => dupBldgs(c).has(b.id) },
+    { key: "near", label: "Within 5 km of building", type: "select", options: bldgOpts, get: (b, c) => buildingsNear(c.buildings, b.id).map(String) },
     { key: "ctype", label: "Has contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (b, c) => c.contracts.filter((k) => k.active && k.buildingIds.includes(b.id)).map((k) => k.type) },
     { key: "cbu", label: "Contract business unit", type: "select", options: (c) => opt(uniq(c.contracts.map((k) => k.businessUnit))), get: (b, c) => c.contracts.filter((k) => k.active && k.buildingIds.includes(b.id)).map((k) => k.businessUnit ?? "") },
     { key: "cstatus", label: "Contract status", type: "select", options: () => [["Active", "Active"], ["Inactive", "Inactive"]], get: (b, c) => c.contracts.filter((k) => k.buildingIds.includes(b.id)).map((k) => (k.active ? "Active" : "Inactive")) },
