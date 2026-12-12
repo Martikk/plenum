@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Activity, BookOpen, HardHat, Keyboard, PiggyBank, X } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, money, offOn, relTime, ymd } from "@/lib/logic";
+import { annualMaintFee, deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, money, offOn, relTime, ymd } from "@/lib/logic";
 import { Avatar } from "@/components/ui";
 import type { Contract, WorkOrder } from "@/lib/types";
 
@@ -90,6 +90,18 @@ export function TechStatus() {
             <td className="whitespace-nowrap">{day ? <span style={{ color: day.safe ? "var(--ok)" : "var(--danger)" }}>{day.safe ? `closed ${new Date(day.at).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}` : "NOT safe"}</span> : <span className="text-ink-3">open</span>}</td>
           </tr>))}</tbody></table>
     </section>
+  );
+}
+
+/** Maintenance annual fee from the contract's active PM profiles (M-416). */
+export function AnnualFee({ c }: { c: Contract }) {
+  const s = useStore(); const a = annualMaintFee(s.profiles, c.id);
+  if (!a.profiles) return null;
+  return (
+    <p className="card px-4 py-3 text-[13.5px] mb-4" aria-label="Maintenance annual fee">
+      Maintenance annual fee <b className="num">{money(a.fee)}</b> <span className="text-ink-3">from {a.profiles} active profile{a.profiles === 1 ? "" : "s"}{a.unpriced ? ` · ${a.unpriced} without a price` : ""}</span>
+      {" "}<Link className="text-primary" href="/maintenance">Profiles</Link>
+    </p>
   );
 }
 

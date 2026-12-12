@@ -13,7 +13,7 @@ import { Empty, MarginMeter, QuoteStatusBadge, WOStatusBadge } from "@/component
 import { ContractBuildings, ContractEditor } from "@/components/contract-tools";
 import { AccountIssueBanner, ContractBilling, ContractParties } from "@/components/contract-parties";
 import { RateLog } from "@/components/wave6";
-import { BudgetBar } from "@/components/wave8";
+import { AnnualFee, BudgetBar } from "@/components/wave8";
 import { CardWarning } from "@/components/wave9";
 import { LayoutSwitch, useLayout } from "@/components/classic";
 import { ClassicContractCard } from "../classic";
@@ -64,6 +64,7 @@ function ContractDetail() {
 
       <section className="card p-4 mb-4" aria-labelledby="cb-h"><h2 id="cb-h" className="font-semibold mb-2">Buildings</h2><ContractBuildings c={c} /></section>
       <ContractEditor key={JSON.stringify(c)} c={c} />
+      <AnnualFee c={c} />
       <BudgetBar c={c} />
       <RateLog c={c} />
       <div className="mt-4 flex flex-wrap items-start gap-2"><CopyContract c={c} className="btn btn-sm" /><MergeInto kind="contract" keepId={c.id} />

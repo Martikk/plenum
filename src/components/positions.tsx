@@ -3,12 +3,35 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowRightLeft, BriefcaseBusiness, Plus, Trash2, UserPlus } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { handoverPlan, linkableOrgs, peopleAtBuilding, ymd } from "@/lib/logic";
+import { contractRoles, handoverPlan, linkableOrgs, peopleAtBuilding, ymd } from "@/lib/logic";
 import { BUILDING_POSITIONS, ORG_POSITIONS, type Contract, type Person, type Position } from "@/lib/types";
 import { Avatar, Field } from "@/components/ui";
 
 const saveContact = (s: ReturnType<typeof useStore.getState>, p: Person) => s.saveRecord("contact", p as unknown as Record<string, unknown>);
 const nextId = (list: Position[]) => Math.max(0, ...list.map((x) => x.id)) + 1;
+
+/** Contracts this person is a default party on (GPP Person › Positions › Contract Roles, M-303). Read-only here:
+ *  roles are edited on the contract; Hand over moves them to another contact. */
+export function ContractRolesPanel({ p }: { p: Person }) {
+  const s = useStore();
+  const rows = s.contracts.flatMap((c) => contractRoles(c).filter((r) => r.personId === p.id).map((r) => ({ c, r })));
+  if (!rows.length) return null;
+  return (
+    <section className="card overflow-hidden" aria-labelledby="cr-h">
+      <div className="px-4 h-11 flex items-center border-b border-line"><h2 id="cr-h" className="font-semibold">Contract roles ({rows.length})</h2></div>
+      <table className="tbl"><thead><tr><th>Contract</th><th>Type</th><th>Organization</th><th>Building(s)</th><th>Role</th><th>Status</th></tr></thead>
+        <tbody>{rows.map(({ c, r }, i) => (
+          <tr key={`${c.id}-${i}`}>
+            <td><Link className="num text-primary" href={`/contracts/view?id=${c.id}`}>{c.id}</Link></td>
+            <td className="text-ink-2">{c.type}-{c.serviceType}</td>
+            <td>{s.orgs.find((o) => o.id === c.orgId)?.name}</td>
+            <td>{c.buildingIds.map((id) => s.buildings.find((b) => b.id === id)?.name).filter(Boolean).join(", ")}</td>
+            <td>{r.type}{r.pm ? <span className="text-ink-3"> · PM</span> : null}</td>
+            <td>{r.active && c.active ? "Active" : "Inactive"}</td>
+          </tr>))}</tbody></table>
+    </section>
+  );
+}
 
 /** A contact's positions at organizations and buildings (T-35): add, retire (Inactive) or remove. */
 export function PositionsPanel({ p, canEdit }: { p: Person; canEdit: boolean }) {

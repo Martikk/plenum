@@ -2,8 +2,8 @@
  * Advanced search: every register is described here as filters + columns (no UI). The search page renders any of them
  * with the same features: filters kept in the URL, sorting, group-by totals ("report"), selection, CSV, saved searches.
  */
-import { buildingsNear, deriveStatus, duplicateBuildingIds, duplicateOrgIds, pmPeriodOf, streetNumber, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
-import { DECLINE_REASONS, MATERIAL_STATUSES, SKILLS } from "./types";
+import { buildingsNear, contractRoles, deriveStatus, duplicateBuildingIds, duplicateOrgIds, pmPeriodOf, streetNumber, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
+import { BUILDING_POSITIONS, DECLINE_REASONS, MATERIAL_STATUSES, ORG_POSITIONS, SKILLS } from "./types";
 import { TECH_ROLES } from "./types";
 import type { Building, Contract, Equipment, Invoice, MaterialEntry, Org, Person, PriceItem, Procedure, Project, Role, TimeEntry, TimeOff, WorkOrder } from "./types";
 import type { RecordHistory } from "./api";
@@ -45,6 +45,14 @@ const bldgOpts = (c: Ctx) => c.buildings.map((b) => [String(b.id), b.name] as [s
 const parentOpts = (c: Ctx) => c.orgs.filter((o) => c.orgs.some((x) => x.parentId === o.id)).map((o) => [String(o.id), o.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1]));
 const lineage = (c: H, orgId?: number) => { const out: string[] = []; let o = c.org(orgId); const seen = new Set<number>(); while (o && !seen.has(o.id)) { seen.add(o.id); out.push(String(o.id)); o = c.org(o.parentId); } return out; };
 let dupCache: { src: unknown; ids: Set<number> } | null = null;
+let dupPCache: { src: unknown; ids: Set<number> } | null = null;
+/** People with the same name (case and spacing ignored) or the same email (GPP Duplicates, M-290). */
+const dupPeople = (c: Ctx) => {
+  if (dupPCache?.src === c.people) return dupPCache.ids;
+  const by = new Map<string, number[]>(); const add = (k: string, id: number) => { if (k) by.set(k, [...(by.get(k) ?? []), id]); };
+  for (const p of c.people) { if (p.anonymizedAt) continue; add(`n:${p.name.toLowerCase().replace(/\s+/g, " ").trim()}`, p.id); if (p.email) add(`e:${p.email.toLowerCase().trim()}`, p.id); }
+  const ids = new Set([...by.values()].filter((v) => new Set(v).size > 1).flat()); dupPCache = { src: c.people, ids }; return ids;
+};
 const dupBldgs = (c: Ctx) => { if (dupCache?.src !== c.buildings) dupCache = { src: c.buildings, ids: duplicateBuildingIds(c.buildings) }; return dupCache.ids; };
 const staffOpts = (c: Ctx) => c.people.filter((p) => p.kind === "staff").map((p) => [String(p.id), p.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1]));
 const cityOpts = (c: Ctx) => opt(uniq(c.buildings.map((b) => b.city)));
@@ -397,8 +405,10 @@ const org: Entity<Org> = {
   rows: (c) => c.orgs, id: (o) => o.id,
   fields: [
     { key: "ids", label: "ID(s)", type: "ids", get: (o) => o.id },
-    { key: "name", label: "Name", type: "text", get: (o) => o.name },
+    { key: "name", label: "Name", type: "text", get: (o) => `${o.name} ${o.shortName ?? ""}` },
     { key: "code", label: "Accounting code", type: "text", get: (o) => o.accountCode },
+    { key: "vendorCode", label: "Vendor code", type: "text", get: (o) => o.vendorCode },
+    { key: "lineage", label: "Org lineage (under)", type: "select", options: parentOpts, get: (o, c) => lineage(c, o.id) },
     { key: "category", label: "Type", type: "select", options: (c) => opt(uniq(c.orgs.flatMap((o) => orgCategories(o)))), get: (o) => orgCategories(o) },
     { key: "parent", label: "Parent", type: "select", options: orgOpts, get: (o) => String(o.parentId ?? "") },
     { key: "ctype", label: "Has contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (o, c) => c.contracts.filter((k) => k.active && k.orgId === o.id).map((k) => k.type) },
@@ -410,6 +420,7 @@ const org: Entity<Org> = {
     { key: "name", label: "Organization", get: (o) => o.name, href: (o) => `/orgs?id=${o.id}` },
     { key: "category", label: "Type", get: (o) => orgCategories(o).join(" · "), group: true },
     { key: "code", label: "Account code", get: (o) => o.accountCode },
+    { key: "short", label: "Short name", get: (o) => o.shortName },
     { key: "parent", label: "Parent", get: (o, c) => c.org(o.parentId)?.name, group: true },
     { key: "buildings", label: "Buildings", get: (o, c) => c.buildings.filter((b) => b.orgId === o.id).length, kind: "num", sum: true },
     { key: "wos", label: "Work orders", get: (o, c) => c.workOrders.filter((w) => w.orgId === o.id && w.kind === "WO").length, kind: "num", sum: true },
@@ -424,7 +435,12 @@ const person: Entity<Person> = {
     { key: "kind", label: "Category", type: "select", options: () => [["staff", "Staff"], ["contact", "Customer contact"]], get: (p) => p.kind },
     { key: "group", label: "Group", type: "select", options: () => opt(["Journeyman", "Apprentice", "Office"]), get: (p) => p.group },
     { key: "skill", label: "Skill", type: "select", options: (c) => opt(uniq([...SKILLS, ...c.people.flatMap((p) => p.skills ?? [])])), get: (p) => p.skills ?? [] },
-    { key: "org", label: "Organization", type: "select", options: orgOpts, get: (p) => String(p.orgId ?? "") },
+    { key: "org", label: "Organization", type: "select", options: orgOpts, get: (p) => [String(p.orgId ?? ""), ...(p.positions ?? []).filter((x) => x.orgId != null).map((x) => String(x.orgId))] },
+    { key: "orgPos", label: "Org position", type: "select", options: () => opt(ORG_POSITIONS), get: (p) => (p.positions ?? []).filter((x) => x.orgId != null && x.status === "Active").map((x) => x.position) },
+    { key: "orgType", label: "Org type", type: "select", options: (c) => opt(uniq(c.orgs.flatMap((o) => orgCategories(o)))), get: (p, c) => [p.orgId, ...(p.positions ?? []).map((x) => x.orgId)].flatMap((id) => { const o = c.org(id ?? undefined); return o ? orgCategories(o) : []; }) },
+    { key: "bldgPos", label: "Building position", type: "select", options: () => opt(BUILDING_POSITIONS), get: (p) => (p.positions ?? []).filter((x) => x.buildingId != null && x.status === "Active").map((x) => x.position) },
+    { key: "bldg", label: "Building", type: "select", options: bldgOpts, get: (p) => (p.positions ?? []).filter((x) => x.buildingId != null && x.status === "Active").map((x) => String(x.buildingId)) },
+    { key: "dups", label: "Possible duplicates", type: "bool", get: (p, c) => dupPeople(c).has(p.id) },
     { key: "phone", label: "Phone", type: "text", get: (p) => p.phone },
     { key: "email", label: "Email", type: "text", get: (p) => p.email },
     { key: "hasRole", label: "Has a role on any WO", type: "bool", get: (p, c) => c.workOrders.some((w) => w.roles.some((r) => r.personId === p.id)) },
@@ -451,6 +467,8 @@ const contract: Entity<Contract> = {
     { key: "org", label: "Customer", type: "select", options: orgOpts, get: (k) => String(k.orgId) },
     { key: "bldg", label: "Building", type: "text", get: (k, c) => k.buildingIds.map((id) => c.building(id)?.name ?? "").join(" ") },
     { key: "rep", label: "Sales rep", type: "select", options: staffOpts, get: (k) => String(k.salesRepId ?? "") },
+    { key: "leader", label: "Team leader", type: "select", options: staffOpts, get: (k) => contractRoles(k).filter((r) => r.type === "Team Leader" && r.active).map((r) => String(r.personId)) },
+    { key: "contacts", label: "Has contacts", type: "bool", get: (k) => contractRoles(k).some((r) => r.active) },
     { key: "active", label: "Active", type: "bool", get: (k) => k.active },
     { key: "locked", label: "Locked rates", type: "bool", get: (k) => k.lockRates },
     { key: "template", label: "Rate template", type: "bool", get: (k) => k.ratesTemplate },

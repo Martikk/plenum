@@ -94,11 +94,12 @@ function OrgMain({ o, ids }: { o: Org; ids: Set<number> }) {
   const s = useStore(); const can = useCan(); const office = can("office.records");
   const [f, setF] = useState(o);
   const dirty = JSON.stringify(f) !== JSON.stringify(o);
-  const txt = (k: "name" | "accountCode" | "phone" | "email" | "address", label: string, wide?: boolean) => (
+  const txt = (k: "name" | "shortName" | "accountCode" | "phone" | "email" | "address", label: string, wide?: boolean) => (
     <CRow label={label} wide={wide}>{office ? <input aria-label={label} className={k === "accountCode" ? "field font-mono" : "field"} type={k === "email" ? "email" : "text"} value={f[k] ?? ""} onChange={(e) => setF({ ...f, [k]: k === "name" ? e.target.value : e.target.value || undefined })} /> : <RO>{o[k]}</RO>}</CRow>);
   return (
     <div className="space-y-0.5">
       {txt("name", "Org Name")}
+      {txt("shortName", "Org Name Short")}
       <CRow label="Parent Org" href={o.parentId ? `/orgs?id=${o.parentId}` : undefined}>{office
         ? <select aria-label="Parent Org" className="field" value={f.parentId ?? ""} onChange={(e) => setF({ ...f, parentId: e.target.value ? Number(e.target.value) : undefined })}><option value="">— none —</option>{linkableOrgs(s.orgs, Number(f.parentId) || undefined).filter((x) => !ids.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         : <RO>{s.orgs.find((x) => x.id === o.parentId)?.name}</RO>}</CRow>

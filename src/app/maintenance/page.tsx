@@ -52,11 +52,18 @@ function Maintenance({ layout, setLayout }: { layout: Layout; setLayout: (l: Lay
               { label: "Contract ID", kind: "text", get: (p) => String(p.contractId) },
               { label: "Organization", kind: "text", get: (p) => L.org(L.contract(p.contractId)?.orgId)?.name },
               { label: "Building", kind: "text", get: (p) => L.building(p.buildingId)?.name },
+              { label: "Business Unit", kind: "select", get: (p) => L.contract(p.contractId)?.businessUnit },
+              { label: "Contract Type", kind: "select", get: (p) => L.contract(p.contractId)?.type, options: ["Service", "Maintenance", "Installation"] },
+              { label: "Service Type", kind: "select", get: (p) => L.contract(p.contractId)?.serviceType },
+              { label: "Equipment Type", kind: "select", get: () => null, options: [...new Set(s.equipment.map((e) => e.type))].sort() },
               { label: "Month", kind: "select", get: () => null, options: M },
               { label: "Tech", kind: "select", get: (p) => L.person(p.techIds[0])?.name },
+              { label: "Any Tech", kind: "select", get: () => null, options: s.people.filter((x) => x.kind === "staff" && x.group !== "Office").map((x) => x.name).sort() },
               { label: "Status", kind: "select", get: (p) => (p.active ? "Active" : "Inactive"), options: ["Active", "Inactive"] },
             ]}
-            match={{ Month: (p, v) => p.months.includes(M.indexOf(v) + 1) }}
+            match={{ Month: (p, v) => p.months.includes(M.indexOf(v) + 1),
+              "Equipment Type": (p, v) => p.equipmentIds.some((id) => L.equip(id)?.type === v),
+              "Any Tech": (p, v) => p.techIds.some((id) => L.person(id)?.name === v) }}
             cols={[
               { h: "ID", c: (p) => <Link className="num text-primary font-medium" href={`/maintenance?id=${p.id}`}>{p.id}</Link> },
               { h: "Profile", c: (p) => p.name },

@@ -727,5 +727,14 @@
   "^9 equipment filter: true \\| sort options: 5$",
   "^10 previous work: true \\| kind toggle: true \\| quotes pressed: true$",
   "^11 report warning: 1 \\| with equipment: 0$"
+ ],
+ "wave61-parity-r16": [
+  "^1 org short name: CedarPt R16 \\| bad: 400 \\| name search: 1 \\| vendor code: 1 \\| lineage under 1: 2 \\| axe: clean$",
+  "^2 contracts grid Last WO column: true$",
+  "^3 people: org position 1 \\| building position 1 \\| building 1 \\| org type true \\| duplicates 0 \\| axe: clean$",
+  "^4 contract roles: team leader search 1 \\| has contacts 4 \\| on card: true 1 2 \\| axe: clean$",
+  "^5 annual fee: Maintenance annual fee \\$3,360 from 2 active profiles Profiles$",
+  "^6 due day: field true \\| 15: 200 \\| 40: 400$",
+  "^7 profile filters: true true true true true \\| any tech narrows: true \\| installation: 1 \\| axe: clean$"
  ]
 }

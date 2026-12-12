@@ -16,7 +16,7 @@ import type { Contract } from "@/lib/types";
 import { MarginMeter } from "@/components/ui";
 import { ContractBuildings, NewContract } from "@/components/contract-tools";
 import { RateLog } from "@/components/wave6";
-import { BudgetBar } from "@/components/wave8";
+import { AnnualFee, BudgetBar } from "@/components/wave8";
 import { CardWarning } from "@/components/wave9";
 import { CGroup, ClassicCard, ClassicSearch, CRow, RO, type Layout } from "@/components/classic";
 import { InvGrid, WoGrid } from "@/components/classic-records";
@@ -65,7 +65,7 @@ export function ClassicContractCard({ c, setLayout }: { c: Contract; setLayout: 
     badges={<><span className="text-[12.5px] px-2 py-0.5 rounded-full bg-sunken">{c.active ? "Active" : "Inactive"}</span><span className="text-[12.5px] text-ink-2">Revenue <span className="num">{money(totals.sell)}</span></span><MarginMeter margin={gm} /></>}
     tabs={[
       { key: "main", label: "Main", render: () => <><AccountIssueBanner c={c} /><CardWarning c={c} /><ContractForm key={JSON.stringify(c)} c={c} part="main" /><div className="mt-4 flex flex-wrap items-start gap-2"><CopyContract c={c} className="btn btn-sm" /><MergeInto kind="contract" keepId={c.id} /></div></> },
-      { key: "fees", label: "Fees", render: () => <div className="space-y-4"><ContractForm key={JSON.stringify(c)} c={c} part="fees" /><BudgetBar c={c} /><RateLog c={c} /></div> },
+      { key: "fees", label: "Fees", render: () => <div className="space-y-4"><ContractForm key={JSON.stringify(c)} c={c} part="fees" /><AnnualFee c={c} /><BudgetBar c={c} /><RateLog c={c} /></div> },
       { key: "roles", label: "Roles", count: contractRoles(c).length, render: () => <ContractParties c={c} /> },
       { key: "billing", label: "Billing", render: () => <ContractBilling key={JSON.stringify(c)} c={c} /> },
       { key: "buildings", label: "Buildings", count: c.buildingIds.length, render: () => <ContractBuildings c={c} /> },

@@ -39,7 +39,7 @@ export function InvGrid({ rows, label, empty = "No invoices." }: { rows: Invoice
 }
 
 export function ContractGrid({ rows, label }: { rows: Contract[]; label: string }) {
-  const L = useLookups();
+  const L = useLookups(); const s = useStore();
   return <CTable label={label} empty="No contracts." rows={rows} cols={[
     { h: "ID", c: (c) => <Link className="num text-primary font-medium" href={`/contracts/view?id=${c.id}`}>{c.id}</Link> },
     { h: "Contract", c: (c) => `${c.type}-${c.serviceType}` },
@@ -47,6 +47,7 @@ export function ContractGrid({ rows, label }: { rows: Contract[]; label: string 
     { h: "Building(s)", c: (c) => c.buildingIds.map((b, i) => <span key={b}>{i ? ", " : ""}<BuildingLink id={b} /></span>) },
     { h: "Start", c: (c) => <span className="num">{fmtDate(c.start)}</span> },
     { h: "End", c: (c) => <span className="num">{c.end ? fmtDate(c.end) : ""}</span> },
+    { h: "Last WO", c: (c) => { const w = s.workOrders.filter((x) => x.contractId === c.id && x.kind === "WO" && !x.voided).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]; return w ? <Link className="num text-primary" href={`/work-orders/view?id=${w.id}`}>{w.id}</Link> : ""; } },
     { h: "Status", c: (c) => (c.active ? "Active" : "Inactive") },
   ]} />;
 }
