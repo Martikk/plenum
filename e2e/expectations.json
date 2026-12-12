@@ -407,7 +407,7 @@
   "^14 invoice card: Invoice ● North Shore School District \\(demo\\) - \\d+ \\| amount due shown: 1$",
   "^15 profiles in April: 3 found$",
   "^16 equipment: Boiler ● Tag: B-1 \\| tabs: Main / Pending Work / Readings / Profiles / Quotes / Work Orders$",
-  "^17 project tabs: Main / Work Orders / Milestones / Wiki / History & Files$",
+  "^17 project tabs: Main / Work Orders / Milestones / Sub-Projects / Wiki / History & Files$",
   "^18 tech building: save buttons 0 \\| width ok: true$",
   "^19 tech rates disabled: true \\| width ok: true$",
   "^20 modern again: Organizations \\| on buildings too: Buildings$"
@@ -666,7 +666,7 @@
   "^4 totals: Today,Yesterday,This week,Last week,This month,Last month \\| day rows \\+ week: 8 \\| can step back: true \\| axe: none$",
   "^5 chips: 2 \\| saved notify: \\[1,2\\] \\| told shown: true \\| mail to tech login: true true \\| list frozen: 403$",
   "^6 attach chip: 1 \\| saved file: loto-procedure\\.pdf application/pdf \\| link on notice: true \\| tech can open: 200 true \\| customer: 403 \\| unknown file refused: true$",
-  "^7 cols: Tech,Status,Now / next,Today,Hours logged,Open,Day \\| rows: 8 \\| header: true \\| old panel gone: true$",
+  "^7 cols: Tech,Status,Now / next,Today,Hours logged,Open,WIP \\$,Day \\| rows: 8 \\| header: true \\| old panel gone: true$",
   "^8 customer: true \\| person: true \\| equipment: true \\| my: true$"
  ],
  "wave54-parity-r11": [
