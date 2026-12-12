@@ -7,6 +7,23 @@ These 13 matrix rows can't be closed from code: each needs a decision, a sample,
 
 My default is in **bold**. If nobody objects, it ships that way.
 
+## What to ask Allied for (access and samples)
+These rows were never inspected in GPP. Test GPP is read-only for us, and these checks need a write action, a login we don't have, or production data. Asking for these items closes them:
+
+| # | Ask | Closes | Who |
+|---|---|---|---|
+| 1 | A **GPP customer test login** for one test customer | M-618 | GPP admin |
+| 2 | A **GPP Technician test login** | M-700, part of M-727 | GPP admin |
+| 3 | **Forward one real email each** GPP sent to a customer: invoice, quote, building report. We need the headers, body, PDF and from-address | M-643 | office |
+| 4 | **One sample** of a GPP quote statement and an invoice statement (PDF), and how often they are sent | M-644 | accounting |
+| 5 | One example of a **Watch** email and a **Reminder** email from GPP | M-645, M-619 | anyone who gets them |
+| 6 | **Export of GPP users:** username, email, security group. Names stay out of the repo; the export is used only at cut-over | M-699 | GPP admin |
+| 7 | Do GPP **Doc Templates / Wiki / Mind Map** hold anything we must carry over? Yes/no plus a list | M-675 | office |
+| 8 | The cut-over scope: which WOs, notes and invoices to bring across | M-720 | office + accounting |
+| 9 | Holdback and lien rule; who may change prices and rates | M-726, M-727 | accounting + owner |
+
+Until these arrive, the draft answers below are the working defaults.
+
 ## A. Customer-facing (P1)
 
 ### M-618 — Customer portal vs GPP portal
