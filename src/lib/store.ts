@@ -122,6 +122,8 @@ interface State extends Data {
   addStatHolidays: (year: number) => number;
   /** Draft credit note reversing an invoice (negated lines). */
   createCredit: (invoiceId: number) => number;
+  /** New Draft invoice on the same work order with the lines and note copied (GPP Action › Copy To New). */
+  copyInvoice: (invoiceId: number) => number;
   saveTask: (t: Omit<Task, "id" | "createdBy" | "createdAt"> & { id?: number }) => void;
   removeTask: (id: number) => void;
   /** Copy a work order or quote: same site, scope and estimate; no actuals, techs unassigned. */
@@ -533,11 +535,13 @@ export const useStore = create<State>()(
         removeArticle: (id) => set((s) => ({ articles: s.articles.filter((x) => x.id !== id) })),
         saveProject: (p) => {
           const id = p.id ?? Math.max(0, ...get().projects.map((x) => x.id)) + 1;
-          const item: Project = { ...p, id, updatedAt: new Date().toISOString(), updatedBy: me() };
+          const now = new Date().toISOString(); const prev = get().projects.find((x) => x.id === id);
+          const item: Project = { ...p, id, createdAt: prev?.createdAt ?? p.createdAt ?? now, updatedAt: now, updatedBy: me() };
           set((s) => ({ projects: s.projects.some((x) => x.id === id) ? s.projects.map((x) => (x.id === id ? item : x)) : [...s.projects, item] }));
           return id;
         },
-        removeProject: (id) => set((s) => ({ projects: s.projects.filter((x) => x.id !== id) })),
+        // Sub-projects of a deleted project move up to the top level.
+        removeProject: (id) => set((s) => ({ projects: s.projects.filter((x) => x.id !== id).map((x) => (x.parentId === id ? { ...x, parentId: undefined, updatedAt: new Date().toISOString(), updatedBy: me() } : x)) })),
         saveIssue: (i) => {
           const st = get(); const id = i.id ?? Math.max(0, ...st.issues.map((x) => x.id)) + 1;
           const prev = st.issues.find((x) => x.id === id);
@@ -602,6 +606,14 @@ export const useStore = create<State>()(
           set((s) => ({ invoices: [{ id, woId: src.woId, date: ymd(new Date()), status: "Draft", progress: false, credit: true, creditFor: invoiceId,
             lines: src.lines.map((l) => ({ ...l, description: `Credit: ${l.description}`, amount: -Math.abs(l.amount) })) }, ...s.invoices] }));
           patchWO(src.woId, (w) => ({ ...w, history: [hist("Change", `Credit note ${id} drafted against invoice ${invoiceId}`), ...w.history] }));
+          return id;
+        },
+        copyInvoice: (invoiceId) => {
+          const st = get(); const src = st.invoices.find((i) => i.id === invoiceId)!;
+          const id = Math.max(...st.invoices.map((i) => i.id)) + 1;
+          set((s) => ({ invoices: [{ id, woId: src.woId, date: ymd(new Date()), status: "Draft", progress: src.progress, note: src.note, ...(src.credit ? { credit: true, creditFor: src.creditFor } : {}),
+            lines: src.lines.map((l) => ({ ...l })) }, ...s.invoices] }));
+          patchWO(src.woId, (w) => ({ ...w, history: [hist("Change", `${src.credit ? "Credit note" : "Invoice"} ${id} copied from ${invoiceId}`), ...w.history] }));
           return id;
         },
         upsertPrice: (p) => set((s) => {

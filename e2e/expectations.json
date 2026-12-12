@@ -736,5 +736,13 @@
   "^5 annual fee: Maintenance annual fee \\$3,360 from 2 active profiles Profiles$",
   "^6 due day: field true \\| 15: 200 \\| 40: 400$",
   "^7 profile filters: true true true true true \\| any tech narrows: true \\| installation: 1 \\| axe: clean$"
+ ],
+ "wave62-parity-r17": [
+  "^1 project: parent 1 \\| description saved: true \\| created set: true \\| self parent: 400 \\| long description: 400 \\| sub-projects on parent: 1 \\| axe: clean$",
+  "^2 milestone owner: 22$",
+  "^3 copy: true Planning 0 4 false \\| url is copy: true$",
+  "^4 project search: all > 2 true \\| desc 1 \\| parent 1 \\| due in 2000 0 \\| created today >= 1 true \\| columns: 1 1 1 \\| axe: clean$",
+  "^5 invoice copy: true Draft true true \\| opened: true$",
+  "^6 home: unassigned > 0 true \\| filtered 0 1 \\| csv: true \\| notices filter: 1 \\| on hold Sched End: true \\| techs true 0 \\| WIP \\$ column: 1 \\| axe: clean$"
  ]
 }

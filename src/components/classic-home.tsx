@@ -5,7 +5,8 @@
 import Link from "next/link";
 import clsx from "clsx";
 import { useState, type ReactNode } from "react";
-import { Hand, Maximize2, Plus, Trash2 } from "lucide-react";
+import { Download, Hand, Maximize2, Plus, Trash2 } from "lucide-react";
+import { downloadCSV } from "@/lib/csv";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { deriveStatus, fmtDate, fmtDateTime, ymd } from "@/lib/logic";
 import type { Notice, Role, WorkOrder } from "@/lib/types";
@@ -20,6 +21,13 @@ type Item = { w: WorkOrder; r?: Role };
 const TECH = ["Primary Tech", "Secondary Tech", "Team Leader"];
 const hrs = (r?: Role) => (r?.start && r.end ? (new Date(r.end).getTime() - new Date(r.start).getTime()) / 36e5 : 0);
 const fmtH = (h: number) => (Math.round(h * 100) / 100).toString();
+
+/** Client-side filter box in a grid header (GPP grids' filter row). */
+function FilterBox({ label, q, setQ }: { label: string; q: string; setQ: (v: string) => void }) {
+  return <input className="field !h-7 !w-44 !py-0 text-[12.5px]" style={{ color: "var(--text)" }} placeholder="Filter" aria-label={label} value={q} onChange={(e) => setQ(e.target.value)} />;
+}
+const words = (q: string) => q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+const hit = (hay: string, q: string) => { const h = hay.toLowerCase(); return words(q).every((w) => h.includes(w)); };
 
 function Grid({ title, count, action, children }: { title: string; count: number; action?: ReactNode; children: ReactNode }) {
   return (
@@ -54,6 +62,12 @@ export function ClassicHome({ setLayout }: { setLayout: (l: Layout) => void }) {
   ];
   const [tab, setTab] = useState(mine.length || !office ? "mine" : "un");
   const [all, setAll] = useState(false);
+  const [q, setQ] = useState<Record<string, string>>({});
+  const hay = ({ w, r }: Item) => [w.id, L.building(w.buildingId)?.name, L.building(w.buildingId)?.address, L.building(w.buildingId)?.city, w.customerRequest, deriveStatus(w), r?.type, r?.status, r?.skill,
+    L.person(r?.personId)?.name, ...w.roles.map((x) => L.person(x.personId)?.name), L.contract(w.contractId)?.type].filter(Boolean).join(" ");
+  const csv = (title: string, items: Item[]) => downloadCSV(`plenum-${title.toLowerCase().replace(/[^a-z]+/g, "-")}`,
+    ["WO ID", "Status", "Building", "Address", "City", "Summary", "Sched Start", "Sched End", "Due", "Role", "Role status", "Assigned", "Created"],
+    items.map(({ w, r }) => { const b = L.building(w.buildingId); return [w.id, deriveStatus(w), b?.name, b?.address, b?.city, w.customerRequest, r?.start ?? "", r?.end ?? "", w.due ?? "", r?.type ?? "", r?.status ?? "", L.person(r?.personId)?.name ?? "", w.createdAt.slice(0, 10)]; }));
 
   const lists: Record<string, { title: string; items: Item[]; empty: string }> = {
     mine: { title: "Your Active Assignments", items: mine, empty: "Nothing assigned to you." },
@@ -63,9 +77,12 @@ export function ClassicHome({ setLayout }: { setLayout: (l: Layout) => void }) {
     un: { title: "Unassigned Orders", items: unassigned, empty: "Every open work order has a tech." },
   };
   const body = (k: string) => k === "techs" ? <div className="space-y-3"><TechStatus /></div> : (() => {
-    const x = lists[k];
-    return <Grid title={x.title} count={x.items.length} action={k === "mine" ? <Link href="/dispatch" className="btn btn-sm">Schedule</Link> : k === "un" && office ? <Link href="/dispatch" className="btn btn-sm">Dispatch</Link> : undefined}>
-      <WoTable items={x.items} empty={x.empty} pool={k === "pool"} me={me} /></Grid>;
+    const x = lists[k]; const items = (q[k] ?? "").trim() ? x.items.filter((it) => hit(hay(it), q[k])) : x.items;
+    return <Grid title={x.title} count={items.length} action={<>
+      <FilterBox label={`Filter ${x.title}`} q={q[k] ?? ""} setQ={(v) => setQ({ ...q, [k]: v })} />
+      <button className="btn btn-sm" disabled={!items.length} onClick={() => csv(x.title, items)} aria-label={`${x.title} CSV`}><Download size={13} />CSV</button>
+      {k === "mine" ? <Link href="/dispatch" className="btn btn-sm">Schedule</Link> : k === "un" && office ? <Link href="/dispatch" className="btn btn-sm">Dispatch</Link> : null}</>}>
+      <WoTable items={items} empty={x.items.length ? "Nothing matches the filter." : x.empty} pool={k === "pool"} held={k === "hold" || k === "pool"} me={me} /></Grid>;
   })();
 
   return (
@@ -95,10 +112,10 @@ function NoticesGrid() {
   const s = useStore();
   const office = s.persona !== "tech";
   const [f, setF] = useState<{ text: string; alert: boolean; until: string; file?: Notice["file"] } | null>(null);
-  const today = ymd(new Date());
-  const list = s.notices.filter((n) => !n.until || n.until >= today).sort((a, b) => Number(b.alert) - Number(a.alert) || b.createdAt.localeCompare(a.createdAt));
+  const today = ymd(new Date()); const [q, setQ] = useState("");
+  const list = s.notices.filter((n) => (!n.until || n.until >= today) && (!q.trim() || hit(`${n.text} ${n.by} ${n.file?.name ?? ""}`, q))).sort((a, b) => Number(b.alert) - Number(a.alert) || b.createdAt.localeCompare(a.createdAt));
   return (
-    <Grid title="Company Notices" count={list.length} action={office && !f ? <button className="btn btn-sm" onClick={() => setF({ text: "", alert: false, until: "" })}><Plus size={13} />New notice</button> : undefined}>
+    <Grid title="Company Notices" count={list.length} action={<><FilterBox label="Filter notices" q={q} setQ={setQ} />{office && !f && <button className="btn btn-sm" onClick={() => setF({ text: "", alert: false, until: "" })}><Plus size={13} />New notice</button>}</>}>
       {f && (
         <form className="p-3 space-y-2 border-b border-line" aria-label="New company notice" onSubmit={(e) => { e.preventDefault(); if (!f.text.trim()) return; s.saveNotice({ text: f.text.trim(), alert: f.alert, until: f.until || undefined, ...(f.file ? { file: f.file } : {}) }); setF(null); }}>
           <textarea className="field" aria-label="Note" placeholder="Notice for everyone (on-call schedule, safety bulletin, office closure…)" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
@@ -111,7 +128,7 @@ function NoticesGrid() {
             <button className="btn btn-primary btn-sm" disabled={!f.text.trim()}>Post</button>
           </div>
         </form>)}
-      {!list.length ? <p className="p-3 text-ink-3 text-[13.5px]">No notices.</p> : (
+      {!list.length ? <p className="p-3 text-ink-3 text-[13.5px]">{q.trim() ? "No notices match the filter." : "No notices."}</p> : (
         <table className="tbl" aria-label="Company notices">
           <thead><tr><th>ID</th><th>Note</th><th>Alert</th><th>Until</th><th>By</th><th>Date</th>{office && <th><span className="sr-only">Delete</span></th>}</tr></thead>
           <tbody>{list.map((n) => (
@@ -125,7 +142,7 @@ function NoticesGrid() {
 }
 
 /** GPP assignments grid: rows grouped by contract type ("Service Work Orders", …). */
-function WoTable({ items, empty, pool, me }: { items: Item[]; empty: string; pool?: boolean; me: number }) {
+function WoTable({ items, empty, pool, held, me }: { items: Item[]; empty: string; pool?: boolean; held?: boolean; me: number }) {
   const s = useStore(); const L = useLookups();
   if (!items.length) return <p className="p-3 text-ink-3 text-[13.5px]">{empty}</p>;
   const groups = new Map<string, Item[]>();
@@ -136,10 +153,10 @@ function WoTable({ items, empty, pool, me }: { items: Item[]; empty: string; poo
   const meP = L.person(me);
   return (
     <table className="tbl" aria-label="Work orders">
-      <thead><tr><th>WO ID / Status</th><th>Bldg Name / Location</th><th>Sched Start</th><th className="text-right">Est / Worked</th><th>Type</th><th>City</th><th>Other Techs</th><th>Team Leader</th><th>Status &amp; Parts</th><th>Assigned</th><th>Created</th></tr></thead>
+      <thead><tr><th>WO ID / Status</th><th>Bldg Name / Location</th><th>Sched Start</th>{held && <><th>Sched End</th><th>Due Date</th></>}<th className="text-right">Est / Worked</th><th>Type</th><th>City</th><th>Other Techs</th><th>Team Leader</th><th>Status &amp; Parts</th><th>Assigned</th><th>Created</th></tr></thead>
       {[...groups].map(([g, rows]) => (
         <tbody key={g}>
-          <tr><th colSpan={11} scope="colgroup" className="!bg-sunken text-left !text-[13px] !normal-case">{g} ({rows.length})</th></tr>
+          <tr><th colSpan={held ? 13 : 11} scope="colgroup" className="!bg-sunken text-left !text-[13px] !normal-case">{g} ({rows.length})</th></tr>
           {rows.map(({ w, r }) => {
             const b = L.building(w.buildingId); const c = L.contract(w.contractId);
             const est = r ? hrs(r) || w.quotedTime.reduce((a, t) => a + t.hours, 0) : w.quotedTime.reduce((a, t) => a + t.hours, 0);
@@ -158,6 +175,7 @@ function WoTable({ items, empty, pool, me }: { items: Item[]; empty: string; poo
                   <div className="text-[12.5px] text-ink-2 line-clamp-2">Summary: {w.customerRequest}</div>
                   {w.requestedOnline && <div className="text-[12px] text-ink-3">Requested by {w.requestedOnline.by} · {fmtDate(w.requestedOnline.at)}</div>}</td>
                 <td className="num whitespace-nowrap">{r?.start ? fmtDateTime(r.start) : ""}</td>
+                {held && <><td className="num whitespace-nowrap">{r?.end ? fmtDateTime(r.end) : ""}</td><td className="num whitespace-nowrap">{w.due ? fmtDate(w.due.slice(0, 10) + "T12:00") : ""}</td></>}
                 <td className="num text-right whitespace-nowrap">{fmtH(est)} / {fmtH(worked)}{est > 0 && <div className="text-[12px] text-ink-3">Left: {fmtH(Math.max(0, est - worked))}</div>}</td>
                 <td className="whitespace-nowrap">{c ? `${c.type}-${c.serviceType}` : ""}<div><UrgencyTag u={w.urgency} /></div></td>
                 <td>{b?.city}</td>

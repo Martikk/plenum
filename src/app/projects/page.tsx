@@ -4,7 +4,7 @@ import { linkableOrgs } from "@/lib/logic";
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Check, FolderKanban, Pencil, Plus, Trash2, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, Copy, FolderKanban, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
 import { deriveStatus, fmtDate, money, pct, projectRollup, ymd } from "@/lib/logic";
@@ -36,17 +36,24 @@ function Projects() {
     fields={[
       { label: "Project ID", kind: "text", get: (p) => String(p.id) },
       { label: "Project Name", kind: "text", get: (p) => p.name },
+      { label: "Project Desc", kind: "text", get: (p) => p.description },
+      { label: "Parent Project", kind: "select", get: (p) => s.projects.find((x) => x.id === p.parentId)?.name },
       { label: "Organization", kind: "text", get: (p) => L.org(p.orgId)?.name },
       { label: "Project Wiki", kind: "text", get: (p) => p.wiki },
       { label: "Assign To", kind: "select", get: (p) => L.person(p.ownerId)?.name },
       { label: "Status", kind: "select", get: (p) => p.status, options: [...STATUSES] },
+      { label: "Due Date", kind: "dates", get: (p) => p.due },
+      { label: "Created Date", kind: "dates", get: (p) => p.createdAt },
     ]}
     cols={[
       { h: "ID", c: (p) => <Link className="num text-primary font-medium" href={`/projects?id=${p.id}`}>{p.id}</Link> },
       { h: "Project", c: (p) => p.name },
+      { h: "Description", c: (p) => <span className="line-clamp-2">{p.description}</span> },
+      { h: "Parent", c: (p) => { const pp = s.projects.find((x) => x.id === p.parentId); return pp ? <Link className="text-primary" href={`/projects?id=${pp.id}`}>{pp.name}</Link> : null; } },
       { h: "Organization", c: (p) => L.org(p.orgId)?.name },
       { h: "Assigned", c: (p) => L.person(p.ownerId)?.name },
       { h: "Due Date", c: (p) => <span className="num">{p.due ? fmtDate(p.due + "T12:00") : ""}</span> },
+      { h: "Created", c: (p) => <span className="num">{p.createdAt ? fmtDate(p.createdAt) : ""}</span> },
       { h: "WOs", right: true, c: (p) => p.woIds.length },
       { h: "Status", c: (p) => <ProjectBadge s={p.status} /> },
     ]} />;
@@ -71,7 +78,7 @@ function Projects() {
                 const r = projectRollup(p, ctx);
                 return (
                   <tr key={p.id} className="border-b border-line last:border-0 hover:bg-sunken">
-                    <td className="px-3 py-2"><Link href={`/projects?id=${p.id}`} className="font-medium text-primary">{p.name}</Link><div className="text-[12px] text-ink-3">{L.org(p.orgId)?.name ?? "—"}</div></td>
+                    <td className="px-3 py-2"><Link href={`/projects?id=${p.id}`} className="font-medium text-primary">{p.name}</Link><div className="text-[12px] text-ink-3">{L.org(p.orgId)?.name ?? "—"}{p.parentId ? ` · part of ${s.projects.find((x) => x.id === p.parentId)?.name ?? `#${p.parentId}`}` : ""}</div></td>
                     <td className="px-3 py-2"><ProjectBadge s={p.status} /></td>
                     <td className="px-3 py-2">{L.person(p.ownerId)?.name ?? "—"}</td>
                     <td className="px-3 py-2 num">{p.due ? fmtDate(p.due + "T12:00") : "—"}{r.overdue && <span className="ml-1 text-[11.5px]" style={{ color: "var(--danger)" }}>overdue</span>}</td>
@@ -104,6 +111,22 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
   const save = (patch: Partial<Draft>) => { if (!p) return; s.saveProject({ ...p, ...patch }); };
   const candidates = s.workOrders.filter((w) => !cur.woIds.includes(w.id)).sort((a, b) => Number(b.orgId === cur.orgId) - Number(a.orgId === cur.orgId) || b.id - a.id).slice(0, 300);
   const nextMs = Math.max(0, ...cur.milestones.map((m) => m.id)) + 1;
+  // A project can't sit under itself or one of its own sub-projects.
+  const below = (pid: number): number[] => s.projects.filter((x) => x.parentId === pid).flatMap((x) => [x.id, ...below(x.id)]);
+  const parentOpts = s.projects.filter((x) => !p || (x.id !== p.id && !below(p.id).includes(x.id)));
+  const parent = s.projects.find((x) => x.id === cur.parentId);
+  const subs = p ? s.projects.filter((x) => x.parentId === p.id) : [];
+  const copy = () => { if (!p) return; const nid = s.saveProject({ name: `Copy of ${p.name}`.slice(0, 200), status: "Planning", ownerId: p.ownerId, orgId: p.orgId, budget: p.budget, parentId: p.parentId,
+    description: p.description, wiki: p.wiki, woIds: [], milestones: p.milestones.map((m) => ({ id: m.id, text: m.text, ownerId: m.ownerId })) }); onSaved(nid); };
+  const subSection = p && (subs.length > 0 || parent) && (
+          <section className="card p-4" aria-label="Sub-projects">
+            <h2 className="font-semibold mb-2">Sub-projects</h2>
+            {parent && <p className="text-[13px] mb-2">Part of <Link className="text-primary" href={`/projects?id=${parent.id}`}>{parent.name}</Link></p>}
+            {subs.length === 0 ? <p className="text-ink-3 text-[13px]">None.</p> : (
+              <ul className="divide-y divide-line">{subs.map((x) => (
+                <li key={x.id} className="py-1.5 flex items-center gap-2 text-[13.5px]"><Link className="text-primary flex-1" href={`/projects?id=${x.id}`}>{x.name}</Link>
+                  <span className="num text-[12px] text-ink-3">{x.due ? fmtDate(x.due + "T12:00") : ""}</span><ProjectBadge s={x.status} /></li>))}</ul>)}
+          </section>);
   const woSection = p && (
           <section className="card p-4">
             <h2 className="font-semibold mb-2">Work orders</h2>
@@ -136,6 +159,9 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
                   <li key={m.id} className="flex items-center gap-2 text-[13.5px]">
                     <input type="checkbox" className="size-4" checked={!!m.done} disabled={!edit} aria-label={m.text} onChange={() => save({ milestones: p.milestones.map((x) => (x.id === m.id ? { ...x, done: !x.done } : x)) })} />
                     <span className={m.done ? "line-through text-ink-3 flex-1" : "flex-1"}>{m.text}</span>
+                    {edit ? <select className="field !w-auto !h-7 text-[12px]" aria-label={`Assigned to ${m.text}`} value={m.ownerId ?? ""} onChange={(e) => save({ milestones: p.milestones.map((x) => (x.id === m.id ? { ...x, ownerId: e.target.value ? Number(e.target.value) : undefined } : x)) })}>
+                      <option value="">Unassigned</option>{office.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+                      : m.ownerId ? <span className="text-[12px] text-ink-3">{L.person(m.ownerId)?.name}</span> : null}
                     {m.due && <span className="num text-[12px]" style={late ? { color: "var(--warn)" } : { color: "var(--text-3)" }}>{late && <AlertTriangle size={11} className="inline mr-0.5" />}{fmtDate(m.due + "T12:00")}</span>}
                     {edit && <button className="text-ink-3 hover:text-ink" aria-label={`Remove milestone ${m.text}`} onClick={() => save({ milestones: p.milestones.filter((x) => x.id !== m.id) })}><X size={13} /></button>}
                   </li>);
@@ -163,12 +189,16 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
   if (classic && p && !editing) return <ClassicCard icon={FolderKanban} id={p.id} title={p.name} sub={L.org(p.orgId)?.name} back={{ href: "/projects", label: "Projects" }} sections="Project sections" setLayout={classic}
     badges={<><ProjectBadge s={p.status} />{r.overdue && <span className="text-[12.5px]" style={{ color: "var(--danger)" }}>overdue</span>}</>}
     actions={edit ? <><button className="btn btn-sm" onClick={() => setEditing(true)}><Pencil size={13} />Edit</button>
+      <button className="btn btn-sm" onClick={copy}><Copy size={13} />Copy To New</button>
       <button className="btn btn-sm btn-ghost" aria-label="Delete project" onClick={() => { if (confirm(`Delete project "${p.name}"? Its work orders stay.`)) { s.removeProject(p.id); onDeleted(); } }}><Trash2 size={13} /></button></> : undefined}
     tabs={[
       { key: "main", label: "Main", render: () => (
         <div className="space-y-0.5">
           <CRow label="Organization" href={p.orgId ? `/orgs?id=${p.orgId}` : undefined}><RO>{L.org(p.orgId)?.name}</RO></CRow>
           <CRow label="Project Name"><RO>{p.name}</RO></CRow>
+          <CRow label="Project Desc"><RO>{p.description}</RO></CRow>
+          <CRow label="Parent Project" href={parent ? `/projects?id=${parent.id}` : undefined}><RO>{parent?.name}</RO></CRow>
+          <CRow label="Created"><RO>{p.createdAt ? fmtDate(p.createdAt) : ""}</RO></CRow>
           <CRow label="Assigned To"><RO>{L.person(p.ownerId)?.name}</RO></CRow>
           <CRow label="Start Date"><RO>{p.start ? fmtDate(p.start + "T12:00") : ""}</RO></CRow>
           <CRow label="Date Due"><RO>{p.due ? fmtDate(p.due + "T12:00") : ""}</RO></CRow>
@@ -183,6 +213,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
         </div>) },
       { key: "wos", label: "Work Orders", count: r.wos.length, render: () => woSection },
       { key: "ms", label: "Milestones", count: p.milestones.length, render: () => msSection },
+      { key: "subs", label: "Sub-Projects", count: subs.length, render: () => subSection || <p className="text-ink-3 text-[13px]">No sub-projects.</p> },
       { key: "wiki", label: "Wiki", render: () => wikiSection },
       { key: "files", label: "History & Files", render: () => <RecordFiles kind="project" id={p.id} /> },
     ]} />;
@@ -201,6 +232,8 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
             <Field label="Budget ($, cost)"><input className="field num" inputMode="decimal" value={d.budget ?? ""} onChange={(e) => setD({ ...d, budget: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value) || 0) })} /></Field>
             <Field label="Start"><input type="date" className="field" value={d.start ?? ""} onChange={(e) => setD({ ...d, start: e.target.value || undefined })} /></Field>
             <Field label="Due"><input type="date" className="field" value={d.due ?? ""} min={d.start} onChange={(e) => setD({ ...d, due: e.target.value || undefined })} /></Field>
+            <Field label="Parent project"><select className="field" value={d.parentId ?? ""} onChange={(e) => setD({ ...d, parentId: e.target.value ? Number(e.target.value) : undefined })}><option value="">—</option>{parentOpts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
+            <Field label="Description" className="sm:col-span-3"><textarea className="field min-h-16" maxLength={2000} value={d.description ?? ""} onChange={(e) => setD({ ...d, description: e.target.value || undefined })} /></Field>
           </div>
           <div className="flex gap-2">
             <button className="btn btn-primary" disabled={!d.name.trim()} onClick={() => { const nid = s.saveProject({ ...d, name: d.name.trim() }); setEditing(false); onSaved(nid); }}><Check size={14} />Save</button>
@@ -215,11 +248,14 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
               <h1 className="text-lg font-semibold flex items-center gap-2">{p.name} <ProjectBadge s={p.status} /></h1>
               <div className="text-[13px] text-ink-2">{L.org(p.orgId)?.name ?? "No customer"} · owner {L.person(p.ownerId)?.name ?? "—"} · {p.start ? fmtDate(p.start + "T12:00") : "no start"} → {p.due ? fmtDate(p.due + "T12:00") : "no due date"}
                 {r.overdue && <span className="ml-1" style={{ color: "var(--danger)" }}>· overdue</span>}</div>
-              <div className="text-[12px] text-ink-3">Updated {fmtDate(p.updatedAt)} by {p.updatedBy}</div>
+              {parent && <div className="text-[13px]">Part of <Link className="text-primary" href={`/projects?id=${parent.id}`}>{parent.name}</Link></div>}
+              {p.description && <p className="text-[13.5px] mt-1 whitespace-pre-wrap">{p.description}</p>}
+              <div className="text-[12px] text-ink-3">{p.createdAt ? `Created ${fmtDate(p.createdAt)} · ` : ""}Updated {fmtDate(p.updatedAt)} by {p.updatedBy}</div>
             </div>
             {edit && <>
               <select className="field !w-auto !h-8 text-[13px]" aria-label="Project status" value={p.status} onChange={(e) => save({ status: e.target.value as ProjectStatus })}>{STATUSES.map((x) => <option key={x}>{x}</option>)}</select>
               <button className="btn btn-sm" onClick={() => setEditing(true)}><Pencil size={13} />Edit</button>
+              <button className="btn btn-sm" onClick={copy}><Copy size={13} />Copy To New</button>
               <button className="btn btn-sm btn-ghost" aria-label="Delete project" onClick={() => { if (confirm(`Delete project "${p.name}"? Its work orders stay.`)) { s.removeProject(p.id); onDeleted(); } }}><Trash2 size={13} /></button>
             </>}
           </div>
@@ -235,6 +271,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-4">
           {woSection}
           {msSection}
+          {subSection}
           {wikiSection}
           {p && <RecordFiles kind="project" id={p.id} />}
         </div>

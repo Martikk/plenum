@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import clsx from "clsx";
-import { Receipt, Download, FileDown, CheckCircle2, XCircle, Send, Undo2, UserRoundCog, Plus, Trash2 } from "lucide-react";
+import { Receipt, Download, FileDown, CheckCircle2, XCircle, Send, Undo2, UserRoundCog, Plus, Trash2, Copy } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
 import { economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, lineAmount, money2, GST, MARGIN_THRESHOLD, round2 } from "@/lib/logic";
@@ -172,6 +172,7 @@ function Review({ inv }: { inv: Invoice }) {
           {!inv.credit && (inv.status === "Sent" || inv.status === "Paid") && canCredit && (
             <button className="btn w-full justify-center" onClick={() => { const id = s.createCredit(inv.id); whenSaved(() => { window.location.href = `/invoices?open=${id}`; }); }}>Raise credit note</button>
           )}
+          {can("invoices.edit") && <button className="btn w-full justify-center" onClick={() => { const id = s.copyInvoice(inv.id); whenSaved(() => { window.location.href = `/invoices?open=${id}`; }); }}><Copy size={14} />Copy To New</button>}
           {s.invoices.filter((x) => x.creditFor === inv.id).map((c) => <p key={c.id} className="text-[12.5px] text-ink-2">Credit note <a className="text-primary num" href={`/invoices?open=${c.id}`}>{c.id}</a> · {c.status}</p>)}
           {inv.status === "PO Requested" && <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Review Reqd")}>PO received → back to review</button>}
         </aside>
@@ -281,7 +282,7 @@ function ClassicInvoiceSearch({ setLayout }: { setLayout: (l: Layout) => void })
 }
 
 function ClassicInvoiceCard({ id, setLayout }: { id: number; setLayout: (l: Layout) => void }) {
-  const s = useStore(); const L = useLookups();
+  const s = useStore(); const L = useLookups(); const can = useCan();
   const inv = s.invoices.find((i) => i.id === id);
   if (!inv) return <Empty>Invoice not found. <Link className="text-primary" href="/invoices">All invoices</Link></Empty>;
   const w = L.wo(inv.woId); const c = L.contract(w?.contractId); const o = L.org(w?.orgId); const b = L.building(w?.buildingId);
@@ -291,7 +292,8 @@ function ClassicInvoiceCard({ id, setLayout }: { id: number; setLayout: (l: Layo
     back={{ href: "/invoices", label: "Invoices" }} sections="Invoice sections" setLayout={setLayout}
     initial={["Draft", "Review Reqd", "Changes Reqd"].includes(inv.status) ? "review" : undefined}
     badges={<><InvoiceStatusBadge s={inv.status} />{inv.progress && <span className="text-[12px] text-ink-3">progress billing</span>}<LockMark date={inv.date} /></>}
-    actions={<Link className="btn btn-sm" href={`/print?doc=invoice&id=${inv.id}`}><FileDown size={14} />PDF</Link>}
+    actions={<><Link className="btn btn-sm" href={`/print?doc=invoice&id=${inv.id}`}><FileDown size={14} />PDF</Link>
+      {can("invoices.edit") && <button className="btn btn-sm" onClick={() => { const nid = s.copyInvoice(inv.id); whenSaved(() => { window.location.href = `/invoices?open=${nid}`; }); }}><Copy size={14} />Copy To New</button>}</>}
     tabs={[
       { key: "main", label: "Main", render: () => (
         <div className="space-y-0.5">
