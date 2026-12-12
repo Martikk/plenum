@@ -4,7 +4,7 @@ import { BuildingLink } from "@/components/building-ui";
 import { whenSaved } from "@/lib/api";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Download, Plus, Search, AlertTriangle, Pencil, Check, QrCode, Trash2 } from "lucide-react";
+import { Download, Plus, Search, AlertTriangle, Pencil, Check, QrCode, Trash2, Printer } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
 import { beltsText, duplicateIds, filtersText, findBeltPrice, findFilterPrice, fmtDate, money2, refrigerantList, underWarranty, unitFilters } from "@/lib/logic";
@@ -18,10 +18,12 @@ export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean
   const s = useStore();
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState<Equipment>(e);
-  const rows: [keyof Equipment, string, "text" | "number" | "refrigerant" | "status" | "date" | "phase" | "yesno"][] = [
+  const office = s.persona !== "tech";
+  const rows: [keyof Equipment, string, "text" | "number" | "refrigerant" | "status" | "date" | "phase" | "yesno" | "building"][] = [
+    ...(office ? [["buildingId", "Building", "building"] as [keyof Equipment, string, "building"]] : []),
     ["tag", "Tag", "text"], ["type", "Type", "text"], ["manufacturer", "Manufacturer", "text"], ["model", "Model", "text"],
     ["serial", "Serial #", "text"], ["mfgYear", "Year mfg", "number"], ["installedYear", "Installed (year)", "number"], ["warrantyUntil", "Warranty until", "date"], ["location", "Location", "text"], ["areaServed", "Area served", "text"],
-    ["refrigerant", "Refrigerant", "refrigerant"], ["refrigerantLbs", "Charge (lb)", "number"], ["tonnage", "Tonnage", "number"], ["quantity", "Quantity", "number"],
+    ["refrigerant", "Refrigerant", "refrigerant"], ["refrigerantLbs", "Charge (lb)", "number"], ["tonnage", "Tonnage", "number"], ["hp", "Horsepower", "number"], ["quantity", "Quantity", "number"],
     ["voltage", "Voltage", "text"], ["phase", "Phase", "phase"], ["economizer", "Economizer", "yesno"], ["customerRef", "Customer ref #", "text"], ["sort", "Sort", "number"], ["status", "Status", "status"], ["filtersChangedAt", "Filters changed", "text"],
   ];
   const num = (v: unknown) => (v === "" || v == null ? undefined : Number(v));
@@ -30,7 +32,7 @@ export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean
   const save = () => {
     const filterItems = fl.filter((x) => x.size.trim()).map((x) => ({ ...x, size: x.size.trim(), type: x.type?.trim() || undefined, qty: Number(x.qty) || 1 }));
     const beltItems = bl.filter((x) => x.code.trim()).map((x) => ({ code: x.code.trim(), qty: Number(x.qty) || 1 }));
-    s.saveRecord("equipment", { ...f, sort: num(f.sort), installedYear: num(f.installedYear), mfgYear: num(f.mfgYear), refrigerantLbs: num(f.refrigerantLbs), tonnage: num(f.tonnage), quantity: num(f.quantity),
+    s.saveRecord("equipment", { ...f, sort: num(f.sort), installedYear: num(f.installedYear), mfgYear: num(f.mfgYear), refrigerantLbs: num(f.refrigerantLbs), tonnage: num(f.tonnage), hp: num(f.hp), quantity: num(f.quantity), buildingId: Number(f.buildingId), notes: f.notes?.trim() || undefined,
       filterItems: filterItems.length ? filterItems : undefined, filters: filterItems.length ? filtersText(filterItems) : undefined,
       beltItems: beltItems.length ? beltItems : undefined, belts: beltItems.length ? beltsText(beltItems) : undefined } as unknown as Record<string, unknown>);
     setEdit(false);
@@ -48,6 +50,7 @@ export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean
           ? <div className="flex gap-2"><button className="btn btn-sm" onClick={() => { setF(e); setEdit(false); }}>Cancel</button><button className="btn btn-primary btn-sm" disabled={!f.tag || !f.type} onClick={save}><Check size={13} />Save</button></div>
           : <div className="flex flex-wrap gap-2">
               <Link className="btn btn-sm" href={`/labels?ids=${e.id}`}><QrCode size={13} />QR label</Link>
+              <Link className="btn btn-sm" href={`/print?doc=equipment&id=${e.id}`}><Printer size={13} />Print report</Link>
               {(e.filters || e.filterItems?.length) && <button className="btn btn-sm" title="Record that filters were replaced today" onClick={() => s.markFiltersChanged(e.id)}>Filters changed</button>}
               <button className="btn btn-sm" onClick={() => { setF(e); setEdit(true); }}><Pencil size={13} />Edit</button>
             </div>)}
@@ -57,7 +60,9 @@ export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean
           <div key={k} className={classic ? CROW : undefined}>
             <dt className={classic ? "sm:text-right text-[13.5px] sm:pt-2 text-ink-2" : "label"}>{label}{classic && ":"}</dt>
             <dd className={classic ? (edit ? "max-w-[260px]" : "field !bg-sunken !h-auto min-h-9 py-1.5 max-w-[260px]") : "mt-0.5"}>{edit
-              ? kind === "refrigerant"
+              ? kind === "building"
+                ? <select className="field" aria-label={label} value={String(f.buildingId)} onChange={(ev) => setF({ ...f, buildingId: Number(ev.target.value) })}>{[...s.buildings].sort((a, b) => a.name.localeCompare(b.name)).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+                : kind === "refrigerant"
                 ? <select className="field" aria-label={label} value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value || undefined })}><option value="">—</option>{refrigerantList(s.settings, f.refrigerant).map((r) => <option key={r} value={r}>{r}</option>)}</select>
                 : kind === "status"
                 ? <select className="field" aria-label={label} value={f.status ?? "Active"} onChange={(ev) => setF({ ...f, status: ev.target.value === "Inactive" ? "Inactive" : undefined })}><option>Active</option><option>Inactive</option></select>
@@ -68,10 +73,15 @@ export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean
                 : kind === "date"
                 ? <input aria-label={label} className="field num" type="date" value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value || undefined })} />
                 : <input aria-label={label} className={`field ${kind === "number" ? "num" : ""} ${k === "serial" || k === "tag" ? "font-mono" : ""}`} type={kind === "number" ? "number" : "text"} step="0.1" value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value === "" ? undefined : ev.target.value })} />
-              : <span className={k === "serial" || k === "tag" ? "font-mono" : ""}>{k === "status" ? (e.status ?? "Active") : kind === "yesno" ? (e[k] == null ? "—" : e[k] ? "Yes" : "No") : k === "phase" ? (e.phase ? `${e.phase}-phase` : "—") : k === "warrantyUntil" && e.warrantyUntil ? <>{fmtDate(e.warrantyUntil)} {underWarranty(e) && <WarrantyBadge />}</> : e[k] != null && e[k] !== "" ? String(e[k]) + (k === "refrigerantLbs" ? " lb" : k === "tonnage" ? " tons (TR)" : "") : <span className="text-ink-3">—</span>}</span>}</dd>
+              : <span className={k === "serial" || k === "tag" ? "font-mono" : ""}>{kind === "building" ? (s.buildings.find((b) => b.id === e.buildingId)?.name ?? "—") : k === "status" ? (e.status ?? "Active") : kind === "yesno" ? (e[k] == null ? "—" : e[k] ? "Yes" : "No") : k === "phase" ? (e.phase ? `${e.phase}-phase` : "—") : k === "warrantyUntil" && e.warrantyUntil ? <>{fmtDate(e.warrantyUntil)} {underWarranty(e) && <WarrantyBadge />}</> : e[k] != null && e[k] !== "" ? String(e[k]) + (k === "refrigerantLbs" ? " lb" : k === "tonnage" ? " tons (TR)" : k === "hp" ? " hp" : "") : <span className="text-ink-3">—</span>}</span>}</dd>
           </div>
         ))}
       </dl>
+      <div className="mt-4">
+        <div className="label mb-1">Notes</div>
+        {edit ? <textarea aria-label="Equipment notes" className="field min-h-20" maxLength={4000} value={f.notes ?? ""} onChange={(ev) => setF({ ...f, notes: ev.target.value || undefined })} />
+          : <p className="text-[13.5px] whitespace-pre-wrap">{e.notes || <span className="text-ink-3">—</span>}</p>}
+      </div>
 
       <div className="grid md:grid-cols-2 gap-4 mt-4">
         <div>

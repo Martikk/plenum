@@ -45,6 +45,7 @@ export function BuildingCard({ id }: { id: number }) {
         <div className="flex items-start gap-3 flex-wrap">
           <div className="flex-1 min-w-0">
             <div className="text-ink-3 text-[12.5px]">Building #{b.id} · <Link className="text-primary" href={`/orgs?id=${b.orgId}`}>{L.org(b.orgId)?.name}</Link>{b.parentBuildingId != null && L.building(b.parentBuildingId) && <> · part of <Link className="text-primary" href={`/buildings?id=${b.parentBuildingId}`}>{L.building(b.parentBuildingId)!.name}</Link></>}{(b.province || b.postal) && <> · {[b.province, b.postal].filter(Boolean).join(" ")}</>}{b.beltsIncluded && <> · belts included</>}</div>
+            {b.description && <p className="text-[13px] text-ink-2 mt-1 whitespace-pre-wrap">{b.description}</p>}
             <h1 className="text-[22px] font-semibold tracking-tight break-words">{b.name}</h1>
             <p className="text-ink-2">{b.address}{b.city ? `, ${b.city}` : ""}</p>
           </div>
@@ -80,7 +81,7 @@ export function BuildingCard({ id }: { id: number }) {
 
       <section className="card overflow-hidden" aria-label="Equipment">
         <div className="px-4 h-11 flex items-center gap-2 border-b border-line"><Wrench size={15} /><h2 className="font-semibold">Equipment ({eq.length})</h2>
-          <span className="ml-auto flex gap-2">{eq.length > 0 && <Link href={`/labels?building=${id}`} className="btn btn-sm"><Tags size={13} />QR labels</Link>}
+          <span className="ml-auto flex gap-2">{b.lat != null && <Link href={`/search?e=building&f.near=${id}`} className="btn btn-sm">Nearby</Link>}{eq.length > 0 && <Link href={`/labels?building=${id}`} className="btn btn-sm"><Tags size={13} />QR labels</Link>}
             {office && <Link href={`/equipment?new=1&building=${id}`} className="btn btn-sm"><Plus size={13} />Add unit</Link>}</span></div>
         {eq.length > 4 && <div className="p-2 border-b border-line"><input className="field !h-8 max-w-xs" aria-label="Filter equipment" placeholder="Tag, type, ref #, location…" value={eqQ} onChange={(e) => setEqQ(e.target.value)} /></div>}
         {eq.length === 0 ? <p className="p-4 text-ink-3">None on file.</p> : (

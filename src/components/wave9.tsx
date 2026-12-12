@@ -1,6 +1,6 @@
 "use client";
 import { useArchive } from "@/lib/archive";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CreditCard, History, TrendingDown, TrendingUp } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -20,14 +20,24 @@ export function CardWarning({ c, compact }: { c?: Contract; compact?: boolean })
 /** Previous work at the site / on the units: helps spot duplicates and repeat problems. */
 export function PastWork({ buildingId, equipmentIds, exclude, title = "Previous work here" }: { buildingId: number; equipmentIds: number[]; exclude?: number; title?: string }) {
   const s = useStore();
+  // GPP shows work orders and quotes at the building in separate grids (M-173): pick the kind, see all of them.
+  const [kind, setKind] = useState<"WO" | "QO">("WO"); const [all, setAll] = useState(false);
   useArchive(buildingId ? { buildingId, limit: 50 } : null);
-  const rows = s.workOrders.filter((w) => w.id !== exclude && w.kind === "WO" && (w.buildingId === buildingId || w.equipmentIds.some((e) => equipmentIds.includes(e))))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
-  if (!rows.length) return null;
+  const every = s.workOrders.filter((w) => w.id !== exclude && !w.voided && w.kind === kind && (w.buildingId === buildingId || w.equipmentIds.some((e) => equipmentIds.includes(e))))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const rows = all ? every : every.slice(0, 6);
+  const hasQuotes = s.workOrders.some((w) => w.id !== exclude && w.kind === "QO" && w.buildingId === buildingId);
+  if (!rows.length && kind === "WO" && !hasQuotes) return null;
   const open = rows.filter((w) => !w.closed && !["Complete", "Closed"].includes(deriveStatus(w)));
   return (
     <div className="card p-4">
-      <h3 className="font-semibold flex items-center gap-1.5 mb-1"><History size={15} />{title}</h3>
+      <div className="flex flex-wrap items-center gap-2 mb-1">
+        <h3 className="font-semibold flex items-center gap-1.5"><History size={15} />{title}</h3>
+        {(hasQuotes || kind === "QO") && <div role="group" aria-label="Show" className="ml-auto flex gap-1 text-[12.5px]">
+          {(["WO", "QO"] as const).map((k) => <button key={k} className={`btn btn-sm ${kind === k ? "btn-primary" : ""}`} aria-pressed={kind === k} onClick={() => { setKind(k); setAll(false); }}>{k === "WO" ? "Work orders" : "Quotes"}</button>)}
+        </div>}
+      </div>
+      {!rows.length && <p className="text-[13px] text-ink-3">None.</p>}
       {open.length > 0 && <p className="text-[12.5px] mb-1.5 flex items-center gap-1" style={{ color: "var(--warn)" }}><AlertTriangle size={13} />{open.length} still open here — check it isn&apos;t the same problem before creating another.</p>}
       <ul className="space-y-1.5 text-[13px]">{rows.map((w) => {
         const sameUnit = w.equipmentIds.some((e) => equipmentIds.includes(e));
@@ -38,6 +48,7 @@ export function PastWork({ buildingId, equipmentIds, exclude, title = "Previous 
             <WOStatusBadge s={deriveStatus(w)} size="sm" />
           </li>);
       })}</ul>
+      {every.length > 6 && <button className="mt-2 text-[12.5px] text-primary" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${every.length}`}</button>}
     </div>
   );
 }

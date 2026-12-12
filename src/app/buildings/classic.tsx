@@ -56,7 +56,7 @@ export function ClassicBuildingCard({ id, setLayout }: { id: number; setLayout: 
   const quotes = wos.filter((w) => w.kind === "QO"); const orders = wos.filter((w) => w.kind === "WO");
   return <ClassicCard icon={Building2} id={b.id} title={b.name} sub={`[${b.address} ${b.city}]`} back={{ href: "/buildings", label: "Buildings" }} sections="Building sections" setLayout={setLayout}
     badges={<Link className="text-[12.5px] text-primary" href={`/orgs?id=${b.orgId}`}>{L.org(b.orgId)?.name}</Link>}
-    actions={<>{eq.length > 0 && <Link href={`/labels?building=${b.id}`} className="btn btn-sm"><Tags size={14} />QR labels</Link>}<EmailAboutButton about={{ type: "building", id: b.id }} /></>}
+    actions={<>{eq.length > 0 && <Link href={`/labels?building=${b.id}`} className="btn btn-sm"><Tags size={14} />QR labels</Link>}<Link href={`/search?e=building&f.near=${b.id}`} className="btn btn-sm" title="Buildings within 5 km">Nearby buildings</Link><Link href={`/search?e=wo&f.near=${b.id}&f.open=yes`} className="btn btn-sm" title="Open work within 5 km">Nearby work</Link><EmailAboutButton about={{ type: "building", id: b.id }} /></>}
     tabs={[
       { key: "main", label: "Main", render: () => <BuildingMain key={JSON.stringify(b)} b={b} quotes={quotes.filter((q) => !["Approved", "Declined"].includes(q.quoteStatus ?? "")).length} /> },
       { key: "people", label: "People", count: people.length, render: () => <PeopleGrid rows={people} label="People at this building" /> },
@@ -93,6 +93,7 @@ function BuildingMain({ b, quotes }: { b: Building; quotes: number }) {
       <CRow label="Parent Bldg" href={b.parentBuildingId ? `/buildings?id=${b.parentBuildingId}` : undefined}>{office
         ? <select aria-label="Parent Bldg" className="field" value={f.parentBuildingId ?? ""} onChange={(e) => setF({ ...f, parentBuildingId: e.target.value ? Number(e.target.value) : undefined })}><option value="">—</option>{s.buildings.filter((x) => x.id !== b.id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         : <RO>{s.buildings.find((x) => x.id === b.parentBuildingId)?.name}</RO>}</CRow>
+      <CRow label="Bldg Desc" wide>{office ? <textarea aria-label="Bldg Desc" className="field min-h-16" maxLength={1000} value={f.description ?? ""} onChange={(e) => setF({ ...f, description: e.target.value || undefined })} /> : <RO>{b.description}</RO>}</CRow>
       <CRow label="Bldg Access" wide>{t("access")}</CRow>
       <CRow label="Belts Included"><input type="checkbox" aria-label="Belts Included" className="mt-2.5" disabled={!office} checked={!!f.beltsIncluded} onChange={(e) => setF({ ...f, beltsIncluded: e.target.checked || undefined })} /></CRow>
       <CRow label="Keys Required"><input type="checkbox" aria-label="Keys Required" className="mt-2.5" disabled={!office} checked={!!f.keysRequired} onChange={(e) => setF({ ...f, keysRequired: e.target.checked || undefined })} /></CRow>

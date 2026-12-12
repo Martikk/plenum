@@ -60,6 +60,8 @@ function UnitPanel({ w, eqId, compact }: { w: WorkOrder; eqId: number; compact?:
 export function UnitTasks({ w, compact }: { w: WorkOrder; compact?: boolean }) {
   const s = useStore(); const L = useLookups();
   const [open, setOpen] = useState<number | null>(null);
+  // Large sites (M-141): filter by tag / type / location and sort; small lists stay as listed.
+  const [q, setQ] = useState(""); const [sort, setSort] = useState<"listed" | "tag" | "type" | "location" | "todo">("listed");
   const edit = !w.closed;
   if (!w.equipmentIds.length && !edit) return null;
   const prog = unitProgress(w, (id) => L.equip(id)?.type, s.procedures);
@@ -71,8 +73,18 @@ export function UnitTasks({ w, compact }: { w: WorkOrder; compact?: boolean }) {
         {prog.out > 0 && <span className="text-[12.5px] font-medium inline-flex items-center gap-1" style={{ color: "var(--danger)" }}><AlertTriangle size={12} aria-hidden />{prog.out} reading{prog.out === 1 ? "" : "s"} out of spec</span>}
       {edit && <AddUnit w={w} compact={compact} />}</div>
       {!w.equipmentIds.length && <p className="text-[13px] text-ink-3">No units on this work order yet.</p>}
+      {w.equipmentIds.length > 5 && <div className="flex flex-wrap gap-2 mb-2">
+        <input className="field !w-56 !py-1" type="search" aria-label="Filter equipment" placeholder="Filter: tag, type, location" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select className="field !w-auto !py-1" aria-label="Sort equipment" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+          <option value="listed">As listed</option><option value="tag">Tag</option><option value="type">Type</option><option value="location">Location</option><option value="todo">Not done first</option>
+        </select></div>}
       <ul className="divide-y divide-line">
-        {w.equipmentIds.map((id) => {
+        {(() => {
+          const needle = q.trim().toLowerCase();
+          const ids = w.equipmentIds.filter((id) => { const e = L.equip(id); return !needle || !!e && `${e.tag} ${e.type} ${e.location ?? ""} ${e.areaServed ?? ""} ${e.manufacturer ?? ""}`.toLowerCase().includes(needle); });
+          const key = (id: number) => { const e = L.equip(id); return sort === "tag" ? e?.tag ?? "" : sort === "type" ? e?.type ?? "" : sort === "location" ? e?.location ?? "" : sort === "todo" ? (unitDone(w.unitChecks?.[id]) ? "1" : "0") : ""; };
+          return sort === "listed" ? ids : [...ids].sort((a, b) => key(a).localeCompare(key(b), undefined, { numeric: true }));
+        })().map((id) => {
           const q = L.equip(id); if (!q) return null;
           const proc = procedureForType(s.procedures, q.type);
           const c = w.unitChecks?.[id];

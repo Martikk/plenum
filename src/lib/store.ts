@@ -48,6 +48,8 @@ interface State extends Data {
   /** Edit what a role is told to do (T-30). */
   setRoleInstruction: (woId: number, roleId: number, instruction: string) => void;
   removeRole: (woId: number, roleId: number) => void;
+  /** Take the person off a role (M-136): the role stays, back to Posted, ready to dispatch again. */
+  clearAssignee: (woId: number, roleId: number) => void;
   addTime: (woId: number, e: Omit<TimeEntry, "id">, quoted: boolean) => void;
   /** Hours worked on a date, split into Regular / OT / Call Out by what's already logged that day, weekends and company holidays. */
   addTimeAuto: (woId: number, personId: number, date: string, hours: number, note?: string) => { type: string; hours: number }[];
@@ -216,6 +218,11 @@ export const useStore = create<State>()(
         setRoleInstruction: (woId, roleId, instruction) => patchWO(woId, (w) => ({ ...w, roles: w.roles.map((r) => (r.id === roleId ? { ...r, instruction: instruction.trim() || undefined } : r)),
           history: [hist("Change", `${w.roles.find((r) => r.id === roleId)?.type ?? "Role"} instruction ${instruction.trim() ? "updated" : "cleared"}`), ...w.history] })),
         removeRole: (woId, roleId) => patchWO(woId, (w) => withStatusLog(w, { ...w, roles: w.roles.filter((r) => r.id !== roleId) })),
+        clearAssignee: (woId, roleId) => patchWO(woId, (w) => {
+          const r = w.roles.find((x) => x.id === roleId); const who = get().people.find((p) => p.id === r?.personId)?.name;
+          return withStatusLog(w, { ...w, roles: w.roles.map((x) => (x.id === roleId ? { ...x, personId: undefined, status: "Posted" as RoleStatus, confirmRequestedAt: undefined, confirmedAt: undefined } : x)),
+            history: [hist("Change", `${r?.type ?? "Role"}: ${who ?? "assignee"} taken off, back to Posted`), ...w.history] });
+        }),
         addTimeAuto: (woId, personId, date, hours, note) => {
           const already = get().workOrders.flatMap((w) => w.time).filter((t) => t.personId === personId && t.date === date).reduce((a, t) => a + t.hours, 0);
           const hol = new Set(get().timeOff.filter((t) => t.personId === 0 && t.kind === "Stat holiday" && timeOffBlocks(t)).flatMap((t) => { const d: string[] = []; for (let x = Date.parse(t.start + "T12:00:00Z"); x <= Date.parse(t.end + "T12:00:00Z"); x += 864e5) d.push(new Date(x).toISOString().slice(0, 10)); return d; }));
@@ -421,7 +428,7 @@ export const useStore = create<State>()(
               quotedTime: p.techIds.map((pid, i) => ({ id: nid(), personId: pid, hours: p.techHours?.[i] ?? (i === 0 ? p.hours : 0), type: "Regular" as const })).filter((q) => q.hours > 0),
               time: [], quotedMaterials: [], materials: [],
               history: [hist("Change", `PM work order generated from profile "${p.name}" (${ym})`)],
-              profileId: p.id, invoiceOnly: !!p.invoiceOnly,
+              profileId: p.id, pmPeriod: ym, invoiceOnly: !!p.invoiceOnly,
               checklists: (() => { const pr = st.procedures.find((x) => x.id === p.procedureId); return pr ? [{ procedureId: pr.id, name: pr.name, items: pr.steps.map((t) => ({ text: t, done: false })) }] : []; })(),
             };
           });

@@ -147,6 +147,7 @@ function Doc() {
   }
 
   if (doc === "building") return <BuildingReport id={id} unit={unit} />;
+  if (doc === "equipment") return <EquipmentSheet id={id} />;
 
   const w = L.wo(id);
   if (!w) return <p>Record not found.</p>;
@@ -190,6 +191,7 @@ function Doc() {
   const techs = w.roles.filter((r) => r.personId && ["Primary Tech", "Secondary Tech", "Team Leader"].includes(r.type)).map((r) => L.person(r.personId)!.name);
   return (
     <>
+      {w.equipmentIds.length === 0 && <div role="note" className="mb-4 rounded px-3 py-2 text-[13px] print:hidden" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}>No equipment is on this work order. Add the units worked on before sending the report to the customer.</div>}
       <Header unit={unit} title={Object.keys(w.unitChecks ?? {}).length ? "Maintenance report" : "Field report"} no={String(w.id)} date={fmtDate(new Date().toISOString())} />
       <Parties w={w} />
       <DocSlotText text={dt.intro} />
@@ -267,6 +269,41 @@ function BuildingReport({ id, unit }: { id: number; unit?: string }) {
         <thead><tr className="border-b border-ink text-left"><th className="py-1.5">Tag</th><th>Type</th><th>Make / model</th><th>Serial</th><th>Location</th><th>Last inspected</th></tr></thead>
         <tbody>{eq.map((e) => <tr key={e.id} className="border-b border-line"><td className="py-1.5 font-mono">{e.tag}</td><td>{e.type}</td><td>{[e.manufacturer, e.model].filter(Boolean).join(" ")}</td><td className="font-mono">{e.serial ?? ""}</td><td>{e.location ?? ""}</td><td className="num">{e.lastInspected ? fmtDate(e.lastInspected) : ""}</td></tr>)}</tbody>
       </table>
+    </>
+  );
+}
+
+/** Unit spec sheet (GPP EquipPrint, M-366): specifications, filters and belts, open next-visit work and recent work orders. */
+function EquipmentSheet({ id }: { id: number }) {
+  const s = useStore(); const L = useLookups();
+  const e = s.equipment.find((x) => x.id === id);
+  if (!e) return <p>Equipment not found.</p>;
+  const b = L.building(e.buildingId);
+  const unit = L.contract(s.contracts.find((k) => k.active && k.buildingIds.includes(e.buildingId))?.id)?.businessUnit;
+  const spec: [string, string | number | undefined][] = [
+    ["Type", e.type], ["Manufacturer", e.manufacturer], ["Model", e.model], ["Serial #", e.serial], ["Year mfg", e.mfgYear], ["Installed", e.installedYear],
+    ["Location", e.location], ["Area served", e.areaServed], ["Refrigerant", e.refrigerant ? `${e.refrigerant}${e.refrigerantLbs ? ` · ${e.refrigerantLbs} lb` : ""}` : undefined],
+    ["Tonnage", e.tonnage], ["Horsepower", e.hp], ["Voltage / phase", e.voltage || e.phase ? `${e.voltage ?? ""}${e.phase ? ` · ${e.phase}-phase` : ""}` : undefined],
+    ["Economizer", e.economizer == null ? undefined : e.economizer ? "Yes" : "No"], ["Quantity", e.quantity], ["Customer ref #", e.customerRef], ["Warranty until", e.warrantyUntil ? fmtDate(e.warrantyUntil) : undefined],
+    ["Last inspected", e.lastInspected ? fmtDate(e.lastInspected) : undefined], ["Status", e.status ?? "Active"],
+  ];
+  const wos = s.workOrders.filter((w) => w.kind === "WO" && !w.voided && w.equipmentIds.includes(e.id)).sort((a, z) => z.createdAt.localeCompare(a.createdAt)).slice(0, 8);
+  const pending = (e.pendingWork ?? []).filter((p) => !p.doneAt);
+  return (
+    <>
+      <Header unit={unit} title="Equipment" no={e.tag} date={fmtDate(ymd(new Date()))} />
+      <Block label="Site">{b ? `${b.name}, ${b.address}${b.city ? `, ${b.city}` : ""}` : "—"}</Block>
+      <table className="w-full text-[13px] border-collapse mb-4"><tbody>
+        {spec.filter(([, v]) => v != null && v !== "").map(([k, v]) => <tr key={k} className="border-b border-line"><th className="py-1 pr-4 text-left font-medium w-44">{k}</th><td>{v}</td></tr>)}
+      </tbody></table>
+      {(e.filters || e.belts) && <Block label="Filters and belts">{[e.filters && `Filters: ${e.filters}`, e.belts && `Belts: ${e.belts}`].filter(Boolean).join(" · ")}{e.filtersChangedAt ? ` · filters changed ${e.filtersChangedAt}` : ""}</Block>}
+      {pending.length > 0 && <Block label="Work for the next visit">{pending.map((p) => p.text).join("; ")}</Block>}
+      {e.notes && <Block label="Notes">{e.notes}</Block>}
+      {wos.length > 0 && <>
+        <div className="text-[11px] uppercase tracking-wide text-ink-2 mt-4 mb-1">Recent work</div>
+        <table className="w-full text-[13px] border-collapse"><thead><tr className="border-b border-ink text-left"><th className="py-1.5">WO</th><th>Date</th><th>Work</th></tr></thead>
+          <tbody>{wos.map((w) => <tr key={w.id} className="border-b border-line align-top"><td className="py-1.5 num">{w.id}</td><td className="num whitespace-nowrap pr-3">{fmtDate(w.createdAt)}</td><td>{w.workPerformed || w.customerRequest}</td></tr>)}</tbody></table>
+      </>}
     </>
   );
 }

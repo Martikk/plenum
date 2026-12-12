@@ -714,5 +714,18 @@
   "^3 contact email2/address: 200 400 true \\| staff signature: 200 \\| draft ends with it: true \\| axe: none$",
   "^4 contract flags: 200 400 \\| contract search: 1 result \\| internal WOs match: true \\| suffix shown: true$",
   "^5 paid date: 200 400 \\| search: 1 result \\| invoice service type: true \\| buildings with an active contract: 8 results \\| axe: none$"
+ ],
+ "wave60-parity-r15": [
+  "^1 equipment: 7\\.5 106 Belt guard missing on the supply fan \\| shown: true \\| tech move: 403 \\| bad hp: 400 \\| office move back: 200$",
+  "^2 equipment search: 1 \\| axe: clean$",
+  "^3 print: /print\\?doc=equipment&id=506 \\| title: true \\| hp: 1 \\| notes: 1 \\| axe: clean$",
+  "^4 description: 14-storey residential tower, two rooftop units \\| card: true \\| bad: 400 \\| search: 1$",
+  "^5 nearby: /search\\?e=building&f\\.near=101 1 \\| street #: 8 \\| parent org: 3 \\| duplicates: 0 \\| contacts: 0 \\| axe: clean$",
+  "^6 WO search: progress has \\d+: true \\| nearby open: 4 \\| parent org: 10$",
+  "^7 clear assignee: none Posted \\| undone: 4 Assigned$",
+  "^8 copy line: 2 42,42 \\| distinct ids: 2 \\| axe: clean$",
+  "^9 equipment filter: true \\| sort options: 5$",
+  "^10 previous work: true \\| kind toggle: true \\| quotes pressed: true$",
+  "^11 report warning: 1 \\| with equipment: 0$"
  ]
 }

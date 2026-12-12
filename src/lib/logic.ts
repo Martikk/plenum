@@ -934,7 +934,8 @@ export function duplicateIds<T extends { id: number }>(rows: T[], key: (r: T) =>
 }
 
 /** Building civic address and parent checks (D-20); null when fine. */
-export function buildingFieldsError(b: { id?: number; province?: unknown; postal?: unknown; extraAddress?: unknown; parentBuildingId?: unknown; beltsIncluded?: unknown }, parentOf?: (id: number) => number | undefined): string | null {
+export function buildingFieldsError(b: { id?: number; province?: unknown; postal?: unknown; extraAddress?: unknown; parentBuildingId?: unknown; beltsIncluded?: unknown; description?: unknown }, parentOf?: (id: number) => number | undefined): string | null {
+  if (b.description != null && !(typeof b.description === "string" && b.description.length <= 1000)) return "Description is up to 1,000 characters";
   if (b.province != null && !(typeof b.province === "string" && PROVINCES.includes(b.province))) return "Pick a province";
   if (b.postal != null && !(typeof b.postal === "string" && postalOk(b.postal, "Canada"))) return "Postal code looks wrong (A1A 1A1)";
   if (b.extraAddress != null && !(typeof b.extraAddress === "string" && b.extraAddress.length <= 200)) return "Extra address is up to 200 characters";
@@ -970,6 +971,8 @@ export function recordExtrasError(kind: string, b: Record<string, unknown>): str
     if (b.phase != null && b.phase !== "1" && b.phase !== "3") return "Phase is 1 or 3";
     if (!bool(b.economizer)) return "Economizer is yes/no";
     if (b.mfgYear != null && !(Number.isInteger(b.mfgYear) && (b.mfgYear as number) >= 1900 && (b.mfgYear as number) <= 2100)) return "Year manufactured is a year";
+    if (b.hp != null && !(typeof b.hp === "number" && b.hp > 0 && b.hp <= 5000)) return "Horsepower is a number above 0";
+    if (b.notes != null && !str(b.notes, 4000)) return "Notes are up to 4,000 characters";
   }
   if (kind === "org") {
     if (b.web != null && !(typeof b.web === "string" && b.web.length <= 200 && /^(https?:\/\/)?[^\s/]+\.[^\s]+$/i.test(b.web))) return "Website must be an address like example.com";
@@ -988,6 +991,25 @@ export function recordExtrasError(kind: string, b: Record<string, unknown>): str
   if (kind === "timeoff" && b.paidDate != null && !(typeof b.paidDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.paidDate))) return "Paid date must be a date";
   return null;
 }
+/** Street number at the start of a free-text address ("1234 Main St" → 1234; "Unit 5, 88 Oak" → 88). */
+export function streetNumber(address: string): number | null {
+  const m = address.replace(/^(unit|suite|apt|#)\s*[\w-]+\s*[,-]?\s*/i, "").match(/^(\d+)/);
+  return m ? Number(m[1]) : null;
+}
+/** Buildings that look like the same place: same normalized street address and city (GPP Duplicates filter). */
+export function duplicateBuildingIds(bs: { id: number; address: string; city: string }[]): Set<number> {
+  const key = (b: { address: string; city: string }) => `${b.address.toLowerCase().replace(/\b(street|st|avenue|ave|road|rd|drive|dr|boulevard|blvd)\b/g, "").replace(/[^a-z0-9]/g, "")}|${b.city.toLowerCase().trim()}`;
+  const by = new Map<string, number[]>(); for (const b of bs) { if (!b.address.trim()) continue; const k = key(b); by.set(k, [...(by.get(k) ?? []), b.id]); }
+  return new Set([...by.values()].filter((v) => v.length > 1).flat());
+}
+/** Ids of the buildings within `km` of building `id` (itself included); none when it has no map position. */
+export function buildingsNear(bs: { id: number; lat?: number; lng?: number }[], id: number, km = 5): number[] {
+  const o = bs.find((b) => b.id === id); if (!o || o.lat == null || o.lng == null) return [];
+  return bs.filter((b) => b.lat != null && b.lng != null && kmBetween({ lat: o.lat!, lng: o.lng! }, { lat: b.lat, lng: b.lng }) <= km).map((b) => b.id);
+}
+/** PM work order's maintenance run: the stored period, or the one written in its generated instructions (older WOs). */
+export const pmPeriodOf = (w: { pmPeriod?: string; profileId?: number; internalInstructions?: string }) =>
+  w.pmPeriod ?? (w.profileId != null ? w.internalInstructions?.match(/maintenance profile #\d+ for (\d{4}-\d{2})/)?.[1] : undefined);
 /** Organizations whose names match once case, punctuation and "Ltd / Inc" are ignored (GPP Duplicates filter). */
 export function duplicateOrgIds(orgs: { id: number; name: string }[]): Set<number> {
   const key = (n: string) => n.toLowerCase().replace(/\b(ltd|inc|corp|co|limited|the)\b/g, "").replace(/[^a-z0-9]/g, "");
