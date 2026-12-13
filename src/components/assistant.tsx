@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Check, Sparkles } from "lucide-react";
-import { aiEquipment, aiReport, aiStatus, aiWorkOrder, apiEnabled, type AiStatus } from "@/lib/api";
+import { aiBuilding, aiEquipment, aiReport, aiStatus, aiWorkOrder, apiEnabled, type AiStatus } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
 import type { WorkOrder } from "@/lib/types";
@@ -51,6 +51,21 @@ export function EquipmentAssistant({ id }: { id: number }) {
       <button className="btn btn-sm" disabled={busy} onClick={async () => { setBusy(true); setErr(null); try { const r = await aiEquipment(id); setOut({ text: r.text, n: r.workOrders }); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } }}><Sparkles size={13} />{busy ? "Working…" : "Summarize service history"}</button>
       {err && <p role="alert" className="mt-1 text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
       {out && <Out text={out.text}><span>· from {out.n} work order{out.n === 1 ? "" : "s"}</span></Out>}
+    </div>
+  );
+}
+
+/** On a building: GPP-AI style summary of work performed, or of the outstanding quotes (M-336/M-337). */
+export function BuildingAssistant({ id, mode }: { id: number; mode: "work" | "quotes" }) {
+  const ai = useAi();
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [out, setOut] = useState<{ text: string; n: number } | null>(null);
+  if (!ai.ready) return null;
+  return (
+    <div className="mb-2">
+      <button className="btn btn-sm" disabled={busy} onClick={async () => { setBusy(true); setErr(null); try { const r = await aiBuilding(id, mode); setOut({ text: r.text, n: r.workOrders }); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } }}>
+        <Sparkles size={13} />{busy ? "Working…" : mode === "quotes" ? "Summarize outstanding quotes" : "Summarize work performed"}</button>
+      {err && <p role="alert" className="mt-1 text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
+      {out && <Out text={out.text}><span>· from {out.n} {mode === "quotes" ? "quote" : "work order"}{out.n === 1 ? "" : "s"}</span></Out>}
     </div>
   );
 }

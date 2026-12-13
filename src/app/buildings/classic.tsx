@@ -1,4 +1,5 @@
 "use client";
+import { BuildingAssistant } from "@/components/assistant";
 /* Buildings in the Classic (GamePlanPro) layout: search screen and building card. */
 import { buildingFieldsError, linkableOrgs, normPostal, PROVINCES } from "@/lib/logic";
 import Link from "next/link";
@@ -62,8 +63,8 @@ export function ClassicBuildingCard({ id, setLayout }: { id: number; setLayout: 
       { key: "people", label: "People", count: people.length, render: () => <PeopleGrid rows={people} label="People at this building" /> },
       { key: "equip", label: "Equip", count: eq.length, render: () => <EquipGrid rows={eq} label="Equipment at this building" /> },
       { key: "contracts", label: "Contracts", count: contracts.length, render: () => <ContractGrid rows={contracts} label="Contracts for this building" /> },
-      { key: "quotes", label: "Quotes", count: quotes.length, render: () => <WoGrid rows={quotes} label="Quotes at this building" empty="No quotes." /> },
-      { key: "wos", label: "Work Orders", count: orders.length, render: () => <WoGrid rows={orders} label="Work orders at this building" empty="No work orders." /> },
+      { key: "quotes", label: "Quotes", count: quotes.length, render: () => <><BuildingAssistant id={b.id} mode="quotes" /><WoGrid rows={quotes} label="Quotes at this building" empty="No quotes." /></> },
+      { key: "wos", label: "Work Orders", count: orders.length, render: () => <><BuildingAssistant id={b.id} mode="work" /><WoGrid rows={orders} label="Work orders at this building" empty="No work orders." /></> },
       { key: "invoices", label: "Invoices", count: invs.length, render: () => <InvGrid rows={invs} label="Invoices for this building" /> },
       { key: "files", label: "History & Files", render: () => <RecordFiles kind="building" id={b.id} title="Site files & notes" /> },
     ]} />;

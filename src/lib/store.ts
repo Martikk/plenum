@@ -236,8 +236,8 @@ export const useStore = create<State>()(
           ? { ...w, quotedTime: [...w.quotedTime, { ...e, id: nid() }] }
           : { ...w, time: [...w.time, { ...e, id: nid() }] }),
         addMaterial: (woId, e, quoted) => patchWO(woId, (w) => quoted
-          ? { ...w, quotedMaterials: [...w.quotedMaterials, { ...e, id: nid() }] }
-          : { ...w, materials: [...w.materials, { ...e, id: nid() }] }),
+          ? { ...w, quotedMaterials: [...w.quotedMaterials, { ...e, id: nid(), createdAt: new Date().toISOString() }] }
+          : { ...w, materials: [...w.materials, { ...e, id: nid(), createdAt: new Date().toISOString() }] }),
         setMaterialCost: (woId, matId, cost, quoted) => patchWO(woId, (w) => {
           const k = quoted ? "quotedMaterials" : "materials";
           return { ...w, [k]: w[k].map((m) => (m.id === matId ? { ...m, unitCost: cost } : m)) };

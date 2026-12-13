@@ -744,5 +744,14 @@
   "^4 project search: all > 2 true \\| desc 1 \\| parent 1 \\| due in 2000 0 \\| created today >= 1 true \\| columns: 1 1 1 \\| axe: clean$",
   "^5 invoice copy: true Draft true true \\| opened: true$",
   "^6 home: unassigned > 0 true \\| filtered 0 1 \\| csv: true \\| notices filter: 1 \\| on hold Sched End: true \\| techs true 0 \\| WIP \\$ column: 1 \\| axe: clean$"
+ ],
+ "wave63-parity-r18": [
+  "^1 created: building stamped true \\| unit stamped true \\| kept on update \\(client value ignored\\): true \\| in bootstrap: true true$",
+  "^  search: buildings created today 1 \\| before 2020 0 \\| units created today 1$",
+  "^2 material: copy stamped true \\| created today >= 1 true \\| contract true \\| business unit true \\| service true \\| note none 0 \\| axe: clean$",
+  "^  cleaned up: true$",
+  "^3 material columns known: true$",
+  "^4 parts counter on WO list: true true \\| axe: clean$",
+  "^5 building AI: 403 403$"
  ]
 }

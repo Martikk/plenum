@@ -2,7 +2,7 @@
  * Advanced search: every register is described here as filters + columns (no UI). The search page renders any of them
  * with the same features: filters kept in the URL, sorting, group-by totals ("report"), selection, CSV, saved searches.
  */
-import { buildingsNear, contractRoles, deriveStatus, duplicateBuildingIds, duplicateOrgIds, pmPeriodOf, streetNumber, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
+import { materialSell, buildingsNear, contractRoles, deriveStatus, duplicateBuildingIds, duplicateOrgIds, pmPeriodOf, streetNumber, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
 import { BUILDING_POSITIONS, DECLINE_REASONS, MATERIAL_STATUSES, ORG_POSITIONS, SKILLS } from "./types";
 import { TECH_ROLES } from "./types";
 import type { Building, Contract, Equipment, Invoice, MaterialEntry, Org, Person, PriceItem, Procedure, Project, Role, TimeEntry, TimeOff, WorkOrder } from "./types";
@@ -254,6 +254,11 @@ const material: Entity<MatRow> = {
     { key: "extCost", label: "Extended cost $", type: "num", get: (x) => ext(x.m) },
     { key: "woIds", label: "WO ID(s)", type: "ids", get: (x) => x.w.id },
     { key: "ctype", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (x, c) => c.contract(x.w.contractId)?.type },
+    { key: "contractIds", label: "Contract ID(s)", type: "ids", get: (x) => x.w.contractId },
+    { key: "bu", label: "Business unit", type: "select", options: (c) => opt(uniq(c.contracts.map((k) => k.businessUnit).filter((v): v is string => !!v))), get: (x, c) => c.contract(x.w.contractId)?.businessUnit },
+    { key: "service", label: "Contract service", type: "select", options: (c) => opt(uniq(c.contracts.map((k) => k.serviceType))), get: (x, c) => c.contract(x.w.contractId)?.serviceType },
+    { key: "note", label: "Internal note", type: "text", get: (x) => x.m.note },
+    { key: "created", label: "Created date", type: "date", get: (x) => x.m.createdAt?.slice(0, 10) },
     { key: "org", label: "Customer", type: "select", options: orgOpts, get: (x) => String(x.w.orgId) },
   ],
   columns: [
@@ -271,6 +276,11 @@ const material: Entity<MatRow> = {
     { key: "vinv", label: "Supplier inv.", get: (x) => x.m.vendorInvoice, group: true },
     { key: "received", label: "Received", get: (x) => x.m.received?.slice(0, 10) ?? "", kind: "date" },
     { key: "customer", label: "Customer", get: (x, c) => c.org(x.w.orgId)?.name, group: true },
+    { key: "note", label: "Note", get: (x) => x.m.note },
+    { key: "sell", label: "Sell (ext.)", get: (x, c) => { const k = c.contract(x.w.contractId); return k ? materialSell(x.m, k) : null; }, kind: "money" },
+    { key: "vinvDate", label: "Supp. inv. date", get: (x) => x.m.vendorInvoiceDate ?? "", kind: "date" },
+    { key: "reconciledOn", label: "Reconciled", get: (x) => x.m.reconciledAt?.slice(0, 10) ?? "", kind: "date" },
+    { key: "created", label: "Created", get: (x) => x.m.createdAt?.slice(0, 10) ?? "", kind: "date" },
   ],
 };
 
@@ -348,6 +358,7 @@ const equipment: Entity<Equipment> = {
     { key: "bldg", label: "Building", type: "text", get: (e, c) => `${c.building(e.buildingId)?.name ?? ""} ${c.building(e.buildingId)?.address ?? ""}` },
     { key: "org", label: "Customer", type: "select", options: orgOpts, get: (e, c) => String(c.building(e.buildingId)?.orgId ?? "") },
     { key: "inspected", label: "Last inspected", type: "date", get: (e) => e.lastInspected },
+    { key: "created", label: "Created date", type: "date", get: (e) => e.createdAt?.slice(0, 10) },
   ],
   columns: [
     { key: "tag", label: "Tag", get: (e) => e.tag, href: (e) => `/equipment?id=${e.id}` },
@@ -363,6 +374,7 @@ const equipment: Entity<Equipment> = {
     { key: "belts", label: "Belts", get: (e) => e.belts },
     { key: "tonnage", label: "Tons", get: (e) => e.tonnage, kind: "num", sum: true },
     { key: "status", label: "Status", get: (e) => e.status ?? "Active", group: true },
+    { key: "created", label: "Created", get: (e) => e.createdAt?.slice(0, 10) ?? "", kind: "date" },
   ],
 };
 
@@ -390,6 +402,7 @@ const building: Entity<Building> = {
     { key: "keys", label: "Keys required", type: "bool", get: (b) => !!b.keysRequired },
     { key: "zone", label: "Zone", type: "select", options: (c) => opt(c.settings.zones ?? uniq(c.buildings.map((b) => b.zone))), get: (b) => b.zone },
     { key: "noPos", label: "No map position", type: "bool", get: (b) => b.lat == null },
+    { key: "created", label: "Created date", type: "date", get: (b) => b.createdAt?.slice(0, 10) },
   ],
   columns: [
     { key: "name", label: "Building", get: (b) => b.name, href: (b) => `/buildings?id=${b.id}#b${b.id}` },
@@ -398,6 +411,7 @@ const building: Entity<Building> = {
     { key: "customer", label: "Customer", get: (b, c) => c.org(b.orgId)?.name, group: true },
     { key: "units", label: "Units", get: (b, c) => c.equipment.filter((e) => e.buildingId === b.id).length, kind: "num", sum: true },
     { key: "wos", label: "Work orders", get: (b, c) => c.workOrders.filter((w) => w.buildingId === b.id && w.kind === "WO").length, kind: "num", sum: true },
+    { key: "created", label: "Created", get: (b) => b.createdAt?.slice(0, 10) ?? "", kind: "date" },
   ],
 };
 const org: Entity<Org> = {

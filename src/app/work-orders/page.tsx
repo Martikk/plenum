@@ -6,6 +6,7 @@ import { Search, Download, Bookmark, Link2, Plus } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
 import { LayoutSwitch, useLayout } from "@/components/classic";
 import { ClassicWoSearch } from "@/components/classic-wo-search";
+import { PartsCount } from "@/components/wave8";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, fmtDate, money, typeCode, MARGIN_THRESHOLD } from "@/lib/logic";
 import { Avatar, Chip, MarginMeter, PageHeader, UrgencyTag, WOStatusBadge, Empty } from "@/components/ui";
@@ -119,7 +120,7 @@ function WorkOrders() {
                       <div className="font-medium truncate"><BuildingLink id={b?.id} /> <span className="text-ink-3 font-normal">· {b?.city}</span></div>
                       <div className="text-ink-2 truncate">{w.customerRequest}</div>
                     </td>
-                    <td><WOStatusBadge s={st} size="sm" />{w.onHold && <div className="text-[11.5px] mt-1" style={{ color: "var(--warn)" }}>On hold</div>}</td>
+                    <td><WOStatusBadge s={st} size="sm" />{w.onHold && <div className="text-[11.5px] mt-1" style={{ color: "var(--warn)" }}>On hold</div>}<div><PartsCount w={w} /></div></td>
                     <td><div className="flex -space-x-1.5">{techs(w).map((p) => <Avatar key={p.id} initials={p.initials} title={p.name} />)}</div></td>
                     <td><UrgencyTag u={w.urgency} /></td>
                     <td className="text-right num">{e.quote.sell ? money(e.quote.sell) : "—"}</td>
