@@ -118,7 +118,9 @@ function nodeText(n: unknown): string {
 
 export type SField<T> =
   | { label: string; kind: "text"; get: (r: T) => string | undefined | null; placeholder?: string }
-  | { label: string; kind: "select"; get: (r: T) => string | undefined | null; options?: string[] };
+  | { label: string; kind: "select"; get: (r: T) => string | undefined | null; options?: string[] }
+  /** From / to date range over a YYYY-MM-DD (or ISO timestamp) value. */
+  | { label: string; kind: "dates"; get: (r: T) => string | undefined | null };
 
 /** GPP search screen: "Search X (n)", label-left filters, Search, then the results grid (newest first, 200 at a time). */
 export function ClassicSearch<T>({ title, rows, fields, cols, rowKey, href, actions, setLayout, extra, match, initial }: {
@@ -134,6 +136,10 @@ export function ClassicSearch<T>({ title, rows, fields, cols, rowKey, href, acti
   const opts = useMemo(() => Object.fromEntries(fields.filter((x) => x.kind === "select").map((x) => [x.label,
     (x as { options?: string[] }).options ?? [...new Set(rows.map((r) => x.get(r)).filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b))])), [fields, rows]);
   const hits = rows.filter((r) => fields.every((x) => {
+    if (x.kind === "dates") {
+      const from = f[x.label] ?? "", to = f[`${x.label} to`] ?? ""; if (!from && !to) return true;
+      const v = (x.get(r) ?? "").slice(0, 10); return !!v && (!from || v >= from) && (!to || v <= to);
+    }
     const want = (f[x.label] ?? "").trim(); if (!want) return true;
     if (match?.[x.label]) return match[x.label](r, want);
     const v = x.get(r) ?? "";
@@ -151,7 +157,10 @@ export function ClassicSearch<T>({ title, rows, fields, cols, rowKey, href, acti
           <div key={x.label} className={CROW}>
             <label htmlFor={`cs-${x.label}`} className="sm:text-right text-[13.5px] sm:pt-2 text-ink-2">{x.label}:</label>
             <div className="max-w-[260px]">
-              {x.kind === "select"
+              {x.kind === "dates"
+                ? <div className="flex gap-1.5"><input id={`cs-${x.label}`} type="date" className="field" aria-label={`${x.label} from`} value={f[x.label] ?? ""} onChange={(e) => setF({ ...f, [x.label]: e.target.value })} />
+                    <input type="date" className="field" aria-label={`${x.label} to`} value={f[`${x.label} to`] ?? ""} onChange={(e) => setF({ ...f, [`${x.label} to`]: e.target.value })} /></div>
+                : x.kind === "select"
                 ? <select id={`cs-${x.label}`} className="field" value={f[x.label] ?? ""} onChange={(e) => setF({ ...f, [x.label]: e.target.value })}><option value=""></option>{opts[x.label].map((o) => <option key={o}>{o}</option>)}</select>
                 : <input id={`cs-${x.label}`} className="field" placeholder={x.placeholder} value={f[x.label] ?? ""} onChange={(e) => setF({ ...f, [x.label]: e.target.value })} />}
             </div>

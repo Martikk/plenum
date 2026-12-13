@@ -8,6 +8,15 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-16", title: "Projects, invoices and Home: more from GamePlanPro", for: ["office", "management"],
+    items: [
+      "Projects: a Description, a Parent project with a Sub-projects list, Created date, an assignee on each milestone and Copy To New. Classic search by description, parent, due date and created date.",
+      "Invoices: Copy To New makes a new draft on the same work order with the lines copied.",
+      "Home (Classic): every grid has a Filter box, and the assignment grids export to CSV. Roles On Hold and Roles in Pool show Sched End and Due Date.",
+      "Technicians now: a filter box and WIP $ (work done but not billed yet on each tech's open work orders).",
+    ],
+  },
+  {
     date: "2027-01-15", title: "Organizations, people, contracts and maintenance: more from GamePlanPro", for: ["office", "management"],
     items: [
       "Organizations: a Short name. Search by Vendor code and Org lineage (everything under a parent). The Contracts grid shows each contract's last work order.",

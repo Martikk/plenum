@@ -373,12 +373,17 @@ export interface DayDone { id: number; personId: number; date: string; at: strin
 export interface Article { id: number; title: string; body: string; tags: string[]; updatedAt: string; updatedBy: string; pinned?: boolean }
 
 export type ProjectStatus = "Planning" | "Active" | "On hold" | "Done" | "Cancelled";
-export interface Milestone { id: number; text: string; due?: string; done?: boolean }
+export interface Milestone { id: number; text: string; due?: string; done?: boolean; ownerId?: number }
 /** A project groups work orders (phases, change orders) with an owner, a due date, milestones and a wiki page. */
 export interface Project {
   id: number; name: string; status: ProjectStatus; ownerId?: number; orgId?: number;
   start?: string; due?: string; budget?: number;
   woIds: number[]; milestones: Milestone[]; wiki: string;
+  /** Short description shown on the card and searched (GPP "Project Desc"). */
+  description?: string;
+  /** Parent project: sub-projects roll up under it. */
+  parentId?: number;
+  createdAt?: string;
   updatedAt: string; updatedBy: string;
 }
 
