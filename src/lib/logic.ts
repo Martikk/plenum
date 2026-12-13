@@ -600,6 +600,12 @@ export function materialStage(m: ME): MatStage {
     default: return m.received ? "received" : "untracked";
   }
 }
+/** GPP parts counter (to order / on order / in) over a work order's tracked material lines (M-532). */
+export function partsCount(ms: ME[]) {
+  const n = { order: 0, onOrder: 0, ready: 0 };
+  for (const m of ms) { const st = materialStage(m); if (st === "to-order") n.order++; else if (st === "ordered") n.onOrder++; else if (st === "pickup" || (st === "received" && m.status)) n.ready++; }
+  return { ...n, any: n.order + n.onOrder + n.ready > 0 };
+}
 export const etaLate = (m: ME, today = ymd(new Date())) => materialStage(m) === "ordered" && !!m.eta && m.eta < today;
 /** Bought from a supplier (not truck stock): needs the supplier's invoice to be reconciled. */
 export const needsBill = (m: ME) => m.status !== "Taken from Truck" && !/from Stock/i.test(m.type) && materialStage(m) === "received" && !m.paidByCard;

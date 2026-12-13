@@ -4,9 +4,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Activity, BookOpen, HardHat, Keyboard, PiggyBank, X } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { annualMaintFee, deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, money, offOn, relTime, ymd } from "@/lib/logic";
+import { partsCount, annualMaintFee, deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, money, offOn, relTime, ymd } from "@/lib/logic";
 import { Avatar } from "@/components/ui";
 import type { Contract, WorkOrder } from "@/lib/types";
+
+/** Parts counter "to order / on order / in" (GPP n/n/n) for a work order's tracked materials. */
+export function PartsCount({ w }: { w: WorkOrder }) {
+  const n = partsCount(w.materials);
+  if (!n.any) return null;
+  const label = `Parts: ${n.order} to order, ${n.onOrder} on order, ${n.ready} in`;
+  return <span className="num text-[11.5px] whitespace-nowrap" title={label} aria-label={label} style={{ color: n.order ? "var(--warn)" : "var(--text-3)" }}>Parts {n.order}/{n.onOrder}/{n.ready}</span>;
+}
 
 const TECH_TYPES = ["Primary Tech", "Secondary Tech", "Team Leader"];
 

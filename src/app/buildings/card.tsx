@@ -1,4 +1,5 @@
 "use client";
+import { BuildingAssistant } from "@/components/assistant";
 /* Building page in the modern layout (T-45): the site at a glance — access, codes, equipment, contracts, open work,
    quotes, contacts and invoices — with an office edit form. Back returns to the same card in the list. */
 import { linkableOrgs } from "@/lib/logic";
@@ -100,6 +101,7 @@ export function BuildingCard({ id }: { id: number }) {
       <div className="grid lg:grid-cols-2 gap-4 items-start">
         <section className="card overflow-hidden" aria-label="Open work orders">
           <h2 className="px-4 h-11 flex items-center border-b border-line font-semibold">Open work orders ({open.length})</h2>
+          <div className="px-4 pt-2"><BuildingAssistant id={id} mode="work" /></div>
           {open.length === 0 ? <p className="p-4 text-ink-3">None.</p> : <ul className="divide-y divide-line">{open.map((w) => (
             <li key={w.id} className="px-4 py-2 flex items-center gap-2 text-[13px] min-w-0"><Link className="num text-primary font-medium" href={`/work-orders/view?id=${w.id}`}>#{w.id}</Link><span className="truncate flex-1 min-w-0 text-ink-2">{w.customerRequest}</span><WOStatusBadge s={deriveStatus(w)} size="sm" /></li>))}</ul>}
           {closed.length > 0 && <><h3 className="px-4 pt-3 label">Recently closed</h3><ul className="divide-y divide-line">{closed.map((w) => (
@@ -113,6 +115,7 @@ export function BuildingCard({ id }: { id: number }) {
         </section>
         <section className="card p-4" aria-label="Open quotes">
           <h2 className="font-semibold mb-2 inline-flex items-center gap-1.5"><Building2 size={15} />Open quotes ({quotes.length})</h2>
+          {office && quotes.length > 0 && <BuildingAssistant id={id} mode="quotes" />}
           {quotes.length === 0 ? <p className="text-ink-3">None.</p> : <ul className="space-y-1.5">{quotes.map((q) => (
             <li key={q.id} className="flex items-center gap-2 text-[13px] min-w-0"><Link className="num text-primary" href={`/work-orders/view?id=${q.id}`}>#{q.id}</Link><span className="truncate flex-1 min-w-0 text-ink-2">{q.customerRequest}</span><span className="text-ink-3">{q.quoteStatus ?? "Draft"}</span></li>))}</ul>}
         </section>

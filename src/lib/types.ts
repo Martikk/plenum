@@ -80,6 +80,8 @@ export interface MailAddress { street1: string; street2?: string; city: string; 
 
 export interface Building {
   id: number; name: string; address: string; city: string; orgId: number;
+  /** Stamped by the server when the record is created. */
+  createdAt?: string;
   access?: string; keysRequired?: boolean;
   /** Dispatch zone (from Settings) and map position (decimal degrees). */
   zone?: string; lat?: number; lng?: number;
@@ -95,6 +97,8 @@ export interface Building {
 
 export interface Equipment {
   id: number; buildingId: number; type: string; tag: string; manufacturer?: string; model?: string;
+  /** Stamped by the server when the record is created. */
+  createdAt?: string;
   location?: string; lastInspected?: string;
   serial?: string; areaServed?: string; installedYear?: number;
   refrigerant?: string; refrigerantLbs?: number;     // e.g. R-410A, 18.5 lb
@@ -220,6 +224,8 @@ export interface MaterialEntry {
   billExportedAt?: string;
   /** Internal note on the line (office and techs only; never printed). */
   note?: string;
+  /** When the line was added. */
+  createdAt?: string;
 }
 
 export interface InvoiceLine { kind: "Labour" | "Parts" | "Per Agreement" | "Retainer" | "Truck Charge" | "Work Noted Above" | "Progress" | "Holdback" | "Less previous billing" | "Holdback release"; description: string; amount: number;

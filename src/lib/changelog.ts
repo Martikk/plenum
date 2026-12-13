@@ -8,6 +8,15 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-17", title: "Buildings, equipment and purchasing: more from GamePlanPro", for: ["office", "management"],
+    items: [
+      "Buildings and equipment keep the date they were created; search them by Created date (new records from now on).",
+      "Buildings: with the assistant switched on, Summarize work performed and Summarize outstanding quotes on the building.",
+      "Material entries search: Contract ID(s), Business unit, Contract service, Internal note and Created date; new columns Note, Sell, Supplier invoice date, Reconciled and Created.",
+      "Parts counter on work order lists and Classic Home: Parts to order / on order / in.",
+    ],
+  },
+  {
     date: "2027-01-16", title: "Projects, invoices and Home: more from GamePlanPro", for: ["office", "management"],
     items: [
       "Projects: a Description, a Parent project with a Sub-projects list, Created date, an assignee on each milestone and Copy To New. Classic search by description, parent, due date and created date.",

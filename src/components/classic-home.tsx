@@ -12,7 +12,7 @@ import { deriveStatus, fmtDate, fmtDateTime, ymd } from "@/lib/logic";
 import type { Notice, Role, WorkOrder } from "@/lib/types";
 import { NoticeAttach, NoticeFile } from "./notices";
 import { RoleStatusBadge, UrgencyTag, WOStatusBadge } from "@/components/ui";
-import { TechStatus } from "@/components/wave8";
+import { PartsCount, TechStatus } from "@/components/wave8";
 import { PendingNotes } from "@/components/wo-extra";
 import { GettingStarted } from "@/components/tenancy";
 import { LayoutSwitch, type Layout } from "@/components/classic";
@@ -181,7 +181,7 @@ function WoTable({ items, empty, pool, held, me }: { items: Item[]; empty: strin
                 <td>{b?.city}</td>
                 <td>{others.join(", ")}</td>
                 <td>{lead}</td>
-                <td className="whitespace-nowrap">{w.onHold ? "On hold" : deriveStatus(w)}{parts > 0 && <div className="text-[12px]" style={{ color: "var(--warn)" }}>{parts} part{parts === 1 ? "" : "s"} pending</div>}</td>
+                <td className="whitespace-nowrap">{w.onHold ? "On hold" : deriveStatus(w)}{parts > 0 && <div className="text-[12px]" style={{ color: "var(--warn)" }}>{parts} part{parts === 1 ? "" : "s"} pending</div>}<div><PartsCount w={w} /></div></td>
                 <td>{r ? <>{r.type}{r.skill ? <div className="text-[12px] text-ink-3">{r.skill}{r.skillRequired ? " (req.)" : ""}</div> : null}</> : ""}</td>
                 <td className="num whitespace-nowrap">{fmtDate(w.createdAt)}</td>
               </tr>);

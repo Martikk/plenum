@@ -584,6 +584,7 @@ export interface AiStatus { configured: boolean; enabled: boolean; used: number;
 export const aiStatus = () => call<AiStatus>("/api/ai/status");
 export const aiWorkOrder = (id: number, task: "summary" | "draft-work") => call<{ text: string }>(`/api/ai/wo/${id}`, { method: "POST", body: JSON.stringify({ task }) });
 export const aiReport = (from: string, to: string) => call<{ text: string; from: string; to: string }>("/api/ai/report", { method: "POST", body: JSON.stringify({ from, to }) });
+export const aiBuilding = (id: number, mode: "work" | "quotes") => call<{ text: string; workOrders: number }>(`/api/ai/building/${id}`, { method: "POST", body: JSON.stringify({ mode }) });
 export const aiEquipment = (id: number) => call<{ text: string; workOrders: number }>(`/api/ai/equipment/${id}`, { method: "POST", body: "{}" });
 export const geocodeBuildings = (ids: number[]) => call<{ id: number; found: boolean; lat?: number; lng?: number; label?: string; error?: string }[]>("/api/geo/buildings", { method: "POST", body: JSON.stringify({ ids }) });
 export const safetyPreview = () => call<{ provider: string; alerts: { kind: string; woId?: number; to: string[]; subject: string; body: string }[] }>("/api/safety/preview");
