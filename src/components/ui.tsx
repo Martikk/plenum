@@ -90,7 +90,9 @@ export function UrgencyTag({ u }: { u: Urgency }) {
   return <span className="inline-flex items-center gap-0.5 text-[12.5px] font-medium" style={{ color: cfg.c }}>{cfg.i}{u}</span>;
 }
 
-export function Avatar({ initials, size = 24, title }: { initials: string; size?: number; title?: string }) {
+export function Avatar({ initials: given, size = 24, title }: { initials?: string; size?: number; title?: string }) {
+  // Records imported or created through the API may have no initials: derive them from the name instead of failing.
+  const initials = given || (title ?? "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
   // Deterministic, low-chroma hue per person so lanes are distinguishable without shouting
   const hue = [...initials].reduce((a, c) => a + c.charCodeAt(0) * 37, 0) % 360;
   return (

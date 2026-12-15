@@ -1,6 +1,6 @@
 "use client";
 import { useCan } from "@/lib/perms";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Bell, BellOff, ClipboardList, Download, History, Plus, Search } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
@@ -12,18 +12,28 @@ import { Field } from "@/components/ui";
 import type { Contract, Equipment, WorkOrder } from "@/lib/types";
 
 /** Text date field: accepts t, tm, +3, +2w, mon, 15 or an ISO date. */
-export function QuickDateInput({ value, onChange, className, label = "Date" }: { value: string; onChange: (ymd: string) => void; className?: string; label?: string }) {
+export function QuickDateInput({ value, onChange, className, label = "Date", placeholder = "Due: fri, +3…", wide }: { value: string; onChange: (ymd: string) => void; className?: string; label?: string; placeholder?: string; wide?: boolean }) {
   const [txt, setTxt] = useState(value);
   const parsed = quickDate(txt);
+  // Follow the value when the form changes it (e.g. the end date moving up with the start date).
+  useEffect(() => { setTxt((t) => (quickDate(t) === value || (!t && !value) ? t : value)); }, [value]);
   return (
     <span className={`inline-flex items-center gap-1.5 ${className ?? ""}`}>
-      <input className="field !w-32 !py-1" aria-label={label} placeholder="Due: fri, +3…" value={txt}
+      <input className={`field ${wide ? "flex-1 min-w-0" : "!w-32 !py-1"}`} aria-label={label} placeholder={placeholder} value={txt}
         onChange={(e) => { setTxt(e.target.value); const d = quickDate(e.target.value); if (d) onChange(d); else if (!e.target.value) onChange(""); }}
         onBlur={() => { if (parsed) setTxt(parsed); }} title="t = today, tm = tomorrow, +3 = in 3 days, +2w, fri = next Friday, 15 = the 15th" />
       {txt && parsed && parsed !== txt && <span className="text-[12px] text-ink-3 whitespace-nowrap">{fmtDate(parsed)}</span>}
       {txt && !parsed && <span className="text-[12px]" style={{ color: "var(--danger)" }}>?</span>}
     </span>
   );
+}
+
+/** M-043: a date field that takes typed shortcuts (t, +3, fri, 15) with a mouse and keyboard; touch screens keep the native picker. */
+export function QuickDateField({ value, onChange, label, min }: { value: string; onChange: (ymd: string) => void; label: string; min?: string }) {
+  const [touch, setTouch] = useState(false);
+  useEffect(() => { setTouch(typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches); }, []);
+  if (touch) return <input type="date" className="field" aria-label={label} value={value} min={min} onChange={(e) => onChange(e.target.value)} />;
+  return <QuickDateInput value={value} onChange={onChange} label={label} placeholder="t, +3, fri, 15…" wide className="w-full" />;
 }
 
 /** M-631: Watch on a building, organization or contract card. */

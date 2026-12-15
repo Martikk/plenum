@@ -3,7 +3,7 @@
  * with the same features: filters kept in the URL, sorting, group-by totals ("report"), selection, CSV, saved searches.
  */
 import { materialSell, buildingsNear, contractRoles, deriveStatus, duplicateBuildingIds, duplicateOrgIds, pmPeriodOf, streetNumber, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
-import { BUILDING_POSITIONS, DECLINE_REASONS, MATERIAL_STATUSES, ORG_POSITIONS, SKILLS } from "./types";
+import { BUILDING_POSITIONS, DECLINE_REASONS, MATERIAL_STATUSES, ORG_POSITIONS, ORG_STATUSES, SKILLS } from "./types";
 import { TECH_ROLES } from "./types";
 import type { Building, Contract, Equipment, Invoice, MaterialEntry, Org, Person, PriceItem, Procedure, Project, Role, TimeEntry, TimeOff, WorkOrder } from "./types";
 import type { RecordHistory } from "./api";
@@ -82,7 +82,7 @@ const wo: Entity<WorkOrder> = {
     { key: "zone", label: "Zone", type: "select", options: (c) => opt(c.settings.zones ?? uniq(c.buildings.map((b) => b.zone))), get: (w, c) => c.buildings.find((b) => b.id === w.buildingId)?.zone },
     { key: "ctype", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (w, c) => c.contract(w.contractId)?.type },
     { key: "service", label: "Service type", type: "select", options: (c) => opt(uniq(c.contracts.map((k) => k.serviceType))), get: (w, c) => c.contract(w.contractId)?.serviceType },
-    { key: "bill", label: "Bill type", type: "select", options: () => opt(["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"]), get: (w) => w.billType },
+    { key: "bill", label: "Bill type", type: "select", options: () => [...opt(["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"]), ["nb", "Any non-billable"]], get: (w) => [w.billType, ...(w.billType.startsWith("Non") ? ["nb"] : [])] },
     { key: "urgency", label: "Urgency", type: "select", options: () => opt(["High", "Medium", "Low"]), get: (w) => w.urgency },
     { key: "internal", label: "Internal (contract)", type: "bool", get: (w, c) => !!c.contract(w.contractId)?.internal },
     { key: "kpiExcl", label: "KPI exclusion (contract)", type: "bool", get: (w, c) => !!c.contract(w.contractId)?.kpiExclude },
@@ -133,6 +133,7 @@ const wo: Entity<WorkOrder> = {
     { key: "updated", label: "Updated", type: "date", group: "Dates", get: (w) => w.history.reduce((a, h) => (h.at > a ? h.at : a), w.createdAt).slice(0, 10) },
     { key: "declineReason", label: "Decline reason", type: "select", group: "Quote", options: () => opt([...DECLINE_REASONS]), get: (w) => w.declineReason },
     { key: "created", label: "Created", type: "date", group: "Dates", get: (w) => w.createdAt.slice(0, 10) },
+    { key: "gpAlerted", label: "GP% alerted", type: "date", group: "Dates", get: (w) => w.marginAlertAt?.slice(0, 10) },
     { key: "due", label: "Due", type: "date", group: "Dates", get: (w) => w.due?.slice(0, 10) },
     { key: "visit", label: "Visit scheduled", type: "date", group: "Dates", get: (w) => w.roles.map((r) => r.start?.slice(0, 10)) },
   ],
@@ -160,6 +161,7 @@ const wo: Entity<WorkOrder> = {
     { key: "wip", label: "WIP", get: (w, c) => (w.kind === "WO" && !w.closed ? c.econ(w)?.wip ?? null : null), kind: "money", sum: true },
     { key: "estH", label: "Est. h", get: (w) => w.quotedTime.reduce((a, t) => a + t.hours, 0), kind: "num", sum: true },
     { key: "actH", label: "Actual h", get: (w) => w.time.reduce((a, t) => a + t.hours, 0), kind: "num", sum: true },
+    { key: "gpAlerted", label: "GP% alerted", get: (w) => w.marginAlertAt?.slice(0, 10) ?? "", kind: "date" },
   ],
 };
 
@@ -220,9 +222,10 @@ const time: Entity<TimeRow> = {
     { key: "worker", label: "Worker", type: "select", options: staffOpts, get: (x) => String(x.t.personId) },
     { key: "type", label: "Entry type", type: "select", options: () => opt(["Regular", "OT 1.5", "OT 2.0", "Call Out 1.5", "Call Out 2.0"]), get: (x) => x.t.type },
     { key: "date", label: "Work date", type: "date", get: (x) => x.t.date },
+    { key: "created", label: "Created date", type: "date", get: (x) => x.t.createdAt?.slice(0, 10) },
     { key: "note", label: "Note", type: "text", get: (x) => x.t.note },
     { key: "hours", label: "Hours", type: "num", get: (x) => x.t.hours },
-    { key: "bill", label: "Bill type", type: "select", options: () => opt(["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"]), get: (x) => x.w.billType },
+    { key: "bill", label: "Bill type", type: "select", options: () => [...opt(["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"]), ["nb", "Any non-billable"]], get: (x) => [x.w.billType, ...(x.w.billType.startsWith("Non") ? ["nb"] : [])] },
     { key: "woIds", label: "WO ID(s)", type: "ids", get: (x) => x.w.id },
     { key: "ctype", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (x, c) => c.contract(x.w.contractId)?.type },
     { key: "unit", label: "Business unit", type: "select", options: (c) => opt(c.settings.businessUnits ?? uniq(c.contracts.map((k) => k.businessUnit))), get: (x, c) => c.contract(x.w.contractId)?.businessUnit },
@@ -240,6 +243,7 @@ const time: Entity<TimeRow> = {
     { key: "ctype", label: "Contract type", get: (x, c) => c.contract(x.w.contractId)?.type, group: true },
     { key: "bill", label: "Bill type", get: (x) => x.w.billType, group: true },
     { key: "note", label: "Note", get: (x) => x.t.note },
+    { key: "created", label: "Created", get: (x) => x.t.createdAt?.slice(0, 10) ?? "", kind: "date" },
   ],
 };
 
@@ -459,6 +463,7 @@ const org: Entity<Org> = {
     { key: "dups", label: "Duplicates (similar name)", type: "bool", get: (o, c) => duplicateOrgIds(c.orgs).has(o.id) },
     { key: "web", label: "Website", type: "text", get: (o) => o.web },
     { key: "created", label: "Created date", type: "date", get: (o) => o.createdAt?.slice(0, 10) },
+    { key: "status", label: "Status", type: "select", options: () => opt([...ORG_STATUSES]), get: (o) => o.status ?? "Active" },
   ],
   columns: [
     { key: "name", label: "Organization", get: (o) => o.name, href: (o) => `/orgs?id=${o.id}` },
@@ -524,6 +529,8 @@ const contract: Entity<Contract> = {
     { key: "card", label: "Card on file", type: "bool", get: (k) => !!k.cardOnFile },
     { key: "autoRenew", label: "Auto-renew", type: "bool", get: (k) => !!k.autoRenew },
     { key: "credit", label: "Credit approved", type: "bool", get: (k) => !!k.creditApproved },
+    { key: "issue", label: "Account issue", type: "bool", get: (k) => !!k.accountIssue },
+    { key: "created", label: "Created date", type: "date", get: (k) => k.createdAt?.slice(0, 10) },
     { key: "internal", label: "Internal", type: "bool", get: (k) => !!k.internal },
     { key: "kpiExcl", label: "KPI exclusion", type: "bool", get: (k) => !!k.kpiExclude },
     { key: "start", label: "Start date", type: "date", get: (k) => k.start },
@@ -668,9 +675,9 @@ const belts: Entity<PriceItem> = {
 };
 
 /* ---------------- History: notes, changes and files on every record (M-692) ---------------- */
-const ENTITY_NAME: Record<string, string> = { org: "Organization", building: "Building", equipment: "Equipment", contract: "Contract", project: "Project", invoice: "Invoice" };
+const ENTITY_NAME: Record<string, string> = { org: "Organization", building: "Building", equipment: "Equipment", contract: "Contract", project: "Project", invoice: "Invoice", person: "Person" };
 const ENTITY_HREF: Record<string, (id: number) => string> = { org: (id) => `/orgs?id=${id}`, building: (id) => `/buildings?id=${id}`, equipment: (id) => `/equipment?id=${id}`,
-  contract: (id) => `/contracts/view?id=${id}`, project: (id) => `/projects?id=${id}`, invoice: (id) => `/invoices?open=${id}` };
+  contract: (id) => `/contracts/view?id=${id}`, project: (id) => `/projects?id=${id}`, invoice: (id) => `/invoices?open=${id}`, person: (id) => `/people?id=${id}` };
 type NoteRow = { id: string; entity: string; entityId: number; href: string; kind: string; text: string; flag?: string; access: string; by: string; at: string;
   file?: string; open: boolean; updatedBy?: string; updatedAt?: string; woId?: number; orgId?: number };
 /** Which customer a record belongs to, for the Customer filter. */
@@ -706,7 +713,7 @@ const note: Entity<NoteRow> = {
   rows: noteRows, id: (x) => x.id,
   fields: [
     { key: "text", label: "Text", type: "text", get: (x) => x.text },
-    { key: "entity", label: "Entity Type", type: "select", options: () => opt(["Work order", "Quote", "Organization", "Building", "Equipment", "Contract", "Project", "Invoice"]), get: (x) => x.entity },
+    { key: "entity", label: "Entity Type", type: "select", options: () => opt(["Work order", "Quote", "Organization", "Building", "Equipment", "Contract", "Project", "Invoice", "Person"]), get: (x) => x.entity },
     { key: "entityId", label: "Entity ID(s)", type: "ids", get: (x) => x.entityId },
     { key: "kind", label: "Type", type: "select", options: () => opt(["Note", "Change", "Status", "Alert", "File", "Email Sent"]), get: (x) => x.kind },
     { key: "file", label: "File Name", type: "text", get: (x) => x.file },

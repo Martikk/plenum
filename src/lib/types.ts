@@ -158,6 +158,8 @@ export const ORG_POSITIONS = ["Property Manager", "Strata Manager", "Assistant P
 export const BUILDING_POSITIONS = ["Property Manager", "Site Contact", "Caretaker", "Resident Manager", "Building Manager", "Concierge", "Security", "Key Holder", "Council Member", "Maintenance", "Other"];
 
 export interface Contract {
+  /** Stamped by the server on create (M-388). */
+  createdAt?: string;
   /** Staff following this record (M-631): new work and notes reach them in the bell and the daily digest. */
   watchers?: number[];
   id: number; type: ContractType; serviceType: ServiceType; orgId: number; buildingIds: number[];
@@ -213,6 +215,8 @@ export interface Role {
 
 export interface TimeEntry {
   id: number; personId: number; date?: string; hours: number; type: TimeType; note?: string;
+  /** M-567: when the entry was first recorded (server stamp; entries from before R24 have none). */
+  createdAt?: string;
 }
 
 /** Where a part is in purchasing (GPP's material status list). */
