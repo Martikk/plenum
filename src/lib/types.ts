@@ -61,7 +61,7 @@ export const SKILLS: Skill[] = ["Backflow Ticket", "Boiler / Hydronic Specialist
 /** GPP spellings the importer maps onto Plenum's skill names. */
 export const SKILL_ALIASES: Record<string, Skill> = { "Boiler Tech / Hydronic Heating Specialist": "Boiler / Hydronic Specialist" };
 
-export interface Org { id: number; name: string; /** Stamped by the server on create. */ createdAt?: string; category: string; /** More categories besides the main one (M-261). */ categories?: string[]; accountCode?: string; parentId?: number; phone?: string; email?: string; address?: string;
+export interface Org { id: number; name: string; /** Staff following this organization (M-631). */ watchers?: number[]; /** Stamped by the server on create. */ createdAt?: string; category: string; /** More categories besides the main one (M-261). */ categories?: string[]; accountCode?: string; parentId?: number; phone?: string; email?: string; address?: string;
   /** Suppliers: the vendor name/code QuickBooks knows them by (bills must match it exactly). */
   vendorCode?: string;
   /** Short name used in tight lists and exports (GPP Org Name Short, M-258). */
@@ -79,6 +79,8 @@ export type OrgStatus = (typeof ORG_STATUSES)[number];
 export interface MailAddress { street1: string; street2?: string; city: string; province: string; postal: string; country: string }
 
 export interface Building {
+  /** Staff following this record (M-631): new work and notes reach them in the bell and the daily digest. */
+  watchers?: number[];
   id: number; name: string; address: string; city: string; orgId: number;
   /** Stamped by the server when the record is created. */
   createdAt?: string;
@@ -156,6 +158,8 @@ export const ORG_POSITIONS = ["Property Manager", "Strata Manager", "Assistant P
 export const BUILDING_POSITIONS = ["Property Manager", "Site Contact", "Caretaker", "Resident Manager", "Building Manager", "Concierge", "Security", "Key Holder", "Council Member", "Maintenance", "Other"];
 
 export interface Contract {
+  /** Staff following this record (M-631): new work and notes reach them in the bell and the daily digest. */
+  watchers?: number[];
   id: number; type: ContractType; serviceType: ServiceType; orgId: number; buildingIds: number[];
   start: string; end?: string; active: boolean;
   allInclusive: boolean; poRequired: boolean; poDefault?: string; poNote?: string;
@@ -275,6 +279,8 @@ export interface WorkOrder {
   preAuth?: number;
   customerRequest: string; workRecommended?: string; internalInstructions?: string; workPerformed?: string;
   quoteStatus?: QuoteStatus; quoteSentAt?: string; pricingAlertAt?: string;
+  /** Margin-alert email sent for this work order (M-639, server-stamped). */
+  marginAlertAt?: string;
   /** First time each milestone was reached (T-27); set by the server, never moved once set. */
   milestones?: Partial<Record<WoMilestone, Stamp>>;
   /** Quote revision letter, bumped when a sent quote is sent again; printed after the quote number. */
@@ -360,11 +366,15 @@ export type TimeOffStatus = "Requested" | "Approved" | "Rejected" | "Withdrawn";
 /** Time off for a person, or a company holiday (personId 0). No status = approved (entered by the office). */
 export interface TimeOff {
   id: number; personId: number; start: string; end: string; kind: "Vacation" | "Sick" | "Training" | "Stat holiday" | "Other"; note?: string;
+  /** Partial days (M-221): off from this time on the first day / until this time on the last day ("HH:MM"); whole days when unset. */
+  startTime?: string; endTime?: string;
   status?: TimeOffStatus; /** Paid out in payroll on this date (M-224). */ paidDate?: string; requestedAt?: string; requestedBy?: string; decidedAt?: string; decidedBy?: string; decisionNote?: string;
 }
 
 /** Task / reminder on a record (or standalone), assigned to a staff member. */
-export interface Task { id: number; text: string; assigneeId: number; due?: string; done: boolean; woId?: number; createdBy: string; createdAt: string }
+export interface Task { id: number; text: string; assigneeId: number; due?: string; done: boolean; woId?: number; createdBy: string; createdAt: string;
+  /** M-630 future reminder: time on the due date ("HH:MM") and an email to the assignee then; remindedAt is stamped by the server when it goes. */
+  dueTime?: string; remind?: boolean; remindedAt?: string }
 
 /** Procedure = reusable checklist; a copy is attached to a work order and ticked off in the field. */
 /**

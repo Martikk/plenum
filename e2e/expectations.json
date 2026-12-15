@@ -773,5 +773,17 @@
   "^2 team leader: save 200 \\| unknown refused 400 \\| self refused 400 \\| search by leader finds Theo Tech \\| editor shows Olive Owner$",
   "^3 setup: contract 200 invoice 200 \\| Set quotes to Sent \\(2\\) → Sent Sent Sent Draft \\| Set quotes to Approved \\(3\\) \\| axe: clean$",
   "^  invoices: Set approved invoices to Sent \\(1\\) → Sent$"
+ ],
+ "wave67-parity-r21": [
+  "^1 time off: same-day back before off refused 400 \\| bad time refused 400 \\| saved \\d{1,2}:\\d{2}/- \\| listed true \\| day view label 1 \\| axe: clean$",
+  "^2 task: saved \\d{1,2}:\\d{2} remind true \\| shown true 1 \\| forged remindedAt kept false \\| reminder without a date refused 400$",
+  "^3 margin alert: setting 1 \\| recipients field 1 \\| forged marginAlertAt kept false$",
+  "^4 history columns: File true \\| Access true \\| Alert true \\| Pending true$"
+ ],
+ "wave68-parity-r22": [
+  "^1 watch: building \\[1\\] true \\| org \\[1\\] \\| axe: clean$",
+  "^2 endpoint: tech refused 403 \\| unknown kind 404 \\| org unwatched \\[\\]$",
+  "^3 bell: new work order 1 \\| note 1$",
+  "^4 digest setting saved true \\| off again true$"
  ]
 }

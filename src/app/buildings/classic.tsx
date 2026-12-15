@@ -1,4 +1,5 @@
 "use client";
+import { EntityWatchButton } from "@/components/wave6";
 import { BuildingAssistant } from "@/components/assistant";
 /* Buildings in the Classic (GamePlanPro) layout: search screen and building card. */
 import { buildingFieldsError, linkableOrgs, normPostal, PROVINCES } from "@/lib/logic";
@@ -104,6 +105,6 @@ function BuildingMain({ b, quotes }: { b: Building; quotes: number }) {
       {office && <CRow label=""><div className="flex gap-2">
         <button className="btn btn-primary flex-1 justify-center" disabled={!dirty || !f.name.trim() || !f.address.trim() || !!err} onClick={() => s.saveRecord("building", { ...f, postal: f.postal ? normPostal(f.postal) : undefined } as unknown as Record<string, unknown>)}><Check size={14} />Save</button>
         {dirty && <button className="btn" onClick={() => setF(b)}>Undo</button>}</div></CRow>}
-      {office && <div className="pt-3"><MergeInto kind="building" keepId={b.id} /></div>}
+      {office && <div className="pt-3 flex flex-wrap items-start gap-2"><EntityWatchButton kind="building" id={b.id} watchers={b.watchers} /><MergeInto kind="building" keepId={b.id} /></div>}
     </div>);
 }

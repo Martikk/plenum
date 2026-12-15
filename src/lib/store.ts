@@ -116,7 +116,7 @@ interface State extends Data {
   mergeLocal: (kind: MergeKind, keepId: number, dropId: number) => string | number;
   saveTimeOff: (t: Omit<TimeOff, "id"> & { id?: number }) => void;
   removeTimeOff: (id: number) => void;
-  requestTimeOff: (t: { personId: number; kind: TimeOff["kind"]; start: string; end: string; note?: string }) => void;
+  requestTimeOff: (t: { personId: number; kind: TimeOff["kind"]; start: string; end: string; note?: string; startTime?: string; endTime?: string }) => void;
   decideTimeOff: (id: number, status: "Approved" | "Rejected" | "Withdrawn", note?: string) => void;
   /** Adds BC statutory holidays for a year as company holidays (skips dates already there); returns how many were added. */
   addStatHolidays: (year: number) => number;

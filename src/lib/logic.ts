@@ -32,7 +32,11 @@ export interface CalcSettings {
     /** A second quote follow-up this many days after the first (T-25). */
     quoteFollowUp2?: boolean;
     /** Unpaid-invoice reminders: sent invoices past their payment terms, again every invoiceReminderDays (T-25). */
-    invoiceReminder?: boolean; invoiceReminderDays?: number };
+    invoiceReminder?: boolean; invoiceReminderDays?: number;
+    /** M-639: a morning email listing open work orders whose margin fell below the threshold (each work order once; marginAlertAt). */
+    marginAlert?: boolean; marginTo?: string[];
+    /** M-631: a morning email to each person following records: new work and notes on them in the last day. */
+    watchDigest?: boolean };
   /** Assistant features (summaries, drafts) — sends record text to the AI provider, so the company opts in. */
   aiEnabled?: boolean;
   /** Books closed through this date (YYYY-MM-DD): time and invoices dated on or before it can't change. */
@@ -371,7 +375,22 @@ export function billing(wo: WorkOrder, c: Contract, people: Person[], invoices: 
 /** Time off covering `date` (YYYY-MM-DD) for a person, including company-wide stat holidays (personId 0). */
 /** Only approved time off (or office entries with no status) blocks scheduling; requests wait for a decision. */
 export const timeOffBlocks = (t: { status?: string }) => !t.status || t.status === "Approved";
-export function offOn(timeOff: { personId: number; start: string; end: string; kind: string; note?: string; status?: string }[], personId: number, date: string) {
+type OffLike = { personId: number; start: string; end: string; kind: string; note?: string; status?: string; startTime?: string; endTime?: string };
+const hm = (s?: string) => (s && /^\d{2}:\d{2}$/.test(s) ? Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)) : null);
+/** Minutes after midnight [from, to) that a time off covers on a date (M-221 partial days), or null when it doesn't touch the date. */
+export function offWindow(t: OffLike, date: string): [number, number] | null {
+  if (date < t.start || date > t.end) return null;
+  return [date === t.start ? hm(t.startTime) ?? 0 : 0, date === t.end ? hm(t.endTime) ?? 1440 : 1440];
+}
+/** True when the time off covers only part of the date. */
+export const offPartial = (t: OffLike, date: string) => { const w = offWindow(t, date); return !!w && (w[0] > 0 || w[1] < 1440); };
+/** "13:00–24:00" style label for the part of a date that is off. */
+export const offHours = (t: OffLike, date: string) => { const w = offWindow(t, date); const f = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; return w ? `${f(w[0])}–${f(w[1])}` : ""; };
+/** Time off that overlaps a booking from startMin to endMin (minutes after midnight) on a date: a partial day leaves the rest of the day free. */
+export function offDuring(timeOff: OffLike[], personId: number, date: string, startMin: number, endMin: number) {
+  return timeOff.filter(timeOffBlocks).find((t) => { if (t.personId !== personId && t.personId !== 0) return false; const w = offWindow(t, date); return !!w && startMin < w[1] && endMin > w[0]; });
+}
+export function offOn<T extends OffLike>(timeOff: T[], personId: number, date: string) {
   timeOff = timeOff.filter(timeOffBlocks);
   return timeOff.find((t) => (t.personId === personId || t.personId === 0) && t.start <= date && date <= t.end);
 }
@@ -998,6 +1017,16 @@ export function recordExtrasError(kind: string, b: Record<string, unknown>): str
     if (!["creditApproved", "autoRenew", "internal", "kpiExclude"].every((k) => bool(b[k]))) return "Contract flags are yes/no";
   }
   if (kind === "timeoff" && b.paidDate != null && !(typeof b.paidDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.paidDate))) return "Paid date must be a date";
+  if (kind === "task") {
+    if (b.dueTime != null && !(typeof b.dueTime === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(b.dueTime))) return "Due time is HH:MM";
+    if ((b.remind || b.dueTime) && !(typeof b.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.due))) return "A reminder needs a due date";
+    if (b.remind != null && typeof b.remind !== "boolean") return "Reminder is yes/no";
+  }
+  if (kind === "timeoff") {
+    const t = (v: unknown) => v == null || (typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v));
+    if (!t(b.startTime) || !t(b.endTime)) return "Times are HH:MM";
+    if (b.start === b.end && typeof b.startTime === "string" && typeof b.endTime === "string" && b.endTime <= b.startTime) return "Back time must be after the off time";
+  }
   return null;
 }
 /** Street number at the start of a free-text address ("1234 Main St" → 1234; "Unit 5, 88 Oak" → 88). */

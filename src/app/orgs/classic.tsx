@@ -1,4 +1,5 @@
 "use client";
+import { EntityWatchButton } from "@/components/wave6";
 import { AlsoCategories } from "@/components/org-fields";
 import { orgCategories } from "@/lib/logic";
 /* Organizations in the Classic (GamePlanPro) layout: search screen and organization card. */
@@ -113,7 +114,7 @@ function OrgMain({ o, ids }: { o: Org; ids: Set<number> }) {
       {office && <CRow label=""><div className="flex gap-2">
         <button className="btn btn-primary flex-1 justify-center" disabled={!dirty || !f.name.trim()} onClick={() => s.saveRecord("org", f as unknown as Record<string, unknown>)}><Check size={14} />Save</button>
         {dirty && <button className="btn" onClick={() => setF(o)}>Undo</button>}</div></CRow>}
-      {office && <div className="pt-3"><MergeInto kind="org" keepId={o.id} /></div>}
+      {office && <div className="pt-3 flex flex-wrap items-start gap-2"><EntityWatchButton kind="org" id={o.id} watchers={o.watchers} /><MergeInto kind="org" keepId={o.id} /></div>}
     </div>);
 }
 

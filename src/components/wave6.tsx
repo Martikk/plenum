@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Bell, BellOff, ClipboardList, Download, History, Plus, Search } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
+import { apiEnabled, watchEntity } from "@/lib/api";
 import { DEFAULT_SETTINGS, deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, money, pct, quickDate, ymd } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { DEFAULT_PAY_CODES, DEFAULT_PERIOD, LABOUR_TX_HEADERS, PAYROLL_HEADERS, SERVICE_HEADERS, TIME_TYPES, labourTxRows, missingEmpNo, payPeriod, payrollLines, payrollRows, serviceRows } from "@/lib/payroll";
@@ -23,6 +24,29 @@ export function QuickDateInput({ value, onChange, className, label = "Date" }: {
       {txt && !parsed && <span className="text-[12px]" style={{ color: "var(--danger)" }}>?</span>}
     </span>
   );
+}
+
+/** M-631: Watch on a building, organization or contract card. */
+export function EntityWatchButton({ kind, id, watchers }: { kind: "building" | "org" | "contract"; id: number; watchers?: number[] }) {
+  const s = useStore(); const can = useCan();
+  const me = PERSONAS[s.persona]?.personId;
+  const [err, setErr] = useState<string | null>(null);
+  if (!can("office.records") || me == null) return null;
+  const on = (watchers ?? []).includes(me); const n = (watchers ?? []).length;
+  const key = kind === "building" ? "buildings" : kind === "org" ? "orgs" : "contracts";
+  const toggle = async () => {
+    setErr(null);
+    const next = on ? (watchers ?? []).filter((x) => x !== me) : [...(watchers ?? []), me];
+    const patch = (list: number[]) => useStore.setState((st) => ({ [key]: (st[key] as { id: number; watchers?: number[] }[]).map((x) => (x.id === id ? { ...x, watchers: list } : x)) }) as Partial<typeof st>);
+    patch(next);
+    if (!apiEnabled) return;
+    try { patch((await watchEntity(kind, id, !on)).watchers); } catch (e) { patch(watchers ?? []); setErr((e as Error).message); }
+  };
+  return <span className="inline-flex items-center gap-2">
+    <button className="btn btn-sm" onClick={toggle} title={on ? "Stop following this record" : "Get new work and notes on this record in the bell and the daily digest"} aria-pressed={on}>
+      {on ? <BellOff size={14} /> : <Bell size={14} />}{on ? "Unwatch" : "Watch"}{n > 0 && <span className="num text-ink-3">{n}</span>}</button>
+    {err && <span role="alert" className="text-[12px]" style={{ color: "var(--danger)" }}>{err}</span>}
+  </span>;
 }
 
 export function WatchButton({ w }: { w: WorkOrder }) {

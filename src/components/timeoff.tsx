@@ -2,13 +2,16 @@
 import { useState } from "react";
 import { Trash2, Plus, Check, X, CalendarPlus } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { fmtDate, ymd } from "@/lib/logic";
+import { fmtDate, offWindow, ymd } from "@/lib/logic";
+
+const tm = (v: string) => v || undefined;
+const timesOk = (f: { start: string; end: string; startTime: string; endTime: string }) => !(f.start === f.end && f.startTime && f.endTime && f.endTime <= f.startTime);
 import { useCan } from "@/lib/perms";
 import { Field } from "./ui";
 import type { TimeOff } from "@/lib/types";
 
 const KINDS: TimeOff["kind"][] = ["Vacation", "Sick", "Training", "Stat holiday", "Other"];
-const span = (t: TimeOff) => (t.start === t.end ? fmtDate(t.start + "T12:00") : `${fmtDate(t.start + "T12:00")} – ${fmtDate(t.end + "T12:00")}`);
+const span = (t: TimeOff) => { const a = fmtDate(t.start + "T12:00") + (t.startTime ? ` ${t.startTime}` : ""); const b = (t.start === t.end ? "" : fmtDate(t.end + "T12:00")) + (t.endTime ? ` ${t.endTime}` : ""); return b.trim() ? `${a} – ${b.trim()}` : a; };
 const days = (t: TimeOff) => Math.round((Date.parse(t.end) - Date.parse(t.start)) / 864e5) + 1;
 const STATUS_STYLE: Record<string, React.CSSProperties> = {
   Requested: { background: "var(--warn-bg)", color: "var(--warn)" }, Rejected: { background: "var(--danger-bg)", color: "var(--danger)" }, Withdrawn: { color: "var(--text-3)" },
@@ -23,7 +26,7 @@ export function TimeOffPanel() {
   const s = useStore(); const can = useCan();
   const today = ymd(new Date());
   const staff = s.people.filter((p) => p.kind === "staff" && p.group !== "Office");
-  const [f, setF] = useState({ personId: staff[0]?.id ?? 0, kind: "Vacation" as TimeOff["kind"], start: today, end: today, note: "" });
+  const [f, setF] = useState({ personId: staff[0]?.id ?? 0, kind: "Vacation" as TimeOff["kind"], start: today, end: today, note: "", startTime: "", endTime: "" });
   const [msg, setMsg] = useState<string | null>(null);
   const [reason, setReason] = useState<Record<number, string>>({});
   const pending = s.timeOff.filter((t) => t.status === "Requested" && t.end >= today).sort((a, b) => a.start.localeCompare(b.start));
@@ -46,7 +49,10 @@ export function TimeOffPanel() {
           <div className="label mb-1" style={{ color: "var(--warn)" }}>Requests awaiting approval ({pending.length})</div>
           <ul className="divide-y divide-[var(--border)]">
             {pending.map((t) => {
-              const clash = s.workOrders.flatMap((w) => w.roles.map((r) => ({ w, r }))).filter(({ r }) => r.personId === t.personId && r.start && r.start.slice(0, 10) >= t.start && r.start.slice(0, 10) <= t.end);
+              const clash = s.workOrders.flatMap((w) => w.roles.map((r) => ({ w, r }))).filter(({ r }) => { if (r.personId !== t.personId || !r.start) return false;
+                // M-221: a partial day clashes only with bookings inside its hours.
+                const st = new Date(r.start); const en = r.end ? new Date(r.end) : new Date(st.getTime() + 36e5); const d = ymd(st);
+                const ow = offWindow(t, d); return !!ow && st.getHours() * 60 + st.getMinutes() < ow[1] && (ymd(en) === d ? en.getHours() * 60 + en.getMinutes() : 1440) > ow[0]; });
               return (
                 <li key={t.id} className="py-2 flex flex-wrap items-center gap-2">
                   <span className="flex-1 min-w-60"><span className="font-medium">{who(t.personId)}</span> · {t.kind} · <span className="num">{span(t)}</span> ({days(t)} day{days(t) === 1 ? "" : "s"}){t.note ? ` · “${t.note}”` : ""}
@@ -83,8 +89,11 @@ export function TimeOffPanel() {
           <Field label="Type"><select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as TimeOff["kind"] })}>{KINDS.map((k) => <option key={k}>{k}</option>)}</select></Field>
           <Field label="From"><input type="date" className="field" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value, end: e.target.value > f.end ? e.target.value : f.end })} /></Field>
           <Field label="To (inclusive)"><input type="date" className="field" value={f.end} min={f.start} onChange={(e) => setF({ ...f, end: e.target.value })} /></Field>
+          <Field label="Leaves at (first day)"><input type="time" className="field" value={f.startTime} onChange={(e) => setF({ ...f, startTime: e.target.value })} /></Field>
+          <Field label="Back at (last day)"><input type="time" className="field" value={f.endTime} onChange={(e) => setF({ ...f, endTime: e.target.value })} /></Field>
           <Field label="Note" className="sm:col-span-2"><input className="field" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="optional" /></Field>
-          <button className="btn sm:col-span-2 justify-center" disabled={!f.start || f.end < f.start} onClick={() => { s.saveTimeOff({ personId: f.personId, kind: f.kind, start: f.start, end: f.end, note: f.note || undefined }); setF({ ...f, note: "" }); }}><Plus size={15} />Add (approved)</button>
+          {!timesOk(f) && <p className="sm:col-span-2 text-[12.5px]" style={{ color: "var(--danger)" }}>Back time must be after the off time.</p>}
+          <button className="btn sm:col-span-2 justify-center" disabled={!f.start || f.end < f.start || !timesOk(f)} onClick={() => { s.saveTimeOff({ personId: f.personId, kind: f.kind, start: f.start, end: f.end, note: f.note || undefined, startTime: tm(f.startTime), endTime: tm(f.endTime) }); setF({ ...f, note: "", startTime: "", endTime: "" }); }}><Plus size={15} />Add (approved)</button>
         </div>
       </div>
     </section>
@@ -95,7 +104,7 @@ export function TimeOffPanel() {
 export function MyTimeOff({ personId }: { personId: number }) {
   const s = useStore();
   const today = ymd(new Date());
-  const [f, setF] = useState({ kind: "Vacation" as TimeOff["kind"], start: today, end: today, note: "" });
+  const [f, setF] = useState({ kind: "Vacation" as TimeOff["kind"], start: today, end: today, note: "", startTime: "", endTime: "" });
   const [open, setOpen] = useState(false);
   const mine = s.timeOff.filter((t) => t.personId === personId && t.end >= today).sort((a, b) => a.start.localeCompare(b.start));
   return (
@@ -107,7 +116,10 @@ export function MyTimeOff({ personId }: { personId: number }) {
           <Field label="Note"><input className="field" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="optional" /></Field>
           <Field label="From"><input type="date" className="field" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value, end: e.target.value > f.end ? e.target.value : f.end })} /></Field>
           <Field label="To (inclusive)"><input type="date" className="field" value={f.end} min={f.start} onChange={(e) => setF({ ...f, end: e.target.value })} /></Field>
-          <button className="btn btn-primary col-span-2 justify-center !h-11" disabled={f.end < f.start} onClick={() => { s.requestTimeOff({ personId, kind: f.kind, start: f.start, end: f.end, note: f.note || undefined }); setOpen(false); setF({ ...f, note: "" }); }}>Send request</button>
+          <Field label="Leaves at (first day)"><input type="time" className="field" value={f.startTime} onChange={(e) => setF({ ...f, startTime: e.target.value })} /></Field>
+          <Field label="Back at (last day)"><input type="time" className="field" value={f.endTime} onChange={(e) => setF({ ...f, endTime: e.target.value })} /></Field>
+          {!timesOk(f) && <p className="col-span-2 text-[12.5px]" style={{ color: "var(--danger)" }}>Back time must be after the off time.</p>}
+          <button className="btn btn-primary col-span-2 justify-center !h-11" disabled={f.end < f.start || !timesOk(f)} onClick={() => { s.requestTimeOff({ personId, kind: f.kind, start: f.start, end: f.end, note: f.note || undefined, startTime: tm(f.startTime), endTime: tm(f.endTime) }); setOpen(false); setF({ ...f, note: "", startTime: "", endTime: "" }); }}>Send request</button>
         </div>
       )}
       {mine.length === 0 ? <p className="text-[13px] text-ink-3">No upcoming time off.</p> : (

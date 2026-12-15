@@ -1,4 +1,5 @@
 "use client";
+import { EntityWatchButton } from "@/components/wave6";
 /* Contracts in the Classic (GamePlanPro) layout: search screen and contract card (Main, Fees, Roles, Buildings,
  * Quotes, Work Orders, Invoices). Editing is management-only, as in the modern view. */
 import { AccountIssueBanner, ContractBilling, ContractParties } from "@/components/contract-parties";
@@ -64,7 +65,7 @@ export function ClassicContractCard({ c, setLayout }: { c: Contract; setLayout: 
     back={{ href: "/contracts", label: "Contracts" }} sections="Contract sections" setLayout={setLayout}
     badges={<><span className="text-[12.5px] px-2 py-0.5 rounded-full bg-sunken">{c.active ? "Active" : "Inactive"}</span><span className="text-[12.5px] text-ink-2">Revenue <span className="num">{money(totals.sell)}</span></span><MarginMeter margin={gm} /></>}
     tabs={[
-      { key: "main", label: "Main", render: () => <><AccountIssueBanner c={c} /><CardWarning c={c} /><ContractForm key={JSON.stringify(c)} c={c} part="main" /><div className="mt-4 flex flex-wrap items-start gap-2"><CopyContract c={c} className="btn btn-sm" /><MergeInto kind="contract" keepId={c.id} /></div></> },
+      { key: "main", label: "Main", render: () => <><AccountIssueBanner c={c} /><CardWarning c={c} /><ContractForm key={JSON.stringify(c)} c={c} part="main" /><div className="mt-4 flex flex-wrap items-start gap-2"><CopyContract c={c} className="btn btn-sm" /><EntityWatchButton kind="contract" id={c.id} watchers={c.watchers} /><MergeInto kind="contract" keepId={c.id} /></div></> },
       { key: "fees", label: "Fees", render: () => <div className="space-y-4"><ContractForm key={JSON.stringify(c)} c={c} part="fees" /><AnnualFee c={c} /><BudgetBar c={c} /><RateLog c={c} /></div> },
       { key: "roles", label: "Roles", count: contractRoles(c).length, render: () => <ContractParties c={c} /> },
       { key: "billing", label: "Billing", render: () => <ContractBilling key={JSON.stringify(c)} c={c} /> },

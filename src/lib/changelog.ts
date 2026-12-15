@@ -8,6 +8,22 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-21", title: "Follow buildings, organizations and contracts", for: ["office", "management"],
+    items: [
+      "Watch on a building, organization or contract card: new work orders, quotes and notes there show in your bell.",
+      "Settings › Automatic emails: Watch digest — every morning each follower gets the day's new work and notes on what they follow.",
+    ],
+  },
+  {
+    date: "2027-01-20", title: "Part-day time off, timed email reminders and a low-margin email",
+    items: [
+      "Time off can start or end part-way through a day (Off from / Back at): the schedule blocks only those hours and the rest of the day can still be booked.",
+      "Tasks and reminders: pick a time on the due date and tick Email reminder — Plenum emails the person then, once.",
+      "Settings › Automatic emails: Low margin alert — a morning email listing open work orders that fell below the margin threshold, each once.",
+      "History & notes search: File, Access, Alert and Pending columns.",
+    ],
+  },
+  {
     date: "2027-01-19", title: "Contract bulk statuses, team leaders and your own search columns", for: ["office", "management"],
     items: [
       "Contract card: Set quotes to Sent (ready quotes with every cost filled), Set quotes to Approved, and Set approved invoices to Sent.",
