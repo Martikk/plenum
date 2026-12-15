@@ -95,6 +95,8 @@ export interface Building {
   parentBuildingId?: number; beltsIncluded?: boolean;
   /** Free-text description of the building (M-326): "12-storey residential tower, 2 rooftop units", searchable. */
   description?: string;
+  /** M-339: no longer serviced (sold, demolished, lost the account): kept with its history, left out of new-work pickers. */
+  inactive?: boolean;
 }
 
 export interface Equipment {
@@ -133,6 +135,8 @@ export interface Person {
   title?: string; skills?: Skill[];
   /** Senior techs allowed to self-schedule and send quotes (Option B). */
   canSelfSchedule?: boolean; canSendQuotes?: boolean;
+  /** M-550: leave this person out of technician productivity (owner, trainee, subtrade). */
+  kpiExclude?: boolean;
   /** Staff: the team leader this person reports to in the field (M-290). */
   teamLeaderId?: number;
   email?: string; phone?: string;
@@ -271,8 +275,14 @@ export interface HistoryItem { id: number; at: string; by: string; kind: "Note" 
   /** Notes only: staff told about this note (push, and email when they have one) (T-32). */
   notify?: number[] }
 
+/** M-124: colours a work order can be given on the schedule (name → status-palette token, accessible in light and dark). */
+export const SCHEDULE_COLORS = [["Blue", "assigned"], ["Purple", "posted"], ["Orange", "responding"], ["Magenta", "incomplete"], ["Red", "declined"], ["Green", "complete"], ["Grey", "holding"]] as const;
+export type ScheduleColor = (typeof SCHEDULE_COLORS)[number][1];
+
 export interface WorkOrder {
   id: number; kind: "QO" | "WO"; name: string;
+  /** M-124: manual colour on the schedule (Colour by › Work order); unset = an automatic colour per work order. */
+  scheduleColor?: ScheduleColor;
   contractId: number; buildingId: number; orgId: number; equipmentIds: number[];
   createdAt: string; due?: string; urgency: Urgency; billType: BillType;
   estimate: "Firm Price" | "Estimate"; pricePending: boolean;

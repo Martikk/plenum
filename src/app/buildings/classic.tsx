@@ -57,7 +57,7 @@ export function ClassicBuildingCard({ id, setLayout }: { id: number; setLayout: 
     ...wos.flatMap((w) => w.roles.map((r) => L.person(r.personId))).filter((p): p is NonNullable<typeof p> => !!p && p.kind === "contact")].map((p) => [p.id, p])).values()];
   const quotes = wos.filter((w) => w.kind === "QO"); const orders = wos.filter((w) => w.kind === "WO");
   return <ClassicCard icon={Building2} id={b.id} title={b.name} sub={`[${b.address} ${b.city}]`} back={{ href: "/buildings", label: "Buildings" }} sections="Building sections" setLayout={setLayout}
-    badges={<Link className="text-[12.5px] text-primary" href={`/orgs?id=${b.orgId}`}>{L.org(b.orgId)?.name}</Link>}
+    badges={<>{b.inactive && <span className="text-[12.5px] px-2 py-0.5 rounded-full bg-sunken">Inactive</span>}<Link className="text-[12.5px] text-primary" href={`/orgs?id=${b.orgId}`}>{L.org(b.orgId)?.name}</Link></>}
     actions={<>{eq.length > 0 && <Link href={`/labels?building=${b.id}`} className="btn btn-sm"><Tags size={14} />QR labels</Link>}<Link href={`/search?e=building&f.near=${b.id}`} className="btn btn-sm" title="Buildings within 5 km">Nearby buildings</Link><Link href={`/search?e=wo&f.near=${b.id}&f.open=yes`} className="btn btn-sm" title="Open work within 5 km">Nearby work</Link><EmailAboutButton about={{ type: "building", id: b.id }} /></>}
     tabs={[
       { key: "main", label: "Main", render: () => <BuildingMain key={JSON.stringify(b)} b={b} quotes={quotes.filter((q) => !["Approved", "Declined"].includes(q.quoteStatus ?? "")).length} /> },
@@ -99,12 +99,25 @@ function BuildingMain({ b, quotes }: { b: Building; quotes: number }) {
       <CRow label="Bldg Access" wide>{t("access")}</CRow>
       <CRow label="Belts Included"><input type="checkbox" aria-label="Belts Included" className="mt-2.5" disabled={!office} checked={!!f.beltsIncluded} onChange={(e) => setF({ ...f, beltsIncluded: e.target.checked || undefined })} /></CRow>
       <CRow label="Keys Required"><input type="checkbox" aria-label="Keys Required" className="mt-2.5" disabled={!office} checked={!!f.keysRequired} onChange={(e) => setF({ ...f, keysRequired: e.target.checked || undefined })} /></CRow>
+      <CRow label="Building Active"><input type="checkbox" aria-label="Building Active" className="mt-2.5" disabled={!office} checked={!f.inactive} onChange={(e) => setF({ ...f, inactive: e.target.checked ? undefined : true })} /></CRow>
       <CRow label="Access Codes" wide><SiteCodes b={b} /></CRow>
       <CRow label="Zone / GPS" wide><SiteZone b={b} />{hasPos(b) && <span className="sr-only">{b.lat}, {b.lng}</span>}</CRow>
       <CRow label="Outstanding Quotes"><RO>{quotes}</RO></CRow>
       {office && <CRow label=""><div className="flex gap-2">
         <button className="btn btn-primary flex-1 justify-center" disabled={!dirty || !f.name.trim() || !f.address.trim() || !!err} onClick={() => s.saveRecord("building", { ...f, postal: f.postal ? normPostal(f.postal) : undefined } as unknown as Record<string, unknown>)}><Check size={14} />Save</button>
         {dirty && <button className="btn" onClick={() => setF(b)}>Undo</button>}</div></CRow>}
-      {office && <div className="pt-3 flex flex-wrap items-start gap-2"><EntityWatchButton kind="building" id={b.id} watchers={b.watchers} /><MergeInto kind="building" keepId={b.id} /></div>}
+      {office && <div className="pt-3 flex flex-wrap items-start gap-2"><EntityWatchButton kind="building" id={b.id} watchers={b.watchers} /><CopyBuilding b={b} /><MergeInto kind="building" keepId={b.id} /></div>}
     </div>);
+}
+
+/** M-339: Copy To New — same customer, address, access and zone, a new name; equipment, codes, followers and history stay behind. */
+function CopyBuilding({ b }: { b: Building }) {
+  const s = useStore(); const router = useRouter();
+  const copy = () => {
+    const name = window.prompt("Name of the new building", `${b.name} (copy)`)?.trim(); if (!name) return;
+    const { id: _id, watchers: _w, hasCodes: _h, createdAt: _c, inactive: _i, ...rest } = b; void _id; void _w; void _h; void _c; void _i;
+    const nid = s.saveRecord("building", { ...rest, name } as unknown as Record<string, unknown>);
+    router.push(`/buildings?id=${nid}`);
+  };
+  return <button className="btn btn-sm" onClick={copy}>Copy to new building</button>;
 }

@@ -801,5 +801,12 @@
   "^6 time off shortcuts: To follows From true \\| saved \\+3 days true \\| axe: clean$",
   "^8 time created: stamped today true \\| kept on save true \\| new entry stamped true \\| search today 2 \\| before 2001 0$",
   "^7 statement picks: quote link Quote statement \\(1 selected\\) \\| href has ids true \\| quote rows 1 \\| invoice href true \\| non-sent locked true \\| invoice on statement true \\| axe: clean$"
+ ],
+ "wave71-parity-r25": [
+  "^1 profile: saved 200 \\| note 201 \\| shown 1 \\| staff 200 \\| axe: clean$",
+  "^2 schedule colour: saved posted \\| board block purple true \\| axe: clean$",
+  "^3 KPI exclusion: listed before 1 \\| saved true \\| listed after 0$",
+  "^4 building: inactive saved true \\| badge true \\| status search 1 \\| offered for new work 0 \\| copy true \\| opened true$",
+  "^5 latest WO shortcut: listed true \\| Enter opens it true \\| axe: clean$"
  ]
 }
