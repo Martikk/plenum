@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Bell, BellOff, ClipboardList, Download, History, Plus, Search } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { apiEnabled, watchEntity } from "@/lib/api";
+import { apiEnabled, applyFromServer, watchEntity } from "@/lib/api";
 import { DEFAULT_SETTINGS, deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, money, pct, quickDate, ymd } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { DEFAULT_PAY_CODES, DEFAULT_PERIOD, LABOUR_TX_HEADERS, PAYROLL_HEADERS, SERVICE_HEADERS, TIME_TYPES, labourTxRows, missingEmpNo, payPeriod, payrollLines, payrollRows, serviceRows } from "@/lib/payroll";
@@ -47,7 +47,7 @@ export function EntityWatchButton({ kind, id, watchers }: { kind: "building" | "
   const toggle = async () => {
     setErr(null);
     const next = on ? (watchers ?? []).filter((x) => x !== me) : [...(watchers ?? []), me];
-    const patch = (list: number[]) => useStore.setState((st) => ({ [key]: (st[key] as { id: number; watchers?: number[] }[]).map((x) => (x.id === id ? { ...x, watchers: list } : x)) }) as Partial<typeof st>);
+    const patch = (list: number[]) => applyFromServer(() => useStore.setState((st) => ({ [key]: (st[key] as { id: number; watchers?: number[] }[]).map((x) => (x.id === id ? { ...x, watchers: list } : x)) }) as Partial<typeof st>));
     patch(next);
     if (!apiEnabled) return;
     try { patch((await watchEntity(kind, id, !on)).watchers); } catch (e) { patch(watchers ?? []); setErr((e as Error).message); }

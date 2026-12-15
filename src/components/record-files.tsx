@@ -4,12 +4,14 @@ import { FileText, Image as ImageIcon, Loader2, MessageSquarePlus, Paperclip, Tr
 import { apiEnabled, files, recordFiles, type RecordKind, type RecordNote, type FileRow } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { fmtDateTime } from "@/lib/logic";
+import { NotifyPicker } from "@/components/notify-picker";
 
 /** "Files & notes" on a customer, building, unit, contract, project or invoice card (T-36): photos and PDFs (site
  *  photos, floor plans, nameplates, signed contracts, COIs) and dated notes, plus who changed the record and when. */
 export function RecordFiles({ kind, id, title = "Files & notes" }: { kind: RecordKind; id: number; title?: string }) {
   const persona = useStore((s) => s.persona);
   const office = persona !== "tech";
+  const [tell, setTell] = useState<number[]>([]);
   const canAdd = office || kind === "building" || kind === "equipment";
   const [fl, setFl] = useState<FileRow[]>([]); const [notes, setNotes] = useState<RecordNote[]>([]);
   const [changes, setChanges] = useState<{ version: number; at: string; email: string | null }[]>([]);
@@ -50,8 +52,11 @@ export function RecordFiles({ kind, id, title = "Files & notes" }: { kind: Recor
       {canAdd && (
         <div className="px-4 pt-3 flex gap-2">
           <input className="field flex-1 min-w-0" aria-label={`Note on this ${kind}`} placeholder="Add a note (gate code changed, PM retired, keys with caretaker…)" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
-          <button className="btn shrink-0" disabled={!text.trim()} onClick={async () => { setErr(null); try { await recordFiles.note(kind, id, text.trim()); setText(""); await load(); } catch (e) { setErr((e as Error).message); } }}><MessageSquarePlus size={15} />Add note</button>
+          <button className="btn shrink-0" disabled={!text.trim()} onClick={async () => { setErr(null); try { await recordFiles.note(kind, id, text.trim(), tell); setText(""); setTell([]); await load(); } catch (e) { setErr((e as Error).message); } }}><MessageSquarePlus size={15} />Add note</button>
         </div>
+      )}
+      {canAdd && (
+        <div className="px-1"><NotifyPicker value={tell} onChange={setTell} /></div>
       )}
       <ol className="p-2 pt-2" aria-label="Notes and changes">
         {[...notes.map((n) => ({ at: n.at, key: `n${n.id}`, el: (

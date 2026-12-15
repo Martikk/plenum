@@ -10,7 +10,8 @@ import { useCan } from "@/lib/perms";
 import { deriveStatus, fmtDate, money, pct, projectRollup, ymd } from "@/lib/logic";
 import { Chip, Empty, Field, PageHeader, WOStatusBadge } from "@/components/ui";
 import { ClassicCard, ClassicSearch, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
-import type { Project, ProjectStatus } from "@/lib/types";
+import type { MilestoneStatus, Project, ProjectStatus } from "@/lib/types";
+import { MILESTONE_STATUSES } from "@/lib/types";
 
 const STATUSES: ProjectStatus[] = ["Planning", "Active", "On hold", "Done", "Cancelled"];
 const TONE: Record<ProjectStatus, React.CSSProperties> = {
@@ -156,9 +157,13 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
               {[...p.milestones].sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999")).map((m) => {
                 const late = !m.done && m.due && m.due < today();
                 return (
-                  <li key={m.id} className="flex items-center gap-2 text-[13.5px]">
+                  <li key={m.id} className="flex flex-wrap items-center gap-2 text-[13.5px]">
                     <input type="checkbox" className="size-4" checked={!!m.done} disabled={!edit} aria-label={m.text} onChange={() => save({ milestones: p.milestones.map((x) => (x.id === m.id ? { ...x, done: !x.done } : x)) })} />
-                    <span className={m.done ? "line-through text-ink-3 flex-1" : "flex-1"}>{m.text}</span>
+                    <span className={m.done ? "line-through text-ink-3 flex-1 min-w-[8rem]" : "flex-1 min-w-[8rem]"}>{m.text}</span>
+                    {edit ? <select className="field !w-auto !h-7 text-[12px]" aria-label={`Status of ${m.text}`} value={m.done ? "Done" : m.status ?? "Not started"}
+                      onChange={(e) => { const v = e.target.value as MilestoneStatus; save({ milestones: p.milestones.map((x) => (x.id === m.id ? { ...x, done: v === "Done" || undefined, status: v === "Done" || v === "Not started" ? undefined : v } : x)) }); }}>
+                      {MILESTONE_STATUSES.map((st) => <option key={st}>{st}</option>)}</select>
+                      : !m.done && m.status ? <span className="text-[12px] px-1.5 rounded bg-sunken">{m.status}</span> : null}
                     {edit ? <select className="field !w-auto !h-7 text-[12px]" aria-label={`Assigned to ${m.text}`} value={m.ownerId ?? ""} onChange={(e) => save({ milestones: p.milestones.map((x) => (x.id === m.id ? { ...x, ownerId: e.target.value ? Number(e.target.value) : undefined } : x)) })}>
                       <option value="">Unassigned</option>{office.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
                       : m.ownerId ? <span className="text-[12px] text-ink-3">{L.person(m.ownerId)?.name}</span> : null}

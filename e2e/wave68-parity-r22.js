@@ -29,7 +29,7 @@ const layout = async (p, l) => { const g = p.getByRole('group', { name: 'Page la
     const ax = (await axe(p)).join(',') || 'clean';
     await p.goto(B + '/orgs?id=1'); await p.waitForTimeout(2500); await layout(p, 'Classic');
     await p.getByRole('button', { name: /^Watch/ }).first().click(); await p.waitForTimeout(2000);
-    const d = await boot();
+    let d = await boot(); for (let i = 0; i < 10 && !(d.buildings.find((x) => x.id === 1).watchers?.length && d.orgs.find((x) => x.id === 1).watchers?.length); i++) { await p.waitForTimeout(1000); d = await boot(); }
     console.log('1 watch: building', JSON.stringify(d.buildings.find((x) => x.id === 1).watchers), pressed, '| org', JSON.stringify(d.orgs.find((x) => x.id === 1).watchers), '| axe:', ax); }
 
   // 2 the endpoint: only the caller's own id; a tech can't; unknown kinds 404

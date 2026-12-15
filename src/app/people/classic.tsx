@@ -4,7 +4,7 @@ import { linkableOrgs } from "@/lib/logic";
 import { BuildingLink } from "@/components/building-ui";
 import { MergeInto } from "@/components/admin-tools";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Plus, UserRound } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { fmtDateTime } from "@/lib/logic";
@@ -14,6 +14,8 @@ import { EmailAboutButton } from "@/components/email";
 import { PrivacyPanel } from "@/components/privacy";
 import { BulkHandoff } from "@/components/wave7";
 import { RecordFiles } from "@/components/record-files";
+import { useCan } from "@/lib/perms";
+import { apiEnabled, users, type UserRow } from "@/lib/api";
 import { ClassicCard, ClassicSearch, CRow, CTable, RO, type Layout } from "@/components/classic";
 
 const category = (p: Person) => (p.kind === "staff" ? `Employee - ${p.group === "Office" ? "Office" : "Technician"}` : "Customer");
@@ -44,7 +46,7 @@ export function ClassicPeopleSearch({ setLayout }: { setLayout: (l: Layout) => v
 }
 
 export function ClassicPersonCard({ id, setLayout }: { id: number; setLayout: (l: Layout) => void }) {
-  const s = useStore(); const L = useLookups();
+  const s = useStore(); const L = useLookups(); const can = useCan();
   const p = L.person(id);
   if (!p) return <Empty>Person not found. <Link className="text-primary" href="/people">People</Link></Empty>;
   const roles = s.workOrders.flatMap((w) => w.roles.filter((r) => r.personId === p.id).map((r) => ({ w, r }))).sort((a, b) => b.w.id - a.w.id);
@@ -66,6 +68,8 @@ export function ClassicPersonCard({ id, setLayout }: { id: number; setLayout: (l
       { key: "privacy", label: "Personal Information", render: () => <PrivacyPanel p={p} /> },
       // M-292/M-311: dated notes, files (signed forms, certificates) and the change history, for the office.
       ...(s.persona !== "tech" && !p.anonymizedAt ? [{ key: "files", label: "History & Files", render: () => <RecordFiles kind="person" id={p.id} title="Person files & notes" /> }] : []),
+      // M-292: System Access — the sign-in accounts linked to this person (management).
+      ...(can("users.manage") ? [{ key: "access", label: "System Access", render: () => <SystemAccess personId={p.id} /> }] : []),
     ]} />;
 }
 
@@ -94,4 +98,24 @@ function PersonMain({ p }: { p: Person }) {
         <button className="btn btn-primary flex-1 justify-center" disabled={!dirty || f.name.trim().length < 2} onClick={() => s.saveRecord("contact", { ...f, initials: f.name.split(/\s+/).map((x) => x[0]?.toUpperCase() ?? "").join("").slice(0, 2) || "?" } as unknown as Record<string, unknown>)}><Check size={14} />Save</button>
         {dirty && <button className="btn" onClick={() => setF(p)}>Undo</button>}</div></CRow>}
     </div>);
+}
+
+/** M-292: the person's sign-in accounts — email, access, two-step, last sign-in. Changes are made under Admin › Users. */
+function SystemAccess({ personId }: { personId: number }) {
+  const [rows, setRows] = useState<UserRow[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (apiEnabled) users.list().then((r) => setRows(r.filter((u) => u.person_id === personId))).catch((e) => setErr((e as Error).message)); }, [personId]);
+  if (!apiEnabled) return <p className="text-ink-3 text-[13.5px]">Sign-in accounts need the API backend.</p>;
+  if (err) return <p role="alert" className="text-[13.5px]" style={{ color: "var(--danger)" }}>{err}</p>;
+  if (!rows) return <p className="text-ink-3 text-[13.5px]">Loading…</p>;
+  return <div className="space-y-2">
+    <CTable label="Sign-in accounts" empty="No sign-in account. Add one under Admin › Users." rows={rows} cols={[
+      { h: "Email", c: (u) => u.email },
+      { h: "Role", c: (u) => u.role },
+      { h: "Access group", c: (u) => u.group_id ?? "Default for role" },
+      { h: "Status", c: (u) => (u.disabled ? "Disabled" : u.must_change ? "Must change password" : "Active") },
+      { h: "Two-step", c: (u) => (u.totp_enabled ? "On" : "Off") },
+      { h: "Last sign-in", c: (u) => <span className="num">{u.last_login ? fmtDateTime(u.last_login) : "Never"}</span> },
+    ]} />
+    <Link className="text-primary text-[13.5px]" href="/admin">Manage in Admin › Users</Link>
+  </div>;
 }

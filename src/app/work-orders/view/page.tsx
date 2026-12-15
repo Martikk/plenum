@@ -123,7 +123,7 @@ function WODetail() {
             <p className="text-ink-2">{b.address}, {b.city}{b.zone && b.zone !== b.city ? ` (${b.zone})` : ""} · {o.name}{w.po ? <> · PO <span className="font-mono">{w.po}</span></> : c.poRequired ? <span style={{ color: "var(--danger)" }}> · PO required</span> : null}</p>
           </div>
           <div className="flex gap-2 flex-wrap">
-            <Link className="btn" href={`/print?doc=${isQ ? "quote" : "wo"}&id=${w.id}`}><FileDown size={15} />{isQ ? "Quote PDF" : "Field report"}</Link>
+            <Link className="btn" href={`/print?doc=${isQ ? "quote" : "wo"}&id=${w.id}`}><FileDown size={15} />{isQ ? "Quote PDF" : "Field report"}</Link>{isQ && <Link className="btn" href={`/print?doc=worksheet&id=${w.id}`}><FileDown size={15} />Worksheet</Link>}
             {canNote("office.records") && <button className="btn" title="Copy to a new record (same site and scope, no actuals)" onClick={() => { const id = s.copyWO(w.id); router.push(`/work-orders/view?id=${id}`); }}><Copy size={15} />Copy</button>}
             <QuoteFromWO w={w} />
             <RelinkButton w={w} />
@@ -778,7 +778,7 @@ function ClassicWO({ w, since, setLayout }: { w: WorkOrder; since?: string | nul
             {s.projects.filter((p) => p.woIds.includes(w.id)).map((p) => <Link key={p.id} href={`/projects?id=${p.id}`} className="text-[12.5px] text-primary">Project: {p.name}</Link>)}</div>
         </div>
         <div className="flex flex-wrap gap-1.5 justify-end">
-          <Link className="btn btn-sm" href={`/print?doc=${isQ ? "quote" : "wo"}&id=${w.id}`}><FileDown size={14} />{isQ ? "Quote PDF" : "Field report"}</Link>
+          <Link className="btn btn-sm" href={`/print?doc=${isQ ? "quote" : "wo"}&id=${w.id}`}><FileDown size={14} />{isQ ? "Quote PDF" : "Field report"}</Link>{isQ && <Link className="btn btn-sm" href={`/print?doc=worksheet&id=${w.id}`}><FileDown size={14} />Worksheet</Link>}
           <EmailButton w={w} />
           <span className="contents"><QuoteFromWO w={w} /><RelinkButton w={w} /><VoidButton w={w} /></span>{can("office.records") && <button className="btn btn-sm" onClick={() => { const id = s.copyWO(w.id); router.push(`/work-orders/view?id=${id}`); }}><Copy size={14} />Copy</button>}
           <CloseJob w={w} c={c} />
