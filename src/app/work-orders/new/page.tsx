@@ -34,7 +34,7 @@ function NewWO() {
   const skills = [...new Set([...SKILLS, ...s.people.flatMap((p) => p.skills ?? [])])].sort();
   // Building typeahead: words or * wildcards over name, address and city (T-50).
   const [bq, setBq] = useState(""); const [bOpen, setBOpen] = useState(false);
-  const matches = bq.trim() ? s.buildings.filter((x) => matchBuilding(bq, x)).slice(0, 8) : [];
+  const matches = bq.trim() ? s.buildings.filter((x) => !x.inactive && matchBuilding(bq, x)).slice(0, 8) : [];
   const pickBuilding = (nid: number) => { setBuildingId(nid); setContractId(""); setEquipIds([]); setBq(""); setBOpen(false); };
   // Optional: assign a tech and book the next free slot in the same step.
   const techs = s.people.filter((p) => p.kind === "staff" && (p.group === "Journeyman" || p.group === "Apprentice"));

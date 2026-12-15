@@ -111,14 +111,14 @@ function Staff() {
   const s = useStore();
   const staff = s.people.filter((p) => p.kind === "staff").sort((a, b) => a.name.localeCompare(b.name));
   const skills = [...new Set([...SKILLS, ...s.people.flatMap((p) => p.skills ?? [])])].sort() as Skill[];
-  const blank = { name: "", title: "", group: "Journeyman" as Person["group"], skills: [] as Skill[], canSendQuotes: false, canSelfSchedule: false, email: "", phone: "", employeeNo: "", signature: "", teamLeaderId: "" };
+  const blank = { name: "", title: "", group: "Journeyman" as Person["group"], skills: [] as Skill[], canSendQuotes: false, canSelfSchedule: false, email: "", phone: "", employeeNo: "", signature: "", teamLeaderId: "", kpiExclude: false };
   const [edit, setEdit] = useState<number | "new" | null>(null);
   const [f, setF] = useState(blank);
-  const open = (p?: Person) => { setEdit(p ? p.id : "new"); setF(p ? { name: p.name, title: p.title ?? "", group: p.group ?? "Journeyman", skills: p.skills ?? [], canSendQuotes: !!p.canSendQuotes, canSelfSchedule: !!p.canSelfSchedule, email: p.email ?? "", phone: p.phone ?? "", employeeNo: p.employeeNo ?? "", signature: p.signature ?? "", teamLeaderId: p.teamLeaderId ? String(p.teamLeaderId) : "" } : blank); };
+  const open = (p?: Person) => { setEdit(p ? p.id : "new"); setF(p ? { name: p.name, title: p.title ?? "", group: p.group ?? "Journeyman", skills: p.skills ?? [], canSendQuotes: !!p.canSendQuotes, canSelfSchedule: !!p.canSelfSchedule, email: p.email ?? "", phone: p.phone ?? "", employeeNo: p.employeeNo ?? "", signature: p.signature ?? "", teamLeaderId: p.teamLeaderId ? String(p.teamLeaderId) : "", kpiExclude: !!p.kpiExclude } : blank); };
   const save = () => {
     const id = edit === "new" ? Math.max(0, ...s.people.map((p) => p.id)) + 1 : (edit as number);
     const prev = s.people.find((p) => p.id === id);
-    const person = { ...(prev ?? {}), id, kind: "staff" as const, name: f.name.trim(), initials: f.name.trim().split(/\s+/).map((x) => x[0]).join("").slice(0, 2).toUpperCase(), title: f.title || undefined, group: f.group, skills: f.skills, canSendQuotes: f.canSendQuotes, canSelfSchedule: f.canSelfSchedule, email: f.email || undefined, phone: f.phone || undefined, employeeNo: f.employeeNo.trim() || undefined, teamLeaderId: f.teamLeaderId ? Number(f.teamLeaderId) : undefined, signature: f.signature.trim() || undefined };
+    const person = { ...(prev ?? {}), id, kind: "staff" as const, name: f.name.trim(), initials: f.name.trim().split(/\s+/).map((x) => x[0]).join("").slice(0, 2).toUpperCase(), title: f.title || undefined, group: f.group, skills: f.skills, canSendQuotes: f.canSendQuotes, canSelfSchedule: f.canSelfSchedule, email: f.email || undefined, phone: f.phone || undefined, employeeNo: f.employeeNo.trim() || undefined, teamLeaderId: f.teamLeaderId ? Number(f.teamLeaderId) : undefined, kpiExclude: f.kpiExclude || undefined, signature: f.signature.trim() || undefined };
     useStore.setState((st) => ({ people: prev ? st.people.map((p) => (p.id === id ? (person as Person) : p)) : [...st.people, person as Person] }));
     setEdit(null);
   };
@@ -139,6 +139,7 @@ function Staff() {
           <div className="space-y-1 pt-5 text-[13px]">
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={f.canSendQuotes} onChange={(e) => setF({ ...f, canSendQuotes: e.target.checked })} />Can send quotes</label>
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={f.canSelfSchedule} onChange={(e) => setF({ ...f, canSelfSchedule: e.target.checked })} />Can self-schedule</label>
+            <label className="flex items-center gap-1.5" title="Leave this person out of Technician performance (e.g. owner, trainee, subtrade)"><input type="checkbox" checked={f.kpiExclude} onChange={(e) => setF({ ...f, kpiExclude: e.target.checked })} />KPI exclusion</label>
           </div>
           <Field label="Skills" className="sm:col-span-3"><div className="flex flex-wrap gap-2">{skills.map((k) => <label key={k} className="inline-flex items-center gap-1 text-[13px] px-2 py-0.5 rounded border border-line"><input type="checkbox" checked={f.skills.includes(k)} onChange={(e) => setF({ ...f, skills: e.target.checked ? [...f.skills, k] : f.skills.filter((x) => x !== k) })} />{k}</label>)}</div></Field>
           <div className="sm:col-span-3 flex gap-2"><button className="btn btn-primary" disabled={f.name.trim().length < 2} onClick={save}><Check size={14} />Save</button><button className="btn" onClick={() => setEdit(null)}>Cancel</button></div>

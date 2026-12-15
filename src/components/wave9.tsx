@@ -7,6 +7,7 @@ import { useStore } from "@/lib/store";
 import { cardState, deriveStatus, fmtDate, money, pct, timeOffBlocks, ymd } from "@/lib/logic";
 import { WOStatusBadge } from "@/components/ui";
 import type { Contract, WorkOrder } from "@/lib/types";
+import { SCHEDULE_COLORS } from "@/lib/types";
 import type { ReportData, ReportSummary } from "@/lib/reports";
 
 /** Warning chip when the card on file is expired or about to expire. */
@@ -65,12 +66,12 @@ export function blockTone(mode: ColorMode, w: WorkOrder, roleStatus: string, c?:
   if (mode === "unit") { const i = units.indexOf(c?.businessUnit ?? ""); return i < 0 ? "holding" : PAL[i % PAL.length]; }
   if (mode === "city") return pick((k.cities ?? []).indexOf(k.city ?? ""));
   if (mode === "tech") return pick((k.techs ?? []).findIndex((t) => t.id === k.personId));
-  if (mode === "wo") return PAL[w.id % PAL.length];
+  if (mode === "wo") return w.scheduleColor && SCHEDULE_COLORS.some(([, t]) => t === w.scheduleColor) ? w.scheduleColor : PAL[w.id % PAL.length];
   return roleStatus === "Complete" ? "complete" : roleStatus === "Responding" ? "responding" : roleStatus === "Incomplete" ? "incomplete" : "assigned";
 }
 export const COLOR_OPTIONS: [ColorMode, string][] = [["status", "Status"], ["urgency", "Urgency"], ["type", "Contract type"], ["unit", "Business unit"], ["city", "City"], ["tech", "Technician"], ["wo", "Work order"]];
 export function ColorLegend({ mode, units, keys = {} }: { mode: ColorMode; units: string[]; keys?: ColorKeys }) {
-  if (mode === "wo") return <span className="text-[12px] text-ink-2">Each work order has its own colour, so all of its visits and techs match.</span>;
+  if (mode === "wo") return <span className="text-[12px] text-ink-2">Each work order has its own colour, so all of its visits and techs match. Pick one on the work order (Schedule Colour).</span>;
   const items: [string, string][] = mode === "urgency" ? [["High", "declined"], ["Medium", "responding"], ["Low", "assigned"]]
     : mode === "type" ? [["Service", "assigned"], ["Maintenance", "complete"], ["Installation", "posted"]]
     : mode === "unit" ? [...units.map((u, i) => [u, PAL[i % PAL.length]] as [string, string]), ["No unit", "holding"]]

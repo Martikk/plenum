@@ -8,6 +8,16 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-24", title: "Schedule colours, building status and more", for: ["office", "management"],
+    items: [
+      "Work order › Schedule Colour: pick a colour for the schedule (Dispatch › Colour by › Work order); Automatic keeps the old colours.",
+      "Building card: Building Active (inactive buildings keep their history but leave the new-work picker) and Copy to new building. Building search: Status.",
+      "Maintenance profile card › History & Files: notes, files and change history.",
+      "Admin › Staff: KPI exclusion leaves a person out of Technician performance.",
+      "Search box: type a customer name then -* (e.g. harbour*-*) to open their latest work order.",
+    ],
+  },
+  {
     date: "2027-01-23", title: "Notes and files on people", for: ["office", "management"],
     items: [
       "Person card › History & Files: dated notes, files (signed forms, certificates) and who changed the record. Office only.",

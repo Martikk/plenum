@@ -119,7 +119,7 @@ export function computeReport(src: ReportInput, from: string, to: string, source
   const hours = { total, byTimeType: group((y) => y.x.type), byBilling: group((y) => (y.w.billType === "Billable" ? "Billable" : "Non-billable")), byContractType: group((y) => contract.get(y.w.contractId)?.type ?? "—") };
 
   const laterCallbacks = src.workOrders.filter((w) => w.callback);
-  const techs = src.people.filter((p) => p.kind === "staff" && p.group !== "Office").map((p) => {
+  const techs = src.people.filter((p) => p.kind === "staff" && p.group !== "Office" && !p.kpiExclude).map((p) => {
     let h = 0, billH = 0, revenue = 0;
     for (const { w, x } of entries) if (x.personId === p.id) {
       h += x.hours;

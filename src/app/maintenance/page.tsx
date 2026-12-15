@@ -1,4 +1,5 @@
 "use client";
+import { RecordFiles } from "@/components/record-files";
 import { useCan } from "@/lib/perms";
 import { BuildingLink } from "@/components/building-ui";
 import { CopyProfile } from "@/components/copy-record";
@@ -183,5 +184,7 @@ function ClassicProfileCard({ id, setLayout }: { id: number; setLayout: (l: Layo
             return <div role="listitem" key={m} className={clsx("rounded-md border p-2 text-center text-[13px]", on ? "border-primary bg-primary-soft text-primary font-semibold" : "border-line text-ink-3")}>{m}{on && <div className="text-[11px] font-normal text-ink-2">{done ? `done ${done.slice(0, 4)}` : "due"}</div>}</div>; })}
         </div>) },
       { key: "wos", label: "Work Orders", count: wos.length, render: () => <WoGrid rows={wos} label="Work orders from this profile" empty="None generated yet." /> },
+      // M-438: notes, files (checklists, site maps) and the change history of the profile.
+      ...(office ? [{ key: "files", label: "History & Files", render: () => <RecordFiles kind="profile" id={p.id} title="Profile files & notes" /> }] : []),
     ]} />;
 }

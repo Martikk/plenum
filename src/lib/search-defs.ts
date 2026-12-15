@@ -436,9 +436,11 @@ const building: Entity<Building> = {
     { key: "zone", label: "Zone", type: "select", options: (c) => opt(c.settings.zones ?? uniq(c.buildings.map((b) => b.zone))), get: (b) => b.zone },
     { key: "noPos", label: "No map position", type: "bool", get: (b) => b.lat == null },
     { key: "created", label: "Created date", type: "date", get: (b) => b.createdAt?.slice(0, 10) },
+    { key: "bstatus", label: "Building status", type: "select", options: () => [["Active", "Active"], ["Inactive", "Inactive"]], get: (b) => (b.inactive ? "Inactive" : "Active") },
   ],
   columns: [
     { key: "name", label: "Building", get: (b) => b.name, href: (b) => `/buildings?id=${b.id}#b${b.id}` },
+    { key: "bstatus", label: "Status", get: (b) => (b.inactive ? "Inactive" : "Active"), group: true },
     { key: "address", label: "Address", get: (b) => b.address },
     { key: "city", label: "City", get: (b) => b.city, group: true },
     { key: "customer", label: "Customer", get: (b, c) => c.org(b.orgId)?.name, group: true },
@@ -675,9 +677,9 @@ const belts: Entity<PriceItem> = {
 };
 
 /* ---------------- History: notes, changes and files on every record (M-692) ---------------- */
-const ENTITY_NAME: Record<string, string> = { org: "Organization", building: "Building", equipment: "Equipment", contract: "Contract", project: "Project", invoice: "Invoice", person: "Person" };
+const ENTITY_NAME: Record<string, string> = { org: "Organization", building: "Building", equipment: "Equipment", contract: "Contract", project: "Project", invoice: "Invoice", person: "Person", profile: "Maintenance profile" };
 const ENTITY_HREF: Record<string, (id: number) => string> = { org: (id) => `/orgs?id=${id}`, building: (id) => `/buildings?id=${id}`, equipment: (id) => `/equipment?id=${id}`,
-  contract: (id) => `/contracts/view?id=${id}`, project: (id) => `/projects?id=${id}`, invoice: (id) => `/invoices?open=${id}`, person: (id) => `/people?id=${id}` };
+  contract: (id) => `/contracts/view?id=${id}`, project: (id) => `/projects?id=${id}`, invoice: (id) => `/invoices?open=${id}`, person: (id) => `/people?id=${id}`, profile: (id) => `/maintenance?id=${id}` };
 type NoteRow = { id: string; entity: string; entityId: number; href: string; kind: string; text: string; flag?: string; access: string; by: string; at: string;
   file?: string; open: boolean; updatedBy?: string; updatedAt?: string; woId?: number; orgId?: number };
 /** Which customer a record belongs to, for the Customer filter. */
@@ -713,7 +715,7 @@ const note: Entity<NoteRow> = {
   rows: noteRows, id: (x) => x.id,
   fields: [
     { key: "text", label: "Text", type: "text", get: (x) => x.text },
-    { key: "entity", label: "Entity Type", type: "select", options: () => opt(["Work order", "Quote", "Organization", "Building", "Equipment", "Contract", "Project", "Invoice", "Person"]), get: (x) => x.entity },
+    { key: "entity", label: "Entity Type", type: "select", options: () => opt(["Work order", "Quote", "Organization", "Building", "Equipment", "Contract", "Project", "Invoice", "Person", "Maintenance profile"]), get: (x) => x.entity },
     { key: "entityId", label: "Entity ID(s)", type: "ids", get: (x) => x.entityId },
     { key: "kind", label: "Type", type: "select", options: () => opt(["Note", "Change", "Status", "Alert", "File", "Email Sent"]), get: (x) => x.kind },
     { key: "file", label: "File Name", type: "text", get: (x) => x.file },

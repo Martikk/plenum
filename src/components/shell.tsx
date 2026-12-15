@@ -182,6 +182,16 @@ function CommandSearch() {
         out.push({ href: `/work-orders/view?id=${w.id}`, title: `${w.id} · ${bOf(w.buildingId)?.name}`, sub: w.customerRequest, kind: "Mine" });
       return out.slice(0, 20);
     }
+    // M-002: "Customer*-*" (or "customer -*") = each matching customer's latest work order.
+    if (s.endsWith("-*")) {
+      const name = s.slice(0, -2).replace(/\*+$/, "").trim();
+      if (!name) return [];
+      for (const o of orgs) if (o.name.toLowerCase().includes(name)) {
+        const w = workOrders.filter((x) => x.kind === "WO" && x.orgId === o.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id)[0];
+        if (w) out.push({ href: `/work-orders/view?id=${w.id}`, title: `${w.id} · ${bOf(w.buildingId)?.name}`, sub: `${o.name} — latest work order: ${w.customerRequest}`, kind: "Latest WO" });
+      }
+      return out.slice(0, 20);
+    }
     const per: Record<string, number> = {};
     const push = (r: (typeof out)[number], cap = 6) => { per[r.kind] = (per[r.kind] ?? 0) + 1; if (per[r.kind] <= cap) out.push(r); };
     for (const w of workOrders) {
@@ -226,7 +236,7 @@ function CommandSearch() {
             </div>
             <div className="max-h-[50vh] overflow-auto p-1">
               {q && results.length === 0 && <div className="p-6 text-center text-ink-3">No matches</div>}
-              {!q && <div className="p-4 text-ink-3 text-[13px]">One box instead of a 40-field search form. Matches work orders, buildings, contracts, customers, people and equipment tags. Type <button className="kbd" onClick={() => setQ("my")}>my</button> for your open work orders.</div>}
+              {!q && <div className="p-4 text-ink-3 text-[13px]">One box instead of a 40-field search form. Matches work orders, buildings, contracts, customers, people and equipment tags. Type <button className="kbd" onClick={() => setQ("my")}>my</button> for your open work orders, or a customer name then <span className="kbd">-*</span> for their latest work order.</div>}
               {results.map((r, i) => (
                 <button key={r.href + i} onMouseEnter={() => setIdx(i)} onClick={() => go(r.href)}
                   className={clsx("w-full text-left px-3 py-2 rounded-md flex gap-3 items-start", i === idx && "bg-primary-soft")}>

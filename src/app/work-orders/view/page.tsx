@@ -25,7 +25,7 @@ import {
   Avatar, Empty, Field, InvoiceStatusBadge, MarginMeter, QuoteStatusBadge, RoleStatusBadge, UrgencyTag, WOStatusBadge,
 } from "@/components/ui";
 import type { MaterialType, QuoteStatus, RoleStatus, RoleType, TimeType, WorkOrder } from "@/lib/types";
-import { TECH_ROLES } from "@/lib/types";
+import { SCHEDULE_COLORS, TECH_ROLES } from "@/lib/types";
 import { WOFiles } from "@/components/files";
 import { CloseJob } from "@/components/close-job";
 import { EmailButton } from "@/components/email";
@@ -835,6 +835,9 @@ function ClassicMain({ w, goHistory }: { w: WorkOrder; goHistory: () => void }) 
       <CRow label="Bill Type"><select className="field" aria-label="Bill Type" value={w.billType} onChange={up("billType")}>{["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"].map((x) => <option key={x}>{x}</option>)}</select></CRow>
       <CRow label="Date Due"><input aria-label="Date Due" type="date" className="field" value={w.due ?? ""} onChange={up("due")} /></CRow>
       <CRow label="Urgency"><select className="field" aria-label="Urgency" value={w.urgency} onChange={up("urgency")}>{["High", "Medium", "Low"].map((x) => <option key={x}>{x}</option>)}</select></CRow>
+      {w.kind === "WO" && <CRow label="Schedule Colour"><span className="inline-flex items-center gap-2"><select className="field" aria-label="Schedule Colour" value={w.scheduleColor ?? ""} onChange={(e) => s.updateWO(w.id, { scheduleColor: (e.target.value || undefined) as WorkOrder["scheduleColor"] })}>
+        <option value="">Automatic</option>{SCHEDULE_COLORS.map(([n, t]) => <option key={t} value={t}>{n}</option>)}</select>
+        {w.scheduleColor && <span aria-hidden className="w-5 h-5 rounded-sm border-l-[3px] shrink-0" style={{ background: `var(--s-${w.scheduleColor}-bg)`, borderColor: `var(--s-${w.scheduleColor})` }} />}</span></CRow>}
       <CRow label="Pricing"><select className="field" aria-label="Pricing" value={w.estimate} onChange={up("estimate")}><option>Firm Price</option><option>Estimate</option></select></CRow>
       <CRow label="Notes" wide><div className="rounded-md bg-sunken px-3 py-2 text-[13.5px]">{b.access ? "See building access above. " : ""}{pending ? <>{pending} note{pending === 1 ? "" : "s"} need review <button className="text-primary underline" onClick={goHistory}>View</button></> : "No notes need review."}</div></CRow>
       <CRow label="Customer Request" wide><textarea className={ta} aria-label="Customer Request" value={w.customerRequest} onChange={(e) => s.updateWO(w.id, { customerRequest: e.target.value })} /></CRow>
