@@ -8,6 +8,7 @@ const tm = (v: string) => v || undefined;
 const timesOk = (f: { start: string; end: string; startTime: string; endTime: string }) => !(f.start === f.end && f.startTime && f.endTime && f.endTime <= f.startTime);
 import { useCan } from "@/lib/perms";
 import { Field } from "./ui";
+import { QuickDateField } from "./wave6";
 import type { TimeOff } from "@/lib/types";
 
 const KINDS: TimeOff["kind"][] = ["Vacation", "Sick", "Training", "Stat holiday", "Other"];
@@ -87,8 +88,8 @@ export function TimeOffPanel() {
           <Field label="Who"><select className="field" value={f.personId} onChange={(e) => { const id = Number(e.target.value); setF({ ...f, personId: id, kind: id === 0 ? "Stat holiday" : f.kind === "Stat holiday" ? "Vacation" : f.kind }); }}>
             <option value={0}>Whole company (holiday)</option>{staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
           <Field label="Type"><select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as TimeOff["kind"] })}>{KINDS.map((k) => <option key={k}>{k}</option>)}</select></Field>
-          <Field label="From"><input type="date" className="field" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value, end: e.target.value > f.end ? e.target.value : f.end })} /></Field>
-          <Field label="To (inclusive)"><input type="date" className="field" value={f.end} min={f.start} onChange={(e) => setF({ ...f, end: e.target.value })} /></Field>
+          <Field label="From"><QuickDateField label="From" value={f.start} onChange={(v) => setF((x) => ({ ...x, start: v, end: v > x.end ? v : x.end }))} /></Field>
+          <Field label="To (inclusive)"><QuickDateField label="To (inclusive)" value={f.end} min={f.start} onChange={(v) => setF((x) => ({ ...x, end: v }))} /></Field>
           <Field label="Leaves at (first day)"><input type="time" className="field" value={f.startTime} onChange={(e) => setF({ ...f, startTime: e.target.value })} /></Field>
           <Field label="Back at (last day)"><input type="time" className="field" value={f.endTime} onChange={(e) => setF({ ...f, endTime: e.target.value })} /></Field>
           <Field label="Note" className="sm:col-span-2"><input className="field" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="optional" /></Field>

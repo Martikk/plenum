@@ -13,6 +13,7 @@ export const CHANGELOG: Release[] = [
       "Person card › History & Files: dated notes, files (signed forms, certificates) and who changed the record. Office only.",
       "History & notes search: Entity Type › Person.",
       "Merging duplicates now carries notes and files to the record you keep; removing a contact's personal information deletes theirs.",
+      "Dispatch › Time off: type dates as shortcuts (t, tm, +3, fri, 15) on a computer; phones keep the date picker.",
     ],
   },
   {

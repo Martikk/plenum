@@ -55,5 +55,17 @@ const layout = async (p, l) => { const g = p.getByRole('group', { name: 'Page la
   const an = await (await post('/api/privacy/person/500/anonymize', {})).json();
   const after = await (await fetch(API + '/api/record/person/500/attachments', { headers: H(t) })).json();
   console.log('5 export notes', ex.cardNotes?.length, 'files', ex.cardFiles?.length, '| anonymize removed', an.removedNotes, an.removedFiles, '| left', after.notes.length, after.files.length);
+
+  // 6 M-043: typed date shortcuts on the office Time off form; To follows From
+  { const plus3 = await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 3); return d.toLocaleDateString('en-CA'); });
+    await p.goto(B + '/dispatch'); await p.waitForTimeout(2500);
+    await p.getByRole('button', { name: /^Time off/ }).first().click(); await p.waitForTimeout(500);
+    const panel = p.locator('section').filter({ has: p.getByRole('heading', { name: 'Time off & holidays' }) });
+    await panel.getByLabel('From', { exact: true }).fill('+3'); await panel.getByLabel('Note').fill('Shortcut test'); await p.waitForTimeout(300);
+    const to = await panel.getByLabel('To (inclusive)', { exact: true }).inputValue();
+    const ax = (await axe(p)).join(',') || 'clean';
+    await panel.getByRole('button', { name: 'Add (approved)' }).click(); await p.waitForTimeout(2500);
+    const saved = (await (await fetch(API + '/api/bootstrap', { headers: H(t) })).json()).timeOff.find((x) => x.note === 'Shortcut test');
+    console.log('6 time off shortcuts: To follows From', to === plus3, '| saved +3 days', saved?.start === plus3 && saved?.end === plus3, '| axe:', ax); }
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });
