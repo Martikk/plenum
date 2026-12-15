@@ -415,7 +415,7 @@
  "wave34-classic-home-schedule": [
   "^1 home tabs: Your Assignments \\| Roles in Pool \\| Roles On Hold \\| Cust Requests \\| Unassigned Orders \\| Technicians$",
   "^2 unassigned tab 4 = rows 4 \\| groups: Service Work Orders$",
-  "^3 columns: WO ID / Status,Bldg Name / Location,Sched Start,Est / Worked,Type,City,Other Techs,Team Leader,Status & Parts,Assigned,Created$",
+  "^3 columns: WO ID / Status,Bldg Name / Location,Sched Start,Est / Worked,Type,City,Other Techs,Team Leader,Status & Parts,Role / Skills,Created$",
   "^4 notice in grid: 1 \\| on server: true$",
   "^5 notice deleted: true$",
   "^6 expanded grids: true \\| axe: clean$",
