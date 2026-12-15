@@ -673,9 +673,9 @@ const belts: Entity<PriceItem> = {
 };
 
 /* ---------------- History: notes, changes and files on every record (M-692) ---------------- */
-const ENTITY_NAME: Record<string, string> = { org: "Organization", building: "Building", equipment: "Equipment", contract: "Contract", project: "Project", invoice: "Invoice" };
+const ENTITY_NAME: Record<string, string> = { org: "Organization", building: "Building", equipment: "Equipment", contract: "Contract", project: "Project", invoice: "Invoice", person: "Person" };
 const ENTITY_HREF: Record<string, (id: number) => string> = { org: (id) => `/orgs?id=${id}`, building: (id) => `/buildings?id=${id}`, equipment: (id) => `/equipment?id=${id}`,
-  contract: (id) => `/contracts/view?id=${id}`, project: (id) => `/projects?id=${id}`, invoice: (id) => `/invoices?open=${id}` };
+  contract: (id) => `/contracts/view?id=${id}`, project: (id) => `/projects?id=${id}`, invoice: (id) => `/invoices?open=${id}`, person: (id) => `/people?id=${id}` };
 type NoteRow = { id: string; entity: string; entityId: number; href: string; kind: string; text: string; flag?: string; access: string; by: string; at: string;
   file?: string; open: boolean; updatedBy?: string; updatedAt?: string; woId?: number; orgId?: number };
 /** Which customer a record belongs to, for the Customer filter. */
@@ -711,7 +711,7 @@ const note: Entity<NoteRow> = {
   rows: noteRows, id: (x) => x.id,
   fields: [
     { key: "text", label: "Text", type: "text", get: (x) => x.text },
-    { key: "entity", label: "Entity Type", type: "select", options: () => opt(["Work order", "Quote", "Organization", "Building", "Equipment", "Contract", "Project", "Invoice"]), get: (x) => x.entity },
+    { key: "entity", label: "Entity Type", type: "select", options: () => opt(["Work order", "Quote", "Organization", "Building", "Equipment", "Contract", "Project", "Invoice", "Person"]), get: (x) => x.entity },
     { key: "entityId", label: "Entity ID(s)", type: "ids", get: (x) => x.entityId },
     { key: "kind", label: "Type", type: "select", options: () => opt(["Note", "Change", "Status", "Alert", "File", "Email Sent"]), get: (x) => x.kind },
     { key: "file", label: "File Name", type: "text", get: (x) => x.file },

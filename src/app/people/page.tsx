@@ -4,6 +4,7 @@ import { MailFields } from "@/components/org-fields";
 import { EmailAboutButton } from "@/components/email";
 import { MergeInto } from "@/components/admin-tools";
 import { PrivacyPanel } from "@/components/privacy";
+import { RecordFiles } from "@/components/record-files";
 import { whenSaved } from "@/lib/api";
 import { BulkHandoff } from "@/components/wave7";
 import { ContractRolesPanel, HandoverPanel, PositionsPanel } from "@/components/positions";
@@ -125,6 +126,7 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
       {p && p.kind === "contact" && canEdit && !p.anonymizedAt && <HandoverPanel p={p} />}
       {p && !p.anonymizedAt && <div><MergeInto kind="person" keepId={p.id} /></div>}
       {p && <PrivacyPanel p={p} />}
+      {p && !p.anonymizedAt && s.persona !== "tech" && <RecordFiles kind="person" id={p.id} title="Person files & notes" />}
       {p && (
         <section className="card overflow-hidden">
           <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Active assignments ({active.length})</div>

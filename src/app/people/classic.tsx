@@ -13,6 +13,7 @@ import { Empty, RoleStatusBadge } from "@/components/ui";
 import { EmailAboutButton } from "@/components/email";
 import { PrivacyPanel } from "@/components/privacy";
 import { BulkHandoff } from "@/components/wave7";
+import { RecordFiles } from "@/components/record-files";
 import { ClassicCard, ClassicSearch, CRow, CTable, RO, type Layout } from "@/components/classic";
 
 const category = (p: Person) => (p.kind === "staff" ? `Employee - ${p.group === "Office" ? "Office" : "Technician"}` : "Customer");
@@ -63,6 +64,8 @@ export function ClassicPersonCard({ id, setLayout }: { id: number; setLayout: (l
       { key: "active", label: "Active Assignments", count: active.length, render: () => <>{grid(active, "Active assignments")}{p.kind === "staff" && <div className="mt-4"><BulkHandoff personId={p.id} /></div>}{!p.anonymizedAt && <div className="mt-4"><MergeInto kind="person" keepId={p.id} /></div>}</> },
       { key: "past", label: "Past Assignments", count: past.length, render: () => grid(past, "Past assignments") },
       { key: "privacy", label: "Personal Information", render: () => <PrivacyPanel p={p} /> },
+      // M-292/M-311: dated notes, files (signed forms, certificates) and the change history, for the office.
+      ...(s.persona !== "tech" && !p.anonymizedAt ? [{ key: "files", label: "History & Files", render: () => <RecordFiles kind="person" id={p.id} title="Person files & notes" /> }] : []),
     ]} />;
 }
 

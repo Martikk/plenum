@@ -8,6 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-23", title: "Notes and files on people", for: ["office", "management"],
+    items: [
+      "Person card › History & Files: dated notes, files (signed forms, certificates) and who changed the record. Office only.",
+      "History & notes search: Entity Type › Person.",
+      "Merging duplicates now carries notes and files to the record you keep; removing a contact's personal information deletes theirs.",
+    ],
+  },
+  {
     date: "2027-01-22", title: "More search filters from GamePlanPro", for: ["office", "management"],
     items: [
       "Work order and role searches: Bill type › Any non-billable; GP% alerted date (when the low-margin email went).",

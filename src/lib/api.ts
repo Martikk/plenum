@@ -439,10 +439,10 @@ export const files = {
   },
 };
 
-/** Files and notes on customers, buildings, units, contracts, projects and invoices (T-36). */
-export type RecordKind = "org" | "building" | "equipment" | "contract" | "project" | "invoice";
+/** Files and notes on customers, buildings, units, contracts, projects, invoices and people (T-36, M-292). */
+export type RecordKind = "org" | "building" | "equipment" | "contract" | "project" | "invoice" | "person";
 export interface RecordNote { id: number; text: string; at: string; by: string | null }
-const VKIND: Record<RecordKind, string> = { org: "org", building: "building", equipment: "equipment", contract: "contracts", project: "project", invoice: "invoices" };
+const VKIND: Record<RecordKind, string> = { org: "org", building: "building", equipment: "equipment", contract: "contracts", project: "project", invoice: "invoices", person: "person" };
 /** M-692: record notes and files (incl. work-order files) for the History & notes search. */
 export interface HistoryNote { id: number; kind: RecordKind; entityId: number; text: string; at: string; by: string | null }
 export interface HistoryFile { id: number; ownerKind: RecordKind | null; ownerId: number | null; woId: number; name: string; mime: string; public: boolean; at: string; by: string | null }
