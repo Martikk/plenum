@@ -140,6 +140,8 @@ export function logout() {
 }
 
 let applying = false;
+/** Apply a change the server already holds (e.g. the watcher list from /api/watch) without pushing the whole record back. */
+export function applyFromServer(fn: () => void) { const was = applying; applying = true; try { fn(); } finally { applying = was; } }
 
 /** Bumped on every local save; a pull that raced a save is thrown away and done again, so it can't undo the edit. */
 let saveSeq = 0;
@@ -456,7 +458,7 @@ export const historySearch = (p: { q?: string; file?: string; from?: string; to?
 export const recordFiles = {
   list: (kind: RecordKind, id: number) => call<{ files: FileRow[]; notes: RecordNote[] }>(`/api/record/${kind}/${id}/attachments`),
   upload: async (kind: RecordKind, id: number, f: File) => call<{ id: number }>(`/api/record/${kind}/${id}/files`, { method: "POST", body: JSON.stringify(await prepare(f)) }),
-  note: (kind: RecordKind, id: number, text: string) => call<RecordNote>(`/api/record/${kind}/${id}/notes`, { method: "POST", body: JSON.stringify({ text }) }),
+  note: (kind: RecordKind, id: number, text: string, notify: number[] = []) => call<RecordNote>(`/api/record/${kind}/${id}/notes`, { method: "POST", body: JSON.stringify({ text, ...(notify.length ? { notify } : {}) }) }),
   removeNote: (id: number) => call(`/api/record-notes/${id}`, { method: "DELETE" }),
   versions: (kind: RecordKind, id: number) => call<{ version: number; at: string; email: string | null }[]>(`/api/versions/${VKIND[kind]}/${id}`),
 };

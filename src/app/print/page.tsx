@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { FileDown, Printer } from "lucide-react";
 import { apiEnabled, downloadPdf } from "@/lib/api";
 import { useLookups, useStore } from "@/lib/store";
-import { ratesFor, companyForUnit, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd } from "@/lib/logic";
+import { ratesFor, companyForUnit, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd, filtersText, unitFilters } from "@/lib/logic";
 import { Logo } from "@/components/shell";
 import { lineDetail, maintenanceTables } from "@/lib/docmodel";
 import type { WorkOrder } from "@/lib/types";
@@ -156,6 +156,7 @@ function Doc() {
   if (doc === "building") return <BuildingReport id={id} unit={unit} />;
   if (doc === "equipment") return <EquipmentSheet id={id} />;
 
+  if (doc === "worksheet") return <Worksheet id={id} />;
   const w = L.wo(id);
   if (!w) return <p>Record not found.</p>;
   const c = L.contract(w.contractId)!;
@@ -281,6 +282,35 @@ function BuildingReport({ id, unit }: { id: number; unit?: string }) {
 }
 
 /** Unit spec sheet (GPP EquipPrint, M-366): specifications, filters and belts, open next-visit work and recent work orders. */
+/** M-605/M-721: equipment worksheet for a quote (or work order) — the units with their nameplate data and room to write
+ *  condition, readings and parts on site. No units on the record: every active unit at the building. */
+function Worksheet({ id }: { id: number }) {
+  const s = useStore(); const L = useLookups();
+  const w = L.wo(id);
+  if (!w) return <p>Record not found.</p>;
+  const b = L.building(w.buildingId); const c = L.contract(w.contractId);
+  const units = (w.equipmentIds.length ? w.equipmentIds.map((x) => s.equipment.find((e) => e.id === x)) : s.equipment.filter((e) => e.buildingId === w.buildingId && e.status !== "Inactive"))
+    .filter((e): e is NonNullable<typeof e> => !!e).sort((a, z) => (a.sort ?? 0) - (z.sort ?? 0) || a.tag.localeCompare(z.tag));
+  return (
+    <>
+      <Header unit={c?.businessUnit} title="Equipment worksheet" no={`${w.kind === "QO" ? "Quote" : "WO"} #${w.id}`} date={fmtDate(ymd(new Date()))} />
+      <Block label="Site">{b ? `${b.name}, ${b.address}${b.city ? `, ${b.city}` : ""}` : "—"}</Block>
+      <Block label="Scope">{w.customerRequest || "—"}</Block>
+      {units.length === 0 ? <p className="text-[13px] text-ink-3">No units recorded at this building.</p> : (
+        <table className="w-full text-[12.5px] border-collapse" aria-label="Units">
+          <thead><tr className="border-b border-ink text-left"><th className="py-1.5">Tag</th><th>Type</th><th>Make / model</th><th>Serial #</th><th>Refrigerant</th><th>V / ph</th><th>Filters</th><th className="w-[30%]">Condition / readings / parts</th></tr></thead>
+          <tbody>{units.map((e) => (
+            <tr key={e.id} className="border-b border-line align-top">
+              <td className="py-2 font-mono">{e.tag}</td><td>{e.type}</td><td>{[e.manufacturer, e.model].filter(Boolean).join(" ")}</td><td className="font-mono">{e.serial}</td>
+              <td>{e.refrigerant}{e.refrigerantLbs ? ` · ${e.refrigerantLbs} lb` : ""}</td><td>{[e.voltage, e.phase && `${e.phase}ph`].filter(Boolean).join(" / ")}</td>
+              <td>{filtersText(unitFilters(e)) || e.filters}</td><td className="h-14" /></tr>))}
+          </tbody>
+        </table>)}
+      <p className="mt-6 text-[12px] text-ink-2">Checked by ____________________ · Date ____________</p>
+    </>
+  );
+}
+
 function EquipmentSheet({ id }: { id: number }) {
   const s = useStore(); const L = useLookups();
   const e = s.equipment.find((x) => x.id === id);

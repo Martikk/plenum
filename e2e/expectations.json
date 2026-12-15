@@ -814,5 +814,12 @@
   "^2 estimate type: not quoted 2 \\| PM proposal 1$",
   "^3 copy files: uploaded 201 \\| unlinked refused 400 \\| 1 file copied from #2\\. \\| again copies 0 \\| quote has 1 \\| axe: clean$",
   "^4 lists saved \\[\\[\"208\",\"575\"\\],\\[\"24x24x2\"\\],\\[\"MERV 11\"\\]\\] \\| too many refused 400 \\| on unit \\[\"208,575\",\"24x24x2\",\"MERV 11\"\\] \\| home Role / Skills true$"
+ ],
+ "wave73-parity-r27": [
+  "^1 System Access tab: true \\| own login listed: true \\| tech sees tab: false \\| axe: clean$",
+  "^2 milestone status saved: Crane booked=On hold, Units set=Done \\| bad status rejected: 400 \\| axe: clean$",
+  "^3 worksheet link on quote: true \\| rows: 1 \\| nameplate: true \\| no units on quote -> building units: 2 \\| axe: clean$",
+  "^4 note notify: mail to Theo true \\| link to the card true \\| chips cleared true \\| bad notify rejected 400$",
+  "^5 email dialog has per-file checkboxes: true$"
  ]
 }

@@ -8,6 +8,15 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-26", title: "Equipment worksheet, note alerts on any card", for: ["office", "management"],
+    items: [
+      "Quotes have a Worksheet button: a printable list of the units with nameplate data and space for readings and parts.",
+      "Notes on customers, buildings, units, contracts, people and other cards can notify staff by email (Notify…).",
+      "Project milestones have a status (Not started, In progress, On hold, Done).",
+      "A person's card shows their sign-in account under System Access.",
+    ],
+  },
+  {
     date: "2027-01-25", title: "Search by map position, copy files to the quote", for: ["office", "management"],
     items: [
       "Work order and role searches: GPS latitude / longitude ranges. Role search: Role created date (roles added from now on).",
