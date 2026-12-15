@@ -53,6 +53,8 @@ export interface CalcSettings {
   equipmentTypes?: string[]; manufacturers?: string[];
   /** Short codes for equipment types ("Rooftop Unit" → RTU) and the refrigerant list (T-37). */
   equipmentTypeCodes?: Record<string, string>; refrigerants?: string[];
+  /** M-664: reference lists offered on equipment (supply voltages, filter sizes and types). */
+  voltages?: string[]; filterSizes?: string[]; filterTypes?: string[];
   /** Alert the office when a tech has been on site (Responding) longer than this without an update. */
   safetyCheckHours?: number;
   /** Lone-worker alerts sent by the server (WorkSafeBC working alone), so nobody depends on an office browser being open:
@@ -925,6 +927,7 @@ export function positionsError(list: unknown): string | null {
 
 /* ---------- Equipment reference data (T-37) ---------- */
 export const DEFAULT_REFRIGERANTS = ["R-410A", "R-32", "R-454B", "R-22", "R-134a", "R-407A", "R-407C", "R-407F", "R-404A", "R-417A", "R-421A", "R-422A", "R-422D", "R-438A", "R-448A", "R-290", "R-600A", "R-717", "R-744", "R-1234YF", "R-1234ZE", "R-513A", "R-507A"];
+export const DEFAULT_VOLTAGES = ["120", "120/208", "208", "240", "277", "347", "460", "480", "575", "600"];
 export const refrigerantList = (settings: { refrigerants?: string[] }, current?: string) => {
   const list = settings.refrigerants?.length ? settings.refrigerants : DEFAULT_REFRIGERANTS;
   return current && !list.includes(current) ? [current, ...list] : list;

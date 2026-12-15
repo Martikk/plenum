@@ -153,7 +153,7 @@ function WoTable({ items, empty, pool, held, me }: { items: Item[]; empty: strin
   const meP = L.person(me);
   return (
     <table className="tbl" aria-label="Work orders">
-      <thead><tr><th>WO ID / Status</th><th>Bldg Name / Location</th><th>Sched Start</th>{held && <><th>Sched End</th><th>Due Date</th></>}<th className="text-right">Est / Worked</th><th>Type</th><th>City</th><th>Other Techs</th><th>Team Leader</th><th>Status &amp; Parts</th><th>Assigned</th><th>Created</th></tr></thead>
+      <thead><tr><th>WO ID / Status</th><th>Bldg Name / Location</th><th>Sched Start</th>{held && <><th>Sched End</th><th>Due Date</th></>}<th className="text-right">Est / Worked</th><th>Type</th><th>City</th><th>Other Techs</th><th>Team Leader</th><th>Status &amp; Parts</th><th>Role / Skills</th><th>Created</th></tr></thead>
       {[...groups].map(([g, rows]) => (
         <tbody key={g}>
           <tr><th colSpan={held ? 13 : 11} scope="colgroup" className="!bg-sunken text-left !text-[13px] !normal-case">{g} ({rows.length})</th></tr>

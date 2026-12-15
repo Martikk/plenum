@@ -425,6 +425,8 @@ export const files = {
   },
   /** A company file for a notice (T-32). */
   uploadNotice: async (f: File) => call<{ id: number; name: string; mime: string }>("/api/notice-files", { method: "POST", body: JSON.stringify(await prepare(f)) }),
+  /** M-181: copy the files of the linked quote / work order onto this one. */
+  copyFrom: (woId: number, fromId: number) => call<{ copied: number }>(`/api/work-orders/${woId}/files/copy`, { method: "POST", body: JSON.stringify({ from: fromId }) }),
   setPublic: (id: number, pub: boolean) => call(`/api/files/${id}`, { method: "PATCH", body: JSON.stringify({ public: pub }) }),
   remove: (id: number) => call(`/api/files/${id}`, { method: "DELETE" }),
   /** Object URL for an authenticated download (img src can't send headers). */

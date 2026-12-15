@@ -8,6 +8,16 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-25", title: "Search by map position, copy files to the quote", for: ["office", "management"],
+    items: [
+      "Work order and role searches: GPS latitude / longitude ranges. Role search: Role created date (roles added from now on).",
+      "Work order search › Estimate type: PM proposal and Not quoted.",
+      "Quote made from a work order (and the other way): Copy files from #… brings the photos and files across.",
+      "Settings: Voltages, Filter sizes and Filter types lists, suggested on each unit.",
+      "Classic Home grids: the Role / Skills column is labelled as such.",
+    ],
+  },
+  {
     date: "2027-01-24", title: "Schedule colours, building status and more", for: ["office", "management"],
     items: [
       "Work order › Schedule Colour: pick a colour for the schedule (Dispatch › Colour by › Work order); Automatic keeps the old colours.",

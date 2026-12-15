@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRightLeft, Hand, History, Plus, RotateCcw, ShieldCheck } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { companyForUnit, logoError, DEFAULT_COMPANY, DEFAULT_REFRIGERANTS, fmtDateTime, parseTypeLines, typeLines, type UnitProfile, GPP_GROUPS, PERMS, ROLE_PERMS, type AccessGroup, type CompanyInfo, type Perm } from "@/lib/logic";
+import { companyForUnit, logoError, DEFAULT_COMPANY, DEFAULT_REFRIGERANTS, DEFAULT_VOLTAGES, fmtDateTime, parseTypeLines, typeLines, type UnitProfile, GPP_GROUPS, PERMS, ROLE_PERMS, type AccessGroup, type CompanyInfo, type Perm } from "@/lib/logic";
 import { apiEnabled, saveAccessGroups, versions, type Version } from "@/lib/api";
 import { Field, UrgencyTag } from "@/components/ui";
 import { useStaffLabel } from "@/components/wave8";
@@ -31,6 +31,8 @@ export function CompanySettings() {
   const [types, setTypes] = useState(typeLines(s.settings.equipmentTypes, s.settings.equipmentTypeCodes));
   const [refr, setRefr] = useState((s.settings.refrigerants?.length ? s.settings.refrigerants : DEFAULT_REFRIGERANTS).join("\n"));
   const [mfr, setMfr] = useState((s.settings.manufacturers ?? []).join("\n"));
+  const [volt, setVolt] = useState((s.settings.voltages?.length ? s.settings.voltages : DEFAULT_VOLTAGES).join("\n"));
+  const [fsz, setFsz] = useState((s.settings.filterSizes ?? []).join("\n")); const [fty, setFty] = useState((s.settings.filterTypes ?? []).join("\n"));
   const [ok, setOk] = useState(false);
   const can = useCan();
   if (!can("settings.edit")) return null;
@@ -39,7 +41,7 @@ export function CompanySettings() {
     const clean = (p: UnitProfile) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, (v ?? "").trim()]).filter(([, v]) => v)) as UnitProfile;
     const unitProfiles = Object.fromEntries(units.map((u) => [u, clean(up[u] ?? {})]).filter(([, p]) => Object.keys(p as UnitProfile).length));
     s.setSettings({ ...s.settings, company: c, businessUnits: units, unitProfiles, zones: lines(zn).slice(0, 30), glCodes: Object.fromEntries(Object.entries(gl).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim().slice(0, 20)])),
-      ...(() => { const t = parseTypeLines(types); return { equipmentTypes: t.types.slice(0, 400), equipmentTypeCodes: t.codes }; })(), manufacturers: lines(mfr).slice(0, 200), refrigerants: lines(refr).map((x) => x.toUpperCase().slice(0, 20)).slice(0, 60) });
+      ...(() => { const t = parseTypeLines(types); return { equipmentTypes: t.types.slice(0, 400), equipmentTypeCodes: t.codes }; })(), manufacturers: lines(mfr).slice(0, 200), voltages: lines(volt).map((x) => x.slice(0, 20)).slice(0, 40), filterSizes: lines(fsz).map((x) => x.slice(0, 30)).slice(0, 200), filterTypes: lines(fty).map((x) => x.slice(0, 30)).slice(0, 60), refrigerants: lines(refr).map((x) => x.toUpperCase().slice(0, 20)).slice(0, 60) });
     setOk(true); setTimeout(() => setOk(false), 2000);
   };
   const t = (k: keyof CompanyInfo, label: string, wide = false) => (
@@ -58,6 +60,9 @@ export function CompanySettings() {
         <Field label="Equipment types" hint="Offered when adding units; add a short code after | (Rooftop Unit | RTU)"><textarea className="field min-h-28" value={types} onChange={(e) => setTypes(e.target.value)} placeholder={"Rooftop Unit | RTU\nBoiler | B\nMake-up Air Unit | MUA"} /></Field>
         <Field label="Refrigerants" hint="The list on each unit"><textarea className="field min-h-28 font-mono" value={refr} onChange={(e) => setRefr(e.target.value)} /></Field>
         <Field label="Manufacturers"><textarea className="field min-h-28" value={mfr} onChange={(e) => setMfr(e.target.value)} placeholder={"Trane\nCarrier\nLochinvar"} /></Field>
+        <Field label="Voltages" hint="Suggested on each unit"><textarea className="field min-h-28 font-mono" value={volt} onChange={(e) => setVolt(e.target.value)} /></Field>
+        <Field label="Filter sizes" hint="Suggested on each unit, with the price book's"><textarea className="field min-h-28 font-mono" value={fsz} onChange={(e) => setFsz(e.target.value)} placeholder={"20x25x2\n16x20x1"} /></Field>
+        <Field label="Filter types"><textarea className="field min-h-28" value={fty} onChange={(e) => setFty(e.target.value)} placeholder={"MERV 8\nMERV 13\nPleated"} /></Field>
       </div>
       {lines(bu).length > 0 && <div>
         <div className="label mb-1">Business unit letterheads &amp; codes</div>

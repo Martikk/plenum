@@ -209,6 +209,8 @@ export interface ContractRole { personId: number; type: RoleType; active: boolea
 
 export interface Role {
   id: number; type: RoleType; personId?: number; status: RoleStatus;
+  /** M-211: when the role was added (server stamp; roles from before R26 have none). */
+  createdAt?: string;
   start?: string; end?: string; instruction?: string; skill?: Skill; skillRequired?: boolean;
   remindIfNotStatus?: { status: RoleStatus; by: string };
   /** Date confirmation: office asks, the assignee confirms the scheduled visit. */
