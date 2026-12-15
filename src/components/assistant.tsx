@@ -24,18 +24,21 @@ const Out = ({ text, children }: { text: string; children?: React.ReactNode }) =
 export function WoAssistant({ w }: { w: WorkOrder }) {
   const ai = useAi(); const s = useStore();
   const [busy, setBusy] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null);
-  const [sum, setSum] = useState<string | null>(null); const [draft, setDraft] = useState<string | null>(null);
+  const [sum, setSum] = useState<string | null>(null); const [draft, setDraft] = useState<string | null>(null); const [scope, setScope] = useState<string | null>(null);
+  const office = s.persona !== "tech";
   if (!ai.ready) return null;
-  const run = async (task: "summary" | "draft-work") => { setBusy(task); setErr(null); try { const r = await aiWorkOrder(w.id, task); if (task === "summary") setSum(r.text); else setDraft(r.text); } catch (e) { setErr((e as Error).message); } finally { setBusy(null); } };
+  const run = async (task: "summary" | "draft-work" | "draft-scope") => { setBusy(task); setErr(null); try { const r = await aiWorkOrder(w.id, task); if (task === "summary") setSum(r.text); else if (task === "draft-scope") setScope(r.text); else setDraft(r.text); } catch (e) { setErr((e as Error).message); } finally { setBusy(null); } };
   return (
     <section className="card p-3" aria-label="Assistant">
       <div className="flex flex-wrap items-center gap-2">
         <Sparkles size={14} className="text-ink-3" /><span className="font-semibold text-[14px] flex-1">Assistant</span>
         <button className="btn btn-sm" disabled={!!busy} onClick={() => run("summary")}>{busy === "summary" ? "Working…" : "Summarize"}</button>
+        {w.kind === "QO" && !w.closed && office && <button className="btn btn-sm" disabled={!!busy} onClick={() => run("draft-scope")}>{busy === "draft-scope" ? "Working…" : "Draft customer scope"}</button>}
         {w.kind === "WO" && !w.closed && <button className="btn btn-sm" disabled={!!busy} onClick={() => run("draft-work")}>{busy === "draft-work" ? "Working…" : "Draft work performed"}</button>}
       </div>
       {err && <p role="alert" className="mt-1 text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
       {sum && <Out text={sum} />}
+      {scope && <Out text={scope}>{!/^Not enough information/.test(scope) && <button className="btn btn-sm ml-auto" onClick={() => { s.updateWO(w.id, { workRecommended: scope }); setScope(null); }}><Check size={13} />{w.workRecommended ? "Replace Work recommended" : "Use as Work recommended"}</button>}</Out>}
       {draft && <Out text={draft}>{!/^Not enough information/.test(draft) && <button className="btn btn-sm ml-auto" onClick={() => { s.updateWO(w.id, { workPerformed: w.workPerformed ? `${w.workPerformed}\n\n${draft}` : draft }); setDraft(null); }}><Check size={13} />{w.workPerformed ? "Append to Work performed" : "Use as Work performed"}</button>}</Out>}
     </section>
   );
