@@ -8,6 +8,13 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-21", title: "Follow buildings, organizations and contracts", for: ["office", "management"],
+    items: [
+      "Watch on a building, organization or contract card: new work orders, quotes and notes there show in your bell.",
+      "Settings › Automatic emails: Watch digest — every morning each follower gets the day's new work and notes on what they follow.",
+    ],
+  },
+  {
     date: "2027-01-20", title: "Part-day time off, timed email reminders and a low-margin email",
     items: [
       "Time off can start or end part-way through a day (Off from / Back at): the schedule blocks only those hours and the rest of the day can still be booked.",
