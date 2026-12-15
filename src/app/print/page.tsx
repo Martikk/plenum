@@ -122,11 +122,14 @@ function Doc() {
     const ctr = Number(q.get("contract")) ? s.contracts.find((c) => c.id === Number(q.get("contract"))) : undefined;
     const org = s.orgs.find((o) => o.id === (ctr ? ctr.orgId : Number(q.get("org"))));
     if (!org) return <p>Organization not found.</p>;
-    if (doc === "quotestatement") return <QuoteStatement org={org} contractId={ctr?.id} unit={unit} />;
+    // M-428/M-430: ?ids= limits the statement to the quotes or invoices picked on the contract card.
+    const picked = (q.get("ids") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0);
+    const pick = picked.length ? new Set(picked) : null;
+    if (doc === "quotestatement") return <QuoteStatement org={org} contractId={ctr?.id} unit={unit} pick={pick} />;
     const ids = new Set([org.id, ...s.orgs.filter((o) => o.parentId === org.id).map((o) => o.id)]);
     const today = new Date(); const ageOf = (d: string) => Math.floor((today.getTime() - new Date(d).getTime()) / 864e5);
     const only = q.get("unit");
-    const rows = s.invoices.filter((i) => i.status === "Sent" && ids.has(L.wo(i.woId)?.orgId ?? -1) && (!only || unitOfWo(i.woId) === only) && (!ctr || L.wo(i.woId)?.contractId === ctr.id)).sort((a, b) => a.date.localeCompare(b.date))
+    const rows = s.invoices.filter((i) => i.status === "Sent" && (!pick || pick.has(i.id)) && ids.has(L.wo(i.woId)?.orgId ?? -1) && (!only || unitOfWo(i.woId) === only) && (!ctr || L.wo(i.woId)?.contractId === ctr.id)).sort((a, b) => a.date.localeCompare(b.date))
       .map((i) => { const w = L.wo(i.woId)!; const total = invoiceTotal(i); return { i, w, total, age: ageOf(i.date) }; });
     const buckets = [["Current (0–30)", 0, 30], ["31–60", 31, 60], ["61–90", 61, 90], ["Over 90", 91, 1e9]] as const;
     const sum = rows.reduce((a, r) => a + r.total, 0);
@@ -224,10 +227,10 @@ function Doc() {
 }
 
 /** Open quotes for a customer or one contract (GPP Quote Statement, T-38). */
-function QuoteStatement({ org, contractId, unit }: { org: { id: number; name: string; address?: string; accountCode?: string }; contractId?: number; unit?: string }) {
+function QuoteStatement({ org, contractId, unit, pick }: { org: { id: number; name: string; address?: string; accountCode?: string }; contractId?: number; unit?: string; pick?: Set<number> | null }) {
   const s = useStore(); const L = useLookups();
   const ids = new Set([org.id, ...s.orgs.filter((o) => o.parentId === org.id).map((o) => o.id)]);
-  const rows = s.workOrders.filter((w) => w.kind === "QO" && ids.has(w.orgId) && (!contractId || w.contractId === contractId) && !["Approved", "Declined"].includes(w.quoteStatus ?? ""))
+  const rows = s.workOrders.filter((w) => w.kind === "QO" && ids.has(w.orgId) && (!contractId || w.contractId === contractId) && (pick ? pick.has(w.id) : !["Approved", "Declined"].includes(w.quoteStatus ?? "")))
     .sort((a, b) => a.id - b.id).map((w) => { const c = L.contract(w.contractId); return { w, amt: c ? economics(w, c, s.people, s.invoices).quote.sell : 0 }; });
   const sum = rows.reduce((a, r) => a + r.amt, 0);
   return (

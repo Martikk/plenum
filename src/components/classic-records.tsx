@@ -8,12 +8,20 @@ import type { Contract, Equipment, Invoice, Person, WorkOrder } from "@/lib/type
 import { InvoiceStatusBadge, QuoteStatusBadge, WOStatusBadge } from "@/components/ui";
 import { CTable } from "@/components/classic";
 
+/** M-428/M-430: an optional Select column (pick rows for a statement). `can` limits which rows can be picked. */
+export interface Pick { on: Set<number>; set: (id: number, v: boolean) => void; can?: (id: number) => boolean; what: string }
+const pickCol = <T,>(pick: Pick | undefined, id: (r: T) => number) => (pick ? [{ h: "Select", c: (r: T) => {
+  const ok = !pick.can || pick.can(id(r));
+  return <input type="checkbox" aria-label={`Select ${pick.what} ${id(r)}`} disabled={!ok} title={ok ? undefined : "Only sent, unpaid invoices go on a statement"} checked={pick.on.has(id(r))} onChange={(e) => pick.set(id(r), e.target.checked)} />;
+} }] : []);
+
 const techOf = (w: WorkOrder, name: (id?: number) => string | undefined) => name(w.roles.find((r) => r.type === "Primary Tech")?.personId) ?? "";
 
-export function WoGrid({ rows, label, empty = "None." }: { rows: WorkOrder[]; label: string; empty?: string }) {
+export function WoGrid({ rows, label, empty = "None.", pick }: { rows: WorkOrder[]; label: string; empty?: string; pick?: Pick }) {
   const L = useLookups();
   const sorted = [...rows].sort((a, b) => b.id - a.id);
   return <CTable label={label} empty={empty} rows={sorted} cols={[
+    ...pickCol<WorkOrder>(pick, (w) => w.id),
     { h: "ID", c: (w) => <Link className="num text-primary font-medium" href={`/work-orders/view?id=${w.id}`}>{w.id}</Link> },
     { h: "WO/QO", c: (w) => w.kind },
     { h: "Type", c: (w) => { const c = L.contract(w.contractId); return c ? <span className="font-mono text-[12px]">{typeCode(c, w.kind).replace(/-(WO|QO)$/, "")}</span> : "—"; } },
@@ -26,9 +34,10 @@ export function WoGrid({ rows, label, empty = "None." }: { rows: WorkOrder[]; la
   ]} />;
 }
 
-export function InvGrid({ rows, label, empty = "No invoices." }: { rows: Invoice[]; label: string; empty?: string }) {
+export function InvGrid({ rows, label, empty = "No invoices.", pick }: { rows: Invoice[]; label: string; empty?: string; pick?: Pick }) {
   const s = useStore(); const L = useLookups();
   return <CTable label={label} empty={empty} rows={[...rows].sort((a, b) => b.id - a.id)} cols={[
+    ...pickCol<Invoice>(pick, (i) => i.id),
     { h: "Invoice #", c: (i) => <Link className="num text-primary" href={`/invoices?open=${i.id}`}>{i.id}</Link> },
     { h: "WO", c: (i) => <Link className="num text-primary" href={`/work-orders/view?id=${i.woId}`}>{i.woId}</Link> },
     { h: "Building", c: (i) => L.building(s.workOrders.find((w) => w.id === i.woId)?.buildingId ?? 0)?.name },

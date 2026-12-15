@@ -9,11 +9,11 @@ import { CopyContract } from "@/components/copy-record";
 import { MergeInto } from "@/components/admin-tools";
 import Link from "next/link";
 import { useState } from "react";
-import { FileSignature, Plus, Save } from "lucide-react";
+import { FileSignature, FileText, Plus, Save } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
 import { economics, fmtDate, money, pct, typeCode } from "@/lib/logic";
-import type { Contract, WorkOrder } from "@/lib/types";
+import type { Contract, Invoice, WorkOrder } from "@/lib/types";
 import { MarginMeter } from "@/components/ui";
 import { ContractBuildings, NewContract } from "@/components/contract-tools";
 import { RateLog } from "@/components/wave6";
@@ -70,10 +70,24 @@ export function ClassicContractCard({ c, setLayout }: { c: Contract; setLayout: 
       { key: "roles", label: "Roles", count: contractRoles(c).length, render: () => <ContractParties c={c} /> },
       { key: "billing", label: "Billing", render: () => <ContractBilling key={JSON.stringify(c)} c={c} /> },
       { key: "buildings", label: "Buildings", count: c.buildingIds.length, render: () => <ContractBuildings c={c} /> },
-      { key: "quotes", label: "Quotes", count: wos.filter((w) => w.kind === "QO").length, render: () => <><BulkStatus c={c} wos={wos} kind="quotes" /><WoGrid rows={wos.filter((w) => w.kind === "QO")} label="Quotes" empty="No quotes." /></> },
+      { key: "quotes", label: "Quotes", count: wos.filter((w) => w.kind === "QO").length, render: () => <><BulkStatus c={c} wos={wos} kind="quotes" /><StatementGrid c={c} kind="quotes" wos={wos.filter((w) => w.kind === "QO")} invs={[]} /></> },
       { key: "wos", label: "Work Orders", count: wos.filter((w) => w.kind === "WO").length, render: () => <WoGrid rows={wos.filter((w) => w.kind === "WO")} label="Work orders" empty="No work orders." /> },
-      { key: "invoices", label: "Invoices", count: invs.length, render: () => <><BulkStatus c={c} wos={wos} kind="invoices" /><InvGrid rows={invs} label="Invoices" /></> },
+      { key: "invoices", label: "Invoices", count: invs.length, render: () => <><BulkStatus c={c} wos={wos} kind="invoices" /><StatementGrid c={c} kind="invoices" wos={[]} invs={invs} /></> },
     ]} />;
+}
+
+/** M-428/M-430: pick quotes or invoices on the contract card for the Quote / Invoice statement (none picked = all open ones). */
+function StatementGrid({ c, kind, wos, invs }: { c: Contract; kind: "quotes" | "invoices"; wos: WorkOrder[]; invs: Invoice[] }) {
+  const [sel, setSel] = useState<Set<number>>(new Set());
+  const set = (id: number, v: boolean) => setSel((prev) => { const n = new Set(prev); if (v) n.add(id); else n.delete(id); return n; });
+  const ids = [...sel].sort((a, b) => a - b).join(",");
+  const label = kind === "quotes" ? "Quote statement" : "Invoice statement";
+  const bar = <div className="flex flex-wrap items-center gap-2 mb-2" role="group" aria-label={label}>
+    <Link className="btn btn-sm" href={`/print?doc=${kind === "quotes" ? "quotestatement" : "statement"}&contract=${c.id}${ids ? `&ids=${ids}` : ""}`}><FileText size={13} />{label}{sel.size ? ` (${sel.size} selected)` : " (all open)"}</Link>
+    {sel.size > 0 && <button className="btn btn-sm" onClick={() => setSel(new Set())}>Clear selection</button>}
+  </div>;
+  if (kind === "quotes") return <>{wos.length > 0 && bar}<WoGrid rows={wos} label="Quotes" empty="No quotes." pick={{ on: sel, set, what: "quote" }} /></>;
+  return <>{invs.length > 0 && bar}<InvGrid rows={invs} label="Invoices" pick={{ on: sel, set, what: "invoice", can: (id) => invs.find((i) => i.id === id)?.status === "Sent" }} /></>;
 }
 
 /** M-433: GPP "Set Quotes To Sent / Approved" and "Set Invoices To Sent" on the contract card. Only records that are ready move:

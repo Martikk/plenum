@@ -67,5 +67,32 @@ const layout = async (p, l) => { const g = p.getByRole('group', { name: 'Page la
     await panel.getByRole('button', { name: 'Add (approved)' }).click(); await p.waitForTimeout(2500);
     const saved = (await (await fetch(API + '/api/bootstrap', { headers: H(t) })).json()).timeOff.find((x) => x.note === 'Shortcut test');
     console.log('6 time off shortcuts: To follows From', to === plus3, '| saved +3 days', saved?.start === plus3 && saved?.end === plus3, '| axe:', ax); }
+
+  // 7 M-428/M-430: pick quotes / invoices on the contract card for the statement (demo, read only)
+  { const mt = await login('manager@plenum.demo');
+    const d = await (await fetch(API + '/api/bootstrap', { headers: H(mt) })).json();
+    const qc = d.contracts.find((c) => d.workOrders.filter((w) => w.kind === 'QO' && w.contractId === c.id).length >= 2);
+    const ic = d.contracts.find((c) => d.invoices.filter((i) => i.status === 'Sent' && d.workOrders.some((w) => w.id === i.woId && w.contractId === c.id)).length >= 1);
+    const m = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+    await signIn(m, 'manager@plenum.demo', 'plenum-demo');
+    await m.goto(B + `/contracts/view?id=${qc.id}`); await m.waitForTimeout(2500); await layout(m, 'Classic');
+    await m.getByRole('tab', { name: /^Quotes/ }).first().click(); await m.waitForTimeout(500);
+    const qid = d.workOrders.filter((w) => w.kind === 'QO' && w.contractId === qc.id).sort((a, b) => a.id - b.id)[0].id;
+    await m.getByLabel(`Select quote ${qid}`).check();
+    const qlink = m.getByRole('group', { name: 'Quote statement' }).getByRole('link');
+    const qtxt = (await qlink.innerText()).trim(); const qhref = await qlink.getAttribute('href');
+    const ax = (await axe(m)).join(',') || 'clean';
+    await m.goto(B + qhref); await m.waitForTimeout(2500);
+    const qrows = await m.locator('table tbody tr').count();
+    await m.goto(B + `/contracts/view?id=${ic.id}`); await m.waitForTimeout(2500); await layout(m, 'Classic');
+    await m.getByRole('tab', { name: /^Invoices/ }).first().click(); await m.waitForTimeout(500);
+    const cinv = d.invoices.filter((i) => d.workOrders.some((w) => w.id === i.woId && w.contractId === ic.id));
+    const sent = cinv.find((i) => i.status === 'Sent'); const other = cinv.find((i) => i.status !== 'Sent');
+    await m.getByLabel(`Select invoice ${sent.id}`).check();
+    const ihref = await m.getByRole('group', { name: 'Invoice statement' }).getByRole('link').getAttribute('href');
+    const otherOff = other ? await m.getByLabel(`Select invoice ${other.id}`).isDisabled() : true;
+    await m.goto(B + ihref); await m.waitForTimeout(2500);
+    const irows = await m.getByRole('cell', { name: new RegExp(`#?${sent.id}`) }).count();
+    console.log('7 statement picks: quote link', qtxt, '| href has ids', qhref.includes(`ids=${qid}`), '| quote rows', qrows, '| invoice href', ihref.includes(`ids=${sent.id}`), '| non-sent locked', otherOff, '| invoice on statement', irows > 0, '| axe:', ax); }
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });
