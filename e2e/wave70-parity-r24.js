@@ -32,12 +32,13 @@ const layout = async (p, l) => { const g = p.getByRole('group', { name: 'Page la
 
   // 3 the card shows them (classic tab and modern section), the History & notes search finds them
   const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-  p.on('pageerror', (e) => console.log('PE', e.message));
+  p.on('pageerror', (e) => console.log('PE', e.message)); if (process.env.DBG) p.on('console', (m) => m.type() === 'error' && console.log('CE', m.text().slice(0, 1500)));
   await signIn(p, email, pw);
   await p.goto(B + '/people?id=501'); await p.waitForTimeout(2500); await layout(p, 'Classic');
+  if (process.env.DBG) { await p.screenshot({ path: process.env.DBG }); console.log((await p.getByRole('tab').allInnerTexts()).join('|')); }
   await p.getByRole('tab', { name: /History & Files/ }).first().click(); await p.waitForTimeout(1200);
   const sec = p.getByRole('region', { name: 'Person files & notes' });
-  const classic = [await sec.getByText('Signed the access form').count(), await sec.getByRole('button', { name: 'access-form.pdf' }).count()];
+  const classic = [await sec.getByText('Signed the access form').count(), await sec.getByRole('button', { name: 'access-form.pdf', exact: true }).count()];
   const ax1 = (await axe(p)).join(',') || 'clean';
   await layout(p, 'Modern'); await p.waitForTimeout(1200);
   const modern = await p.getByRole('region', { name: 'Person files & notes' }).getByText('Signed the access form').count();
@@ -84,7 +85,7 @@ const layout = async (p, l) => { const g = p.getByRole('group', { name: 'Page la
   // 7 M-428/M-430: pick quotes / invoices on the contract card for the statement (demo, read only)
   { const mt = await login('manager@plenum.demo');
     const d = await (await fetch(API + '/api/bootstrap', { headers: H(mt) })).json();
-    const qc = d.contracts.find((c) => d.workOrders.filter((w) => w.kind === 'QO' && w.contractId === c.id).length >= 2);
+    const qc = d.contracts.find((c) => d.workOrders.filter((w) => w.kind === 'QO' && w.contractId === c.id).length >= 1);
     const ic = d.contracts.find((c) => d.invoices.filter((i) => i.status === 'Sent' && d.workOrders.some((w) => w.id === i.woId && w.contractId === c.id)).length >= 1);
     const m = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     await signIn(m, 'manager@plenum.demo', 'plenum-demo');
@@ -102,9 +103,12 @@ const layout = async (p, l) => { const g = p.getByRole('group', { name: 'Page la
     const cinv = d.invoices.filter((i) => d.workOrders.some((w) => w.id === i.woId && w.contractId === ic.id));
     const sent = cinv.find((i) => i.status === 'Sent'); const other = cinv.find((i) => i.status !== 'Sent');
     await m.getByLabel(`Select invoice ${sent.id}`).check();
-    const ihref = await m.getByRole('group', { name: 'Invoice statement' }).getByRole('link').getAttribute('href');
-    const otherOff = other ? await m.getByLabel(`Select invoice ${other.id}`).isDisabled() : true;
-    await m.goto(B + ihref); await m.waitForTimeout(2500);
+    void other; const lockInv = d.invoices.find((i) => i.status !== 'Sent' && d.workOrders.some((w) => w.id === i.woId && w.contractId));
+    const ihref0 = await m.getByRole('group', { name: 'Invoice statement' }).getByRole('link').getAttribute('href');
+    await m.goto(B + `/contracts/view?id=${d.workOrders.find((w) => w.id === lockInv.woId).contractId}`); await m.waitForTimeout(2500);
+    await m.getByRole('tab', { name: /^Invoices/ }).first().click(); await m.waitForTimeout(500);
+    const otherOff = await m.getByLabel(`Select invoice ${lockInv.id}`).isDisabled();
+    const ihref = ihref0; await m.goto(B + ihref); await m.waitForTimeout(2500);
     const irows = await m.getByRole('cell', { name: new RegExp(`#?${sent.id}`) }).count();
     console.log('7 statement picks: quote link', qtxt, '| href has ids', qhref.includes(`ids=${qid}`), '| quote rows', qrows, '| invoice href', ihref.includes(`ids=${sent.id}`), '| non-sent locked', otherOff, '| invoice on statement', irows > 0, '| axe:', ax); }
   await b.close();
