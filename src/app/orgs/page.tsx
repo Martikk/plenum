@@ -87,7 +87,7 @@ function OrgCard({ id }: { id: number }) {
     const wos = s.workOrders.filter((w) => ids.has(w.orgId));
     const revenue = wos.filter((w) => w.kind === "WO" && w.billType === "Billable").reduce((a, w) => { const c = L.contract(w.contractId); return a + (c ? economics(w, c, s.people, s.invoices).actual.sell : 0); }, 0);
     const invs = s.invoices.filter((i) => wos.some((w) => w.id === i.woId));
-    const outstanding = invs.filter((i) => i.status === "Sent").reduce((a, i) => a + invoiceSubtotal(i), 0);
+    const outstanding = invs.filter((i) => i.status === "Sent" && !i.paidByCard).reduce((a, i) => a + invoiceSubtotal(i), 0);
     return { ids, wos, revenue, invs, outstanding };
   }, [o, id, s.orgs, s.workOrders, s.invoices, s.people, L]);
   if (!o || !d) return <Empty>Organization not found. <Link className="text-primary" href="/orgs">All organizations</Link></Empty>;

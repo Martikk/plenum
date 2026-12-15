@@ -8,6 +8,15 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-27", title: "Card payments to QuickBooks, WIP with PST, role alert recipients", for: ["office", "management"],
+    items: [
+      "Invoices paid by credit card carry the payment date, drop off statements and balances, and go to QuickBooks as payments (card-payments file).",
+      "Work order register and Fees show WIP both without and with PST.",
+      "Role alerts can fire when a status is reached, and can email anyone you pick — staff, the assignee or the customer's contacts.",
+      "Projects: start the description from a template (Settings › Document templates › Project description).",
+    ],
+  },
+  {
     date: "2027-01-26", title: "Equipment worksheet, note alerts on any card", for: ["office", "management"],
     items: [
       "Quotes have a Worksheet button: a printable list of the units with nameplate data and space for readings and parts.",

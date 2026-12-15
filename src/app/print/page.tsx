@@ -63,7 +63,7 @@ function Doc() {
   const BASE = useCompany();
   // Each document's letterhead follows its contract's business unit (T-22); a statement takes ?unit= or its invoices' one unit.
   const unitOfWo = (woId?: number) => L.contract(L.wo(woId)?.contractId)?.businessUnit;
-  const stUnits = doc === "statement" ? [...new Set(s.invoices.filter((i) => i.status === "Sent").filter((i) => { const o = L.wo(i.woId)?.orgId; const org = s.orgs.find((x) => x.id === o); return o === Number(q.get("org")) || org?.parentId === Number(q.get("org")); }).map((i) => unitOfWo(i.woId)))] : [];
+  const stUnits = doc === "statement" ? [...new Set(s.invoices.filter((i) => i.status === "Sent" && !i.paidByCard).filter((i) => { const o = L.wo(i.woId)?.orgId; const org = s.orgs.find((x) => x.id === o); return o === Number(q.get("org")) || org?.parentId === Number(q.get("org")); }).map((i) => unitOfWo(i.woId)))] : [];
   const unit = doc === "invoice" ? unitOfWo(s.invoices.find((i) => i.id === id)?.woId) : doc === "statement" ? (q.get("unit") ?? (stUnits.length === 1 ? stUnits[0] : undefined)) : unitOfWo(id);
   const COMPANY = companyForUnit(BASE, s.settings.unitProfiles, unit);
 
@@ -129,7 +129,8 @@ function Doc() {
     const ids = new Set([org.id, ...s.orgs.filter((o) => o.parentId === org.id).map((o) => o.id)]);
     const today = new Date(); const ageOf = (d: string) => Math.floor((today.getTime() - new Date(d).getTime()) / 864e5);
     const only = q.get("unit");
-    const rows = s.invoices.filter((i) => i.status === "Sent" && (!pick || pick.has(i.id)) && ids.has(L.wo(i.woId)?.orgId ?? -1) && (!only || unitOfWo(i.woId) === only) && (!ctr || L.wo(i.woId)?.contractId === ctr.id)).sort((a, b) => a.date.localeCompare(b.date))
+    // M-491: an invoice paid by credit card is settled — it isn't owing on the statement.
+    const rows = s.invoices.filter((i) => i.status === "Sent" && !i.paidByCard && (!pick || pick.has(i.id)) && ids.has(L.wo(i.woId)?.orgId ?? -1) && (!only || unitOfWo(i.woId) === only) && (!ctr || L.wo(i.woId)?.contractId === ctr.id)).sort((a, b) => a.date.localeCompare(b.date))
       .map((i) => { const w = L.wo(i.woId)!; const total = invoiceTotal(i); return { i, w, total, age: ageOf(i.date) }; });
     const buckets = [["Current (0–30)", 0, 30], ["31–60", 31, 60], ["61–90", 61, 90], ["Over 90", 91, 1e9]] as const;
     const sum = rows.reduce((a, r) => a + r.total, 0);

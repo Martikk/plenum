@@ -71,7 +71,7 @@ async function signin(b, email, opts = { viewport: { width: 1440, height: 900 } 
   await m.getByRole('button', { name: /^Add alert for / }).first().click();
   const g = m.getByRole('group', { name: /^Alert for / }).first();
   const past = new Date(Date.now() - 36e5); past.setMinutes(past.getMinutes() - past.getTimezoneOffset());
-  await g.getByLabel('Alert time').fill(past.toISOString().slice(0, 16)); await g.getByRole('combobox').selectOption('Complete');
+  await g.getByLabel('Alert time').fill(past.toISOString().slice(0, 16)); await g.getByLabel('Alert status').selectOption('Complete');
   await g.getByRole('button', { name: 'Set' }).click(); await m.waitForTimeout(2000);
   // The role save can land a moment after the UI shows it on a slow runner: ask the server for up to ~10 s.
   let planned = false;

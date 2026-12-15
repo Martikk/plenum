@@ -111,7 +111,7 @@ export function statementDoc(d: DocData, orgId: number, unit?: string, today = n
   const org = d.orgs.find((o) => o.id === orgId); if (!org) return null;
   const ids = new Set([org.id, ...d.orgs.filter((o) => o.parentId === org.id).map((o) => o.id)]);
   const wo = (id: number) => d.workOrders.find((w) => w.id === id);
-  const sent = d.invoices.filter((i) => i.status === "Sent" && ids.has(wo(i.woId)?.orgId ?? -1));
+  const sent = d.invoices.filter((i) => i.status === "Sent" && !i.paidByCard && ids.has(wo(i.woId)?.orgId ?? -1));
   const units = [...new Set(sent.map((i) => unitOf(d, wo(i.woId))))];
   const u = unit ?? (units.length === 1 ? units[0] : undefined);
   const rows = sent.filter((i) => !unit || unitOf(d, wo(i.woId)) === unit).sort((a, b) => a.date.localeCompare(b.date))

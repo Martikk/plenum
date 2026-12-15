@@ -7,7 +7,7 @@ import { fmtDateTime, unitCode } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { Field } from "@/components/ui";
 import { apiEnabled, qboPrepareReexport, qboStamp } from "@/lib/api";
-import { DEFAULT_QBO, fmtQboDate, qboCreditRows, qboCustomer, qboDue, qboInvoiceRows, QBO_CREDIT_HEADERS, QBO_INVOICE_HEADERS, type QboCfg } from "@/lib/qbo";
+import { DEFAULT_QBO, fmtQboDate, qboCardPaymentRows, qboCreditRows, qboCustomer, qboDue, qboInvoiceRows, QBO_CREDIT_HEADERS, QBO_INVOICE_HEADERS, QBO_PAYMENT_HEADERS, type QboCfg } from "@/lib/qbo";
 import type { Invoice, WorkOrder } from "@/lib/types";
 
 type Qbo = QboCfg;
@@ -34,6 +34,7 @@ export function QboExport({ collapsible = false }: { collapsible?: boolean } = {
     try {
       if (invs.some((i) => !i.credit)) downloadCSV(`qbo-invoices${suffix}`, QBO_INVOICE_HEADERS, qboInvoiceRows(invs, look, q));
       if (credits) downloadCSV(`qbo-credit-memos${suffix}`, QBO_CREDIT_HEADERS, qboCreditRows(invs, look, q));
+      if (invs.some((i) => !i.credit && i.paidByCard)) downloadCSV(`qbo-card-payments${suffix}`, QBO_PAYMENT_HEADERS, qboCardPaymentRows(invs, look, q));
       const ids = invs.map((i) => i.id);
       const n = apiEnabled ? await qboStamp(ids) : (s.markQboExported(ids), ids.length);
       setMsg(`${invs.length} exported${n < invs.length ? ` (${invs.length - n} were already in QuickBooks)` : ""}. They won't be in the next export unless prepared for re-export.`);
@@ -88,6 +89,7 @@ export function QboSettings() {
         <Field label="Tax code for GST lines"><input className="field" value={q.taxCode} onChange={(e) => setQ({ ...q, taxCode: e.target.value })} /></Field>
         <Field label="Tax code for no-GST lines"><input className="field" placeholder="Exempt" value={q.taxCodeExempt ?? ""} onChange={(e) => setQ({ ...q, taxCodeExempt: e.target.value || undefined })} /></Field>
         <Field label="Payment terms (days)"><input className="field num" value={q.termsDays ?? 30} onChange={(e) => setQ({ ...q, termsDays: Number(e.target.value) || 30 })} /></Field>
+        <Field label="Card payments deposit to"><input className="field" placeholder="Undeposited Funds" value={q.cardDepositAccount ?? ""} onChange={(e) => setQ({ ...q, cardDepositAccount: e.target.value || undefined })} /></Field>
         <Field label="Location column"><select className="field" value={q.location ?? "site"} onChange={(e) => setQ({ ...q, location: e.target.value as "site" | "unit" })}><option value="site">Site name</option><option value="unit">Business unit code</option></select></Field>
       </div>
       <div className="label mt-3 mb-1">Product/Service per invoice line type</div>

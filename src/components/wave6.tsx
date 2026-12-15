@@ -143,7 +143,7 @@ export function ContractReport({ from, to }: { from: string; to: string }) {
     for (const w of wos) { const e = economics(w, c, s.people, s.invoices); sell += e.actual.sell; cost += e.actual.totalCostPst; hours += e.actual.hours; }
     const invs = s.invoices.filter((i) => wos.some((w) => w.id === i.woId));
     const invoiced = invs.filter((i) => i.status === "Sent" || i.status === "Paid").reduce((a, i) => a + invoiceSubtotal(i), 0);
-    const outstanding = invs.filter((i) => i.status === "Sent").reduce((a, i) => a + invoiceSubtotal(i), 0);
+    const outstanding = invs.filter((i) => i.status === "Sent" && !i.paidByCard).reduce((a, i) => a + invoiceSubtotal(i), 0);
     const open = wos.filter((w) => deriveStatus(w) !== "Closed" && !w.closed).length;
     return { c, n: wos.length, open, hours, sell, cost, gm: sell > 0 ? (sell - cost) / sell : null, invoiced, outstanding };
   }).filter((r) => r.n > 0).sort((a, b) => b.sell - a.sell), [s.contracts, s.workOrders, s.invoices, s.people, from, to]);

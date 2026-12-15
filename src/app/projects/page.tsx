@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Check, Copy, FolderKanban, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
-import { deriveStatus, fmtDate, money, pct, projectRollup, ymd } from "@/lib/logic";
+import { DEFAULT_COMPANY, deriveStatus, fmtDate, mergeFields, money, pct, projectRollup, ymd } from "@/lib/logic";
 import { Chip, Empty, Field, PageHeader, WOStatusBadge } from "@/components/ui";
 import { ClassicCard, ClassicSearch, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
 import type { MilestoneStatus, Project, ProjectStatus } from "@/lib/types";
@@ -109,6 +109,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
   const cur = p ?? ({ ...d, id: 0, updatedAt: "", updatedBy: "" } as Project);
   const r = projectRollup(cur, { workOrders: s.workOrders, contracts: s.contracts, people: s.people, invoices: s.invoices });
   const office = s.people.filter((x) => x.kind === "staff");
+  const projTpls = s.docTemplates.filter((t) => t.doc === "project");
   const save = (patch: Partial<Draft>) => { if (!p) return; s.saveProject({ ...p, ...patch }); };
   const candidates = s.workOrders.filter((w) => !cur.woIds.includes(w.id)).sort((a, b) => Number(b.orgId === cur.orgId) - Number(a.orgId === cur.orgId) || b.id - a.id).slice(0, 300);
   const nextMs = Math.max(0, ...cur.milestones.map((m) => m.id)) + 1;
@@ -239,6 +240,12 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
             <Field label="Due"><input type="date" className="field" value={d.due ?? ""} min={d.start} onChange={(e) => setD({ ...d, due: e.target.value || undefined })} /></Field>
             <Field label="Parent project"><select className="field" value={d.parentId ?? ""} onChange={(e) => setD({ ...d, parentId: e.target.value ? Number(e.target.value) : undefined })}><option value="">—</option>{parentOpts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
             <Field label="Description" className="sm:col-span-3"><textarea className="field min-h-16" maxLength={2000} value={d.description ?? ""} onChange={(e) => setD({ ...d, description: e.target.value || undefined })} /></Field>
+            {/* M-583: start the description from a Settings › Document templates "Project description" text. */}
+            {projTpls.length > 0 && <Field label="Use template"><select className="field" value="" onChange={(e) => { const t = projTpls.find((x) => x.id === Number(e.target.value)); if (!t) return;
+              if (d.description?.trim() && !confirm("Replace the description with the template?")) return;
+              const org = s.orgs.find((o) => o.id === d.orgId);
+              setD({ ...d, description: mergeFields(t.body, { customer: org?.name, date: fmtDate(ymd(new Date()) + "T12:00"), company: (s.settings.company ?? DEFAULT_COMPANY).name, phone: (s.settings.company ?? DEFAULT_COMPANY).phone }).slice(0, 2000) }); }}>
+              <option value="">Pick a template…</option>{projTpls.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>}
           </div>
           <div className="flex gap-2">
             <button className="btn btn-primary" disabled={!d.name.trim()} onClick={() => { const nid = s.saveProject({ ...d, name: d.name.trim() }); setEditing(false); onSaved(nid); }}><Check size={14} />Save</button>

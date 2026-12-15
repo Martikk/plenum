@@ -212,7 +212,9 @@ export interface Role {
   /** M-211: when the role was added (server stamp; roles from before R26 have none). */
   createdAt?: string;
   start?: string; end?: string; instruction?: string; skill?: Skill; skillRequired?: boolean;
-  remindIfNotStatus?: { status: RoleStatus; by: string };
+  /** Role alert (T-8, M-628): "late" (default) emails when `status` isn't reached by `by`; "reached" emails once it is.
+   *  `to`: people to email (staff or customer contacts; 0 = whoever holds the role). None = coordinators + safety list. */
+  remindIfNotStatus?: { status: RoleStatus; by: string; when?: "late" | "reached"; to?: number[] };
   /** Date confirmation: office asks, the assignee confirms the scheduled visit. */
   confirmRequestedAt?: string; confirmedAt?: string;
   /** The customer's answer in the portal (T-40): confirmed the time, or asked for another one. */
@@ -262,6 +264,8 @@ export interface Invoice {
   note?: string;
   /** The customer paid by credit card (filter in Invoices). */
   paidByCard?: boolean;
+  /** M-491: the day the card payment went through (goes into the QuickBooks card-payments file). */
+  cardPaidOn?: string;
   credit?: boolean; creditFor?: number; // credit note against invoice `creditFor`
   /** Last automatic "unpaid invoice" reminder (set by the server; T-25). */
   remindedAt?: string; reminders?: number;
@@ -441,7 +445,7 @@ export interface Issue {
 }
 
 /* ---------- Document templates (text blocks on quotes, invoices, field reports) ---------- */
-export type DocKind = "quote" | "invoice" | "wo";
+export type DocKind = "quote" | "invoice" | "wo" | "project";
 export type DocSlot = "intro" | "scope" | "exclusions" | "terms" | "closing";
 export interface DocTemplate {
   id: number; name: string; doc: DocKind; slot: DocSlot; body: string;
