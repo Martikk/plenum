@@ -29,7 +29,7 @@ const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
     await p.getByRole('button', { name: /^Time off/ }).first().click(); await p.waitForTimeout(500);
     const panel = p.locator('section').filter({ has: p.getByRole('heading', { name: 'Time off & holidays' }) });
     await panel.getByLabel('Who').selectOption({ label: 'Theo Tech' }); await panel.getByLabel('Type').selectOption('Other');
-    await panel.getByLabel('Off from (time, first day)').fill('13:00'); await panel.getByLabel('Note').fill('Dentist');
+    await panel.getByLabel('Leaves at (first day)').fill('13:00'); await panel.getByLabel('Note').fill('Dentist');
     await panel.getByRole('button', { name: 'Add (approved)' }).click(); await p.waitForTimeout(2500);
     const saved = (await boot()).timeOff.find((x) => x.note === 'Dentist');
     const listed = await panel.getByText(/13:00/).count();
