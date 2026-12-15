@@ -28,7 +28,7 @@ Standard for every task (not repeated below):
 | R11 | Customer, building and equipment records | T-34 ✔, T-35 ✔, T-36 ✔, T-37 ✔, T-38 ✔, T-39 ✔, T-40 ✔, T-41 ✔, T-42 ✔ (branch `claude/parity-r11`) | P2 |
 | R12 | Design polish | T-43 ✔ (branch `claude/parity-r12`) | P3 |
 | R13 | Remaining P1/P2 gaps that need no business input | T-52 ✔, T-53 ✔, T-54 ✔, T-55 ✔, T-56 ✔, T-57 ✔ (branch `claude/parity-r13`) | P1 + P2 |
-| R19 | Search registers, invoice detail, WO history, shortcuts | T-58 (branch `claude/parity-r19`, API `claude/parity-r19`) | P3 |
+| R19 | Search registers, invoice detail, WO history, shortcuts |  (branch `claude/parity-r19`) | P3 |
 
 Cut-over gate: R1–R7 done = every P1 row closed. GPP can then run read-only in parallel while R7+ ship.
 
