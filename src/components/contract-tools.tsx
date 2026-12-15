@@ -59,6 +59,11 @@ export function ContractEditor({ c }: { c: Contract }) {
           {flag("lockRates", "Lock Rates", "Protected from bulk rate updates and fee increases")}
           {flag("ratesTemplate", "Rates Template", "Template for new contracts of the same type & service")}
           {flag("invoiceDetail", "Invoice Detail", "Invoices print with the labour & material detail")}
+          {d.invoiceDetail && (["invoiceNoLabourDetail", "invoiceNoMaterialDetail"] as const).map((k) => (
+            <label key={k} className="flex items-start gap-3 cursor-pointer pl-7">
+              <input type="checkbox" className="mt-1" disabled={!mgmt} checked={!d[k]} onChange={(e) => setD({ ...d, [k]: e.target.checked ? undefined : true })} />
+              <span><span className="font-medium">{k === "invoiceNoLabourDetail" ? "Labour detail" : "Material detail"}</span><span className="block text-[12.5px] text-ink-3">{k === "invoiceNoLabourDetail" ? "Print the labour table (date, technician, hours, rate)" : "Print the materials table (item, qty, amount)"}</span></span>
+            </label>))}
           {flag("creditApproved", "Credit Approved", "Accounting approved credit terms for this account")}
           {flag("autoRenew", "Auto-Renew", "Renews automatically at the end date")}
           {flag("internal", "Internal", "Own work (shop, warranty, training): not customer revenue")}

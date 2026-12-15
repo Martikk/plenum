@@ -681,6 +681,9 @@ function HistoryPanel({ w, since }: { w: WorkOrder; since?: string | null }) {
   const [flag, setFlag] = useState<NoteFlag | "">("");
   const [noteErr, setNoteErr] = useState<string | null>(null);
   const [tell, setTell] = useState<number[]>([]);
+  /** History type / flag filter (GPP History & Files "Type" dropdown, M-029). */
+  const [kindF, setKindF] = useState("");
+  const shown = w.history.filter((h) => !kindF || (kindF.startsWith("flag:") ? h.flag === kindF.slice(5) : h.kind === kindF));
   const privateNote = flag === "Private" || flag === "Encrypted";
   const add = async () => {
     const t = note.trim(); if (!t) return;
@@ -693,7 +696,7 @@ function HistoryPanel({ w, since }: { w: WorkOrder; since?: string | null }) {
   return (
             <div className="card">
               <div className="p-3 border-b border-line flex gap-2">
-                <input className="field flex-1 min-w-0" placeholder={flag === "Public" ? "Note the customer will see on the portal" : flag === "Private" ? "Private note — only people with the private-notes permission see it" : flag === "Encrypted" ? "Encrypted note — stored encrypted; you and people allowed to read private notes can open it" : "Add a note (visible to office)"} value={note} onChange={(ev) => setNote(ev.target.value)}
+                <input data-note-input className="field flex-1 min-w-0" aria-label="Note" placeholder={flag === "Public" ? "Note the customer will see on the portal" : flag === "Private" ? "Private note — only people with the private-notes permission see it" : flag === "Encrypted" ? "Encrypted note — stored encrypted; you and people allowed to read private notes can open it" : "Add a note (visible to office)"} value={note} onChange={(ev) => setNote(ev.target.value)}
                   onKeyDown={(ev) => { if (ev.key === "Enter" && note.trim()) void add(); }} />
                 <select className="field !w-28 shrink-0" aria-label="Note flag" value={flag} onChange={(ev) => setFlag(ev.target.value as NoteFlag | "")}>
                   <option value="">Internal</option><option value="Public">Public</option><option value="Pending">Pending</option><option value="Alert">Alert</option>{canNote("notes.private") && <option value="Private">Private</option>}{apiEnabled && <option value="Encrypted">Encrypted</option>}
@@ -703,8 +706,16 @@ function HistoryPanel({ w, since }: { w: WorkOrder; since?: string | null }) {
               {noteErr && <p role="alert" className="px-3 pt-2 text-[13px]" style={{ color: "var(--danger)" }}>{noteErr}</p>}
               {!privateNote && <NotifyPicker value={tell} onChange={setTell} />}
               <NoteTemplateChips onPick={(t) => setNote(t)} />
+              {w.history.length > 0 && <div className="px-3 pt-2 flex items-center gap-2 text-[13px]">
+                <select className="field !w-auto" aria-label="Filter history by type" value={kindF} onChange={(e) => setKindF(e.target.value)}>
+                  <option value="">All types</option>
+                  {(["Note", "Change", "Status", "Email Sent", "Alert", "File"] as const).filter((k) => w.history.some((h) => h.kind === k)).map((k) => <option key={k} value={k}>{k}</option>)}
+                  {(["Public", "Pending", "Alert", "Private"] as const).filter((k) => w.history.some((h) => h.flag === k)).map((k) => <option key={`f${k}`} value={`flag:${k}`}>{k} notes</option>)}
+                </select>
+                {kindF && <span className="text-ink-3" aria-live="polite">{shown.length} of {w.history.length}</span>}
+              </div>}
               <ol className="p-2">
-                {w.history.map((h) => (
+                {shown.map((h) => (
                   <li key={h.id} className={clsx("flex gap-3 px-2 py-2.5 rounded-md", since && h.at > since && "bg-primary-soft")}>
                     <span className="mt-1.5 w-2 h-2 rounded-full shrink-0" style={{ background: h.kind === "Alert" ? "var(--danger)" : h.kind === "Status" ? "var(--primary)" : h.kind === "Note" ? "var(--s-posted)" : "var(--border-strong)" }} />
                     <div className="min-w-0 flex-1">

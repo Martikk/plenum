@@ -14,12 +14,13 @@ import clsx from "clsx";
 import { Receipt, Download, FileDown, CheckCircle2, XCircle, Send, Undo2, UserRoundCog, Plus, Trash2, Copy } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
+import { INVOICE_STATUS_FILTERS, invoiceStatusKeys } from "@/lib/search-defs";
 import { economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, lineAmount, money2, GST, MARGIN_THRESHOLD, round2 } from "@/lib/logic";
 import { Chip, Empty, InvoiceStatusBadge, MarginMeter, PageHeader } from "@/components/ui";
 import type { Invoice, InvoiceLine, InvoiceStatus } from "@/lib/types";
 import { ClassicCard, ClassicSearch, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
 
-const FILTERS: (InvoiceStatus | "queue" | "all")[] = ["queue", "Draft", "Review Reqd", "Changes Reqd", "Approved", "Sent", "Paid", "all"];
+const FILTERS: (InvoiceStatus | "queue" | "all")[] = ["queue", "Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved", "Sent", "Paid", "Cancelled", "all"];
 
 function Check({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   return (
@@ -245,6 +246,7 @@ function ClassicInvoiceSearch({ setLayout }: { setLayout: (l: Layout) => void })
   const wo = (i: Invoice) => L.wo(i.woId); const con = (i: Invoice) => L.contract(wo(i)?.contractId); const org = (i: Invoice) => L.org(wo(i)?.orgId);
   return <ClassicSearch title="Invoices" setLayout={setLayout} rows={[...s.invoices].sort((a, b) => b.id - a.id)} rowKey={(i) => i.id} href={(i) => `/invoices?open=${i.id}`}
     extra={<div className="pt-2"><QboExport /></div>}
+    match={{ Status: (i, v) => invoiceStatusKeys(i, con(i), wo(i)).includes(v) }}
     fields={[
       { label: "Invoice ID", kind: "text", get: (i) => String(i.id) },
       { label: "Invoice/Credit", kind: "select", get: (i) => (i.credit ? "Credit" : "Invoice"), options: ["Invoice", "Credit"] },
@@ -259,7 +261,7 @@ function ClassicInvoiceSearch({ setLayout }: { setLayout: (l: Layout) => void })
       { label: "C/O Org", kind: "select", get: (i) => L.org(wo(i)?.coOrgId)?.name },
       { label: "Parent Org", kind: "select", get: (i) => L.org(org(i)?.parentId)?.name },
       { label: "Accnt Code", kind: "text", get: (i) => org(i)?.accountCode },
-      { label: "Status", kind: "select", get: (i) => i.status, options: ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved", "Sent", "Paid", "Cancelled"] },
+      { label: "Status", kind: "select", get: (i) => i.status, options: [...INVOICE_STATUS_FILTERS] },
       { label: "Paid by card", kind: "select", get: (i) => (i.paidByCard ? "Yes" : "No"), options: ["Yes", "No"] },
     ]}
     cols={[

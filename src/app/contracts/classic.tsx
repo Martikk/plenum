@@ -119,6 +119,8 @@ function ContractForm({ c, part }: { c: Contract; part: "main" | "fees" }) {
       {box("allInclusive", "All-Inclusive")}
       {box("poRequired", "PO Required")}
       {box("invoiceDetail", "Invoice Detail")}
+      {(["invoiceNoLabourDetail", "invoiceNoMaterialDetail"] as const).map((k) => { const label = k === "invoiceNoLabourDetail" ? "Invoice Labour Detail" : "Invoice Material Detail"; return (
+        <CRow key={k} label={label}><input type="checkbox" aria-label={label} className="mt-2.5" disabled={!mgmt || !d.invoiceDetail} checked={!!d.invoiceDetail && !d[k]} onChange={(e) => setD({ ...d, [k]: e.target.checked ? undefined : true })} /></CRow>); })}
       <CRow label="Name Suffix"><input aria-label="Name Suffix" className="field" maxLength={40} disabled={!mgmt} value={d.nameSuffix ?? ""} placeholder="e.g. Phase 2" onChange={(e) => setD({ ...d, nameSuffix: e.target.value || undefined })} /></CRow>
       {box("creditApproved", "Credit Approved")}
       {box("autoRenew", "Auto-Renew")}

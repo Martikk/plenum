@@ -176,6 +176,9 @@ export interface Contract {
   defaultRoles?: ContractRole[];
   /** Print invoices with the labour & material detail by default. */
   invoiceDetail?: boolean;
+  /** With invoice detail on: leave out the labour table / the materials table (GPP "Invoice Labour Detail" /
+   *  "Invoice Material Detail" unchecked, M-413). Unset = printed. */
+  invoiceNoLabourDetail?: boolean; invoiceNoMaterialDetail?: boolean;
   /** Billed "in care of" another organization (e.g. Strata Plan X c/o the management company). */
   coOrgId?: number;
   /** Pre-authorized amount per work order: techs see it; the office is warned when time + materials pass it. */

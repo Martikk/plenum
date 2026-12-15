@@ -753,5 +753,13 @@
   "^3 material columns known: true$",
   "^4 parts counter on WO list: true true \\| axe: clean$",
   "^5 building AI: 403 403$"
+ ],
+ "wave64-parity-r19": [
+  "^1 roles: overlap true \\| start-only misses mid day true \\| after range 0 \\| BU true \\| service true \\| description true \\| address true \\| no match 0 \\| axe: clean$",
+  "^2 time: \\{\"id\":1,\"work\":true,\"prep\":true,\"quote\":true,\"contract\":true,\"service\":true,\"firm\":true\\} \\| axe: clean$",
+  "^3 invoice status: Sent or Paid true \\| PO Required true \\| Classic options true \\| Classic count true \\| Cancelled chip true \\| axe: clean$",
+  "^4 invoice detail: no-labour → \\[labour, materials\\] \\[false,true\\] \\| no-material \\[true,false\\] \\| options on contract true \\| axe: clean$",
+  "^5 history: Ctrl\\+Alt\\+I focuses note true \\| type filter true \\| axe: clean$",
+  "^6 shortcuts help: true true true$"
  ]
 }
