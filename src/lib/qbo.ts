@@ -2,7 +2,7 @@
  * QuickBooks Online import files (Sales → Invoices → Import; credit notes as credit memos). Pure: the browser builds the
  * files, the server stamps what went in (/api/qbo/exported) so the next export of the same period is empty (T-15).
  */
-import { GST, type CalcSettings } from "./logic";
+import { GST, invoiceTotal, type CalcSettings } from "./logic";
 import type { Building, Invoice, InvoiceLine, Org, WorkOrder } from "./types";
 
 export type QboCfg = NonNullable<CalcSettings["qbo"]>;
@@ -39,7 +39,7 @@ export function qboInvoiceRows(invs: Invoice[], L: QboLookups, q: QboCfg): (stri
   const terms = q.termsDays ?? 30;
   return invs.filter((i) => !i.credit).flatMap((i) => {
     const w = L.wo(i.woId); const o = qboCustomer(w, L); const b = L.building(w?.buildingId);
-    return i.lines.map((l) => [i.id, o?.name ?? "", fmtQboDate(i.date, q.dateFormat), fmtQboDate(plusDays(i.date, terms), q.dateFormat), `Net ${terms}`, location(w, b, L, q), `WO #${i.woId}${w?.po ? ` · PO ${w.po}` : ""}`,
+    return i.lines.map((l) => [i.id, o?.name ?? "", fmtQboDate(i.date, q.dateFormat), fmtQboDate(plusDays(i.date, terms), q.dateFormat), `Net ${terms}`, location(w, b, L, q), `WO #${i.woId}${w?.po ? ` · PO ${w.po}` : ""}${i.paidByCard ? " · Paid by credit card" : ""}`,
       q.items?.[l.kind] || l.kind, l.description, ...qtyRate(l, l.amount), l.amount.toFixed(2), l.noGst ? (q.taxCodeExempt || "Exempt") : q.taxCode, (l.noGst ? 0 : l.amount * GST).toFixed(2), fmtQboDate(i.date, q.dateFormat)]);
   });
 }
@@ -50,5 +50,14 @@ export function qboCreditRows(invs: Invoice[], L: QboLookups, q: QboCfg): (strin
     const w = L.wo(i.woId); const o = qboCustomer(w, L); const b = L.building(w?.buildingId);
     return i.lines.map((l) => { const amt = -l.amount; return [`C${i.id}`, o?.name ?? "", fmtQboDate(i.date, q.dateFormat), location(w, b, L, q), `Credit against invoice ${i.creditFor ?? ""} · WO #${i.woId}`.replace("invoice  ·", "invoice ·"),
       q.items?.[l.kind] || l.kind, l.description, ...qtyRate(l, amt), amt.toFixed(2), l.noGst ? (q.taxCodeExempt || "Exempt") : q.taxCode, (l.noGst ? 0 : amt * GST).toFixed(2)]; });
+  });
+}
+
+/** M-491: invoices the customer paid by credit card, as QuickBooks payments (Receive payment import) against the invoice. */
+export const QBO_PAYMENT_HEADERS = ["*PaymentDate", "*Customer", "PaymentMethod", "DepositToAccount", "InvoiceNo", "*Amount", "Memo"];
+export function qboCardPaymentRows(invs: Invoice[], L: QboLookups, q: QboCfg): (string | number)[][] {
+  return invs.filter((i) => !i.credit && i.paidByCard).map((i) => {
+    const w = L.wo(i.woId);
+    return [fmtQboDate(i.cardPaidOn ?? i.date, q.dateFormat), qboCustomer(w, L)?.name ?? "", "Credit Card", q.cardDepositAccount || "Undeposited Funds", i.id, invoiceTotal(i).toFixed(2), `Card payment · WO #${i.woId}`];
   });
 }

@@ -69,6 +69,7 @@ export interface CalcSettings {
   quoteFollowUpDays?: number;
   /** QuickBooks Online export: date format of the QBO company, tax code for GST lines, product/service per line kind. */
   qbo?: { dateFormat: "dd/MM/yyyy" | "MM/dd/yyyy" | "yyyy-MM-dd"; taxCode: string; /** Tax code for lines marked "no GST" (default "Exempt"). */ taxCodeExempt?: string; items?: Record<string, string>; termsDays?: number;
+    /** M-491: QuickBooks account card payments are deposited to (default "Undeposited Funds"). */ cardDepositAccount?: string;
     /** Bills (supplier invoices): expense account per material type, tax codes, payment terms. */
     billAccounts?: Record<string, string>; billTaxCode?: string; billTaxCodeExempt?: string; billTermsDays?: number;
     /** QuickBooks "Location" column: the site (default) or the contract's business unit code. */
@@ -318,8 +319,10 @@ export function economics(wo: WorkOrder, contract: Contract, people: Person[], i
   const done = wo.closed || deriveStatus(wo) === "Complete";
   const actualSell = !billable ? 0 : done && invoiced > 0 ? invoiced : Math.max(actual.sell, invoiced);
   const actualMargin = actualSell > 0 ? (actualSell - actual.totalCostPst) / actualSell : null;
-  const wip = Math.max(0, actual.totalCostPst - (invoiced > 0 ? actual.totalCostPst : 0));
-  return { quote, actual: { ...actual, sell: actualSell, margin: actualMargin }, invoiced, wip };
+  // WIP: cost of work not yet invoiced — GPP shows it with and without PST on parts (M-511).
+  const wip = invoiced > 0 ? 0 : Math.max(0, actual.totalCostPst);
+  const wipNoPst = invoiced > 0 ? 0 : Math.max(0, actual.labourCost + actual.matCost);
+  return { quote, actual: { ...actual, sell: actualSell, margin: actualMargin }, invoiced, wip, wipNoPst };
 }
 
 export const invoiceSubtotal = (i: Invoice) => i.lines.reduce((s, l) => s + l.amount, 0);
@@ -784,9 +787,9 @@ export function projectRollup(p: Project, ctx: { workOrders: WorkOrder[]; contra
 }
 
 /* ---------- Document templates ---------- */
-export const DOC_SLOTS: Record<DocKind, DocSlot[]> = { quote: ["intro", "scope", "exclusions", "terms", "closing"], invoice: ["intro", "terms", "closing"], wo: ["intro", "closing"] };
+export const DOC_SLOTS: Record<DocKind, DocSlot[]> = { quote: ["intro", "scope", "exclusions", "terms", "closing"], invoice: ["intro", "terms", "closing"], wo: ["intro", "closing"], project: ["scope"] };
 export const SLOT_LABEL: Record<DocSlot, string> = { intro: "Opening", scope: "Scope of work", exclusions: "Exclusions", terms: "Terms", closing: "Closing note" };
-export const DOC_LABEL: Record<DocKind, string> = { quote: "Quote", invoice: "Invoice", wo: "Field report" };
+export const DOC_LABEL: Record<DocKind, string> = { quote: "Quote", invoice: "Invoice", wo: "Field report", project: "Project description" };
 export const MERGE_FIELDS = ["customer", "site", "address", "wo", "po", "date", "valid_until", "total", "contact", "company", "phone"] as const;
 
 /** Template for a slot: the one picked on the record (0 = none), else the best-matching default (business unit beats contract type beats generic). */
@@ -831,14 +834,14 @@ export function lockedTimeChange(before: WorkOrder | null, after: WorkOrder, loc
   }
   return null;
 }
-/** Invoices dated in a closed period: only recording payment (Sent → Paid) is allowed. */
+/** Invoices dated in a closed period: only recording payment (Sent → Paid, or paid by card with its date) is allowed. */
 export function lockedInvoiceChange(before: Invoice | null, after: Invoice, lock?: string): string | null {
   if (!lock) return null;
   const msg = `Books are closed through ${lock}: invoices dated on or before it can't change (record payment only, or issue a credit note dated later)`;
   if (!before) return d10(after.date) <= lock ? msg : null;
   if (d10(before.date) > lock && d10(after.date) > lock) return null;
   // Compare content only: transport fields (_v version, _archived) aren't part of the invoice.
-  const strip = (x: Invoice) => JSON.stringify(Object.fromEntries(Object.entries(x).filter(([k]) => k !== "status" && !k.startsWith("_")).sort(([p], [q]) => p.localeCompare(q))));
+  const strip = (x: Invoice) => JSON.stringify(Object.fromEntries(Object.entries(x).filter(([k]) => !["status", "paidByCard", "cardPaidOn"].includes(k) && !k.startsWith("_")).sort(([p], [q]) => p.localeCompare(q))));
   const onlyPaid = strip(before) === strip(after) && (before.status === after.status || (before.status === "Sent" && after.status === "Paid"));
   return onlyPaid ? null : msg;
 }

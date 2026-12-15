@@ -821,5 +821,11 @@
   "^3 worksheet link on quote: true \\| rows: 1 \\| nameplate: true \\| no units on quote -> building units: 2 \\| axe: clean$",
   "^4 note notify: mail to Theo true \\| link to the card true \\| chips cleared true \\| bad notify rejected 400$",
   "^5 email dialog has per-file checkboxes: true$"
+ ],
+ "wave74-parity-r28": [
+  "^1 card: statement lists #2 only true \\| files qbo-card-payments,qbo-invoices \\| payment rows 1 \\| row true \\| invoice memo true \\| bad date 403 \\| axe: clean$",
+  "^2 WIP columns: true \\| fees WIP < WIP with PST: true \\| PST difference \\$7: 7\\.00$",
+  "^3 template saved 200 \\| description filled: true \\| axe: clean$",
+  "^4 role alert: \\{\"by\":\"\",\"to\":\\[0,60\\],\"when\":\"reached\",\"status\":\"Complete\"\\} \\| shown true \\| bad mode rejected 403 \\| axe: clean$"
  ]
 }

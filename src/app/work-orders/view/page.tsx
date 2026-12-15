@@ -471,24 +471,37 @@ function RoleInstruction({ w, roleId, text }: { w: WorkOrder; roleId: number; te
 
 /** GPP role alert: "alert if not <status> by <time>"; the server sends it to the coordinator (or office) and the tech. */
 function RoleAlert({ w, roleId }: { w: WorkOrder; roleId: number }) {
-  const s = useStore(); const r = w.roles.find((x) => x.id === roleId)!;
+  const s = useStore(); const L = useLookups(); const r = w.roles.find((x) => x.id === roleId)!;
   const [open, setOpen] = useState(false);
-  const [st, setSt] = useState<RoleStatus>(r.remindIfNotStatus?.status ?? "Responding");
-  const [by, setBy] = useState(r.remindIfNotStatus?.by ? toLocalInput(r.remindIfNotStatus.by) : "");
-  const set = (v: WorkOrder["roles"][number]["remindIfNotStatus"]) => s.updateWO(w.id, { roles: w.roles.map((x) => (x.id === roleId ? { ...x, remindIfNotStatus: v } : x)) });
   const ra = r.remindIfNotStatus;
+  const [st, setSt] = useState<RoleStatus>(ra?.status ?? "Responding");
+  const [when, setWhen] = useState<"late" | "reached">(ra?.when ?? "late");
+  const [by, setBy] = useState(ra?.by ? toLocalInput(ra.by) : "");
+  const [to, setTo] = useState<number[]>(ra?.to ?? []); const [add, setAdd] = useState("");
+  const set = (v: WorkOrder["roles"][number]["remindIfNotStatus"]) => s.updateWO(w.id, { roles: w.roles.map((x) => (x.id === roleId ? { ...x, remindIfNotStatus: v } : x)) });
+  // M-628: anyone on the job or at the customer can be told — staff, and contacts of the work order's organization.
+  const people = s.people.filter((p) => !p.anonymizedAt && (p.kind === "staff" || (p.orgId != null && (p.orgId === w.orgId || p.orgId === w.coOrgId))));
+  const who = (id: number) => (id === 0 ? "Assignee" : L.person(id)?.name ?? `#${id}`);
+  const recips = ra?.to?.length ? ` · to ${ra.to.map(who).join(", ")}` : "";
   if (!open) return (
     <div className="text-[12px] mt-1">{ra
-      ? <span className="inline-flex items-center gap-1" style={{ color: new Date(ra.by) < new Date() ? "var(--danger)" : "var(--text-2)" }}><Bell size={12} />Alert if not {ra.status} by {fmtDateTime(ra.by)}
+      ? <span className="inline-flex items-center gap-1 flex-wrap" style={{ color: ra.when !== "reached" && new Date(ra.by) < new Date() ? "var(--danger)" : "var(--text-2)" }}><Bell size={12} />
+          {ra.when === "reached" ? `Alert when ${ra.status}` : `Alert if not ${ra.status} by ${fmtDateTime(ra.by)}`}{recips}
           <button className="text-primary ml-1" onClick={() => setOpen(true)} aria-label={`Change alert for ${r.type}`}>Change</button>
           <button className="text-primary ml-1" onClick={() => set(undefined)} aria-label={`Remove alert for ${r.type}`}>Remove</button></span>
       : <button className="text-primary inline-flex items-center gap-1" onClick={() => setOpen(true)} aria-label={`Add alert for ${r.type}`}><Bell size={12} />Alert</button>}</div>);
   return (
     <div className="mt-1 flex flex-wrap items-end gap-1.5 text-[12px]" role="group" aria-label={`Alert for ${r.type}`}>
-      <label className="block"><span className="sr-only">Alert if not</span><select className="field !w-auto !py-0.5 !text-[12px]" value={st} onChange={(e) => setSt(e.target.value as RoleStatus)}>
-        {(["Assigned", "Responding", "Complete"] as RoleStatus[]).map((x) => <option key={x} value={x}>if not {x}</option>)}</select></label>
-      <label className="block"><span className="sr-only">by</span><input type="datetime-local" className="field !w-auto !py-0.5 !text-[12px]" value={by} onChange={(e) => setBy(e.target.value)} aria-label="Alert time" /></label>
-      <button className="btn btn-sm" disabled={!by} onClick={() => { set({ status: st, by: new Date(by).toISOString() }); setOpen(false); }}>Set</button>
+      <label className="block"><span className="sr-only">Alert mode</span><select className="field !w-auto !py-0.5 !text-[12px]" aria-label="Alert mode" value={when} onChange={(e) => setWhen(e.target.value as "late" | "reached")}>
+        <option value="late">if not reached</option><option value="reached">when reached</option></select></label>
+      <label className="block"><span className="sr-only">Status</span><select className="field !w-auto !py-0.5 !text-[12px]" aria-label="Alert status" value={st} onChange={(e) => setSt(e.target.value as RoleStatus)}>
+        {(["Assigned", "Responding", "Complete"] as RoleStatus[]).map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
+      {when === "late" && <label className="block"><span className="sr-only">by</span><input type="datetime-local" className="field !w-auto !py-0.5 !text-[12px]" value={by} onChange={(e) => setBy(e.target.value)} aria-label="Alert time" /></label>}
+      <label className="block"><span className="sr-only">Email</span><select className="field !w-auto !py-0.5 !text-[12px]" aria-label="Add alert recipient" value={add} onChange={(e) => { const v = e.target.value; setAdd(""); if (v !== "" && !to.includes(Number(v)) && to.length < 20) setTo([...to, Number(v)]); }}>
+        <option value="">{to.length ? "Add recipient…" : "Default recipients (coordinator)"}</option><option value="0">Assignee</option>
+        {people.filter((p) => !to.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}{p.kind !== "staff" ? " (customer)" : ""}</option>)}</select></label>
+      {to.map((id) => <span key={id} className="inline-flex items-center gap-1 px-2 h-6 rounded-full bg-primary-soft text-primary">{who(id)}<button type="button" aria-label={`Don't alert ${who(id)}`} onClick={() => setTo(to.filter((x) => x !== id))}>×</button></span>)}
+      <button className="btn btn-sm" disabled={when === "late" && !by} onClick={() => { set({ status: st, by: when === "late" ? new Date(by).toISOString() : "", ...(when === "reached" ? { when } : {}), ...(to.length ? { to } : {}) }); setOpen(false); }}>Set</button>
       <button className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>Cancel</button>
     </div>
   );
@@ -875,7 +888,8 @@ function ClassicFees({ w }: { w: WorkOrder }) {
     ["Total Cost with PST", e.quote.totalCostPst, e.actual.totalCostPst, null],
     ["Total Sell", e.quote.sell, e.actual.sell, e.actual.margin],
     ["Total Invoices", null, e.invoiced, null],
-    ["WIP", null, e.wip, null],
+    ["WIP", null, e.wipNoPst, null],
+    ["WIP with PST", null, e.wip, null],
   ];
   const fmt = (label: string, v: number | null) => (v == null ? "" : label === "Hours" ? v.toFixed(2) : money2(v));
   const box = "field !bg-sunken !h-8 !py-1 text-right num";

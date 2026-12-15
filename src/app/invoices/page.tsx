@@ -15,7 +15,7 @@ import { Receipt, Download, FileDown, CheckCircle2, XCircle, Send, Undo2, UserRo
 import { useLookups, useStore } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
 import { INVOICE_STATUS_FILTERS, invoiceStatusKeys } from "@/lib/search-defs";
-import { economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, lineAmount, money2, GST, MARGIN_THRESHOLD, round2 } from "@/lib/logic";
+import { economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, lineAmount, money2, GST, MARGIN_THRESHOLD, round2, ymd } from "@/lib/logic";
 import { Chip, Empty, InvoiceStatusBadge, MarginMeter, PageHeader } from "@/components/ui";
 import type { Invoice, InvoiceLine, InvoiceStatus } from "@/lib/types";
 import { ClassicCard, ClassicSearch, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
@@ -136,7 +136,8 @@ function Review({ inv }: { inv: Invoice }) {
             <ul className="space-y-1.5 text-[13px]">{checks.map((x) => <Check key={x.t} ok={x.ok}>{x.t}</Check>)}</ul>
           </div>
           <div><div className="label mb-1">Margin on this invoice</div><MarginMeter margin={thisMargin} /></div>
-          {!inv.credit && <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={!!inv.paidByCard} disabled={!can("invoices.edit")} onChange={(ev) => s.updateInvoice(inv.id, { paidByCard: ev.target.checked || undefined })} />Paid by credit card</label>}
+          {!inv.credit && <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={!!inv.paidByCard} disabled={!can("invoices.edit")} onChange={(ev) => s.updateInvoice(inv.id, { paidByCard: ev.target.checked || undefined, cardPaidOn: ev.target.checked ? inv.cardPaidOn ?? ymd(new Date()) : undefined })} />Paid by credit card
+            {inv.paidByCard && <input type="date" className="field !h-8 !w-auto" aria-label="Card payment date" value={inv.cardPaidOn ?? ""} disabled={!can("invoices.edit")} onChange={(ev) => s.updateInvoice(inv.id, { cardPaidOn: ev.target.value || undefined })} />}</label>}
           {inv.reviewNote && <div className="text-[13px] rounded-md p-2 border" style={{ background: "var(--warn-bg)", borderColor: "var(--warn-border)", color: "var(--warn)" }}>Note: {inv.reviewNote}</div>}
 
           {inv.status === "Draft" && <button className={clsx("btn w-full justify-center", !canApprove && "btn-primary")} onClick={() => s.setInvoiceStatus(inv.id, "Review Reqd")}>Submit for review</button>}
@@ -314,7 +315,7 @@ function ClassicInvoiceCard({ id, setLayout }: { id: number; setLayout: (l: Layo
           <CRow label="Sub Amount"><RO><span className="num">{money2(sub)}</span></RO></CRow>
           <CRow label={`GST @ ${round2(GST * 100)}%`}><RO><span className="num">{money2(invoiceGst(inv))}</span></RO></CRow>
           <CRow label="Amount Due"><RO><span className="num font-semibold">{money2(invoiceTotal(inv))}</span></RO></CRow>
-          <CRow label="Paid by card"><RO>{inv.paidByCard ? "Yes" : "No"}</RO></CRow>
+          <CRow label="Paid by card"><RO>{inv.paidByCard ? `Yes${inv.cardPaidOn ? ` · ${fmtDate(inv.cardPaidOn + "T12:00")}` : ""}` : "No"}</RO></CRow>
         </div>) },
       { key: "review", label: "Lines & Review", count: inv.lines.length, render: () => <Review inv={inv} /> },
     ]} />;

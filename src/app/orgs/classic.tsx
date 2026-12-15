@@ -70,7 +70,7 @@ export function ClassicOrgCard({ id, setLayout }: { id: number; setLayout: (l: L
   const wos = s.workOrders.filter((w) => ids.has(w.orgId));
   const invs = s.invoices.filter((i) => wos.some((w) => w.id === i.woId));
   const projects = s.projects.filter((p) => p.orgId != null && ids.has(p.orgId));
-  const outstanding = invs.filter((i) => i.status === "Sent").reduce((a, i) => a + invoiceSubtotal(i), 0);
+  const outstanding = invs.filter((i) => i.status === "Sent" && !i.paidByCard).reduce((a, i) => a + invoiceSubtotal(i), 0);
   return <ClassicCard icon={Building} id={o.id} title={o.name} sub={o.category} back={{ href: "/orgs", label: "Organizations" }} sections="Organization sections" setLayout={setLayout}
     badges={outstanding > 0 ? <span className="text-[12.5px] text-ink-2">Outstanding <span className="num font-medium">{money(outstanding)}</span></span> : undefined}
     actions={<><Link className="btn btn-sm" href={`/print?doc=statement&org=${id}`}><FileText size={14} />Statement</Link>
