@@ -8,6 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-22", title: "More search filters from GamePlanPro", for: ["office", "management"],
+    items: [
+      "Work order and role searches: Bill type › Any non-billable; GP% alerted date (when the low-margin email went).",
+      "Contract search: Account issue and Created date (new contracts from now on). Organization search: Status.",
+      "Organization card › Contracts shows the C/O organization. Company Notices: Alerts only.",
+    ],
+  },
+  {
     date: "2027-01-21", title: "Follow buildings, organizations and contracts", for: ["office", "management"],
     items: [
       "Watch on a building, organization or contract card: new work orders, quotes and notes there show in your bell.",

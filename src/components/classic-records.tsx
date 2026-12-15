@@ -44,6 +44,7 @@ export function ContractGrid({ rows, label }: { rows: Contract[]; label: string 
     { h: "ID", c: (c) => <Link className="num text-primary font-medium" href={`/contracts/view?id=${c.id}`}>{c.id}</Link> },
     { h: "Contract", c: (c) => `${c.type}-${c.serviceType}` },
     { h: "Customer", c: (c) => L.org(c.orgId)?.name },
+    { h: "C/O Org", c: (c) => (c.coOrgId ? L.org(c.coOrgId)?.name : "") },
     { h: "Building(s)", c: (c) => c.buildingIds.map((b, i) => <span key={b}>{i ? ", " : ""}<BuildingLink id={b} /></span>) },
     { h: "Start", c: (c) => <span className="num">{fmtDate(c.start)}</span> },
     { h: "End", c: (c) => <span className="num">{c.end ? fmtDate(c.end) : ""}</span> },

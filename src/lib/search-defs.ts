@@ -3,7 +3,7 @@
  * with the same features: filters kept in the URL, sorting, group-by totals ("report"), selection, CSV, saved searches.
  */
 import { materialSell, buildingsNear, contractRoles, deriveStatus, duplicateBuildingIds, duplicateOrgIds, pmPeriodOf, streetNumber, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
-import { BUILDING_POSITIONS, DECLINE_REASONS, MATERIAL_STATUSES, ORG_POSITIONS, SKILLS } from "./types";
+import { BUILDING_POSITIONS, DECLINE_REASONS, MATERIAL_STATUSES, ORG_POSITIONS, ORG_STATUSES, SKILLS } from "./types";
 import { TECH_ROLES } from "./types";
 import type { Building, Contract, Equipment, Invoice, MaterialEntry, Org, Person, PriceItem, Procedure, Project, Role, TimeEntry, TimeOff, WorkOrder } from "./types";
 import type { RecordHistory } from "./api";
@@ -82,7 +82,7 @@ const wo: Entity<WorkOrder> = {
     { key: "zone", label: "Zone", type: "select", options: (c) => opt(c.settings.zones ?? uniq(c.buildings.map((b) => b.zone))), get: (w, c) => c.buildings.find((b) => b.id === w.buildingId)?.zone },
     { key: "ctype", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (w, c) => c.contract(w.contractId)?.type },
     { key: "service", label: "Service type", type: "select", options: (c) => opt(uniq(c.contracts.map((k) => k.serviceType))), get: (w, c) => c.contract(w.contractId)?.serviceType },
-    { key: "bill", label: "Bill type", type: "select", options: () => opt(["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"]), get: (w) => w.billType },
+    { key: "bill", label: "Bill type", type: "select", options: () => [...opt(["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"]), ["nb", "Any non-billable"]], get: (w) => [w.billType, ...(w.billType.startsWith("Non") ? ["nb"] : [])] },
     { key: "urgency", label: "Urgency", type: "select", options: () => opt(["High", "Medium", "Low"]), get: (w) => w.urgency },
     { key: "internal", label: "Internal (contract)", type: "bool", get: (w, c) => !!c.contract(w.contractId)?.internal },
     { key: "kpiExcl", label: "KPI exclusion (contract)", type: "bool", get: (w, c) => !!c.contract(w.contractId)?.kpiExclude },
@@ -224,7 +224,7 @@ const time: Entity<TimeRow> = {
     { key: "date", label: "Work date", type: "date", get: (x) => x.t.date },
     { key: "note", label: "Note", type: "text", get: (x) => x.t.note },
     { key: "hours", label: "Hours", type: "num", get: (x) => x.t.hours },
-    { key: "bill", label: "Bill type", type: "select", options: () => opt(["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"]), get: (x) => x.w.billType },
+    { key: "bill", label: "Bill type", type: "select", options: () => [...opt(["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"]), ["nb", "Any non-billable"]], get: (x) => [x.w.billType, ...(x.w.billType.startsWith("Non") ? ["nb"] : [])] },
     { key: "woIds", label: "WO ID(s)", type: "ids", get: (x) => x.w.id },
     { key: "ctype", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (x, c) => c.contract(x.w.contractId)?.type },
     { key: "unit", label: "Business unit", type: "select", options: (c) => opt(c.settings.businessUnits ?? uniq(c.contracts.map((k) => k.businessUnit))), get: (x, c) => c.contract(x.w.contractId)?.businessUnit },
@@ -461,6 +461,7 @@ const org: Entity<Org> = {
     { key: "dups", label: "Duplicates (similar name)", type: "bool", get: (o, c) => duplicateOrgIds(c.orgs).has(o.id) },
     { key: "web", label: "Website", type: "text", get: (o) => o.web },
     { key: "created", label: "Created date", type: "date", get: (o) => o.createdAt?.slice(0, 10) },
+    { key: "status", label: "Status", type: "select", options: () => opt([...ORG_STATUSES]), get: (o) => o.status ?? "Active" },
   ],
   columns: [
     { key: "name", label: "Organization", get: (o) => o.name, href: (o) => `/orgs?id=${o.id}` },
@@ -526,6 +527,8 @@ const contract: Entity<Contract> = {
     { key: "card", label: "Card on file", type: "bool", get: (k) => !!k.cardOnFile },
     { key: "autoRenew", label: "Auto-renew", type: "bool", get: (k) => !!k.autoRenew },
     { key: "credit", label: "Credit approved", type: "bool", get: (k) => !!k.creditApproved },
+    { key: "issue", label: "Account issue", type: "bool", get: (k) => !!k.accountIssue },
+    { key: "created", label: "Created date", type: "date", get: (k) => k.createdAt?.slice(0, 10) },
     { key: "internal", label: "Internal", type: "bool", get: (k) => !!k.internal },
     { key: "kpiExcl", label: "KPI exclusion", type: "bool", get: (k) => !!k.kpiExclude },
     { key: "start", label: "Start date", type: "date", get: (k) => k.start },

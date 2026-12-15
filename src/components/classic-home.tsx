@@ -112,10 +112,10 @@ function NoticesGrid() {
   const s = useStore();
   const office = s.persona !== "tech";
   const [f, setF] = useState<{ text: string; alert: boolean; until: string; file?: Notice["file"] } | null>(null);
-  const today = ymd(new Date()); const [q, setQ] = useState("");
-  const list = s.notices.filter((n) => (!n.until || n.until >= today) && (!q.trim() || hit(`${n.text} ${n.by} ${n.file?.name ?? ""}`, q))).sort((a, b) => Number(b.alert) - Number(a.alert) || b.createdAt.localeCompare(a.createdAt));
+  const today = ymd(new Date()); const [q, setQ] = useState(""); const [alertsOnly, setAlertsOnly] = useState(false);
+  const list = s.notices.filter((n) => (!n.until || n.until >= today) && (!alertsOnly || n.alert) && (!q.trim() || hit(`${n.text} ${n.by} ${n.file?.name ?? ""}`, q))).sort((a, b) => Number(b.alert) - Number(a.alert) || b.createdAt.localeCompare(a.createdAt));
   return (
-    <Grid title="Company Notices" count={list.length} action={<><FilterBox label="Filter notices" q={q} setQ={setQ} />{office && !f && <button className="btn btn-sm" onClick={() => setF({ text: "", alert: false, until: "" })}><Plus size={13} />New notice</button>}</>}>
+    <Grid title="Company Notices" count={list.length} action={<><FilterBox label="Filter notices" q={q} setQ={setQ} /><label className="inline-flex items-center gap-1 text-[12.5px]"><input type="checkbox" checked={alertsOnly} onChange={(e) => setAlertsOnly(e.target.checked)} />Alerts only</label>{office && !f && <button className="btn btn-sm" onClick={() => setF({ text: "", alert: false, until: "" })}><Plus size={13} />New notice</button>}</>}>
       {f && (
         <form className="p-3 space-y-2 border-b border-line" aria-label="New company notice" onSubmit={(e) => { e.preventDefault(); if (!f.text.trim()) return; s.saveNotice({ text: f.text.trim(), alert: f.alert, until: f.until || undefined, ...(f.file ? { file: f.file } : {}) }); setF(null); }}>
           <textarea className="field" aria-label="Note" placeholder="Notice for everyone (on-call schedule, safety bulletin, office closure…)" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
