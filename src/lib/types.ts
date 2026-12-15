@@ -131,6 +131,8 @@ export interface Person {
   title?: string; skills?: Skill[];
   /** Senior techs allowed to self-schedule and send quotes (Option B). */
   canSelfSchedule?: boolean; canSendQuotes?: boolean;
+  /** Staff: the team leader this person reports to in the field (M-290). */
+  teamLeaderId?: number;
   email?: string; phone?: string;
   orgId?: number;            // customer contacts: their organization
   notes?: string;

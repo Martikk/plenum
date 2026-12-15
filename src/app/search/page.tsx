@@ -4,7 +4,7 @@ import { useArchive } from "@/lib/archive";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bookmark, ChevronDown, Copy, Download, Filter, Link2, ListChecks, RotateCcw, Sigma, Users } from "lucide-react";
+import { Bookmark, ChevronDown, Copy, Download, Filter, Link2, ListChecks, RotateCcw, Sigma, Users, Columns3 } from "lucide-react";
 import clsx from "clsx";
 import { PERSONAS, useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
@@ -80,7 +80,16 @@ function Search() {
   const [f, setF] = useState<Filters>(fromUrl);
   const [sort, setSort] = useState<{ key: string; desc: boolean } | undefined>(sp.get("sort") ? { key: sp.get("sort")!, desc: sp.get("desc") === "1" } : undefined);
   const [groupBy, setGroupBy] = useState(sp.get("g") ?? "");
-  const [more, setMore] = useState(false);
+  const [more, setMoreRaw] = useState(false);
+  // M-668 "Configure your screen": each register remembers its hidden columns and whether all filters are open (this browser).
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    try { setHidden(new Set(JSON.parse(localStorage.getItem(`plenum.search.hide.${ent.key}`) ?? "[]") as string[])); setMoreRaw(localStorage.getItem(`plenum.search.more.${ent.key}`) === "1"); }
+    catch { setHidden(new Set()); }
+  }, [ent.key]);
+  const setMore = (v: boolean) => { setMoreRaw(v); try { localStorage.setItem(`plenum.search.more.${ent.key}`, v ? "1" : "0"); } catch { /* private mode */ } };
+  const toggleCol = (k: string) => { const n = new Set(hidden); if (n.has(k)) n.delete(k); else n.add(k); setHidden(n); try { localStorage.setItem(`plenum.search.hide.${ent.key}`, JSON.stringify([...n])); } catch { /* private mode */ } };
+  const cols = ent.columns.filter((c, i) => i === 0 || !hidden.has(c.key));
   const [limit, setLimit] = useState(PAGE);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const st = useStore();
@@ -140,7 +149,7 @@ function Search() {
   const shown = more ? ent.fields : ent.fields.filter((x) => (x.group ?? "Main") === "Main" || f[x.key] || f[`${x.key}.from`] || f[`${x.key}.to`]);
 
   const officeCan = useCan();
-  const csv = (rs: unknown[]) => downloadCSV(`plenum-${ent.key}`, ent.columns.map((c) => c.label), rs.map((r) => ent.columns.map((c) => { const v = c.get(r, h); return c.kind === "pct" && typeof v === "number" ? (v * 100).toFixed(1) : (v as string | number | null | undefined); })));
+  const csv = (rs: unknown[]) => downloadCSV(`plenum-${ent.key}`, cols.map((c) => c.label), rs.map((r) => cols.map((c) => { const v = c.get(r, h); return c.kind === "pct" && typeof v === "number" ? (v * 100).toFixed(1) : (v as string | number | null | undefined); })));
   const toggleSort = (k: string) => setSort((x) => ({ key: k, desc: x?.key === k ? !x.desc : false }));
 
   return (
@@ -217,6 +226,13 @@ function Search() {
             <button className="btn btn-sm" onClick={() => csv(rows.filter((r) => sel.has(String(ent.id(r)))))}><Download size={13} />Selected CSV</button>
             <button className="btn btn-ghost btn-sm" onClick={() => setSel(new Set())}>Clear</button>
           </>}
+          <details className="relative">
+            <summary className="btn btn-sm list-none cursor-pointer"><Columns3 size={13} />Columns{hidden.size ? ` (${ent.columns.length - cols.length} hidden)` : ""}</summary>
+            <div className="absolute right-0 z-20 mt-1 card p-3 w-56 max-h-80 overflow-y-auto grid gap-1 text-[13px]" role="group" aria-label="Show columns">
+              {ent.columns.map((c, i) => <label key={c.key} className="flex items-center gap-2"><input type="checkbox" disabled={i === 0} checked={i === 0 || !hidden.has(c.key)} onChange={() => toggleCol(c.key)} />{c.label}</label>)}
+              {hidden.size > 0 && <button className="btn btn-ghost btn-sm mt-1" onClick={() => { setHidden(new Set()); try { localStorage.removeItem(`plenum.search.hide.${ent.key}`); } catch { /* private mode */ } }}>Show all columns</button>}
+            </div>
+          </details>
           <button className="btn btn-sm" disabled={!rows.length} onClick={() => csv(rows)}><Download size={13} />CSV</button>
         </div>
 
@@ -231,20 +247,20 @@ function Search() {
             <thead><tr>
               <th className="w-8"><input type="checkbox" aria-label="Select all shown" checked={rows.length > 0 && rows.slice(0, limit).every((r) => sel.has(String(ent.id(r))))}
                 onChange={(e) => setSel(e.target.checked ? new Set([...sel, ...rows.slice(0, limit).map((r) => String(ent.id(r)))]) : new Set())} /></th>
-              {ent.columns.map((c) => (
+              {cols.map((c) => (
                 <th key={c.key} className={clsx(["num", "money", "pct"].includes(c.kind ?? "") && "text-right")} aria-sort={(sort?.key ?? ent.sort) === c.key ? ((sort ? sort.desc : ent.desc) ? "descending" : "ascending") : undefined}>
                   <button className="hover:text-ink" onClick={() => toggleSort(c.key)}>{c.label}{(sort?.key ?? ent.sort) === c.key ? ((sort ? sort.desc : ent.desc) ? " ↓" : " ↑") : ""}</button></th>))}
             </tr></thead>
             <tbody>{rows.slice(0, limit).map((r) => { const id = String(ent.id(r)); return (
               <tr key={id} className={clsx(sel.has(id) && "bg-primary-soft/40")}>
                 <td><input type="checkbox" aria-label={`Select ${id}`} checked={sel.has(id)} onChange={(e) => { const n = new Set(sel); if (e.target.checked) n.add(id); else n.delete(id); setSel(n); }} /></td>
-                {ent.columns.map((c) => { const v = fmt(c, c.get(r, h)); return (
+                {cols.map((c) => { const v = fmt(c, c.get(r, h)); return (
                   <td key={c.key} className={clsx("whitespace-nowrap", ["num", "money", "pct"].includes(c.kind ?? "") && "text-right num", c.kind === "date" && "num", (c.key === "request" || c.key === "text") ? "max-w-[360px] truncate" : "max-w-[220px] truncate")} title={v.length > 28 ? v : undefined}>
                     {c.href && v ? <Link className="text-primary font-medium" href={c.href(r)}>{v}</Link> : v}</td>); })}
               </tr>); })}
-              {!rows.length && <tr><td colSpan={ent.columns.length + 1} className="text-ink-3">Nothing matches.</td></tr>}
+              {!rows.length && <tr><td colSpan={cols.length + 1} className="text-ink-3">Nothing matches.</td></tr>}
             </tbody>
-            {sums.length > 0 && rows.length > 0 && <tfoot><tr className="font-semibold"><td /><td className="whitespace-nowrap">Total ({rows.length})</td>{ent.columns.slice(1).map((c) => <td key={c.key} className="text-right num">{c.sum ? fmt(c, rows.reduce((a: number, r) => { const v = c.get(r, h); return a + (typeof v === "number" ? v : 0); }, 0)) : ""}</td>)}</tr></tfoot>}
+            {sums.length > 0 && rows.length > 0 && <tfoot><tr className="font-semibold"><td /><td className="whitespace-nowrap">Total ({rows.length})</td>{cols.slice(1).map((c) => <td key={c.key} className="text-right num">{c.sum ? fmt(c, rows.reduce((a: number, r) => { const v = c.get(r, h); return a + (typeof v === "number" ? v : 0); }, 0)) : ""}</td>)}</tr></tfoot>}
           </table>
         )}
         {!groups && rows.length > limit && (

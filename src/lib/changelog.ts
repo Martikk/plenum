@@ -8,6 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-19", title: "Contract bulk statuses, team leaders and your own search columns", for: ["office", "management"],
+    items: [
+      "Contract card: Set quotes to Sent (ready quotes with every cost filled), Set quotes to Approved, and Set approved invoices to Sent.",
+      "Staff: pick a team leader for each person; People search filters and groups by Team leader.",
+      "Search: Columns lets you hide columns you don't use — each register remembers your choice and whether all filters are open.",
+    ],
+  },
+  {
     date: "2027-01-18", title: "Searches, invoice detail and work order history: more from GamePlanPro", for: ["office", "management"],
     items: [
       "Roles search: Business unit, Service type, Work order description, Building / address, and Scheduled during — finds bookings that overlap the dates (multi-day installs too).",

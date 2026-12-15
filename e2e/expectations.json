@@ -767,5 +767,11 @@
   "^2 org project: true 2 Planning \\| opened: true$",
   "^3 created: org true \\| person true \\| contact save on a staff id refused 409 \\| search today 1 1$",
   "^  read-only: on 200 \\| change refused 423 true \\| reading 200 \\| in settings true \\| banner 1 \\| admin card 1 \\| switched off, change saves 200 \\| axe: clean$"
+ ],
+ "wave66-parity-r20": [
+  "^1 columns: Email before true \\| after hide \\+ reload false \\| Columns \\(1 hidden\\) \\| restored true \\| WO all filters kept open 1 \\| axe: clean$",
+  "^2 team leader: save 200 \\| unknown refused 400 \\| self refused 400 \\| search by leader finds Theo Tech \\| editor shows Olive Owner$",
+  "^3 setup: contract 200 invoice 200 \\| Set quotes to Sent \\(2\\) → Sent Sent Sent Draft \\| Set quotes to Approved \\(3\\) \\| axe: clean$",
+  "^  invoices: Set approved invoices to Sent \\(1\\) → Sent$"
  ]
 }
