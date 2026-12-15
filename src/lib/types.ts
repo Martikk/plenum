@@ -215,6 +215,8 @@ export interface Role {
 
 export interface TimeEntry {
   id: number; personId: number; date?: string; hours: number; type: TimeType; note?: string;
+  /** M-567: when the entry was first recorded (server stamp; entries from before R24 have none). */
+  createdAt?: string;
 }
 
 /** Where a part is in purchasing (GPP's material status list). */

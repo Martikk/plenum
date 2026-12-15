@@ -222,6 +222,7 @@ const time: Entity<TimeRow> = {
     { key: "worker", label: "Worker", type: "select", options: staffOpts, get: (x) => String(x.t.personId) },
     { key: "type", label: "Entry type", type: "select", options: () => opt(["Regular", "OT 1.5", "OT 2.0", "Call Out 1.5", "Call Out 2.0"]), get: (x) => x.t.type },
     { key: "date", label: "Work date", type: "date", get: (x) => x.t.date },
+    { key: "created", label: "Created date", type: "date", get: (x) => x.t.createdAt?.slice(0, 10) },
     { key: "note", label: "Note", type: "text", get: (x) => x.t.note },
     { key: "hours", label: "Hours", type: "num", get: (x) => x.t.hours },
     { key: "bill", label: "Bill type", type: "select", options: () => [...opt(["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"]), ["nb", "Any non-billable"]], get: (x) => [x.w.billType, ...(x.w.billType.startsWith("Non") ? ["nb"] : [])] },
@@ -242,6 +243,7 @@ const time: Entity<TimeRow> = {
     { key: "ctype", label: "Contract type", get: (x, c) => c.contract(x.w.contractId)?.type, group: true },
     { key: "bill", label: "Bill type", get: (x) => x.w.billType, group: true },
     { key: "note", label: "Note", get: (x) => x.t.note },
+    { key: "created", label: "Created", get: (x) => x.t.createdAt?.slice(0, 10) ?? "", kind: "date" },
   ],
 };
 

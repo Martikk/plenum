@@ -68,6 +68,19 @@ const layout = async (p, l) => { const g = p.getByRole('group', { name: 'Page la
     const saved = (await (await fetch(API + '/api/bootstrap', { headers: H(t) })).json()).timeOff.find((x) => x.note === 'Shortcut test');
     console.log('6 time off shortcuts: To follows From', to === plus3, '| saved +3 days', saved?.start === plus3 && saved?.end === plus3, '| axe:', ax); }
 
+  // 8 M-567: time entries get a server Created stamp (client value ignored, kept on later saves); search filter and column
+  { const d0 = await (await fetch(API + '/api/bootstrap', { headers: H(await login('manager@plenum.demo')) })).json(); const wt = d0.workOrders.find((w) => w.kind === 'WO' && w.time.length);
+    const me = (await (await fetch(API + '/api/bootstrap', { headers: H(t) })).json()).people.find((x) => x.kind === 'staff');
+    await put('/api/records/building/1', { id: 1, name: 'Harbour Tower', orgId: 1, address: '9 Quay St' });
+    const te = (id) => ({ id, personId: me.id, date: new Date().toISOString().slice(0, 10), hours: 2, type: wt.time[0].type, createdAt: '2000-01-01T00:00:00Z' });
+    const wo = await (await post('/api/work-orders', { ...wt, id: undefined, _v: undefined, orgId: 1, buildingId: 1, contractId: 0, roles: [], history: [], time: [te(1)], materials: [], quotedMaterials: [], quotedTime: [], watchers: [], customerRequest: 'Boiler check', createdAt: new Date().toISOString() })).json();
+    const first = wo.time?.[0]?.createdAt;
+    const again = await (await put(`/api/work-orders/${wo.id}`, { ...wo, time: [{ ...wo.time[0], createdAt: '1999-01-01T00:00:00Z' }, te(2)] })).json();
+    const kept = again.time?.find((x) => x.id === 1)?.createdAt === first; const second = again.time?.find((x) => x.id === 2)?.createdAt;
+    const n = await (async () => { await p.goto(B + `/search?e=time&f.created.from=${new Date().toISOString().slice(0, 10)}`); await p.waitForTimeout(2500); const tx = (await p.locator('span:has-text("result"), :text("Search Results")').first().innerText()).trim(); return Number((tx.match(/of (\d+)\)/) ?? tx.match(/^(\d+) result/) ?? [0, -1])[1]); })();
+    const old = await (async () => { await p.goto(B + '/search?e=time&f.created.to=2001-01-01'); await p.waitForTimeout(2500); const tx = (await p.locator('span:has-text("result"), :text("Search Results")').first().innerText()).trim(); return Number((tx.match(/of (\d+)\)/) ?? tx.match(/^(\d+) result/) ?? [0, -1])[1]); })();
+    console.log('8 time created: stamped today', first?.slice(0, 10) === new Date().toISOString().slice(0, 10), '| kept on save', kept, '| new entry stamped', second?.slice(0, 10) === new Date().toISOString().slice(0, 10), '| search today', n, '| before 2001', old); }
+
   // 7 M-428/M-430: pick quotes / invoices on the contract card for the statement (demo, read only)
   { const mt = await login('manager@plenum.demo');
     const d = await (await fetch(API + '/api/bootstrap', { headers: H(mt) })).json();
