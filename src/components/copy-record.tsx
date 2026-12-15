@@ -32,7 +32,9 @@ export function CopyContract({ c, className = "btn" }: { c: Contract; className?
   if (!can("contracts.edit")) return null;
   return <button className={className} title="Copy to a new contract for the same customer, starting today" onClick={() => {
     const id = Math.max(1000, ...s.contracts.map((x) => x.id)) + 1;
-    s.saveContract(copyContractData(c, id, ymd(new Date())));
+    const cp = copyContractData(c, id, ymd(new Date()));
+    // A new contract needs a business unit when the company uses them (M-396): keep the source's, else the first one.
+    s.saveContract({ ...cp, businessUnit: cp.businessUnit || s.settings.businessUnits?.[0] });
     router.push(`/contracts/view?id=${id}`);
   }}><Copy size={14} />Copy contract</button>;
 }

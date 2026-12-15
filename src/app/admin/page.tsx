@@ -30,6 +30,7 @@ export default function AdminPage() {
       <Subscription />
       <SecurityPolicy />
       <GoLive />
+      {can("settings.edit") && <ReadOnlyMode />}
       {can("settings.edit") && <TestCopy />}
       <Staff />
       <Logins />
@@ -110,14 +111,14 @@ function Staff() {
   const s = useStore();
   const staff = s.people.filter((p) => p.kind === "staff").sort((a, b) => a.name.localeCompare(b.name));
   const skills = [...new Set([...SKILLS, ...s.people.flatMap((p) => p.skills ?? [])])].sort() as Skill[];
-  const blank = { name: "", title: "", group: "Journeyman" as Person["group"], skills: [] as Skill[], canSendQuotes: false, canSelfSchedule: false, email: "", phone: "", employeeNo: "", signature: "" };
+  const blank = { name: "", title: "", group: "Journeyman" as Person["group"], skills: [] as Skill[], canSendQuotes: false, canSelfSchedule: false, email: "", phone: "", employeeNo: "", signature: "", teamLeaderId: "" };
   const [edit, setEdit] = useState<number | "new" | null>(null);
   const [f, setF] = useState(blank);
-  const open = (p?: Person) => { setEdit(p ? p.id : "new"); setF(p ? { name: p.name, title: p.title ?? "", group: p.group ?? "Journeyman", skills: p.skills ?? [], canSendQuotes: !!p.canSendQuotes, canSelfSchedule: !!p.canSelfSchedule, email: p.email ?? "", phone: p.phone ?? "", employeeNo: p.employeeNo ?? "", signature: p.signature ?? "" } : blank); };
+  const open = (p?: Person) => { setEdit(p ? p.id : "new"); setF(p ? { name: p.name, title: p.title ?? "", group: p.group ?? "Journeyman", skills: p.skills ?? [], canSendQuotes: !!p.canSendQuotes, canSelfSchedule: !!p.canSelfSchedule, email: p.email ?? "", phone: p.phone ?? "", employeeNo: p.employeeNo ?? "", signature: p.signature ?? "", teamLeaderId: p.teamLeaderId ? String(p.teamLeaderId) : "" } : blank); };
   const save = () => {
     const id = edit === "new" ? Math.max(0, ...s.people.map((p) => p.id)) + 1 : (edit as number);
     const prev = s.people.find((p) => p.id === id);
-    const person = { ...(prev ?? {}), id, kind: "staff" as const, name: f.name.trim(), initials: f.name.trim().split(/\s+/).map((x) => x[0]).join("").slice(0, 2).toUpperCase(), title: f.title || undefined, group: f.group, skills: f.skills, canSendQuotes: f.canSendQuotes, canSelfSchedule: f.canSelfSchedule, email: f.email || undefined, phone: f.phone || undefined, employeeNo: f.employeeNo.trim() || undefined, signature: f.signature.trim() || undefined };
+    const person = { ...(prev ?? {}), id, kind: "staff" as const, name: f.name.trim(), initials: f.name.trim().split(/\s+/).map((x) => x[0]).join("").slice(0, 2).toUpperCase(), title: f.title || undefined, group: f.group, skills: f.skills, canSendQuotes: f.canSendQuotes, canSelfSchedule: f.canSelfSchedule, email: f.email || undefined, phone: f.phone || undefined, employeeNo: f.employeeNo.trim() || undefined, teamLeaderId: f.teamLeaderId ? Number(f.teamLeaderId) : undefined, signature: f.signature.trim() || undefined };
     useStore.setState((st) => ({ people: prev ? st.people.map((p) => (p.id === id ? (person as Person) : p)) : [...st.people, person as Person] }));
     setEdit(null);
   };
@@ -133,6 +134,7 @@ function Staff() {
           <Field label="Email"><input className="field" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
           <Field label="Phone"><input className="field" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
           <Field label="Employee #"><input className="field font-mono" value={f.employeeNo} onChange={(e) => setF({ ...f, employeeNo: e.target.value })} placeholder="Payroll number" /></Field>
+          <Field label="Team leader"><select className="field" value={f.teamLeaderId} onChange={(e) => setF({ ...f, teamLeaderId: e.target.value })}><option value="">— none —</option>{staff.filter((p) => p.id !== edit).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
           <Field label="Email signature" className="sm:col-span-3"><textarea className="field min-h-16" maxLength={1000} value={f.signature} onChange={(e) => setF({ ...f, signature: e.target.value })} placeholder={"Name\nTitle · direct line"} /></Field>
           <div className="space-y-1 pt-5 text-[13px]">
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={f.canSendQuotes} onChange={(e) => setF({ ...f, canSendQuotes: e.target.checked })} />Can send quotes</label>
@@ -150,6 +152,24 @@ function Staff() {
 }
 
 /** A separate company with a copy of every record, for training and trying things out. */
+/** Admin › System › Read-only mode (M-689): freeze every change, e.g. while data is migrated. */
+function ReadOnlyMode() {
+  const fz = useStore((s) => s.settings.freeze);
+  const [note, setNote] = useState(""); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const go = (on: boolean) => { if (on && !confirm("Switch the whole system to read-only? Nobody can save changes until it is switched off.")) return;
+    setBusy(true); admin.freeze(on, note.trim() || undefined).then(() => window.location.reload()).catch((e) => { setErr(e.message); setBusy(false); }); };
+  return (
+    <section className="card p-5" aria-labelledby="ro-h">
+      <h2 id="ro-h" className="font-semibold flex items-center gap-1.5"><Ban size={15} />Read-only mode</h2>
+      <p className="text-[13px] text-ink-2 mt-1">Stops every change for everyone (sign-in and reading still work) — for a data migration or an audit freeze.</p>
+      {fz ? <div className="mt-3 flex flex-wrap items-center gap-3"><span className="font-medium" style={{ color: "var(--warn)" }}>On since {fmtDateTime(fz.at)} by {fz.by}{fz.note ? ` · ${fz.note}` : ""}</span>
+          <button className="btn" disabled={busy} onClick={() => go(false)}>Switch off</button></div>
+        : <div className="mt-3 flex flex-wrap items-end gap-2"><Field label="Reason (shown to everyone)"><input className="field !w-72" maxLength={120} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Data migration until 6 pm" /></Field>
+          <button className="btn" disabled={busy} onClick={() => go(true)}>Switch on</button></div>}
+      {err && <p role="alert" className="mt-2 text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
+    </section>);
+}
+
 function TestCopy() {
   const [st, setSt] = useState<{ copy: TestCopyInfo | null; inCopy: boolean } | null>(null);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);

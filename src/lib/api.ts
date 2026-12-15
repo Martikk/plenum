@@ -487,6 +487,7 @@ export const versions = (kind: "work-orders" | "contracts" | "invoices", id: num
 
 export interface AdminStatus { production: boolean; demoUsers: number; counts: { kind: string; n: number }[]; actingAsDemo: boolean }
 export const admin = {
+  freeze: (on: boolean, note?: string) => call<{ freeze: { at: string; by: string; note?: string } | null }>("/api/admin/freeze", { method: "POST", body: JSON.stringify({ on, note }) }),
   status: () => call<AdminStatus>("/api/admin/status"),
   goLive: (confirm: string) => call<{ ok: true }>("/api/admin/go-live", { method: "POST", body: JSON.stringify({ confirm }) }),
   testCopy: () => call<{ copy: TestCopyInfo | null; inCopy: boolean }>("/api/admin/test-copy"),

@@ -9,10 +9,10 @@ import { MergeInto } from "@/components/admin-tools";
 import Link from "next/link";
 import { useState } from "react";
 import { FileSignature, Plus, Save } from "lucide-react";
-import { useLookups, useStore } from "@/lib/store";
+import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
 import { economics, fmtDate, money, pct, typeCode } from "@/lib/logic";
-import type { Contract } from "@/lib/types";
+import type { Contract, WorkOrder } from "@/lib/types";
 import { MarginMeter } from "@/components/ui";
 import { ContractBuildings, NewContract } from "@/components/contract-tools";
 import { RateLog } from "@/components/wave6";
@@ -69,10 +69,37 @@ export function ClassicContractCard({ c, setLayout }: { c: Contract; setLayout: 
       { key: "roles", label: "Roles", count: contractRoles(c).length, render: () => <ContractParties c={c} /> },
       { key: "billing", label: "Billing", render: () => <ContractBilling key={JSON.stringify(c)} c={c} /> },
       { key: "buildings", label: "Buildings", count: c.buildingIds.length, render: () => <ContractBuildings c={c} /> },
-      { key: "quotes", label: "Quotes", count: wos.filter((w) => w.kind === "QO").length, render: () => <WoGrid rows={wos.filter((w) => w.kind === "QO")} label="Quotes" empty="No quotes." /> },
+      { key: "quotes", label: "Quotes", count: wos.filter((w) => w.kind === "QO").length, render: () => <><BulkStatus c={c} wos={wos} kind="quotes" /><WoGrid rows={wos.filter((w) => w.kind === "QO")} label="Quotes" empty="No quotes." /></> },
       { key: "wos", label: "Work Orders", count: wos.filter((w) => w.kind === "WO").length, render: () => <WoGrid rows={wos.filter((w) => w.kind === "WO")} label="Work orders" empty="No work orders." /> },
-      { key: "invoices", label: "Invoices", count: invs.length, render: () => <InvGrid rows={invs} label="Invoices" /> },
+      { key: "invoices", label: "Invoices", count: invs.length, render: () => <><BulkStatus c={c} wos={wos} kind="invoices" /><InvGrid rows={invs} label="Invoices" /></> },
     ]} />;
+}
+
+/** M-433: GPP "Set Quotes To Sent / Approved" and "Set Invoices To Sent" on the contract card. Only records that are ready move:
+ * quotes in Draft/Pricing with every cost filled → Sent (needs "can send quotes"); Sent quotes → Approved;
+ * Approved invoices → Sent (sent another way; needs invoice approval rights). */
+function BulkStatus({ c, wos, kind }: { c: Contract; wos: WorkOrder[]; kind: "quotes" | "invoices" }) {
+  const s = useStore(); const L = useLookups(); const can = useCan();
+  const [msg, setMsg] = useState<string | null>(null);
+  const me = L.person(PERSONAS[s.persona].personId);
+  const qos = wos.filter((w) => w.kind === "QO");
+  const toSend = qos.filter((w) => (w.quoteStatus ?? "Draft") === "Draft" || w.quoteStatus === "Pricing").filter((w) => economics(w, c, s.people, s.invoices).quote.missingCost === 0);
+  const toApprove = qos.filter((w) => w.quoteStatus === "Sent");
+  const invs = s.invoices.filter((i) => i.status === "Approved" && wos.some((w) => w.id === i.woId));
+  const run = (label: string, n: number, f: () => void) => { if (!n || !window.confirm(`${label}: ${n} record${n === 1 ? "" : "s"}?`)) return; f(); setMsg(`${label}: ${n} updated.`); };
+  if (kind === "quotes") {
+    if (!can("quotes.send")) return null;
+    return <div className="flex flex-wrap items-center gap-2 mb-3" role="group" aria-label="Quote actions">
+      {me?.canSendQuotes && <button className="btn btn-sm" disabled={!toSend.length} onClick={() => run("Set quotes to Sent", toSend.length, () => toSend.forEach((w) => s.setQuoteStatus(w.id, "Sent")))}>Set quotes to Sent ({toSend.length})</button>}
+      <button className="btn btn-sm" disabled={!toApprove.length} onClick={() => run("Set quotes to Approved", toApprove.length, () => toApprove.forEach((w) => s.setQuoteStatus(w.id, "Approved")))}>Set quotes to Approved ({toApprove.length})</button>
+      {msg && <span role="status" className="text-[13px]" style={{ color: "var(--ok)" }}>{msg}</span>}
+    </div>;
+  }
+  if (!can("invoices.approve")) return null;
+  return <div className="flex flex-wrap items-center gap-2 mb-3" role="group" aria-label="Invoice actions">
+    <button className="btn btn-sm" disabled={!invs.length} onClick={() => run("Set invoices to Sent", invs.length, () => invs.forEach((i) => s.setInvoiceStatus(i.id, "Sent", "Sent outside Plenum")))}>Set approved invoices to Sent ({invs.length})</button>
+    {msg && <span role="status" className="text-[13px]" style={{ color: "var(--ok)" }}>{msg}</span>}
+  </div>;
 }
 
 function ContractForm({ c, part }: { c: Contract; part: "main" | "fees" }) {
@@ -119,6 +146,8 @@ function ContractForm({ c, part }: { c: Contract; part: "main" | "fees" }) {
       {box("allInclusive", "All-Inclusive")}
       {box("poRequired", "PO Required")}
       {box("invoiceDetail", "Invoice Detail")}
+      {(["invoiceNoLabourDetail", "invoiceNoMaterialDetail"] as const).map((k) => { const label = k === "invoiceNoLabourDetail" ? "Invoice Labour Detail" : "Invoice Material Detail"; return (
+        <CRow key={k} label={label}><input type="checkbox" aria-label={label} className="mt-2.5" disabled={!mgmt || !d.invoiceDetail} checked={!!d.invoiceDetail && !d[k]} onChange={(e) => setD({ ...d, [k]: e.target.checked ? undefined : true })} /></CRow>); })}
       <CRow label="Name Suffix"><input aria-label="Name Suffix" className="field" maxLength={40} disabled={!mgmt} value={d.nameSuffix ?? ""} placeholder="e.g. Phase 2" onChange={(e) => setD({ ...d, nameSuffix: e.target.value || undefined })} /></CRow>
       {box("creditApproved", "Credit Approved")}
       {box("autoRenew", "Auto-Renew")}

@@ -11,7 +11,11 @@ const daysLeft = (iso: string | null) => (iso ? Math.ceil((new Date(iso).getTime
 
 /** Top-of-app banner: trial ending soon, or read-only because the trial/subscription stopped. */
 export function TenantBanner() {
-  const t = useSync((s) => s.tenant);
+  const t = useSync((s) => s.tenant); const freeze = useStore((s) => s.settings.freeze);
+  if (freeze) return (
+    <div role="alert" className="px-4 py-1.5 text-[13px] font-medium border-b" style={{ background: "var(--warn-bg)", color: "var(--warn)", borderColor: "var(--warn)" }}>
+      Read-only mode{freeze.note ? `: ${freeze.note}` : ""} — changes can&apos;t be saved until an administrator switches it off (Admin). Since {new Date(freeze.at).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })} by {freeze.by}.
+    </div>);
   if (!t || t.plan === "demo") return null;
   const d = daysLeft(t.trialEnds);
   if (t.readOnly) return (

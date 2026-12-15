@@ -59,6 +59,14 @@ const cityOpts = (c: Ctx) => opt(uniq(c.buildings.map((b) => b.city)));
 const STATUSES = ["Unassigned", "Assigned", "Responding", "Incomplete", "Complete", "Closed"];
 const QSTAT = ["Draft", "Pricing", "Sent", "Approved", "Declined"];
 const status = (w: WorkOrder) => (w.kind === "QO" ? w.quoteStatus ?? "Draft" : deriveStatus(w));
+/** Every calendar day a role's booking touches (start..end, at most a year), so a date range matches bookings that overlap it (GPP "Sched Range", M-209). */
+export const roleDays = (r: Role): string[] => {
+  if (!r.start) return [];
+  const a = r.start.slice(0, 10); const b = (r.end && r.end.slice(0, 10) > a ? r.end : r.start).slice(0, 10);
+  const out: string[] = []; const d = new Date(a + "T00:00:00Z");
+  for (let i = 0; i < 366; i++) { const x = d.toISOString().slice(0, 10); if (x > b) break; out.push(x); d.setUTCDate(d.getUTCDate() + 1); }
+  return out;
+};
 const techIds = (w: WorkOrder) => w.roles.filter((r) => TECH_ROLES.includes(r.type) && r.personId).map((r) => r.personId!);
 
 /* ---------------- Work orders & quotes ---------------- */
@@ -167,12 +175,17 @@ const roles: Entity<RoleRow> = {
     { key: "assigned", label: "Assigned to someone", type: "bool", get: (x) => !!x.r.personId },
     { key: "scheduled", label: "Scheduled", type: "bool", get: (x) => !!x.r.start },
     { key: "start", label: "Scheduled start", type: "date", get: (x) => x.r.start?.slice(0, 10) },
+    { key: "range", label: "Scheduled during (overlaps)", type: "date", get: (x) => roleDays(x.r) },
     { key: "confirm", label: "Date confirmation", type: "select", options: () => [["requested", "Requested, not confirmed"], ["confirmed", "Confirmed"]], get: (x) => (x.r.confirmedAt ? "confirmed" : x.r.confirmRequestedAt ? "requested" : null) },
     { key: "skill", label: "Skill required", type: "select", options: (c) => opt(uniq(c.workOrders.flatMap((w) => w.roles.map((r) => r.skill)))), get: (x) => x.r.skill },
     { key: "instr", label: "Instructions", type: "text", get: (x) => x.r.instruction },
     { key: "woIds", label: "WO ID(s)", type: "ids", get: (x) => x.w.id },
     { key: "kind", label: "WO / Quote", type: "select", options: () => [["WO", "Work order"], ["QO", "Quote"]], get: (x) => x.w.kind },
     { key: "ctype", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (x, c) => c.contract(x.w.contractId)?.type },
+    { key: "unit", label: "Business unit", type: "select", options: (c) => opt(c.settings.businessUnits ?? uniq(c.contracts.map((k) => k.businessUnit))), get: (x, c) => c.contract(x.w.contractId)?.businessUnit },
+    { key: "service", label: "Service type", type: "select", options: (c) => opt(uniq(c.contracts.map((k) => k.serviceType))), get: (x, c) => c.contract(x.w.contractId)?.serviceType },
+    { key: "desc", label: "WO description (request, work)", type: "text", get: (x) => [x.w.name, x.w.customerRequest, x.w.workPerformed, x.w.workRecommended].join(" ") },
+    { key: "addr", label: "Building / address", type: "text", get: (x, c) => { const b = c.building(x.w.buildingId); return b ? `${b.name} ${b.address} ${b.city}` : ""; } },
     { key: "org", label: "Customer", type: "select", options: orgOpts, get: (x) => String(x.w.orgId) },
     { key: "city", label: "City", type: "select", options: cityOpts, get: (x, c) => c.building(x.w.buildingId)?.city },
     { key: "wostatus", label: "WO status", type: "select", options: () => opt([...STATUSES, ...QSTAT]), get: (x) => status(x.w) },
@@ -197,7 +210,13 @@ const time: Entity<TimeRow> = {
   key: "time", label: "Time entries", gpp: "Time Entries", history: true, sort: "date", desc: true,
   rows: (c) => c.workOrders.flatMap((w) => [...w.time.map((t) => ({ w, t, est: false })), ...w.quotedTime.map((t) => ({ w, t, est: true }))]), id: (x) => `${x.w.id}-${x.est ? "q" : "a"}-${x.t.id}`,
   fields: [
+    { key: "ids", label: "Time ID(s)", type: "ids", get: (x) => x.t.id },
     { key: "est", label: "Actual / estimated", type: "select", options: () => [["actual", "Actual"], ["est", "Estimated (quote)"]], get: (x) => (x.est ? "est" : "actual") },
+    { key: "prep", label: "Work vs quote prep", type: "select", options: () => [["work", "Work order labour"], ["prep", "Quote prep"]], get: (x) => (x.est ? null : x.w.kind === "QO" ? "prep" : "work") },
+    { key: "kind", label: "Quote vs WO", type: "select", options: () => [["WO", "Work order"], ["QO", "Quote"]], get: (x) => x.w.kind },
+    { key: "contractIds", label: "Contract ID(s)", type: "ids", get: (x) => x.w.contractId },
+    { key: "service", label: "Service type", type: "select", options: (c) => opt(uniq(c.contracts.map((k) => k.serviceType))), get: (x, c) => c.contract(x.w.contractId)?.serviceType },
+    { key: "estimate", label: "Estimate type", type: "select", options: () => [["Firm Price", "Firm price"], ["Estimate", "Estimate"], ["none", "Not quoted nor estimated"]], get: (x) => x.w.estimate ?? (x.w.kind === "QO" ? null : "none") },
     { key: "worker", label: "Worker", type: "select", options: staffOpts, get: (x) => String(x.t.personId) },
     { key: "type", label: "Entry type", type: "select", options: () => opt(["Regular", "OT 1.5", "OT 2.0", "Call Out 1.5", "Call Out 2.0"]), get: (x) => x.t.type },
     { key: "date", label: "Work date", type: "date", get: (x) => x.t.date },
@@ -285,13 +304,23 @@ const material: Entity<MatRow> = {
 };
 
 /* ---------------- Invoices ---------------- */
+/** Invoice status filter values: the real statuses plus GPP's two composites (M-479). */
+export const INVOICE_STATUS_FILTERS = ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "PO Required", "Approved", "Sent", "Sent or Paid", "Paid", "Cancelled"] as const;
+/** The status filter values an invoice answers to: its own status, "Sent or Paid" when sent or paid, and "PO Required"
+ *  while its contract requires a PO and the work order has none (and it isn't sent, paid or cancelled yet). */
+export function invoiceStatusKeys(i: Invoice, k?: Contract, w?: WorkOrder): string[] {
+  const out: string[] = [i.status];
+  if (i.status === "Sent" || i.status === "Paid") out.push("Sent or Paid");
+  if (k?.poRequired && !w?.po?.trim() && !["Sent", "Paid", "Cancelled"].includes(i.status)) out.push("PO Required");
+  return out;
+}
 const invoice: Entity<Invoice> = {
   key: "invoice", label: "Invoices & credits", gpp: "Invoices/Credits", sort: "date", desc: true,
   rows: (c) => c.invoices, id: (i) => i.id,
   fields: [
     { key: "ids", label: "Invoice #(s)", type: "ids", get: (i) => i.id },
     { key: "credit", label: "Invoice / credit", type: "select", options: () => [["inv", "Invoice"], ["cr", "Credit"]], get: (i) => (i.credit ? "cr" : "inv") },
-    { key: "status", label: "Status", type: "select", options: (c) => opt(uniq(c.invoices.map((i) => i.status))), get: (i) => i.status },
+    { key: "status", label: "Status", type: "select", options: () => opt([...INVOICE_STATUS_FILTERS]), get: (i, c) => invoiceStatusKeys(i, c.contract(c.wo(i.woId)?.contractId), c.wo(i.woId)) },
     { key: "progress", label: "Progress billed", type: "bool", get: (i) => !!i.progress },
     { key: "date", label: "Invoice date", type: "date", get: (i) => i.date },
     { key: "amount", label: "Amount $ (before tax)", type: "num", get: (i) => invoiceSubtotal(i) },
@@ -429,6 +458,7 @@ const org: Entity<Org> = {
     { key: "city", label: "City", type: "select", options: cityOpts, get: (o, c) => c.buildings.filter((b) => b.orgId === o.id).map((b) => b.city) },
     { key: "dups", label: "Duplicates (similar name)", type: "bool", get: (o, c) => duplicateOrgIds(c.orgs).has(o.id) },
     { key: "web", label: "Website", type: "text", get: (o) => o.web },
+    { key: "created", label: "Created date", type: "date", get: (o) => o.createdAt?.slice(0, 10) },
   ],
   columns: [
     { key: "name", label: "Organization", get: (o) => o.name, href: (o) => `/orgs?id=${o.id}` },
@@ -458,12 +488,15 @@ const person: Entity<Person> = {
     { key: "phone", label: "Phone", type: "text", get: (p) => p.phone },
     { key: "email", label: "Email", type: "text", get: (p) => p.email },
     { key: "hasRole", label: "Has a role on any WO", type: "bool", get: (p, c) => c.workOrders.some((w) => w.roles.some((r) => r.personId === p.id)) },
+    { key: "created", label: "Created date", type: "date", get: (p) => p.createdAt?.slice(0, 10) },
+    { key: "leader", label: "Team leader", type: "select", options: staffOpts, get: (p) => String(p.teamLeaderId ?? "") },
   ],
   columns: [
     { key: "name", label: "Person", get: (p) => p.name, href: (p) => `/people?id=${p.id}` },
     { key: "kind", label: "Category", get: (p) => (p.kind === "staff" ? "Staff" : "Contact"), group: true },
     { key: "title", label: "Title", get: (p) => p.title, group: true },
     { key: "group", label: "Group", get: (p) => p.group, group: true },
+    { key: "leader", label: "Team leader", get: (p, c) => c.person(p.teamLeaderId)?.name, group: true },
     { key: "org", label: "Organization", get: (p, c) => c.org(p.orgId)?.name, group: true },
     { key: "email", label: "Email", get: (p) => p.email },
     { key: "phone", label: "Phone", get: (p) => p.phone },

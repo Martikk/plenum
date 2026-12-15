@@ -61,7 +61,7 @@ export const SKILLS: Skill[] = ["Backflow Ticket", "Boiler / Hydronic Specialist
 /** GPP spellings the importer maps onto Plenum's skill names. */
 export const SKILL_ALIASES: Record<string, Skill> = { "Boiler Tech / Hydronic Heating Specialist": "Boiler / Hydronic Specialist" };
 
-export interface Org { id: number; name: string; category: string; /** More categories besides the main one (M-261). */ categories?: string[]; accountCode?: string; parentId?: number; phone?: string; email?: string; address?: string;
+export interface Org { id: number; name: string; /** Stamped by the server on create. */ createdAt?: string; category: string; /** More categories besides the main one (M-261). */ categories?: string[]; accountCode?: string; parentId?: number; phone?: string; email?: string; address?: string;
   /** Suppliers: the vendor name/code QuickBooks knows them by (bills must match it exactly). */
   vendorCode?: string;
   /** Short name used in tight lists and exports (GPP Org Name Short, M-258). */
@@ -124,11 +124,15 @@ export interface Equipment {
 }
 
 export interface Person {
+  /** Stamped by the server on create. */
+  createdAt?: string;
   id: number; name: string; initials: string; kind: "staff" | "contact";
   group?: "Journeyman" | "Apprentice" | "Office";
   title?: string; skills?: Skill[];
   /** Senior techs allowed to self-schedule and send quotes (Option B). */
   canSelfSchedule?: boolean; canSendQuotes?: boolean;
+  /** Staff: the team leader this person reports to in the field (M-290). */
+  teamLeaderId?: number;
   email?: string; phone?: string;
   orgId?: number;            // customer contacts: their organization
   notes?: string;
@@ -176,6 +180,9 @@ export interface Contract {
   defaultRoles?: ContractRole[];
   /** Print invoices with the labour & material detail by default. */
   invoiceDetail?: boolean;
+  /** With invoice detail on: leave out the labour table / the materials table (GPP "Invoice Labour Detail" /
+   *  "Invoice Material Detail" unchecked, M-413). Unset = printed. */
+  invoiceNoLabourDetail?: boolean; invoiceNoMaterialDetail?: boolean;
   /** Billed "in care of" another organization (e.g. Strata Plan X c/o the management company). */
   coOrgId?: number;
   /** Pre-authorized amount per work order: techs see it; the office is warned when time + materials pass it. */

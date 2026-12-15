@@ -8,6 +8,28 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-19", title: "Contract bulk statuses, team leaders and your own search columns", for: ["office", "management"],
+    items: [
+      "Contract card: Set quotes to Sent (ready quotes with every cost filled), Set quotes to Approved, and Set approved invoices to Sent.",
+      "Staff: pick a team leader for each person; People search filters and groups by Team leader.",
+      "Search: Columns lets you hide columns you don't use — each register remembers your choice and whether all filters are open.",
+    ],
+  },
+  {
+    date: "2027-01-18", title: "Searches, invoice detail and work order history: more from GamePlanPro", for: ["office", "management"],
+    items: [
+      "Roles search: Business unit, Service type, Work order description, Building / address, and Scheduled during — finds bookings that overlap the dates (multi-day installs too).",
+      "Time entries search: Time ID(s), Work vs quote prep, Quote vs WO, Contract ID(s), Service type and Estimate type.",
+      "Invoices: the Status filter offers Sent or Paid and PO Required (contract needs a PO and the work order has none); a Cancelled chip on the invoice list.",
+      "Contracts: with Invoice Detail on, choose Labour detail and Material detail separately for the printed invoice.",
+      "Work order history: filter by type (notes, changes, status, emails, files) or by note flag.",
+      "Keyboard: Ctrl+Alt+I makes a note on the open work order, Ctrl+Alt+L opens My hours, Ctrl+Alt+C the schedule.",
+      "Organizations and people: Created date in search (new records from now on). The organization card can start a new project.",
+      "New contracts need a business unit when the company uses them (the form offers the first one).",
+      "Admin › Read-only mode: freeze all changes (e.g. during a data migration) with a reason shown to everyone.",
+    ],
+  },
+  {
     date: "2027-01-17", title: "Buildings, equipment and purchasing: more from GamePlanPro", for: ["office", "management"],
     items: [
       "Buildings and equipment keep the date they were created; search them by Created date (new records from now on).",

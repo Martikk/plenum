@@ -221,6 +221,15 @@ export function SiteArticles({ w }: { w: WorkOrder }) {
 const GO: Record<string, [string, string]> = { t: ["/", "Today"], d: ["/dispatch", "Dispatch"], w: ["/work-orders", "Work orders"], q: ["/quotes", "Quotes"], i: ["/invoices", "Invoices"], m: ["/maintenance", "Maintenance"], r: ["/reports", "Reports"], k: ["/knowledge", "Knowledge base"], s: ["/search", "Advanced search"], j: ["/my", "My jobs"] };
 /** New-record shortcuts and the header "New" menu share this list. */
 export const NEW: Record<string, [string, string]> = { w: ["/work-orders/new", "New work order"], q: ["/quotes/new", "New quote"], b: ["/buildings?new=1", "New building"], e: ["/equipment?new=1", "New equipment"] };
+/** Ctrl+Alt + letter, as in GamePlanPro (the screens that exist in Plenum). */
+const CTRL_ALT: Record<string, [string, string]> = { l: ["/my#my-hours", "My hours (time summary)"], c: ["/dispatch", "Schedule"] };
+/** Ctrl+Alt+I: focus the note box on the open record; on a work order, open its History tab first. */
+function makeNote() {
+  const focus = () => { const el = document.querySelector<HTMLInputElement>("[data-note-input]"); if (el) { el.focus(); el.scrollIntoView({ block: "center" }); return true; } return false; };
+  if (focus()) return;
+  const tab = [...document.querySelectorAll<HTMLButtonElement>("main button, [role=tablist] button")].find((b) => /^History/.test(b.textContent?.trim() ?? ""));
+  if (tab) { tab.click(); setTimeout(focus, 150); }
+}
 /** Keyboard shortcuts: g + letter to navigate, n + letter for a new record, ? for help. */
 export function Hotkeys() {
   const router = useRouter();
@@ -229,6 +238,12 @@ export function Hotkeys() {
     let g = 0, nk = 0;
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
+      // GPP's Ctrl+Alt shortcuts (M-037): I = make a note on the open record, L = time summary, C = schedule. Work in fields too.
+      if (e.ctrlKey && e.altKey && !e.metaKey) {
+        const c = e.code.replace(/^Key/, "").toLowerCase();
+        if (c === "i") { e.preventDefault(); makeNote(); return; }
+        if (CTRL_ALT[c]) { e.preventDefault(); router.push(CTRL_ALT[c][0]); return; }
+      }
       if (e.metaKey || e.ctrlKey || e.altKey || t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t.isContentEditable) return;
       const k = e.key.toLowerCase();
       if (Date.now() - g < 1200 && GO[k]) { e.preventDefault(); g = 0; router.push(GO[k][0]); return; }
@@ -247,7 +262,7 @@ export function Hotkeys() {
     <div className="fixed inset-0 z-50 bg-black/30 grid place-items-center px-4" onClick={() => setHelp(false)}>
       <div className="card p-5 w-full max-w-sm" role="dialog" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center mb-2"><Keyboard size={16} className="mr-2" /><h2 className="font-semibold flex-1">Keyboard shortcuts</h2><button className="btn btn-ghost btn-sm" onClick={() => setHelp(false)} aria-label="Close"><X size={14} /></button></div>
-        <div className="text-[13px]"><Row k="⌘K or /" l="Search" />{Object.entries(NEW).map(([k, [, l]]) => <Row key={k} k={`n ${k}`} l={l} />)}{Object.entries(GO).map(([k, [, l]]) => <Row key={k} k={`g ${k}`} l={l} />)}<Row k="?" l="This help" /></div>
+        <div className="text-[13px]"><Row k="⌘K or /" l="Search" /><Row k="Ctrl Alt I" l="Make a note on this record" />{Object.entries(CTRL_ALT).map(([k, [, l]]) => <Row key={`ca${k}`} k={`Ctrl Alt ${k.toUpperCase()}`} l={l} />)}{Object.entries(NEW).map(([k, [, l]]) => <Row key={k} k={`n ${k}`} l={l} />)}{Object.entries(GO).map(([k, [, l]]) => <Row key={k} k={`g ${k}`} l={l} />)}<Row k="?" l="This help" /></div>
       </div>
     </div>
   );

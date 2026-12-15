@@ -10,7 +10,7 @@ import { useLookups, useStore } from "@/lib/store";
 import { whenSaved } from "@/lib/api";
 import { useCan } from "@/lib/perms";
 import { fmtDate, invoiceSubtotal, money } from "@/lib/logic";
-import type { Org } from "@/lib/types";
+import type { Org, Project } from "@/lib/types";
 import { Empty } from "@/components/ui";
 import { EmailAboutButton } from "@/components/email";
 import { MergeInto } from "@/components/admin-tools";
@@ -84,8 +84,7 @@ export function ClassicOrgCard({ id, setLayout }: { id: number; setLayout: (l: L
       { key: "buildings", label: "Buildings", count: buildings.length, render: () => <CTable label="Buildings" empty="No buildings." rows={buildings} cols={[
         { h: "ID", c: (b) => <Link className="num text-primary font-medium" href={`/buildings?id=${b.id}`}>{b.id}</Link> }, { h: "Bldg Name", c: (b) => b.name }, { h: "Street", c: (b) => b.address }, { h: "City", c: (b) => b.city }, { h: "Zone", c: (b) => b.zone }]} /> },
       { key: "wos", label: "Work Orders", count: wos.length, render: () => <WoGrid rows={wos} label="Work orders and quotes" empty="No work orders." /> },
-      { key: "projects", label: "Projects", count: projects.length, render: () => <CTable label="Projects" empty="No projects." rows={projects} cols={[
-        { h: "ID", c: (p) => <Link className="num text-primary font-medium" href={`/projects?id=${p.id}`}>{p.id}</Link> }, { h: "Project", c: (p) => p.name }, { h: "Due Date", c: (p) => (p.due ? fmtDate(p.due) : "") }, { h: "Status", c: (p) => p.status }]} /> },
+      { key: "projects", label: "Projects", count: projects.length, render: () => <OrgProjects orgId={id} rows={projects} /> },
       { key: "invoices", label: "Invoices", count: invs.length, render: () => <InvGrid rows={invs} label="Invoices" /> },
     ]} />;
 }
@@ -116,4 +115,19 @@ function OrgMain({ o, ids }: { o: Org; ids: Set<number> }) {
         {dirty && <button className="btn" onClick={() => setF(o)}>Undo</button>}</div></CRow>}
       {office && <div className="pt-3"><MergeInto kind="org" keepId={o.id} /></div>}
     </div>);
+}
+
+/** Org card › Projects grid with an inline "new project" row (GPP M-279). */
+function OrgProjects({ orgId, rows }: { orgId: number; rows: Project[] }) {
+  const s = useStore(); const can = useCan(); const [name, setName] = useState("");
+  const add = () => { const n = name.trim(); if (!n) return; const pid = s.saveProject({ name: n.slice(0, 200), status: "Planning", orgId, woIds: [], milestones: [], wiki: "" }); setName(""); whenSaved(() => { window.location.href = `/projects?id=${pid}`; }); };
+  return <>
+    <CTable label="Projects" empty="No projects." rows={[...rows].sort((a, b) => b.id - a.id)} cols={[
+      { h: "ID", c: (p) => <Link className="num text-primary font-medium" href={`/projects?id=${p.id}`}>{p.id}</Link> }, { h: "Project", c: (p) => p.name },
+      { h: "Description", c: (p) => <span className="line-clamp-2">{p.description}</span> }, { h: "Status", c: (p) => p.status },
+      { h: "Created", c: (p) => (p.createdAt ? fmtDate(p.createdAt) : "") }, { h: "Due Date", c: (p) => (p.due ? fmtDate(p.due + "T12:00") : "") }]} />
+    {can("office.records") && <form className="mt-2 flex gap-2 max-w-lg" aria-label="New project for this organization" onSubmit={(e) => { e.preventDefault(); add(); }}>
+      <input className="field flex-1" aria-label="New project name" placeholder="New project name" value={name} onChange={(e) => setName(e.target.value)} />
+      <button className="btn btn-sm" disabled={!name.trim()}><Plus size={13} />Add project</button></form>}
+  </>;
 }
