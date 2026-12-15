@@ -133,6 +133,7 @@ const wo: Entity<WorkOrder> = {
     { key: "updated", label: "Updated", type: "date", group: "Dates", get: (w) => w.history.reduce((a, h) => (h.at > a ? h.at : a), w.createdAt).slice(0, 10) },
     { key: "declineReason", label: "Decline reason", type: "select", group: "Quote", options: () => opt([...DECLINE_REASONS]), get: (w) => w.declineReason },
     { key: "created", label: "Created", type: "date", group: "Dates", get: (w) => w.createdAt.slice(0, 10) },
+    { key: "gpAlerted", label: "GP% alerted", type: "date", group: "Dates", get: (w) => w.marginAlertAt?.slice(0, 10) },
     { key: "due", label: "Due", type: "date", group: "Dates", get: (w) => w.due?.slice(0, 10) },
     { key: "visit", label: "Visit scheduled", type: "date", group: "Dates", get: (w) => w.roles.map((r) => r.start?.slice(0, 10)) },
   ],
@@ -160,6 +161,7 @@ const wo: Entity<WorkOrder> = {
     { key: "wip", label: "WIP", get: (w, c) => (w.kind === "WO" && !w.closed ? c.econ(w)?.wip ?? null : null), kind: "money", sum: true },
     { key: "estH", label: "Est. h", get: (w) => w.quotedTime.reduce((a, t) => a + t.hours, 0), kind: "num", sum: true },
     { key: "actH", label: "Actual h", get: (w) => w.time.reduce((a, t) => a + t.hours, 0), kind: "num", sum: true },
+    { key: "gpAlerted", label: "GP% alerted", get: (w) => w.marginAlertAt?.slice(0, 10) ?? "", kind: "date" },
   ],
 };
 
