@@ -3,7 +3,7 @@
  * (API mode, over the full history including the archive), so both always agree.
  * Synchronous on purpose: the server applies the company's settings and computes without yielding.
  */
-import { backfillMilestones, deriveStatus, economics, invoicedAt, invoiceSubtotal, MARGIN_THRESHOLD } from "./logic";
+import { backfillMilestones, deriveStatus, economics, invoicedAt, invoiceSubtotal, MARGIN_THRESHOLD, round2 } from "./logic";
 import type { Building, Contract, ContractType, Invoice, Org, Person, WorkOrder } from "./types";
 
 export interface ReportInput { workOrders: WorkOrder[]; invoices: Invoice[]; contracts: Contract[]; people: Person[]; buildings: Building[]; orgs: Org[] }
@@ -218,6 +218,13 @@ export const KPIS = [
   { key: "unassigned", label: "Unassigned work orders", unit: "count", good: "down", window: false, help: "Work orders with nobody assigned." },
   { key: "openQuotes", label: "Open quotes", unit: "count", good: "none", window: false, help: "Quotes in draft, pricing or sent." },
   { key: "maintBuildings", label: "Active maintenance contract buildings", unit: "count", good: "up", window: false, help: "Buildings under an active maintenance contract." },
+  // M-556 (GPP Performance Insights): revenue, billable hours, productivity, stale quotes, service WIP, pending PM proposals.
+  { key: "revenue30", label: "30-day invoiced revenue", unit: "money", good: "up", window: true, help: "Invoices and credit notes dated in the last 30 days, before GST (cancelled ones left out)." },
+  { key: "billableHours30", label: "30-day billable hours", unit: "count", good: "up", window: true, help: "Hours logged in the last 30 days on billable work orders." },
+  { key: "productivity30", label: "30-day productivity", unit: "pct", good: "up", window: true, help: "Billable hours ÷ all hours logged on work orders in the last 30 days." },
+  { key: "unsentQuotes7", label: "Unsent quotes over 7 days ($)", unit: "money", good: "down", window: false, help: "Quoted value of draft or pricing quotes created more than 7 days ago." },
+  { key: "wipService", label: "Service WIP ($)", unit: "money", good: "down", window: false, help: "Cost incl. PST of open service work orders not invoiced yet." },
+  { key: "pendingProposals", label: "Pending PM proposals", unit: "count", good: "none", window: false, help: "Maintenance proposals (quotes with a PM proposal) sent or in progress, not yet approved or declined." },
 ] as const;
 export type KpiKey = (typeof KPIS)[number]["key"];
 
@@ -263,6 +270,15 @@ export function computeKpis(input: ReportInput, asOf: string, windowOnly = false
   const followed = due.filter((w) => decision(w) === "Approved" || decision(w) === "Declined" || w.history.some((h) => h.kind === "Note" && h.at > w.quoteSentAt!));
   out.quoteFollowUp30 = due.length ? followed.length / due.length : null;
   out.callbacks90 = src.workOrders.filter((w) => w.callback && created(w) >= since(90) && created(w) < end).length;
+  const startDay = new Date(since(30)).toISOString().slice(0, 10);
+  out.revenue30 = round2(input.invoices.filter((i) => i.status !== "Cancelled" && !skip.has(src.workOrders.find((w) => w.id === i.woId)?.contractId ?? -1) && i.date.slice(0, 10) >= startDay && i.date.slice(0, 10) <= asOf)
+    .reduce((a, i) => a + invoiceSubtotal(i), 0));
+  let billH = 0, allH = 0;
+  for (const w of src.workOrders) if (w.kind === "WO") for (const t of w.time) {
+    const d = (t.date ?? t.createdAt ?? w.createdAt).slice(0, 10); if (d < startDay || d > asOf) continue;
+    allH += t.hours; if (w.billType === "Billable") billH += t.hours;
+  }
+  out.billableHours30 = round2(billH); out.productivity30 = allH > 0 ? billH / allH : null;
   if (windowOnly) return out;
   out.notInvoiced = src.workOrders.filter((w) => w.kind === "WO" && w.billType === "Billable" && contract.get(w.contractId)?.type === "Service" && ["Complete", "Closed"].includes(deriveStatus(w)) && !inv.has(w.id)).length;
   // M-556: dollar KPIs — complete not invoiced (actual sell), unsent quotes and sent-but-waiting quotes (quoted sell).
@@ -274,6 +290,9 @@ export function computeKpis(input: ReportInput, asOf: string, windowOnly = false
   out.incompleteService = src.workOrders.filter((w) => w.kind === "WO" && contract.get(w.contractId)?.type === "Service" && deriveStatus(w) === "Incomplete").length;
   out.unassigned = src.workOrders.filter((w) => w.kind === "WO" && !w.closed && deriveStatus(w) === "Unassigned").length;
   out.openQuotes = src.workOrders.filter((w) => w.kind === "QO" && !w.closed && ["Draft", "Pricing", "Sent"].includes(w.quoteStatus ?? "Draft")).length;
+  out.unsentQuotes7 = src.workOrders.filter((w) => w.kind === "QO" && !w.closed && ["Draft", "Pricing"].includes(w.quoteStatus ?? "Draft") && created(w) < since(7)).reduce((a, w) => a + qSell(w), 0);
+  out.wipService = round2(src.workOrders.filter((w) => w.kind === "WO" && !w.closed && contract.get(w.contractId)?.type === "Service").reduce((a, w) => a + econOf(w, contract.get(w.contractId)!, src).wip, 0));
+  out.pendingProposals = src.workOrders.filter((w) => w.kind === "QO" && !w.closed && w.pmProposal && !["Approved", "Declined"].includes(w.quoteStatus ?? "Draft")).length;
   out.maintBuildings = new Set(src.contracts.filter((c) => c.active && c.type === "Maintenance").flatMap((c) => c.buildingIds)).size;
   return out;
 }

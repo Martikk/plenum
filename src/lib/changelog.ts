@@ -8,6 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-28", title: "More KPIs, AI scope for quotes, shortcuts", for: ["office", "management"],
+    items: [
+      "Reports › KPI history adds 30-day revenue, billable hours and productivity, unsent quotes over 7 days, service WIP and pending PM proposals.",
+      "On a quote, the assistant can draft the customer-facing scope (Work recommended) from the request, units and notes.",
+      "Ctrl Alt O copies the open record to a new one; Ctrl Alt S saves the current Advanced search.",
+    ],
+  },
+  {
     date: "2027-01-27", title: "Card payments to QuickBooks, WIP with PST, role alert recipients", for: ["office", "management"],
     items: [
       "Invoices paid by credit card carry the payment date, drop off statements and balances, and go to QuickBooks as payments (card-payments file).",

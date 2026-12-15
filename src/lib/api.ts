@@ -589,7 +589,7 @@ export const sendEmail = (m: { kind: string; woId?: number; invoiceId?: number; 
 /* ---- Assistant */
 export interface AiStatus { configured: boolean; enabled: boolean; used: number; limit: number; model: string }
 export const aiStatus = () => call<AiStatus>("/api/ai/status");
-export const aiWorkOrder = (id: number, task: "summary" | "draft-work") => call<{ text: string }>(`/api/ai/wo/${id}`, { method: "POST", body: JSON.stringify({ task }) });
+export const aiWorkOrder = (id: number, task: "summary" | "draft-work" | "draft-scope") => call<{ text: string }>(`/api/ai/wo/${id}`, { method: "POST", body: JSON.stringify({ task }) });
 export const aiReport = (from: string, to: string) => call<{ text: string; from: string; to: string }>("/api/ai/report", { method: "POST", body: JSON.stringify({ from, to }) });
 export const aiBuilding = (id: number, mode: "work" | "quotes") => call<{ text: string; workOrders: number }>(`/api/ai/building/${id}`, { method: "POST", body: JSON.stringify({ mode }) });
 export const aiEquipment = (id: number) => call<{ text: string; workOrders: number }>(`/api/ai/equipment/${id}`, { method: "POST", body: "{}" });

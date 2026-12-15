@@ -230,9 +230,9 @@
   "^4 tracking April: 3 visits \\| 3 visits · 0 generated · 0 done 5\\.5 0 \\$945$",
   "^5 sales: Chris Lindqvist:1 \\| Dana Whitfield:2 \\| Morgan Hale:3 \\| total: Total 6 11 2 1 3 \\$18,809 \\$0 \\$18,809$",
   "^6 after re-crediting #1003: Chris Lindqvist:2 \\| Morgan Hale:3 \\| Dana Whitfield:2$",
-  "^7 KPI cards: 14 \\| margin: 30-day gross margin \\d+\\.\\d% [−-]?[\\d.]+ pts vs 30 d$",
+  "^7 KPI cards: 20 \\| margin: 30-day gross margin \\d+\\.\\d% [−-]?[\\d.]+ pts vs 30 d$",
   "^8 detail: 90-day callbacks \\| points: true$",
-  "^9 KPI rows: true \\| kpis: 14 \\| tech sales/kpis: 403 403$",
+  "^9 KPI rows: true \\| kpis: 20 \\| tech sales/kpis: 403 403$",
   "^10 contracts by rep: Morgan Hale:3 \\| Dana Whitfield:2 \\| Chris Lindqvist:2$"
  ],
  "wave22-catalog-timeoff": [
@@ -827,5 +827,10 @@
   "^2 WIP columns: true \\| fees WIP < WIP with PST: true \\| PST difference \\$7: 7\\.00$",
   "^3 template saved 200 \\| description filled: true \\| axe: clean$",
   "^4 role alert: \\{\"by\":\"\",\"to\":\\[0,60\\],\"when\":\"reached\",\"status\":\"Complete\"\\} \\| shown true \\| bad mode rejected 403 \\| axe: clean$"
+ ],
+ "wave75-parity-r29": [
+  "^1 KPIs: revenue 250 \\| billable h 3 \\| productivity 0\\.75 \\| unsent >7d 800 \\| service WIP > 0 true \\| pending proposals 1 \\| tiles shown true \\| axe: clean$",
+  "^2 scope draft: tech 403 Quote scope drafts are for the office \\| unknown task 400 \\| office 403 true$",
+  "^3 shortcuts: project copied true \\| search saved true \\| listed true$"
  ]
 }
