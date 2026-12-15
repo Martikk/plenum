@@ -61,7 +61,7 @@ export const SKILLS: Skill[] = ["Backflow Ticket", "Boiler / Hydronic Specialist
 /** GPP spellings the importer maps onto Plenum's skill names. */
 export const SKILL_ALIASES: Record<string, Skill> = { "Boiler Tech / Hydronic Heating Specialist": "Boiler / Hydronic Specialist" };
 
-export interface Org { id: number; name: string; /** Stamped by the server on create. */ createdAt?: string; category: string; /** More categories besides the main one (M-261). */ categories?: string[]; accountCode?: string; parentId?: number; phone?: string; email?: string; address?: string;
+export interface Org { id: number; name: string; /** Staff following this organization (M-631). */ watchers?: number[]; /** Stamped by the server on create. */ createdAt?: string; category: string; /** More categories besides the main one (M-261). */ categories?: string[]; accountCode?: string; parentId?: number; phone?: string; email?: string; address?: string;
   /** Suppliers: the vendor name/code QuickBooks knows them by (bills must match it exactly). */
   vendorCode?: string;
   /** Short name used in tight lists and exports (GPP Org Name Short, M-258). */
@@ -79,6 +79,8 @@ export type OrgStatus = (typeof ORG_STATUSES)[number];
 export interface MailAddress { street1: string; street2?: string; city: string; province: string; postal: string; country: string }
 
 export interface Building {
+  /** Staff following this record (M-631): new work and notes reach them in the bell and the daily digest. */
+  watchers?: number[];
   id: number; name: string; address: string; city: string; orgId: number;
   /** Stamped by the server when the record is created. */
   createdAt?: string;
@@ -156,6 +158,8 @@ export const ORG_POSITIONS = ["Property Manager", "Strata Manager", "Assistant P
 export const BUILDING_POSITIONS = ["Property Manager", "Site Contact", "Caretaker", "Resident Manager", "Building Manager", "Concierge", "Security", "Key Holder", "Council Member", "Maintenance", "Other"];
 
 export interface Contract {
+  /** Staff following this record (M-631): new work and notes reach them in the bell and the daily digest. */
+  watchers?: number[];
   id: number; type: ContractType; serviceType: ServiceType; orgId: number; buildingIds: number[];
   start: string; end?: string; active: boolean;
   allInclusive: boolean; poRequired: boolean; poDefault?: string; poNote?: string;

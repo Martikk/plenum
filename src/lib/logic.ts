@@ -34,7 +34,9 @@ export interface CalcSettings {
     /** Unpaid-invoice reminders: sent invoices past their payment terms, again every invoiceReminderDays (T-25). */
     invoiceReminder?: boolean; invoiceReminderDays?: number;
     /** M-639: a morning email listing open work orders whose margin fell below the threshold (each work order once; marginAlertAt). */
-    marginAlert?: boolean; marginTo?: string[] };
+    marginAlert?: boolean; marginTo?: string[];
+    /** M-631: a morning email to each person following records: new work and notes on them in the last day. */
+    watchDigest?: boolean };
   /** Assistant features (summaries, drafts) — sends record text to the AI provider, so the company opts in. */
   aiEnabled?: boolean;
   /** Books closed through this date (YYYY-MM-DD): time and invoices dated on or before it can't change. */

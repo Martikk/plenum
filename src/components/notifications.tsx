@@ -24,6 +24,12 @@ export function Notifications() {
     const office = persona !== "tech";
     const week = Date.now() - 7 * 864e5;
     const bname = (id: number) => s.buildings.find((b) => b.id === id)?.name ?? "";
+    // M-631: buildings, organizations and contracts I follow.
+    const wB = new Map(s.buildings.filter((b) => b.watchers?.includes(me)).map((b) => [b.id, b.name]));
+    const wO = new Map(s.orgs.filter((o) => o.watchers?.includes(me)).map((o) => [o.id, o.name]));
+    const wC = new Set(s.contracts.filter((c) => c.watchers?.includes(me)).map((c) => c.id));
+    const via = (w: { buildingId: number; orgId: number; contractId: number }) => wB.get(w.buildingId) ?? wO.get(w.orgId) ?? (wC.has(w.contractId) ? `contract #${w.contractId}` : undefined);
+    const myName = s.people.find((p) => p.id === me)?.name;
 
     for (const w of s.workOrders) {
       const href = `/work-orders/view?id=${w.id}`;
@@ -51,6 +57,13 @@ export function Notifications() {
         const myName = s.people.find((p) => p.id === me)?.name;
         for (const h of w.history.slice(0, 5)) if (h.by !== myName && new Date(h.at).getTime() > week)
           out.push({ id: `wt${w.id}-${h.id}`, at: h.at, icon: <Eye size={14} />, tone: "assigned", text: `Watching #${w.id}: ${h.text.length > 70 ? h.text.slice(0, 70) + "…" : h.text} (${h.by})`, href });
+      }
+      const followed = !(w.watchers ?? []).includes(me) ? via(w) : undefined;
+      if (followed) {
+        if (new Date(w.createdAt).getTime() > week)
+          out.push({ id: `we${w.id}`, at: w.createdAt, icon: <Eye size={14} />, tone: "assigned", text: `Watching ${followed}: new ${w.kind === "QO" ? "quote" : "work order"} #${w.id}${w.customerRequest ? ` · ${w.customerRequest.slice(0, 60)}` : ""}`, href });
+        for (const h of w.history.slice(0, 5)) if (h.kind === "Note" && h.by !== myName && new Date(h.at).getTime() > week)
+          out.push({ id: `wn${w.id}-${h.id}`, at: h.at, icon: <Eye size={14} />, tone: "assigned", text: `Watching ${followed}: note on #${w.id}: ${h.text.length > 60 ? h.text.slice(0, 60) + "…" : h.text} (${h.by})`, href });
       }
       if (office) for (const h of w.history) {
         if (h.by === "Customer Portal" && new Date(h.at).getTime() > week) {
@@ -96,7 +109,7 @@ export function Notifications() {
       out.push({ id: `i${i.id}-rr`, at: i.date, icon: <Eye size={14} />, tone: "posted", text: `Invoice ${i.id} waiting for your review`, href: `/invoices?open=${i.id}` });
     }
     return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30);
-  }, [s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.persona, s.tasks, s.dayDone, s.settings.quoteFollowUpDays, s.settings.safetyCheckHours]);
+  }, [s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.orgs, s.persona, s.tasks, s.dayDone, s.settings.quoteFollowUpDays, s.settings.safetyCheckHours]);
 
   const unread = notes.filter((n) => !seen.has(n.id)).length;
   const markAll = () => { const next = new Set([...seen, ...notes.map((n) => n.id)]); setSeen(next); try { localStorage.setItem(KEY, JSON.stringify([...next].slice(-500))); } catch {} };

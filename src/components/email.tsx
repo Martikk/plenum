@@ -241,7 +241,7 @@ export function AutoEmailSettings() {
   const staleBad = staleList.find((x) => !isMail(x));
   const marginList = marginTo.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
   const marginBad = marginList.find((x) => !isMail(x));
-  const box = (k: "quoteFollowUp" | "quoteFollowUp2" | "invoiceReminder" | "visitReminder" | "weeklyReport" | "statusEmails" | "staleAlert" | "marginAlert", label: string, hint: string) => (
+  const box = (k: "quoteFollowUp" | "quoteFollowUp2" | "invoiceReminder" | "visitReminder" | "weeklyReport" | "statusEmails" | "staleAlert" | "marginAlert" | "watchDigest", label: string, hint: string) => (
     <label className="flex gap-2 items-start text-[13.5px]"><input type="checkbox" className="mt-1" checked={!!a[k]} onChange={(e) => save({ [k]: e.target.checked, ...(k === "statusEmails" && e.target.checked && !a.statusEmails ? { statusSince: new Date().toISOString() } : {}) })} /><span><span className="font-medium">{label}</span><span className="block text-[12.5px] text-ink-3">{hint}</span></span></label>);
   return (
     <section className="card p-5 space-y-3" aria-labelledby="auto-h">
@@ -266,6 +266,7 @@ export function AutoEmailSettings() {
       {a.marginAlert && <label className="block"><span className="label block mb-1">Send the margin alert to</span>
         <input className="field" value={marginTo} onChange={(e) => setMarginTo(e.target.value)} onBlur={() => !marginBad && save({ marginTo: marginList.slice(0, 10) })} placeholder="ops@yourcompany.ca" aria-invalid={!!marginBad} />
         {marginBad && <span className="text-[12px]" style={{ color: "var(--danger)" }}>Not an email address: {marginBad}</span>}</label>}
+      {box("watchDigest", "Watch digest", "Every morning to each person who follows work orders, buildings, organizations or contracts: new work and notes on them in the last day.")}
       {box("weeklyReport", "Weekly summary", "Monday morning: open work, unassigned, quotes waiting, invoiced last week, open safety issues.")}
       {a.weeklyReport && <label className="block"><span className="label block mb-1">Send the weekly summary to</span>
         <input className="field" value={to} onChange={(e) => setTo(e.target.value)} onBlur={() => !bad && save({ weeklyTo: list.slice(0, 10) })} placeholder="owner@yourcompany.ca, ops@yourcompany.ca" aria-invalid={!!bad} />

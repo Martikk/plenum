@@ -481,6 +481,8 @@ export const recordView = (kind: string, id: number) => call<{ ok: true }>("/api
 export const mergeRecords = (kind: import("./merge").MergeKind, keepId: number, dropId: number) =>
   call<{ ok: true; moved: number }>("/api/merge", { method: "POST", body: JSON.stringify({ kind, keepId, dropId }) });
 export interface Metrics { byUser: { email: string; n: number }[]; byKind: { kind: string; n: number }[]; byDay: { day: string; n: number }[]; logins: { email: string; last: string | null }[] }
+/** M-631: follow or stop following a building, organization or contract (any office user; only the caller's own id changes). */
+export const watchEntity = (kind: "building" | "org" | "contract", id: number, on: boolean) => call<{ watchers: number[] }>(`/api/watch/${kind}/${id}`, { method: "POST", body: JSON.stringify({ on }) });
 export const metrics = () => call<Metrics>("/api/metrics");
 export interface Version { version: number; at: string; email: string | null; data: unknown }
 export const versions = (kind: "work-orders" | "contracts" | "invoices", id: number) => call<Version[]>(`/api/versions/${kind}/${id}`);
