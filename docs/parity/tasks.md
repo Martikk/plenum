@@ -28,6 +28,7 @@ Standard for every task (not repeated below):
 | R11 | Customer, building and equipment records | T-34 ✔, T-35 ✔, T-36 ✔, T-37 ✔, T-38 ✔, T-39 ✔, T-40 ✔, T-41 ✔, T-42 ✔ (branch `claude/parity-r11`) | P2 |
 | R12 | Design polish | T-43 ✔ (branch `claude/parity-r12`) | P3 |
 | R13 | Remaining P1/P2 gaps that need no business input | T-52 ✔, T-53 ✔, T-54 ✔, T-55 ✔, T-56 ✔, T-57 ✔ (branch `claude/parity-r13`) | P1 + P2 |
+| R19 | Search registers, invoice detail, WO history, shortcuts | T-58 (branch `claude/parity-r19`, API `claude/parity-r19`) | P3 |
 
 Cut-over gate: R1–R7 done = every P1 row closed. GPP can then run read-only in parallel while R7+ ship.
 
@@ -523,3 +524,22 @@ Documents · P1 · Effort M · Owner: dev
 Why: M-624, M-721. Building report and maintenance (PM) report as server PDFs, downloadable and attachable to email.
 - [x] Download PDF on both print pages returns a PDF with the report's sections.
 
+## R19 — Search registers, invoice detail, WO history, shortcuts (P3)
+
+Picked from the open P3 rows after R18 (the two open P2 rows, M-091 and M-660, still wait for accounting). R14–R18 were
+marked in the matrix without task entries; this one is recorded here.
+
+### T-58 Close seven P3 rows in search, billing and history
+Search / Billing / Work orders · P3 · Effort M · Owner: dev
+Why: M-209, M-211, M-567, M-479, M-413, M-029, M-037.
+What: Roles search by business unit, service type, WO description, building/address and "Scheduled during" (overlap);
+time-entry search by ID, work vs quote prep, quote vs WO, contract ID(s), service and estimate type; invoice Status
+"Sent or Paid" / "PO Required" (Advanced and Classic) and Cancelled / PO Requested chips; contract Labour detail and
+Material detail under Invoice Detail (print page and server PDF; `src/lib/docmodel.ts` and API `src/shared/docmodel.ts`);
+WO history type/flag filter; Ctrl+Alt+I / L / C.
+- [x] A 3-day booking is found by a date range inside it; start-date search alone doesn't find it.
+- [x] Time-entry counts per new filter equal the counts computed from the data.
+- [x] "Sent or Paid" = Sent + Paid; "PO Required" lists open invoices on PO-required contracts without a PO (Advanced and Classic).
+- [x] Unticking Labour detail / Material detail removes only that table from the printed invoice and the PDF.
+- [x] History filter shows only the chosen type; Ctrl+Alt+I focuses the note box; '?' lists the Ctrl+Alt keys; axe clean.
+Tests: API unit `src/test/r19.test.ts`; e2e `e2e/wave64-parity-r19.js`.
