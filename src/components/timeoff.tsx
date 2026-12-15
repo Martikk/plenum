@@ -89,8 +89,8 @@ export function TimeOffPanel() {
           <Field label="Type"><select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as TimeOff["kind"] })}>{KINDS.map((k) => <option key={k}>{k}</option>)}</select></Field>
           <Field label="From"><input type="date" className="field" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value, end: e.target.value > f.end ? e.target.value : f.end })} /></Field>
           <Field label="To (inclusive)"><input type="date" className="field" value={f.end} min={f.start} onChange={(e) => setF({ ...f, end: e.target.value })} /></Field>
-          <Field label="Off from (time, first day)"><input type="time" className="field" value={f.startTime} onChange={(e) => setF({ ...f, startTime: e.target.value })} /></Field>
-          <Field label="Back at (time, last day)"><input type="time" className="field" value={f.endTime} onChange={(e) => setF({ ...f, endTime: e.target.value })} /></Field>
+          <Field label="Leaves at (first day)"><input type="time" className="field" value={f.startTime} onChange={(e) => setF({ ...f, startTime: e.target.value })} /></Field>
+          <Field label="Back at (last day)"><input type="time" className="field" value={f.endTime} onChange={(e) => setF({ ...f, endTime: e.target.value })} /></Field>
           <Field label="Note" className="sm:col-span-2"><input className="field" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="optional" /></Field>
           {!timesOk(f) && <p className="sm:col-span-2 text-[12.5px]" style={{ color: "var(--danger)" }}>Back time must be after the off time.</p>}
           <button className="btn sm:col-span-2 justify-center" disabled={!f.start || f.end < f.start || !timesOk(f)} onClick={() => { s.saveTimeOff({ personId: f.personId, kind: f.kind, start: f.start, end: f.end, note: f.note || undefined, startTime: tm(f.startTime), endTime: tm(f.endTime) }); setF({ ...f, note: "", startTime: "", endTime: "" }); }}><Plus size={15} />Add (approved)</button>
@@ -116,8 +116,8 @@ export function MyTimeOff({ personId }: { personId: number }) {
           <Field label="Note"><input className="field" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="optional" /></Field>
           <Field label="From"><input type="date" className="field" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value, end: e.target.value > f.end ? e.target.value : f.end })} /></Field>
           <Field label="To (inclusive)"><input type="date" className="field" value={f.end} min={f.start} onChange={(e) => setF({ ...f, end: e.target.value })} /></Field>
-          <Field label="Off from (time, first day)"><input type="time" className="field" value={f.startTime} onChange={(e) => setF({ ...f, startTime: e.target.value })} /></Field>
-          <Field label="Back at (time, last day)"><input type="time" className="field" value={f.endTime} onChange={(e) => setF({ ...f, endTime: e.target.value })} /></Field>
+          <Field label="Leaves at (first day)"><input type="time" className="field" value={f.startTime} onChange={(e) => setF({ ...f, startTime: e.target.value })} /></Field>
+          <Field label="Back at (last day)"><input type="time" className="field" value={f.endTime} onChange={(e) => setF({ ...f, endTime: e.target.value })} /></Field>
           {!timesOk(f) && <p className="col-span-2 text-[12.5px]" style={{ color: "var(--danger)" }}>Back time must be after the off time.</p>}
           <button className="btn btn-primary col-span-2 justify-center !h-11" disabled={f.end < f.start || !timesOk(f)} onClick={() => { s.requestTimeOff({ personId, kind: f.kind, start: f.start, end: f.end, note: f.note || undefined, startTime: tm(f.startTime), endTime: tm(f.endTime) }); setOpen(false); setF({ ...f, note: "", startTime: "", endTime: "" }); }}>Send request</button>
         </div>
