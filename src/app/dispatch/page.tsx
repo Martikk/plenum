@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw, GripVertical, Lock, AlertTriangle, Info, Palmtree, CheckCircle2, Map as MapIcon } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { customerVisit, nextFreeSlot, offOn, timeOffBlocks, ymd } from "@/lib/logic";
+import { customerVisit, nextFreeSlot, offDuring, offHours, offOn, offPartial, offWindow, timeOffBlocks, ymd } from "@/lib/logic";
 import { TimeOffPanel } from "@/components/timeoff";
 import { Avatar, RoleStatusBadge, UrgencyTag, PageHeader } from "@/components/ui";
 import type { Person, Role, WorkOrder } from "@/lib/types";
@@ -94,13 +94,15 @@ export default function Dispatch() {
   const drop = (p: Person, min: number, onDate: Date = day) => { if (drag) place(drag, p, min, onDate); };
   /** Shared by drag-and-drop and the keyboard "Schedule…" form. */
   const place = (drag: Drag, p: Person, min: number, onDate: Date) => {
-    const off = offOn(s.timeOff, p.id, ymd(onDate));
-    if (off) { flash(`${p.name} is off ${onDate.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" })}: ${off.kind}${off.note ? ` (${off.note})` : ""}`, "warn"); return; }
     const w = L.wo(drag.woId)!; const r = w.roles.find((x) => x.id === drag.roleId)!;
     if (!canDropOn(p)) { flash(selfOnly ? "Senior techs can schedule only themselves" : "Read-only for this persona", "warn"); return; }
     if (r.skill && r.skillRequired && !p.skills?.includes(r.skill)) { flash(`${p.name} lacks required skill: ${r.skill}`, "warn"); return; }
     const start = new Date(onDate); start.setHours(START_H, 0, 0, 0); start.setMinutes(start.getMinutes() + Math.min(min, SPAN * 60 - 30));
     const end = new Date(start.getTime() + drag.durMin * 60000);
+    // M-221: a partial day off blocks only its hours; the rest of the day can be booked.
+    const sMin = start.getHours() * 60 + start.getMinutes(); const eMin = sameDay(start, end) ? end.getHours() * 60 + end.getMinutes() : 1440;
+    const off = offDuring(s.timeOff, p.id, ymd(onDate), sMin, eMin);
+    if (off) { flash(`${p.name} is off ${onDate.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" })}${offPartial(off, ymd(onDate)) ? ` ${offHours(off, ymd(onDate))}` : ""}: ${off.kind}${off.note ? ` (${off.note})` : ""}`, "warn"); return; }
     s.scheduleRole(w.id, r.id, p.id, start.toISOString(), end.toISOString());
     const skillNote = r.skill && !p.skills?.includes(r.skill) ? ` · note: preferred skill ${r.skill}` : "";
     flash(`#${w.id} → ${p.name}, ${start.toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}${skillNote}`, skillNote ? "warn" : "ok");
@@ -266,11 +268,11 @@ export default function Dispatch() {
                         .sort((a, b) => a.r.start!.localeCompare(b.r.start!));
                       const hrs = items.reduce((a, { r }) => a + (r.end ? (new Date(r.end).getTime() - new Date(r.start!).getTime()) / 36e5 : 0), 0);
                       return (
-                        <td key={d.toISOString()} className={clsx("align-top p-1.5 border-b border-l border-line h-20", drag && allowed && !off && "bg-primary-soft/40")}
-                          style={off ? { background: "repeating-linear-gradient(135deg, var(--sunken) 0 6px, transparent 6px 12px)" } : undefined}
+                        <td key={d.toISOString()} className={clsx("align-top p-1.5 border-b border-l border-line h-20", drag && allowed && (!off || offPartial(off, ymd(d))) && "bg-primary-soft/40")}
+                          style={off && !offPartial(off, ymd(d)) ? { background: "repeating-linear-gradient(135deg, var(--sunken) 0 6px, transparent 6px 12px)" } : undefined}
                           onDragOver={(e) => { if (drag) e.preventDefault(); }}
                           onDrop={(e) => { e.preventDefault(); dropOnDay(p, d); setDrag(null); }}>
-                          {off && <div className="text-[11px] font-medium mb-1 flex items-center gap-1" style={{ color: items.length ? "var(--danger)" : "var(--text-2)" }}>{items.length > 0 && <AlertTriangle size={11} />}{off.kind}{items.length > 0 ? " · booked while off" : ""}</div>}
+                          {off && <div className="text-[11px] font-medium mb-1 flex items-center gap-1" style={{ color: items.length ? "var(--danger)" : "var(--text-2)" }}>{items.length > 0 && <AlertTriangle size={11} />}{off.kind}{offPartial(off, ymd(d)) ? ` ${offHours(off, ymd(d))}` : ""}{items.length > 0 ? " · booked while off" : ""}</div>}
                           {items.map(({ w, r }) => {
                             const st = blockTone(colorMode, w, r.status, L.contract(w.contractId), units, keysFor(w, r.personId));
                             return (
@@ -291,7 +293,7 @@ export default function Dispatch() {
             </table>
           </section>
         ) : (
-        <section className="card overflow-x-auto" aria-label="Schedule board, 24 hours"
+        <section className="card overflow-x-auto" aria-label="Schedule board, 24 hours" tabIndex={0}
           ref={(el) => { if (el && !el.dataset.scrolled) { el.scrollLeft = ((el.scrollWidth - 208) * (DEFAULT_H - START_H)) / SPAN; el.dataset.scrolled = "1"; } }}>
           <div className="min-w-[1900px]">
             <div className="flex border-b border-line sticky top-0 bg-surface z-10">
@@ -334,7 +336,8 @@ export default function Dispatch() {
                         {Array.from({ length: SPAN }).map((_, i) => (
                           <span key={i} className="absolute inset-y-0 border-l border-line/70" style={{ left: `${(i / SPAN) * 100}%` }} />
                         ))}
-                        {off && <span className="absolute inset-0 z-0 flex items-end pb-0.5 pl-3 text-[11px] font-medium text-ink-2" style={{ background: "repeating-linear-gradient(135deg, var(--sunken) 0 6px, transparent 6px 12px)" }}>Off · {off.kind}{off.note ? ` · ${off.note}` : ""}</span>}
+                        {off && (() => { const ow = offWindow(off, ymd(day)) ?? [0, 1440]; const l = Math.max(0, (ow[0] - START_H * 60) / (SPAN * 60)) * 100; const r = Math.min(1, (ow[1] - START_H * 60) / (SPAN * 60)) * 100;
+                          return <span className="absolute inset-y-0 z-0 flex items-end pb-0.5 pl-3 text-[11px] font-medium text-ink-2" style={{ left: `${l}%`, width: `${r - l}%`, background: "repeating-linear-gradient(135deg, var(--sunken) 0 6px, transparent 6px 12px)" }}>Off · {off.kind}{offPartial(off, ymd(day)) ? ` ${offHours(off, ymd(day))}` : ""}{off.note ? ` · ${off.note}` : ""}</span>; })()}
                         {nowPct != null && <span className="absolute inset-y-0 w-0.5 z-[2]" style={{ left: `${nowPct}%`, background: "var(--danger)" }} />}
                         {hover && hover.pid === p.id && drag && (
                           <span className="absolute top-1.5 bottom-1.5 rounded-md border-2 border-dashed z-[3]"

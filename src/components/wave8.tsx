@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Activity, BookOpen, HardHat, Keyboard, PiggyBank, X } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { partsCount, annualMaintFee, deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, money, offOn, relTime, ymd } from "@/lib/logic";
+import { partsCount, annualMaintFee, deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, money, offDuring, offOn, relTime, ymd } from "@/lib/logic";
 import { Avatar } from "@/components/ui";
 import type { Contract, WorkOrder } from "@/lib/types";
 
@@ -82,7 +82,9 @@ export function TechStatus() {
       .reduce((a, w) => { const c = cmap.get(w.contractId); if (!c) return a; const e = economics(w, c, s.people, s.invoices); return a + Math.max(0, e.actual.sell - e.invoiced); }, 0);
     const overdue = onsite && onsite.r.start && now - new Date(onsite.r.start).getTime() > limit && !onsite.w.history.some((h) => now - new Date(h.at).getTime() < limit);
     const day = s.dayDone.find((x) => x.personId === p.id && x.date === today);
-    const off = offOn(s.timeOff, p.id, today);
+    // A partial day off (M-221) shows as Off only during its hours.
+    const nowD = new Date(); const nowMin = nowD.getHours() * 60 + nowD.getMinutes();
+    const off = offDuring(s.timeOff, p.id, today, nowMin, nowMin + 1);
     const st: [string, string] = day && !day.safe ? ["Not safe", "var(--danger)"] : overdue ? ["No check-in", "var(--danger)"] : day ? ["Done", "var(--ok)"] : off ? ["Off", "var(--border-strong)"]
       : onsite ? ["On site", "var(--s-responding)"] : todays.length ? ["Scheduled", "var(--primary)"] : ["Free", "var(--text-3)"];
     return { p, onsite, todays, next, hours, wip, wipDollars, off, overdue, day, st };

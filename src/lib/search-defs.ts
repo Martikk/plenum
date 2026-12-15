@@ -730,6 +730,11 @@ const note: Entity<NoteRow> = {
     { key: "text", label: "Text / file", get: (x) => x.text },
     { key: "updated", label: "Updated", get: (x) => (x.updatedAt ? `${x.updatedAt.slice(0, 10)} ${x.updatedBy ?? ""}`.trim() : "") },
     { key: "customer", label: "Customer", get: (x, c) => c.org(x.orgId)?.name, group: true },
+    // M-693: GPP History grid columns File, Access, Alert, Pending.
+    { key: "file", label: "File", get: (x) => x.file ?? "" },
+    { key: "access", label: "Access", get: (x) => x.access, group: true },
+    { key: "alert", label: "Alert", get: (x) => (x.flag === "Alert" ? "Yes" : "") },
+    { key: "pending", label: "Pending", get: (x) => (x.flag === "Pending" ? "Yes" : "") },
   ],
 };
 

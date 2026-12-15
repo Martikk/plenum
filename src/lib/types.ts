@@ -275,6 +275,8 @@ export interface WorkOrder {
   preAuth?: number;
   customerRequest: string; workRecommended?: string; internalInstructions?: string; workPerformed?: string;
   quoteStatus?: QuoteStatus; quoteSentAt?: string; pricingAlertAt?: string;
+  /** Margin-alert email sent for this work order (M-639, server-stamped). */
+  marginAlertAt?: string;
   /** First time each milestone was reached (T-27); set by the server, never moved once set. */
   milestones?: Partial<Record<WoMilestone, Stamp>>;
   /** Quote revision letter, bumped when a sent quote is sent again; printed after the quote number. */
@@ -360,11 +362,15 @@ export type TimeOffStatus = "Requested" | "Approved" | "Rejected" | "Withdrawn";
 /** Time off for a person, or a company holiday (personId 0). No status = approved (entered by the office). */
 export interface TimeOff {
   id: number; personId: number; start: string; end: string; kind: "Vacation" | "Sick" | "Training" | "Stat holiday" | "Other"; note?: string;
+  /** Partial days (M-221): off from this time on the first day / until this time on the last day ("HH:MM"); whole days when unset. */
+  startTime?: string; endTime?: string;
   status?: TimeOffStatus; /** Paid out in payroll on this date (M-224). */ paidDate?: string; requestedAt?: string; requestedBy?: string; decidedAt?: string; decidedBy?: string; decisionNote?: string;
 }
 
 /** Task / reminder on a record (or standalone), assigned to a staff member. */
-export interface Task { id: number; text: string; assigneeId: number; due?: string; done: boolean; woId?: number; createdBy: string; createdAt: string }
+export interface Task { id: number; text: string; assigneeId: number; due?: string; done: boolean; woId?: number; createdBy: string; createdAt: string;
+  /** M-630 future reminder: time on the due date ("HH:MM") and an email to the assignee then; remindedAt is stamped by the server when it goes. */
+  dueTime?: string; remind?: boolean; remindedAt?: string }
 
 /** Procedure = reusable checklist; a copy is attached to a work order and ticked off in the field. */
 /**

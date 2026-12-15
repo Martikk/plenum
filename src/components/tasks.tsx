@@ -3,7 +3,7 @@ import { QuickDateInput } from "@/components/wave6";
 import Link from "next/link";
 import { useState } from "react";
 import clsx from "clsx";
-import { Plus, Trash2, ListTodo } from "lucide-react";
+import { Plus, Trash2, ListTodo, Mail } from "lucide-react";
 import { PERSONAS, useStore } from "@/lib/store";
 import { fmtDate, ymd } from "@/lib/logic";
 
@@ -13,7 +13,8 @@ export function Tasks({ woId, mine, title = "Tasks" }: { woId?: number; mine?: b
   const me = PERSONAS[s.persona]?.personId;
   const staff = s.people.filter((p) => p.kind === "staff");
   const today = ymd(new Date());
-  const [f, setF] = useState({ text: "", assigneeId: me ?? staff[0].id, due: "" });
+  const [f, setF] = useState({ text: "", assigneeId: me ?? staff[0].id, due: "", dueTime: "", remind: false });
+  const add = (assigneeId: number) => { s.saveTask({ text: f.text.trim(), assigneeId, due: f.due || undefined, dueTime: f.due && f.dueTime ? f.dueTime : undefined, remind: f.due && f.remind ? true : undefined, done: false, woId }); setF({ ...f, text: "", dueTime: "", remind: false }); };
   const [showDone, setShowDone] = useState(false);
   const list = s.tasks.filter((t) => (woId ? t.woId === woId : true) && (mine ? t.assigneeId === me : true) && (showDone || !t.done))
     .sort((a, b) => Number(a.done) - Number(b.done) || (a.due ?? "9999").localeCompare(b.due ?? "9999"));
@@ -37,7 +38,8 @@ export function Tasks({ woId, mine, title = "Tasks" }: { woId?: number; mine?: b
                 <span className={clsx(t.done && "line-through text-ink-3")}>{t.text}</span>
                 <span className="block text-[12px] text-ink-3">
                   {!mine && <>{who(t.assigneeId)} · </>}
-                  {t.due ? <span style={overdue ? { color: "var(--danger)", fontWeight: 500 } : undefined}>{overdue ? "overdue " : "due "}{fmtDate(t.due + "T12:00")}</span> : "no due date"}
+                  {t.due ? <span style={overdue ? { color: "var(--danger)", fontWeight: 500 } : undefined}>{overdue ? "overdue " : "due "}{fmtDate(t.due + "T12:00")}{t.dueTime ? ` ${t.dueTime}` : ""}</span> : "no due date"}
+                  {t.remind && <span className="inline-flex items-center gap-0.5 ml-1" title={t.remindedAt ? `Emailed ${t.remindedAt.slice(0, 16).replace("T", " ")}` : "Email reminder at the due time"}><Mail size={11} aria-hidden />{t.remindedAt ? "emailed" : "email"}</span>}
                   {!woId && t.woId && <> · <Link className="text-primary num" href={`/work-orders/view?id=${t.woId}`}>#{t.woId}</Link></>}
                 </span>
               </span>
@@ -48,10 +50,14 @@ export function Tasks({ woId, mine, title = "Tasks" }: { woId?: number; mine?: b
       </ul>
       <div className="flex flex-wrap gap-1.5 items-center">
         <input className="field !py-1 flex-1 min-w-40" placeholder={woId ? "Add a task or reminder…" : "Add a reminder…"} value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })}
-          onKeyDown={(e) => { if (e.key === "Enter" && f.text.trim()) { s.saveTask({ text: f.text.trim(), assigneeId: f.assigneeId, due: f.due || undefined, done: false, woId }); setF({ ...f, text: "" }); } }} />
+          onKeyDown={(e) => { if (e.key === "Enter" && f.text.trim()) { add(f.assigneeId); } }} />
         {!mine && <select className="field !w-auto !py-1" value={f.assigneeId} onChange={(e) => setF({ ...f, assigneeId: Number(e.target.value) })} aria-label="Assignee">{staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
         <QuickDateInput label="Due date" value={f.due} onChange={(d) => setF({ ...f, due: d })} />
-        <button className="btn btn-sm" disabled={!f.text.trim()} onClick={() => { s.saveTask({ text: f.text.trim(), assigneeId: mine ? me! : f.assigneeId, due: f.due || undefined, done: false, woId }); setF({ ...f, text: "" }); }}><Plus size={13} />Add</button>
+        {f.due && <>
+          <input type="time" className="field !w-auto !py-1" aria-label="Due time" value={f.dueTime} onChange={(e) => setF({ ...f, dueTime: e.target.value })} />
+          <label className="inline-flex items-center gap-1 text-[12.5px]" title="Email the assignee at the due date and time"><input type="checkbox" checked={f.remind} onChange={(e) => setF({ ...f, remind: e.target.checked })} />Email reminder</label>
+        </>}
+        <button className="btn btn-sm" disabled={!f.text.trim()} onClick={() => { add(mine ? me! : f.assigneeId); }}><Plus size={13} />Add</button>
       </div>
     </section>
   );

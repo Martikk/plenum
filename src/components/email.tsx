@@ -229,6 +229,7 @@ export function AutoEmailSettings() {
   const a = s.settings.autoEmail ?? {};
   const [to, setTo] = useState((a.weeklyTo ?? []).join(", "));
   const [staleTo, setStaleTo] = useState((a.staleTo ?? []).join(", "));
+  const [marginTo, setMarginTo] = useState((a.marginTo ?? []).join(", "));
   const [pv, setPv] = useState<Awaited<ReturnType<typeof autoMailPreview>> | null>(null);
   const [err, setErr] = useState<string | null>(null);
   if (!apiEnabled || !can("settings.edit")) return null;
@@ -238,7 +239,9 @@ export function AutoEmailSettings() {
   const bad = list.find((x) => !isMail(x));
   const staleList = staleTo.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
   const staleBad = staleList.find((x) => !isMail(x));
-  const box = (k: "quoteFollowUp" | "quoteFollowUp2" | "invoiceReminder" | "visitReminder" | "weeklyReport" | "statusEmails" | "staleAlert", label: string, hint: string) => (
+  const marginList = marginTo.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
+  const marginBad = marginList.find((x) => !isMail(x));
+  const box = (k: "quoteFollowUp" | "quoteFollowUp2" | "invoiceReminder" | "visitReminder" | "weeklyReport" | "statusEmails" | "staleAlert" | "marginAlert", label: string, hint: string) => (
     <label className="flex gap-2 items-start text-[13.5px]"><input type="checkbox" className="mt-1" checked={!!a[k]} onChange={(e) => save({ [k]: e.target.checked, ...(k === "statusEmails" && e.target.checked && !a.statusEmails ? { statusSince: new Date().toISOString() } : {}) })} /><span><span className="font-medium">{label}</span><span className="block text-[12.5px] text-ink-3">{hint}</span></span></label>);
   return (
     <section className="card p-5 space-y-3" aria-labelledby="auto-h">
@@ -259,6 +262,10 @@ export function AutoEmailSettings() {
         <label className="block"><span className="label block mb-1">After (days)</span>
           <input className="field !w-24" type="number" min={1} max={30} value={a.staleDays ?? 2} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= 30) save({ staleDays: n }); }} /></label>
       </div>}
+      {box("marginAlert", "Low margin alert", `Every morning to managers: open work orders whose margin fell below ${Math.round(s.settings.marginThreshold * 100)}%. Each work order once; the date is kept on it.`)}
+      {a.marginAlert && <label className="block"><span className="label block mb-1">Send the margin alert to</span>
+        <input className="field" value={marginTo} onChange={(e) => setMarginTo(e.target.value)} onBlur={() => !marginBad && save({ marginTo: marginList.slice(0, 10) })} placeholder="ops@yourcompany.ca" aria-invalid={!!marginBad} />
+        {marginBad && <span className="text-[12px]" style={{ color: "var(--danger)" }}>Not an email address: {marginBad}</span>}</label>}
       {box("weeklyReport", "Weekly summary", "Monday morning: open work, unassigned, quotes waiting, invoiced last week, open safety issues.")}
       {a.weeklyReport && <label className="block"><span className="label block mb-1">Send the weekly summary to</span>
         <input className="field" value={to} onChange={(e) => setTo(e.target.value)} onBlur={() => !bad && save({ weeklyTo: list.slice(0, 10) })} placeholder="owner@yourcompany.ca, ops@yourcompany.ca" aria-invalid={!!bad} />
