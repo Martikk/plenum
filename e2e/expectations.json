@@ -779,5 +779,11 @@
   "^2 task: saved \\d{1,2}:\\d{2} remind true \\| shown true 1 \\| forged remindedAt kept false \\| reminder without a date refused 400$",
   "^3 margin alert: setting 1 \\| recipients field 1 \\| forged marginAlertAt kept false$",
   "^4 history columns: File true \\| Access true \\| Alert true \\| Pending true$"
+ ],
+ "wave68-parity-r22": [
+  "^1 watch: building \\[1\\] true \\| org \\[1\\] \\| axe: clean$",
+  "^2 endpoint: tech refused 403 \\| unknown kind 404 \\| org unwatched \\[\\]$",
+  "^3 bell: new work order 1 \\| note 1$",
+  "^4 digest setting saved true \\| off again true$"
  ]
 }
