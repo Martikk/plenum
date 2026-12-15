@@ -124,13 +124,15 @@ export function NewContract({ onClose }: { onClose: () => void }) {
   const [svc, setSvc] = useState<ServiceType>("HVAC");
   const [orgId, setOrgId] = useState<number>(s.orgs[0]?.id ?? 0);
   const [bIds, setBIds] = useState<number[]>([]);
+  const units = s.settings.businessUnits ?? [];
+  const [bu, setBu] = useState<string>(units[0] ?? "");
   const tpl = s.contracts.find((c) => c.ratesTemplate && c.type === type && c.serviceType === svc);
   const orgBuildings = s.buildings.filter((b) => b.orgId === orgId);
   const create = () => {
     const id = Math.max(1000, ...s.contracts.map((c) => c.id)) + 1;
     const base: Contract = tpl ?? { id, type, serviceType: svc, orgId, buildingIds: [], start: "", active: true, allInclusive: false, poRequired: false,
       rates: { journeyman: 0, apprentice: 0, travel: 0, travelHoursCap: 1 }, installationMarkup: 0.25, subtradeMarkup: 0.15, quoteMarkup: 0.1, materialMarkup: 0.3, lockRates: false, ratesTemplate: false, defaultRolePersonIds: [] };
-    const c: Contract = { ...base, id, type, serviceType: svc, orgId, buildingIds: bIds, rates: { ...base.rates }, start: ymd(new Date()), end: undefined, active: true, lockRates: false, ratesTemplate: false, poDefault: undefined, poNote: undefined };
+    const c: Contract = { ...base, id, type, serviceType: svc, orgId, buildingIds: bIds, rates: { ...base.rates }, start: ymd(new Date()), end: undefined, active: true, lockRates: false, ratesTemplate: false, poDefault: undefined, poNote: undefined, businessUnit: bu || undefined };
     s.saveContract(c); router.push(`/contracts/view?id=${id}`);
   };
   return (
@@ -140,6 +142,7 @@ export function NewContract({ onClose }: { onClose: () => void }) {
         <Field label="Type"><select className="field" value={type} onChange={(e) => setType(e.target.value as ContractType)}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
         <Field label="Service"><select className="field" value={svc} onChange={(e) => setSvc(e.target.value as ServiceType)}>{SERVICES.map((t) => <option key={t}>{t}</option>)}</select></Field>
         <Field label="Customer"><select className="field" value={orgId} onChange={(e) => { setOrgId(Number(e.target.value)); setBIds([]); }}>{linkableOrgs(s.orgs, Number(orgId) || undefined).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
+        {units.length > 0 && <Field label="Business unit"><select className="field" required value={bu} onChange={(e) => setBu(e.target.value)}>{units.map((u) => <option key={u}>{u}</option>)}</select></Field>}
       </div>
       <div>
         <div className="label mb-1">Buildings</div>
@@ -149,7 +152,7 @@ export function NewContract({ onClose }: { onClose: () => void }) {
         </div>
       </div>
       <p className="text-[13px] text-ink-2">{tpl ? <>Rates from template <b>#{tpl.id}</b>: journeyman {money(tpl.rates.journeyman)}, material markup {pct(tpl.materialMarkup)}.</> : <>No rates template for {type}-{svc}: rates start at zero.</>}</p>
-      <div className="flex gap-2"><button className="btn btn-primary" disabled={!bIds.length} onClick={create}><Plus size={15} />Create contract</button><button className="btn" onClick={onClose}>Cancel</button></div>
+      <div className="flex gap-2"><button className="btn btn-primary" disabled={!bIds.length || (units.length > 0 && !bu)} onClick={create}><Plus size={15} />Create contract</button><button className="btn" onClick={onClose}>Cancel</button></div>
     </div>
   );
 }

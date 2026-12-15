@@ -30,6 +30,7 @@ export default function AdminPage() {
       <Subscription />
       <SecurityPolicy />
       <GoLive />
+      {can("settings.edit") && <ReadOnlyMode />}
       {can("settings.edit") && <TestCopy />}
       <Staff />
       <Logins />
@@ -150,6 +151,24 @@ function Staff() {
 }
 
 /** A separate company with a copy of every record, for training and trying things out. */
+/** Admin › System › Read-only mode (M-689): freeze every change, e.g. while data is migrated. */
+function ReadOnlyMode() {
+  const fz = useStore((s) => s.settings.freeze);
+  const [note, setNote] = useState(""); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const go = (on: boolean) => { if (on && !confirm("Switch the whole system to read-only? Nobody can save changes until it is switched off.")) return;
+    setBusy(true); admin.freeze(on, note.trim() || undefined).then(() => window.location.reload()).catch((e) => { setErr(e.message); setBusy(false); }); };
+  return (
+    <section className="card p-5" aria-labelledby="ro-h">
+      <h2 id="ro-h" className="font-semibold flex items-center gap-1.5"><Ban size={15} />Read-only mode</h2>
+      <p className="text-[13px] text-ink-2 mt-1">Stops every change for everyone (sign-in and reading still work) — for a data migration or an audit freeze.</p>
+      {fz ? <div className="mt-3 flex flex-wrap items-center gap-3"><span className="font-medium" style={{ color: "var(--warn)" }}>On since {fmtDateTime(fz.at)} by {fz.by}{fz.note ? ` · ${fz.note}` : ""}</span>
+          <button className="btn" disabled={busy} onClick={() => go(false)}>Switch off</button></div>
+        : <div className="mt-3 flex flex-wrap items-end gap-2"><Field label="Reason (shown to everyone)"><input className="field !w-72" maxLength={120} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Data migration until 6 pm" /></Field>
+          <button className="btn" disabled={busy} onClick={() => go(true)}>Switch on</button></div>}
+      {err && <p role="alert" className="mt-2 text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
+    </section>);
+}
+
 function TestCopy() {
   const [st, setSt] = useState<{ copy: TestCopyInfo | null; inCopy: boolean } | null>(null);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);

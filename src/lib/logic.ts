@@ -43,6 +43,8 @@ export interface CalcSettings {
   company?: CompanyInfo;
   /** General-ledger account per invoice line kind, exported with invoices. */
   glCodes?: Record<string, string>;
+  /** Read-only freeze switched on by an admin (e.g. during a data migration); set only through /api/admin/freeze (M-689). */
+  freeze?: { at: string; by: string; note?: string };
   /** Pick-lists for equipment records. */
   equipmentTypes?: string[]; manufacturers?: string[];
   /** Short codes for equipment types ("Rooftop Unit" → RTU) and the refrigerant list (T-37). */

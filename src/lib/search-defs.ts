@@ -458,6 +458,7 @@ const org: Entity<Org> = {
     { key: "city", label: "City", type: "select", options: cityOpts, get: (o, c) => c.buildings.filter((b) => b.orgId === o.id).map((b) => b.city) },
     { key: "dups", label: "Duplicates (similar name)", type: "bool", get: (o, c) => duplicateOrgIds(c.orgs).has(o.id) },
     { key: "web", label: "Website", type: "text", get: (o) => o.web },
+    { key: "created", label: "Created date", type: "date", get: (o) => o.createdAt?.slice(0, 10) },
   ],
   columns: [
     { key: "name", label: "Organization", get: (o) => o.name, href: (o) => `/orgs?id=${o.id}` },
@@ -487,6 +488,7 @@ const person: Entity<Person> = {
     { key: "phone", label: "Phone", type: "text", get: (p) => p.phone },
     { key: "email", label: "Email", type: "text", get: (p) => p.email },
     { key: "hasRole", label: "Has a role on any WO", type: "bool", get: (p, c) => c.workOrders.some((w) => w.roles.some((r) => r.personId === p.id)) },
+    { key: "created", label: "Created date", type: "date", get: (p) => p.createdAt?.slice(0, 10) },
   ],
   columns: [
     { key: "name", label: "Person", get: (p) => p.name, href: (p) => `/people?id=${p.id}` },

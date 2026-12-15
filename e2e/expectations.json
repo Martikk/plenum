@@ -761,5 +761,11 @@
   "^4 invoice detail: no-labour → \\[labour, materials\\] \\[false,true\\] \\| no-material \\[true,false\\] \\| options on contract true \\| axe: clean$",
   "^5 history: Ctrl\\+Alt\\+I focuses note true \\| type filter true \\| axe: clean$",
   "^6 shortcuts help: true true true$"
+ ],
+ "wave65-parity-r19b": [
+  "^1 business unit: new without one 400 \\| existing contract still saves 200 \\| form default: HVAC Service \\| axe: clean$",
+  "^2 org project: true 2 Planning \\| opened: true$",
+  "^3 created: org true \\| person true \\| contact save on a staff id refused 409 \\| search today 1 1$",
+  "^  read-only: on 200 \\| change refused 423 true \\| reading 200 \\| in settings true \\| banner 1 \\| admin card 1 \\| switched off, change saves 200 \\| axe: clean$"
  ]
 }

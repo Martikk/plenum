@@ -16,6 +16,9 @@ export const CHANGELOG: Release[] = [
       "Contracts: with Invoice Detail on, choose Labour detail and Material detail separately for the printed invoice.",
       "Work order history: filter by type (notes, changes, status, emails, files) or by note flag.",
       "Keyboard: Ctrl+Alt+I makes a note on the open work order, Ctrl+Alt+L opens My hours, Ctrl+Alt+C the schedule.",
+      "Organizations and people: Created date in search (new records from now on). The organization card can start a new project.",
+      "New contracts need a business unit when the company uses them (the form offers the first one).",
+      "Admin › Read-only mode: freeze all changes (e.g. during a data migration) with a reason shown to everyone.",
     ],
   },
   {
