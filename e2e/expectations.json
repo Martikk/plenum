@@ -415,7 +415,7 @@
  "wave34-classic-home-schedule": [
   "^1 home tabs: Your Assignments \\| Roles in Pool \\| Roles On Hold \\| Cust Requests \\| Unassigned Orders \\| Technicians$",
   "^2 unassigned tab 4 = rows 4 \\| groups: Service Work Orders$",
-  "^3 columns: WO ID / Status,Bldg Name / Location,Sched Start,Est / Worked,Type,City,Other Techs,Team Leader,Status & Parts,Assigned,Created$",
+  "^3 columns: WO ID / Status,Bldg Name / Location,Sched Start,Est / Worked,Type,City,Other Techs,Team Leader,Status & Parts,Role / Skills,Created$",
   "^4 notice in grid: 1 \\| on server: true$",
   "^5 notice deleted: true$",
   "^6 expanded grids: true \\| axe: clean$",
@@ -808,5 +808,11 @@
   "^3 KPI exclusion: listed before 1 \\| saved true \\| listed after 0$",
   "^4 building: inactive saved true \\| badge true \\| status search 1 \\| offered for new work 0 \\| copy true \\| opened true$",
   "^5 latest WO shortcut: listed true \\| Enter opens it true \\| axe: clean$"
+ ],
+ "wave72-parity-r26": [
+  "^1 GPS: WO latitude box 1 \\| longitude box 1 \\| roles in box 1 \\| role created today 2 \\| role stamp server-side and kept true \\| axe: clean$",
+  "^2 estimate type: not quoted 2 \\| PM proposal 1$",
+  "^3 copy files: uploaded 201 \\| unlinked refused 400 \\| 1 file copied from #2\\. \\| again copies 0 \\| quote has 1 \\| axe: clean$",
+  "^4 lists saved \\[\\[\"208\",\"575\"\\],\\[\"24x24x2\"\\],\\[\"MERV 11\"\\]\\] \\| too many refused 400 \\| on unit \\[\"208,575\",\"24x24x2\",\"MERV 11\"\\] \\| home Role / Skills true$"
  ]
 }

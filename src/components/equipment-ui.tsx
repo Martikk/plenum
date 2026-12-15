@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, Plus, Search, AlertTriangle, Pencil, Check, QrCode, Trash2, Printer } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
-import { beltsText, duplicateIds, filtersText, findBeltPrice, findFilterPrice, fmtDate, money2, refrigerantList, underWarranty, unitFilters } from "@/lib/logic";
+import { beltsText, duplicateIds, filtersText, findBeltPrice, findFilterPrice, fmtDate, money2, refrigerantList, DEFAULT_VOLTAGES, underWarranty, unitFilters } from "@/lib/logic";
 import { Chip, Field, PageHeader } from "./ui";
 import { CROW } from "./classic";
 import type { Equipment } from "@/lib/types";
@@ -39,8 +39,9 @@ export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean
   };
   const shownFilters = unitFilters(e);
   const shownBelts = e.beltItems ?? [];
-  const sizes = [...new Set(s.priceBook.filter((p) => p.category === "filter").map((p) => p.size!))];
-  const types = [...new Set(s.priceBook.filter((p) => p.category === "filter" && p.filterType).map((p) => p.filterType!))];
+  // M-664: the company's own lists (Settings) first, then sizes and types from the price book.
+  const sizes = [...new Set([...(s.settings.filterSizes ?? []), ...s.priceBook.filter((p) => p.category === "filter").map((p) => p.size!)])];
+  const types = [...new Set([...(s.settings.filterTypes ?? []), ...s.priceBook.filter((p) => p.category === "filter" && p.filterType).map((p) => p.filterType!)])];
   const codes = [...new Set(s.priceBook.filter((p) => p.category === "belt").map((p) => p.size!))];
   return (
     <section className={classic ? "" : "card p-4"}>
@@ -72,7 +73,7 @@ export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean
                 ? <select className="field" aria-label={label} value={f[k] == null ? "" : f[k] ? "Yes" : "No"} onChange={(ev) => setF({ ...f, [k]: ev.target.value === "" ? undefined : ev.target.value === "Yes" })}><option value="">—</option><option>Yes</option><option>No</option></select>
                 : kind === "date"
                 ? <input aria-label={label} className="field num" type="date" value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value || undefined })} />
-                : <input aria-label={label} className={`field ${kind === "number" ? "num" : ""} ${k === "serial" || k === "tag" ? "font-mono" : ""}`} type={kind === "number" ? "number" : "text"} step="0.1" value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value === "" ? undefined : ev.target.value })} />
+                : <input aria-label={label} list={k === "voltage" ? "volt-list" : undefined} className={`field ${kind === "number" ? "num" : ""} ${k === "serial" || k === "tag" ? "font-mono" : ""}`} type={kind === "number" ? "number" : "text"} step="0.1" value={String(f[k] ?? "")} onChange={(ev) => setF({ ...f, [k]: ev.target.value === "" ? undefined : ev.target.value })} />
               : <span className={k === "serial" || k === "tag" ? "font-mono" : ""}>{kind === "building" ? (s.buildings.find((b) => b.id === e.buildingId)?.name ?? "—") : k === "status" ? (e.status ?? "Active") : kind === "yesno" ? (e[k] == null ? "—" : e[k] ? "Yes" : "No") : k === "phase" ? (e.phase ? `${e.phase}-phase` : "—") : k === "warrantyUntil" && e.warrantyUntil ? <>{fmtDate(e.warrantyUntil)} {underWarranty(e) && <WarrantyBadge />}</> : e[k] != null && e[k] !== "" ? String(e[k]) + (k === "refrigerantLbs" ? " lb" : k === "tonnage" ? " tons (TR)" : k === "hp" ? " hp" : "") : <span className="text-ink-3">—</span>}</span>}</dd>
           </div>
         ))}
@@ -96,7 +97,7 @@ export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean
                   <button className="btn btn-ghost btn-sm" aria-label={`Remove filter ${i + 1}`} onClick={() => setF({ ...f, filterItems: fl.filter((_, j) => j !== i) })}><Trash2 size={13} /></button>
                 </div>))}
               <button className="btn btn-sm" onClick={() => setF({ ...f, filterItems: [...fl, { qty: 1, size: "" }] })}><Plus size={13} />Add filter size</button>
-              <datalist id="flt-sizes">{sizes.map((x) => <option key={x} value={x} />)}</datalist><datalist id="flt-types">{types.map((x) => <option key={x} value={x} />)}</datalist>
+              <datalist id="volt-list">{(s.settings.voltages?.length ? s.settings.voltages : DEFAULT_VOLTAGES).map((x) => <option key={x} value={x} />)}</datalist><datalist id="flt-sizes">{sizes.map((x) => <option key={x} value={x} />)}</datalist><datalist id="flt-types">{types.map((x) => <option key={x} value={x} />)}</datalist>
             </div>
           ) : shownFilters.length ? (
             <ul className="text-[13.5px] space-y-0.5">{shownFilters.map((x, i) => { const pr = findFilterPrice(s.priceBook, x.size, x.type); return (

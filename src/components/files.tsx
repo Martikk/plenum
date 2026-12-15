@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { Camera, Upload, Trash2, Globe, Lock, FileText, Loader2 } from "lucide-react";
+import { Camera, Copy, Upload, Trash2, Globe, Lock, FileText, Loader2 } from "lucide-react";
+import { useStore } from "@/lib/store";
 import { apiEnabled, files, useSync, type FileRow } from "@/lib/api";
 
 export function Thumb({ id, mime, name, portal, className }: { id: number; mime: string; name: string; portal?: boolean; className?: string }) {
@@ -16,10 +17,12 @@ export function Thumb({ id, mime, name, portal, className }: { id: number; mime:
     : <div className={clsx("grid place-items-center rounded-md bg-sunken", className)}><Loader2 size={16} className="animate-spin text-ink-3" /></div>;
 }
 
-export function WOFiles({ woId, compact }: { woId: number; compact?: boolean }) {
+/** `linkedId`: the quote made from this work order, or the work order this quote came from (M-181): the office can copy its files over. */
+export function WOFiles({ woId, compact, linkedId }: { woId: number; compact?: boolean; linkedId?: number }) {
+  const office = useStore((x) => x.persona !== "tech");
   const [rows, setRows] = useState<FileRow[]>([]);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const [pub, setPub] = useState(true);
   const cam = useRef<HTMLInputElement>(null);
   const pick = useRef<HTMLInputElement>(null);
@@ -48,7 +51,11 @@ export function WOFiles({ woId, compact }: { woId: number; compact?: boolean }) 
         <label className="inline-flex items-center gap-1.5 text-[13px] text-ink-2 ml-1">
           <input type="checkbox" checked={pub} onChange={(e) => setPub(e.target.checked)} />Show to customer
         </label>
+        {office && linkedId != null && <button className="btn" disabled={busy} title="Copy the photos and files of the linked record to this one (files already here by name are skipped)"
+          onClick={async () => { setBusy(true); setErr(null); try { const r = await files.copyFrom(woId, linkedId); setMsg(r.copied ? `${r.copied} file${r.copied === 1 ? "" : "s"} copied from #${linkedId}.` : `Nothing new to copy from #${linkedId}.`); load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } }}>
+          <Copy size={15} />Copy files from #{linkedId}</button>}
         {busy && <Loader2 size={16} className="animate-spin text-ink-3" />}
+        {msg && <span role="status" className="text-[13px] text-ink-2">{msg}</span>}
       </div>
       {err && <p className="text-[13px] mb-2" style={{ color: "var(--danger)" }}>{err}</p>}
       {rows.length === 0 ? <p className="text-ink-3 text-[13px]">No photos or files yet.</p> : (
