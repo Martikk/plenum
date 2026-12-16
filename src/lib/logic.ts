@@ -424,6 +424,14 @@ export function offOn<T extends OffLike>(timeOff: T[], personId: number, date: s
 /** M-629: only the task's creator removes it (GPP), or someone who manages users. Older tasks fall back to the creator's name. */
 export const canDeleteTask = (t: { createdById?: number; createdBy?: string }, me: { id: number; name?: string }, admin: boolean) =>
   admin || (t.createdById != null ? t.createdById === me.id : !!me.name && t.createdBy === me.name);
+/** M-492: which detail tables an invoice prints. A print link's &detail=1/0 wins, then the invoice's own choice, then the
+ *  contract (invoiceDetail, less the labour or materials table it leaves out). */
+export function invoiceDetailParts(inv: { detail?: "none" | "labour" | "materials" | "both" }, c: { invoiceDetail?: boolean; invoiceNoLabourDetail?: boolean; invoiceNoMaterialDetail?: boolean } | undefined, forced?: boolean) {
+  if (forced != null) return { labour: forced, parts: forced };
+  if (inv.detail) return { labour: inv.detail === "labour" || inv.detail === "both", parts: inv.detail === "materials" || inv.detail === "both" };
+  const on = !!c?.invoiceDetail;
+  return { labour: on && !c?.invoiceNoLabourDetail, parts: on && !c?.invoiceNoMaterialDetail };
+}
 /** M-489: the PO an invoice is billed under: its own, else the work order's. */
 export const invoicePo = (i: { po?: string } | undefined, w: { po?: string } | undefined) => i?.po?.trim() || w?.po?.trim() || undefined;
 export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -517,13 +525,15 @@ export function effectivePerms(role: string, groupId: string | null | undefined,
 }
 
 /** Quote follow-up state: "chase" (sent, no decision for N days), "expiring" (≤3 days left), "expired", "stale-draft" (draft/pricing older than 5 days), or null. */
-export function quoteFollowUp(q: { kind: string; quoteStatus?: string; quoteSentAt?: string; validUntil?: string; createdAt: string; closed?: boolean }, days = 7, now = new Date()): "chase" | "expiring" | "expired" | "stale-draft" | null {
+export function quoteFollowUp(q: { kind: string; quoteStatus?: string; quoteSentAt?: string; validUntil?: string; createdAt: string; closed?: boolean; followUps?: { at: string }[] }, days = 7, now = new Date()): "chase" | "expiring" | "expired" | "stale-draft" | null {
   if (q.kind !== "QO" || q.closed) return null;
   const today = ymd(now);
   if (q.quoteStatus === "Sent") {
     if (q.validUntil && q.validUntil < today) return "expired";
     if (q.validUntil && (new Date(q.validUntil + "T23:59:59").getTime() - now.getTime()) < 3 * 864e5) return "expiring";
-    if (q.quoteSentAt && now.getTime() - new Date(q.quoteSentAt).getTime() > days * 864e5) return "chase";
+    // M-127: a logged follow-up restarts the clock.
+    const last = [q.quoteSentAt, ...(q.followUps ?? []).map((f) => f.at)].filter(Boolean).sort().pop();
+    if (last && now.getTime() - new Date(last).getTime() > days * 864e5) return "chase";
   }
   if ((q.quoteStatus === "Draft" || q.quoteStatus === "Pricing") && now.getTime() - new Date(q.createdAt).getTime() > 5 * 864e5) return "stale-draft";
   return null;

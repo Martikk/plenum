@@ -8,6 +8,16 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-04", title: "Invoice detail per invoice, quote follow-ups, time entry author",
+    items: [
+      "Invoices: choose which detail the PDF shows (none, labour, materials or both) on each invoice. It is saved, so re-prints and emails match what was reviewed.",
+      "Statements sent from the server can be narrowed to one contract or to picked invoices, like the printed one.",
+      "Quotes: 'Log follow-up' records a phone call or visit in History and restarts the 'needs chasing' clock. Advanced search shows follow-up counts and the last follow-up date.",
+      "Time entries show who entered them.",
+      "The email composer offers the office's note presets.",
+    ],
+  },
+  {
     date: "2027-02-03", title: "Double-booking warning, overdue confirmations, city list",
     items: [
       "Dispatch: dropping a tech onto a visit that overlaps another of their visits asks before double-booking.",

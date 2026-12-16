@@ -139,6 +139,7 @@ const wo: Entity<WorkOrder> = {
     { key: "invoiced", label: "Invoiced $", type: "num", group: "Money", get: (w, c) => c.invoicedFor(w.id) },
     { key: "followup", label: "Quote follow-up", type: "select", group: "Quote", options: () => [["chase", "Needs chasing"], ["expiring", "Expiring"], ["expired", "Expired"], ["stale-draft", "Stuck in draft"]], get: (w, c) => quoteFollowUp(w, c.settings.quoteFollowUpDays ?? 7) },
     { key: "quoteSent", label: "Quote sent", type: "date", group: "Dates", get: (w) => w.quoteSentAt?.slice(0, 10) },
+    { key: "lastFollowUp", label: "Last quote follow-up", type: "date", group: "Dates", get: (w) => w.followUps?.[w.followUps.length - 1]?.at.slice(0, 10) },
     { key: "quoteApproved", label: "Quote approved", type: "date", group: "Dates", get: (w) => w.milestones?.quoteApproved?.at.slice(0, 10) },
     { key: "completed", label: "Work complete", type: "date", group: "Dates", get: (w) => w.milestones?.completed?.at.slice(0, 10) },
     { key: "closedOn", label: "Closed", type: "date", group: "Dates", get: (w) => w.milestones?.closed?.at.slice(0, 10) },
@@ -162,6 +163,7 @@ const wo: Entity<WorkOrder> = {
     { key: "urgency", label: "Urgency", get: (w) => w.urgency, group: true },
     { key: "status", label: "Status", get: status, group: true },
     { key: "techs", label: "Techs", get: (w, c) => techIds(w).map((id) => c.person(id)?.initials).join(", ") },
+    { key: "followUps", label: "Follow-ups", get: (w) => w.followUps?.length ?? 0, kind: "num" },
     { key: "quoted", label: "Quoted", get: (w, c) => c.econ(w)?.quote.sell ?? null, kind: "money", sum: true },
     { key: "sell", label: "Sell", get: (w, c) => c.econ(w)?.actual.sell ?? null, kind: "money", sum: true },
     { key: "invoiced", label: "Invoiced", get: (w, c) => c.invoicedFor(w.id), kind: "money", sum: true },
@@ -252,6 +254,7 @@ const time: Entity<TimeRow> = {
   ],
   columns: [
     { key: "id", label: "ID", get: (x) => x.t.id },
+    { key: "createdBy", label: "Entered by", get: (x, c) => (x.t.createdById != null ? c.person(x.t.createdById)?.name ?? "" : "") },
     { key: "date", label: "Date", get: (x) => x.t.date ?? "", kind: "date" },
     { key: "worker", label: "Worker", get: (x, c) => c.person(x.t.personId)?.name, group: true },
     { key: "type", label: "Type", get: (x) => x.t.type, group: true },

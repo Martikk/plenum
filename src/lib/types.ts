@@ -225,6 +225,8 @@ export interface TimeEntry {
   id: number; personId: number; date?: string; hours: number; type: TimeType; note?: string;
   /** M-567: when the entry was first recorded (server stamp; entries from before R24 have none). */
   createdAt?: string;
+  /** M-158: person who entered it (server stamp from the signed-in user; older entries have none). */
+  createdById?: number;
 }
 
 /** Where a part is in purchasing (GPP's material status list). */
@@ -264,6 +266,8 @@ export interface Invoice {
   note?: string;
   /** The customer paid by credit card (filter in Invoices). */
   paidByCard?: boolean;
+  /** M-492: detail tables on this invoice's PDF; unset = the contract's default. */
+  detail?: "none" | "labour" | "materials" | "both";
   /** M-489: PO for this invoice; empty = the work order's PO (progress bills can each carry their own). */
   po?: string;
   /** M-491: the day the card payment went through (goes into the QuickBooks card-payments file). */
@@ -322,6 +326,8 @@ export interface WorkOrder {
   signature?: { name: string; at: string; image: string; by?: string };
   /** Automatic emails already sent for this record (so each goes once). */
   autoFollowUpAt?: string; visitReminderFor?: string;
+  /** M-127: manual quote follow-ups logged by the office. */
+  followUps?: { at: string; by: string; how: string }[];
   /** Second automatic quote follow-up sent (T-25). */
   autoFollowUp2At?: string;
   /** Status emails already sent to the customer ("Assigned", "Complete"). */

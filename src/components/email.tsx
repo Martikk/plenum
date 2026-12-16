@@ -7,6 +7,7 @@ import { useCan } from "@/lib/perms";
 import { invoicePo, economics, fillPreset, type EmailPreset, fmtDate, fmtDateTime, invoiceGst, invoiceSubtotal, invoiceTotal, money2 } from "@/lib/logic";
 import { docTextFor } from "./doc-templates";
 import { Field } from "./ui";
+import { NoteTemplateChips } from "./wave6";
 import { useCompany } from "./wave7";
 import type { RoleType, WorkOrder } from "@/lib/types";
 
@@ -153,6 +154,8 @@ function Composer({ w, about, onClose, company, s, initial, onSent }: { w?: Work
         </fieldset>
         <label className="block"><span className="label block mb-1">Subject</span><input className="field" value={msg.subject} onChange={(e) => setMsg({ ...msg, subject: e.target.value })} /></label>
         <label className="block"><span className="label block mb-1">Message</span><textarea className="field min-h-48" value={msg.body} onChange={(e) => setMsg({ ...msg, body: e.target.value })} /></label>
+        {/* M-642: the office's note presets, added to the end of the message */}
+        <div role="group" aria-label="Note presets"><NoteTemplateChips onPick={(t) => setMsg({ ...msg, body: msg.body.trim() ? msg.body.trimEnd() + "\n\n" + t : t })} /></div>
         <fieldset aria-label="Attachments"><legend className="label mb-1 flex items-center gap-1"><Paperclip size={12} />Attachments{attachSize > 0 ? ` · ${mb(attachSize)} of ${mb(MAIL_ATTACH_LIMIT)}` : ""}</legend>
           {pdfLabel && <label className="text-[13px] inline-flex items-center gap-1.5 mb-1 mr-4"><input type="checkbox" checked={pdf} onChange={(e) => setPdf(e.target.checked)} />{pdfLabel}</label>}
           {woFiles.length > 0 && <div className="flex flex-wrap gap-x-4 gap-y-1 mb-1">{woFiles.map((f) => (

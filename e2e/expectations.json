@@ -866,5 +866,12 @@
   "^4 help: role statuses 7 \\| build stamp true \\| axe: clean$",
   "^5 my record: url true \\| shows name true \\| axe: clean$",
   "^6 cities: inputs true \\| BC true \\| existing city true \\| unique true \\| axe: clean$"
+ ],
+ "wave82-parity-r36": [
+  "^1 detail: options Contract default \\(none\\) / None / Labour only / Materials only / Labour & materials \\| bad value refused true \\| saved labour \\| print labour 1 materials 0 \\| &detail=0 hides true \\| axe: clean$",
+  "^2 statement pdf: all 200 application/pdf true \\| contract 200 application/pdf true \\| ids 200 application/pdf true$",
+  "^3 entered by: save 200 \\| first kept true \\| second is the clerk true \\| header true \\| rows true true \\| search 2 true true \\| axe: clean$",
+  "^4 presets in email: chips 2 \\| appended true \\| kept the draft true \\| axe: clean$",
+  "^5 follow-up: chase before 1 result \\| shown true \\| saved 1 Phoned Dana, council decides next week \\| history true \\| chase after 0 results \\| column true 1 \\| axe: clean$"
  ]
 }

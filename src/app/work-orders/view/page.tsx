@@ -277,6 +277,7 @@ function QuoteFlow({ w }: { w: WorkOrder }) {
           <button className="btn" onClick={() => s.setQuoteStatus(w.id, "Approved")}><ThumbsUp size={15} />Record approval (email/phone)</button>
           <DeclineQuote w={w} />
           <ReviseQuote w={w} />
+          <LogFollowUp w={w} />
           <span className="text-[12.5px] text-ink-3">Sent {fmtDateTime(w.quoteSentAt)} · customer can also approve on the portal</span>
           <label className="text-[12.5px] inline-flex items-center gap-1.5" style={w.validUntil && w.validUntil < ymd(new Date()) ? { color: "var(--danger)" } : undefined}>{w.validUntil && w.validUntil < ymd(new Date()) ? "Expired" : "Valid until"}
             <input type="date" className="field !w-auto !py-0.5" value={w.validUntil ?? ""} onChange={(ev) => s.updateWO(w.id, { validUntil: ev.target.value || undefined })} /></label>
@@ -598,16 +599,17 @@ function Time({ w }: { w: WorkOrder }) {
             <div className="px-4 h-11 flex items-center justify-between border-b border-line"><span className="font-semibold">{title}</span>
               <span className="num text-ink-2">{w[key].reduce((a, t) => a + t.hours, 0).toFixed(1)} h</span></div>
             <table className="tbl">
-              <thead><tr><th>Who</th><th>Date</th><th>Type</th><th className="text-right">Hours</th><th>Note</th><th></th></tr></thead>
+              <thead><tr><th>Who</th><th>Date</th><th>Type</th><th className="text-right">Hours</th><th>Note</th>{key === "time" && <th>Entered by</th>}<th></th></tr></thead>
               <tbody>
                 {w[key].map((t, idx) => { const p = L.person(t.personId)!; return (
                   <tr key={t.id}>
                     <td><span className="inline-flex items-center gap-2"><Avatar initials={p.initials} />{p.name}</span></td>
                     <td className="num text-ink-2">{t.date ? <>{fmtDate(t.date)} <LockMark date={t.date} /></> : <span className="text-ink-3">estimate</span>}</td>
                     <td>{t.type}</td><td className="text-right num">{t.hours.toFixed(1)}</td><td className="text-ink-2">{t.note}</td>
+                    {key === "time" && <td className="text-ink-3 text-[12.5px]">{t.createdById != null ? L.person(t.createdById)?.name ?? "" : ""}</td>}
                     <td className="text-right">{!ro && <button className="btn btn-ghost btn-sm" aria-label="Remove" onClick={() => { s.removeEntry(w.id, t.id, key); offerUndo(`Removed ${t.hours} h for ${p.name}`, () => s.restoreItem(w.id, key, t, idx)); }}><Trash2 size={14} /></button>}</td>
                   </tr>); })}
-                {w[key].length === 0 && <tr><td colSpan={6} className="text-center text-ink-3 py-6">No entries.</td></tr>}
+                {w[key].length === 0 && <tr><td colSpan={key === "time" ? 7 : 6} className="text-center text-ink-3 py-6">No entries.</td></tr>}
               </tbody>
             </table>
             {!ro && !w.invoiceOnly && (
@@ -916,5 +918,16 @@ function ClassicFees({ w }: { w: WorkOrder }) {
         {(isQ ? e.quote.missingCost : e.actual.missingCost) > 0 && <p className="text-[12.5px] mt-2" style={{ color: "var(--warn)" }}>{isQ ? e.quote.missingCost : e.actual.missingCost} material line(s) without a cost — margin is overstated.</p>}
       </fieldset>
     </div>
+  );
+}
+
+/** M-127: record a phone/email/visit follow-up on a sent quote; it shows in History and restarts the "needs chasing" clock. */
+function LogFollowUp({ w }: { w: WorkOrder }) {
+  const s = useStore(); const n = w.followUps?.length ?? 0; const last = w.followUps?.[n - 1];
+  return (
+    <span className="inline-flex items-center gap-2">
+      <button className="btn" onClick={() => { const how = window.prompt("Follow-up — how and what was said (e.g. Phoned Dana, deciding next week)"); if (how != null) s.logFollowUp(w.id, how); }}><Phone size={15} />Log follow-up</button>
+      {last && <span className="text-[12.5px] text-ink-3">Followed up {n}× · last {fmtDate(last.at)} by {last.by}</span>}
+    </span>
   );
 }

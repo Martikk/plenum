@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { FileDown, Printer } from "lucide-react";
 import { apiEnabled, downloadPdf } from "@/lib/api";
 import { useLookups, useStore } from "@/lib/store";
-import { invoicePo, ratesFor, companyForUnit, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd, filtersText, unitFilters } from "@/lib/logic";
+import { invoiceDetailParts, invoicePo, ratesFor, companyForUnit, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd, filtersText, unitFilters } from "@/lib/logic";
 import { Logo } from "@/components/shell";
 import { lineDetail, maintenanceTables } from "@/lib/docmodel";
 import type { WorkOrder } from "@/lib/types";
@@ -73,10 +73,9 @@ function Doc() {
     const w = L.wo(inv.woId)!;
     const dt = docTextFor(s, COMPANY, "invoice", w, invoiceSubtotal(inv));
     // The contract decides the default; "&detail=1" / "&detail=0" overrides it for this print.
-    const detail = q.get("detail") === "1" || (q.get("detail") == null && !!L.contract(w.contractId)?.invoiceDetail);
-    // Contract may leave out the labour or the materials table (M-413); an explicit "&detail=1" shows both.
-    const showLabour = detail && !(q.get("detail") == null && L.contract(w.contractId)?.invoiceNoLabourDetail);
-    const showParts = detail && !(q.get("detail") == null && L.contract(w.contractId)?.invoiceNoMaterialDetail);
+    // "&detail=1" / "&detail=0" wins for this print; then the invoice's own choice (M-492); then the contract (M-413).
+    const dp = invoiceDetailParts(inv, L.contract(w.contractId), q.get("detail") == null ? undefined : q.get("detail") === "1");
+    const showLabour = dp.labour; const showParts = dp.parts; const detail = showLabour || showParts;
     return (
       <>
         <Header unit={unit} title={inv.credit ? "Credit note" : inv.progress ? "Progress invoice" : "Invoice"} no={String(inv.id)} date={fmtDate(inv.date)} />
@@ -364,7 +363,7 @@ function PdfButton() {
   const doc = q.get("doc"); const kind = doc === "wo" ? "report" : doc;
   if (!apiEnabled || !kind || !["invoice", "quote", "report", "statement", "building"].includes(kind)) return null;
   const id = Number(kind === "statement" ? q.get("org") : q.get("id"));
-  const extra: Record<string, string> = {}; if (q.get("unit")) extra.unit = q.get("unit")!; if (q.get("detail")) extra.detail = q.get("detail")!; if (q.get("from")) extra.from = q.get("from")!;
+  const extra: Record<string, string> = {}; if (q.get("unit")) extra.unit = q.get("unit")!; if (q.get("detail")) extra.detail = q.get("detail")!; if (q.get("from")) extra.from = q.get("from")!; if (q.get("contract")) extra.contract = q.get("contract")!; if (q.get("ids")) extra.ids = q.get("ids")!;
   return <>{err && <span role="alert" className="text-[13px] self-center" style={{ color: "var(--danger)" }}>{err}</span>}
     <button className="btn" onClick={() => { setErr(null); downloadPdf(kind as "invoice", id, extra).catch((e) => setErr((e as Error).message)); }}><FileDown size={15} />Download PDF</button></>;
 }

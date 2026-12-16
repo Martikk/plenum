@@ -3,7 +3,7 @@
  * the PDF that is attached to the email and kept in the work order's files (T-24); it mirrors the print page.
  * Pure: no browser, no database.
  */
-import { invoicePo, ratesFor, companyForUnit, DEFAULT_COMPANY, docTextFor, economics, fmtDate, GST, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, timeRate, timeSell, typeCode, type CalcSettings, type CompanyInfo } from "./logic";
+import { invoiceDetailParts, invoicePo, ratesFor, companyForUnit, DEFAULT_COMPANY, docTextFor, economics, fmtDate, GST, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, timeRate, timeSell, typeCode, type CalcSettings, type CompanyInfo } from "./logic";
 import type { Building, Contract, DocTemplate, Equipment, Invoice, Org, Person, WorkOrder } from "./types";
 
 export interface DocData { settings: CalcSettings; workOrders: WorkOrder[]; invoices: Invoice[]; contracts: Contract[]; buildings: Building[]; orgs: Org[]; people: Person[]; equipment: Equipment[]; docTemplates: DocTemplate[] }
@@ -49,7 +49,7 @@ export function invoiceDoc(d: DocData, id: number, opts: { detail?: boolean } = 
   if (!inv || !w) return null;
   const c = d.contracts.find((k) => k.id === w.contractId); const L = head(d, unitOf(d, w)); const sub = invoiceSubtotal(inv);
   const dt = docTextFor(d, L, "invoice", w, sub);
-  const detail = (opts.detail ?? !!c?.invoiceDetail) && !w.invoiceOnly && c;
+  const dp = invoiceDetailParts(inv, c, opts.detail); const detail = (dp.labour || dp.parts) && !w.invoiceOnly && c;
   const person = (pid?: number) => d.people.find((p) => p.id === pid);
   const title = inv.credit ? "Credit note" : inv.progress ? "Progress invoice" : "Invoice";
   return {
@@ -58,8 +58,8 @@ export function invoiceDoc(d: DocData, id: number, opts: { detail?: boolean } = 
       { table: { head: ["Item", "Description", "Amount"], right: [2], rows: inv.lines.map((l) => [l.kind, [l.description, lineDetail(l)].filter(Boolean).join("\n"), money2(l.amount)]) } }],
     totals: totals(sub, invoiceGst(inv)),
     after: [
-      ...(detail ? [...(opts.detail == null && c?.invoiceNoLabourDetail ? [] : [{ table: { label: "Detail · labour", head: ["Date", "Technician", "Type", "Hours", "Rate", "Amount"], right: [3, 4, 5], rows: w.time.map((t) => [t.date ? fmtDate(t.date) : "", person(t.personId)?.name ?? "", t.type, t.hours.toFixed(2), money2(timeRate(t, person(t.personId), ratesFor(w, c!))), money2(timeSell(t, person(t.personId), ratesFor(w, c!)))]) } }]),
-        ...(w.materials.length && !(opts.detail == null && c?.invoiceNoMaterialDetail) ? [{ table: { label: "Detail · materials", head: ["Item", "Type", "Qty", "Amount"], right: [2, 3], rows: w.materials.map((m) => [m.item, m.type, String(m.qty), money2(materialSell(m, c!))]), note: "Detail is for reference; the invoice total above is the amount due." } }] : [])] : []),
+      ...(detail ? [...(!dp.labour ? [] : [{ table: { label: "Detail · labour", head: ["Date", "Technician", "Type", "Hours", "Rate", "Amount"], right: [3, 4, 5], rows: w.time.map((t) => [t.date ? fmtDate(t.date) : "", person(t.personId)?.name ?? "", t.type, t.hours.toFixed(2), money2(timeRate(t, person(t.personId), ratesFor(w, c!))), money2(timeSell(t, person(t.personId), ratesFor(w, c!)))]) } }]),
+        ...(w.materials.length && dp.parts ? [{ table: { label: "Detail · materials", head: ["Item", "Type", "Qty", "Amount"], right: [2, 3], rows: w.materials.map((m) => [m.item, m.type, String(m.qty), money2(materialSell(m, c!))]), note: "Detail is for reference; the invoice total above is the amount due." } }] : [])] : []),
       ...tx("Note", c?.invoiceNote), ...tx("Terms", dt.terms), ...tx(undefined, dt.closing)],
     footer: [L.paymentTerms, L.gstNo ? `${L.gstNo}.` : "", L.footer].filter(Boolean).join(" "),
     fileName: safe(`${title} ${inv.id}.pdf`),
@@ -108,11 +108,12 @@ export function reportDoc(d: DocData, woId: number, today = new Date()): DocMode
   };
 }
 
-export function statementDoc(d: DocData, orgId: number, unit?: string, today = new Date()): DocModel | null {
+export function statementDoc(d: DocData, orgId: number, unit?: string, today = new Date(), only: { contractId?: number; ids?: number[] } = {}): DocModel | null {
   const org = d.orgs.find((o) => o.id === orgId); if (!org) return null;
   const ids = new Set([org.id, ...d.orgs.filter((o) => o.parentId === org.id).map((o) => o.id)]);
   const wo = (id: number) => d.workOrders.find((w) => w.id === id);
-  const sent = d.invoices.filter((i) => i.status === "Sent" && !i.paidByCard && ids.has(wo(i.woId)?.orgId ?? -1));
+  const sent = d.invoices.filter((i) => i.status === "Sent" && !i.paidByCard && ids.has(wo(i.woId)?.orgId ?? -1)
+    && (!only.contractId || wo(i.woId)?.contractId === only.contractId) && (!only.ids?.length || only.ids.includes(i.id)));
   const units = [...new Set(sent.map((i) => unitOf(d, wo(i.woId))))];
   const u = unit ?? (units.length === 1 ? units[0] : undefined);
   const rows = sent.filter((i) => !unit || unitOf(d, wo(i.woId)) === unit).sort((a, b) => a.date.localeCompare(b.date))
@@ -124,7 +125,7 @@ export function statementDoc(d: DocData, orgId: number, unit?: string, today = n
     kind: "statement", title: "Statement", no: org.accountCode ?? String(org.id), date: fmtDate(ymd), letterhead: L,
     parties: [{ label: "Account", lines: [org.name, ...(org.address ? [org.address] : []), ...(org.email ? [org.email] : [])] }],
     blocks: [{ table: { head: ["Date", "Invoice", "Site · work order", "PO", "Days", "Amount incl. GST"], right: [4, 5],
-      rows: rows.length ? rows.map(({ i, w, total, age }) => [fmtDate(i.date), `${i.credit ? "Credit " : ""}#${i.id}`, `${d.buildings.find((b) => b.id === w.buildingId)?.name ?? ""} · #${w.id}`, w.po ?? "", String(age), money2(total)]) : [["No outstanding invoices. Thank you.", "", "", "", "", ""]] } }],
+      rows: rows.length ? rows.map(({ i, w, total, age }) => [fmtDate(i.date), `${i.credit ? "Credit " : ""}#${i.id}`, `${d.buildings.find((b) => b.id === w.buildingId)?.name ?? ""} · #${w.id}`, invoicePo(i, w) ?? "", String(age), money2(total)]) : [["No outstanding invoices. Thank you.", "", "", "", "", ""]] } }],
     totals: [...buckets.map(([label, lo, hi]) => ({ label, value: money2(rows.filter((r) => r.age >= lo && r.age <= hi).reduce((a, r) => a + r.total, 0)) })), { label: "Balance due", value: money2(sum), strong: true }],
     after: [], footer: `Please remit within 30 days of invoice date. ${L.gstNo}. Questions about this statement: ${L.phone}.`,
     fileName: safe(`Statement ${org.accountCode ?? org.id} ${ymd}.pdf`),
