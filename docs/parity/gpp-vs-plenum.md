@@ -692,14 +692,14 @@ Status: ✅ same · ≈ different but covers the need · ◐ partial · ✗ miss
 |---|---|---|---|---|---|---|---|
 | M-576 | Search Projects › Project ID, Name, Organization, Wiki, Assign To | filter | ✅ | P3 | Projects Classic search (src/app/projects/page.tsx) | — | — |
 | M-577 | Search Projects › Project Desc, Due Date, Created Date | filter | ✗ | P3 | — | No description field and no createdAt on projects; add both + filters. S. | — | ✅ done in R17 ✅ done in Audit
-| M-578 | Search Projects › Status | filter | ≈ | P3 | Status chips/select: Planning, Active, On hold, Done, Cancelled (src/app/projects/page.tsx) | Map on import: Draft→Planning, Started→Active, Hold→On hold, Complete/Closed→Done. | — |
+| M-578 | Search Projects › Status | filter | ≈ | P3 | Status chips/select: Planning, Active, On hold, Done, Cancelled (src/app/projects/page.tsx) | Map on import: Draft→Planning, Started→Active, Hold→On hold, Complete/Closed→Done. | — | ✅ done in R47
 | M-579 | Search Projects › columns | column | ◐ | P3 | Classic search columns ID, Project, Organization, Assigned, Due Date, WOs, Status (src/app/projects/page.tsx) | Description column missing (no field). S. | — | ✅ done in R17 ✅ done in Audit
 | M-580 | Project card › tabs | action | ◐ | P2 | Classic card tabs Main, Work Orders, Milestones, Wiki (src/app/projects/page.tsx) | No files/history on projects (GPP's stated purpose is notes + files). Add project files via existing files API keyed by project. M. | Files tab reusing src/components/files.tsx. | ✅ done in R11 ✅ done in Audit
 | M-581 | Project Main › Organization | field | ✅ | P3 | Edit › Customer (src/app/projects/page.tsx) | — | — |
 | M-582 | Project Main › Project Name | field | ✅ | P3 | Edit › Name required; server ≤200 (rules.ts projectError) | — | — |
 | M-583 | Project Main › Project Desc + Use Template | field | ◐ | P3 | Wiki textarea only (src/app/projects/page.tsx) | Add description; templates could reuse doc-templates. S. | — | ◐ partly in R17 ◐ partly in Audit ✅ done in R28
 | M-584 | Project Main › Date Due, Parent Project, Assigned To | field | ◐ | P3 | Edit › Due, Owner (src/app/projects/page.tsx); no parent | No project hierarchy. Add parentId if sub-projects are used in practice. S. | — | ✅ done in R17 ✅ done in Audit
-| M-585 | Project Main › Status | field | ≈ | P3 | Edit › Status Planning/Active/On hold/Done/Cancelled | See status mapping above. | — |
+| M-585 | Project Main › Status | field | ≈ | P3 | Edit › Status Planning/Active/On hold/Done/Cancelled | See status mapping above. | — | ✅ done in R47
 | M-586 | Project Sub-Projects/Tasks grid | column | ◐ | P3 | Milestones (text, due, done) (src/app/projects/page.tsx); Tasks component on WOs (src/components/tasks.tsx) | Milestones lack assignee and status beyond done. Add assignee to milestones or reuse tasks with projectId. S. | — | ✅ done in R17 ◐ partly in Audit ✅ done in R27
 | M-587 | Project Wiki | action | ✅ | P3 | Wiki › Edit page / Save page (src/app/projects/page.tsx) | Plain textarea; no markup tips. | — |
 | M-588 | Project Mind Map | action | ✗ | Skip | — | — | — |
