@@ -472,7 +472,7 @@ export const recordFiles = {
     return call<RecordAlert[]>(`/api/record-alerts?${u}`);
   },
   removeNote: (id: number) => call(`/api/record-notes/${id}`, { method: "DELETE" }),
-  versions: (kind: RecordKind, id: number) => call<{ version: number; at: string; email: string | null }[]>(`/api/versions/${VKIND[kind]}/${id}`),
+  versions: (kind: RecordKind, id: number) => call<{ version: number; at: string; email: string | null; data?: Record<string, unknown> }[]>(`/api/versions/${VKIND[kind]}/${id}`),
 };
 
 /** QuickBooks export bookkeeping: stamp the invoices that went into a file; prepare one for re-export. */

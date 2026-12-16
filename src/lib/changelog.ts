@@ -8,6 +8,12 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-09", title: "See what changed on a record", for: ["office", "management"],
+    items: [
+      "Files & notes on organizations, buildings, units, contracts, people, projects, invoices and maintenance profiles now lists what each save changed, field by field (for example 'City: Burnaby → Vancouver'), with who saved it and when.",
+    ],
+  },
+  {
     date: "2027-02-08", title: "More queues on Reports, printable equipment list",
     items: [
       "Reports › My queues also counts overdue date confirmations, quotes not sent after 5 days, quotes needing follow-up, open work orders by contract type and invoices in Draft, Review Reqd, Changes Reqd and Approved. Each row opens the matching search.",

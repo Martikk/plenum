@@ -903,5 +903,9 @@
   "^2 building: link /print\\?doc=equiplist&building=1 \\| rows RTU-1 \\| columns Tag\\|Type\\|Make / model\\|Serial\\|Location\\|Filters\\|Belts\\|Warranty \\| filters 2 × 20x25x2 MERV 8 \\| belts 1 × A42 \\| warranty \\d{4}-\\d{2}-\\d{2}[T\\d:.Z]* \\| axe: clean$",
   "^  org: link /print\\?doc=equiplist&org=1 \\| rows Harbour East FC-1,Harbour Tower RTU-1 \\| 2 units at 2 buildings \\| axe: clean$",
   "^  classic org link true$"
+ ],
+ "wave87-parity-r41": [
+  "^1 org: saves 200 200 200 \\| change rows 2 \\| latest: City: Burnaby → Vancouver; Short name: — → Harbour \\| version 2: Phone: 604-555-0100 → 604-555-0199; Categories: added Strata \\| axe: clean$",
+  "^2 unit: change rows 1 \\| latest: Serial: SN-1 → SN-1A; Filters: 1 added; Warranty until: — → \\d{4}-\\d{2}-\\d{2}[T\\d:.Z]* \\| no version diffs \\| axe: clean$"
  ]
 }

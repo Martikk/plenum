@@ -5,6 +5,13 @@ import { FileText, Image as ImageIcon, Loader2, MessageSquarePlus, Paperclip, Tr
 import { apiEnabled, files, recordFiles, type RecordKind, type RecordNote, type FileRow } from "@/lib/api";
 import { fmtDateTime } from "@/lib/logic";
 import { NotifyPicker } from "@/components/notify-picker";
+import { useStore } from "@/lib/store";
+import { fieldChanges } from "@/lib/field-diff";
+
+function ChangeList({ what, label }: { what: string[]; label: string }) {
+  if (!what.length) return null;
+  return <ul className="list-disc pl-5 text-ink-2" aria-label={label}>{what.slice(0, 12).map((x) => <li key={x}>{x}</li>)}{what.length > 12 && <li>and {what.length - 12} more</li>}</ul>;
+}
 
 /** "Files & notes" on a customer, building, unit, contract, project or invoice card (T-36): photos and PDFs (site
  *  photos, floor plans, nameplates, signed contracts, COIs) and dated notes, plus who changed the record and when. */
@@ -13,7 +20,10 @@ export function RecordFiles({ kind, id, title = "Files & notes" }: { kind: Recor
   const [tell, setTell] = useState<number[]>([]);
   const canAdd = office || kind === "building" || kind === "equipment";
   const [fl, setFl] = useState<FileRow[]>([]); const [notes, setNotes] = useState<RecordNote[]>([]);
-  const [changes, setChanges] = useState<{ version: number; at: string; email: string | null }[]>([]);
+  const [changes, setChanges] = useState<{ version: number; at: string; email: string | null; data?: Record<string, unknown> }[]>([]);
+  const s = useStore();
+  const coll = { org: s.orgs, building: s.buildings, equipment: s.equipment, contract: s.contracts, project: s.projects, invoice: s.invoices, person: s.people, profile: s.profiles }[kind] as { id: number }[];
+  const current = coll.find((x) => x.id === id) as unknown as Record<string, unknown> | undefined;
   const [text, setText] = useState(""); const [flag, setFlag] = useState<"" | "alert" | "pending">(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(async () => {
     try { const r = await recordFiles.list(kind, id); setFl(r.files); setNotes(r.notes); } catch (e) { setErr((e as Error).message); }
@@ -70,11 +80,14 @@ export function RecordFiles({ kind, id, title = "Files & notes" }: { kind: Recor
             </li>))}
         </ul>
       )}
+      {changes.length > 0 && (() => { const what = fieldChanges(changes[0].data, current); return what.length > 0 && <div className="px-4 pt-3 text-[13px] text-ink-3">Latest change (current version):<ChangeList what={what} label="Changes in the current version" /></div>; })()}
       <ol className="p-2 pt-2" aria-label="Notes and changes">
         {[...notes.map((n) => ({ at: n.at, key: `n${n.id}`, el: (
           <>{n.flag && <span className="text-[11px] font-semibold uppercase mr-1" style={{ color: n.flag === "alert" ? "var(--danger)" : "var(--warn)" }}>{n.flag}{n.resolvedAt ? " · resolved" : ""}</span>}<span className="text-ink">{n.text}</span> <span className="text-ink-3 text-[12px]">· {n.by ?? "—"}{n.resolvedAt ? ` · resolved ${fmtDateTime(n.resolvedAt)}${n.resolvedBy ? ` by ${n.resolvedBy}` : ""}` : ""}</span>
             {office && <button aria-label="Remove note" className="ml-1 text-ink-3 hover:text-ink align-middle" onClick={async () => { await recordFiles.removeNote(n.id); await load(); }}><Trash2 size={11} /></button>}</>) })),
-          ...changes.map((c) => ({ at: c.at, key: `v${c.version}`, el: <span className="text-ink-3">Record changed (version {c.version}) · {c.email ?? "—"}</span> }))]
+          // a stored version is the record as one save left it (by c.email at c.at); what that save changed is the
+          // difference from the version before it. The oldest kept version has nothing to compare with.
+          ...changes.map((c, i) => { const what = changes[i + 1] ? fieldChanges(changes[i + 1].data, c.data) : []; return { at: c.at, key: `v${c.version}`, el: <span className="text-ink-3">Record changed (version {c.version}) · {c.email ?? "—"}<ChangeList what={what} label={`Changes in version ${c.version}`} /></span> }; })]
           .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 60).map((r) => (
             <li key={r.key} className="px-2 py-1.5 text-[13px] flex gap-3 border-b border-line last:border-0"><span className="num text-ink-3 text-[12px] w-32 shrink-0">{fmtDateTime(r.at)}</span><span className="min-w-0">{r.el}</span></li>
           ))}
