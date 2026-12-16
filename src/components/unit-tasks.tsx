@@ -1,5 +1,6 @@
 "use client";
 /** Equipment on a work order, each unit with its type's tasks and readings (GPP "tasks per equipment type"). */
+import { hasPerm } from "@/lib/perms";
 import Link from "next/link";
 import { useState } from "react";
 import clsx from "clsx";
@@ -27,7 +28,7 @@ function UnitPanel({ w, eqId, compact }: { w: WorkOrder; eqId: number; compact?:
   const check = w.unitChecks?.[eqId] ?? (proc ? newUnitCheck(proc) : undefined);
   const locked = !!w.closed;
   if (!check) return (
-    <p className="text-[12.5px] text-ink-3 py-1">No tasks set up for “{eq?.type}”.{s.persona !== "tech" && <> <Link className="text-primary" href={`/procedures?type=${encodeURIComponent(eq?.type ?? "")}`}>Add them under Procedures</Link>.</>}</p>
+    <p className="text-[12.5px] text-ink-3 py-1">No tasks set up for “{eq?.type}”.{hasPerm(s, "office.records") && <> <Link className="text-primary" href={`/procedures?type=${encodeURIComponent(eq?.type ?? "")}`}>Add them under Procedures</Link>.</>}</p>
   );
   return (
     <ul className="space-y-0.5 py-1">

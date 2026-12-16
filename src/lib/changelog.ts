@@ -8,6 +8,13 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-30", title: "Stat-day call-outs and tidier buttons", for: ["office", "management"],
+    items: [
+      "Dispatch: a stat holiday no longer blocks scheduling outright. Pick an on-call tech and confirm the stat-day call-out. Personal time off still blocks.",
+      "Buttons for adding work orders, procedures, equipment notes and staff details now follow each person's access group, so nobody sees a button they can't use.",
+    ],
+  },
+  {
     date: "2027-01-29", title: "Invoice from actuals, fuller exports, quote print", for: ["office", "management"],
     items: [
       "Work order › Billing › Invoice from actuals: labour per person at contract rates and each part at its sell price, less what's already billed.",

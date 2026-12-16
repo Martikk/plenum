@@ -1,16 +1,15 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import { useCallback, useEffect, useState } from "react";
 import { FileText, Image as ImageIcon, Loader2, MessageSquarePlus, Paperclip, Trash2 } from "lucide-react";
 import { apiEnabled, files, recordFiles, type RecordKind, type RecordNote, type FileRow } from "@/lib/api";
-import { useStore } from "@/lib/store";
 import { fmtDateTime } from "@/lib/logic";
 import { NotifyPicker } from "@/components/notify-picker";
 
 /** "Files & notes" on a customer, building, unit, contract, project or invoice card (T-36): photos and PDFs (site
  *  photos, floor plans, nameplates, signed contracts, COIs) and dated notes, plus who changed the record and when. */
 export function RecordFiles({ kind, id, title = "Files & notes" }: { kind: RecordKind; id: number; title?: string }) {
-  const persona = useStore((s) => s.persona);
-  const office = persona !== "tech";
+  const office = useCan()("office.records"); // M-685: the permission the server checks, not the role
   const [tell, setTell] = useState<number[]>([]);
   const canAdd = office || kind === "building" || kind === "equipment";
   const [fl, setFl] = useState<FileRow[]>([]); const [notes, setNotes] = useState<RecordNote[]>([]);

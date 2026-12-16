@@ -101,8 +101,12 @@ export default function Dispatch() {
     const end = new Date(start.getTime() + drag.durMin * 60000);
     // M-221: a partial day off blocks only its hours; the rest of the day can be booked.
     const sMin = start.getHours() * 60 + start.getMinutes(); const eMin = sameDay(start, end) ? end.getHours() * 60 + end.getMinutes() : 1440;
-    const off = offDuring(s.timeOff, p.id, ymd(onDate), sMin, eMin);
-    if (off) { flash(`${p.name} is off ${onDate.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" })}${offPartial(off, ymd(onDate)) ? ` ${offHours(off, ymd(onDate))}` : ""}: ${off.kind}${off.note ? ` (${off.note})` : ""}`, "warn"); return; }
+    // M-203: a company stat holiday doesn't block an on-call tech; the dispatcher confirms the call-out. Personal time off still blocks.
+    const stat = offDuring(s.timeOff.filter((t) => t.personId === 0), p.id, ymd(onDate), sMin, eMin);
+    const off = offDuring(s.timeOff.filter((t) => t.personId !== 0), p.id, ymd(onDate), sMin, eMin);
+    if (stat && !off) {
+      if (!window.confirm(`${stat.note ?? "Stat holiday"}: schedule ${p.name} as a stat-day call-out?`)) return;
+    } else if (off) { flash(`${p.name} is off ${onDate.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" })}${offPartial(off, ymd(onDate)) ? ` ${offHours(off, ymd(onDate))}` : ""}: ${off.kind}${off.note ? ` (${off.note})` : ""}`, "warn"); return; }
     s.scheduleRole(w.id, r.id, p.id, start.toISOString(), end.toISOString());
     const skillNote = r.skill && !p.skills?.includes(r.skill) ? ` · note: preferred skill ${r.skill}` : "";
     flash(`#${w.id} → ${p.name}, ${start.toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}${skillNote}`, skillNote ? "warn" : "ok");
@@ -230,7 +234,7 @@ export default function Dispatch() {
           <Link href="/map" className="btn ml-2"><MapIcon size={15} />Map</Link><LayoutSwitch layout="modern" setLayout={setLayout} className="ml-2" />
           {can("timeoff.approve") && <button className={clsx("btn ml-2", showOff && "!bg-primary-soft")} aria-expanded={showOff} onClick={() => setShowOff(!showOff)}><Palmtree size={15} />Time off{pendingOff > 0 && <span className="num text-[11.5px] rounded-full px-1.5" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}>{pendingOff} to approve</span>}</button>}
         </div>} />}
-      {holiday && view === "day" && <div className="card px-4 py-2 mb-3 text-[13.5px]" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Stat holiday: {holiday.note ?? "company closed"}. Nobody can be scheduled.</div>}
+      {holiday && view === "day" && <div className="card px-4 py-2 mb-3 text-[13.5px]" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Stat holiday: {holiday.note ?? "company closed"}. Scheduling asks to confirm a stat-day call-out.</div>}
       {showOff && <TimeOffPanel />}
       {(view === "day" || view === "week" || view === "7days") && <div className="mb-2"><ColorLegend mode={colorMode} units={units} keys={colorKeys} /></div>}
 

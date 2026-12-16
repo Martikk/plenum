@@ -9,3 +9,6 @@ export function useCan() {
   const perms = useStore((s) => s.perms);
   return (p: Perm) => (apiEnabled && perms ? perms.includes(p) : (ROLE_PERMS[persona] ?? []).includes(p));
 }
+
+/** The same check outside a hook, for components that already hold the store (M-685): permissions, not the role, decide. */
+export const hasPerm = (s: { persona: keyof typeof ROLE_PERMS; perms?: string[] | null }, p: Perm) => (apiEnabled && s.perms ? s.perms.includes(p) : (ROLE_PERMS[s.persona] ?? []).includes(p));

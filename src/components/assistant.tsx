@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Check, Sparkles } from "lucide-react";
 import { aiBuilding, aiEquipment, aiReport, aiStatus, aiWorkOrder, apiEnabled, type AiStatus } from "@/lib/api";
 import { useStore } from "@/lib/store";
-import { useCan } from "@/lib/perms";
+import { useCan, hasPerm } from "@/lib/perms";
 import type { WorkOrder } from "@/lib/types";
 
 let cached: Promise<AiStatus | null> | null = null;
@@ -25,7 +25,7 @@ export function WoAssistant({ w }: { w: WorkOrder }) {
   const ai = useAi(); const s = useStore();
   const [busy, setBusy] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null);
   const [sum, setSum] = useState<string | null>(null); const [draft, setDraft] = useState<string | null>(null); const [scope, setScope] = useState<string | null>(null);
-  const office = s.persona !== "tech";
+  const office = hasPerm(s, "office.records");
   if (!ai.ready) return null;
   const run = async (task: "summary" | "draft-work" | "draft-scope") => { setBusy(task); setErr(null); try { const r = await aiWorkOrder(w.id, task); if (task === "summary") setSum(r.text); else if (task === "draft-scope") setScope(r.text); else setDraft(r.text); } catch (e) { setErr((e as Error).message); } finally { setBusy(null); } };
   return (

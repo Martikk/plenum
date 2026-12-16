@@ -1,4 +1,5 @@
 "use client";
+import { hasPerm } from "@/lib/perms";
 import { BuildingLink } from "@/components/building-ui";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -71,7 +72,7 @@ function WorkOrders() {
 
   return (
     <div>
-      <PageHeader title="Work orders" sub="Status is derived from the roles on each work order." actions={s.persona !== "tech" ? <Link className="btn btn-primary" href="/work-orders/new"><Plus size={15} />New work order</Link> : undefined} />
+      <PageHeader title="Work orders" sub="Status is derived from the roles on each work order." actions={hasPerm(s, "office.records") ? <Link className="btn btn-primary" href="/work-orders/new"><Plus size={15} />New work order</Link> : undefined} />
       <div className="card">
         <div className="p-3 flex flex-wrap gap-2 items-center border-b border-line">
           <Chip active={f === "open"} onClick={() => setF("open")} count={count("open")}>Open</Chip>

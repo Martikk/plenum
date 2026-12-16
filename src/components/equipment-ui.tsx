@@ -1,5 +1,5 @@
 "use client";
-import { useCan } from "@/lib/perms";
+import { useCan, hasPerm } from "@/lib/perms";
 import { BuildingLink } from "@/components/building-ui";
 import { whenSaved } from "@/lib/api";
 import Link from "next/link";
@@ -18,7 +18,7 @@ export function EquipmentSpecs({ e, classic }: { e: Equipment; classic?: boolean
   const s = useStore();
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState<Equipment>(e);
-  const office = s.persona !== "tech";
+  const office = hasPerm(s, "office.records");
   const rows: [keyof Equipment, string, "text" | "number" | "refrigerant" | "status" | "date" | "phase" | "yesno" | "building"][] = [
     ...(office ? [["buildingId", "Building", "building"] as [keyof Equipment, string, "building"]] : []),
     ["tag", "Tag", "text"], ["type", "Type", "text"], ["manufacturer", "Manufacturer", "text"], ["model", "Model", "text"],

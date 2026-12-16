@@ -5,7 +5,7 @@ import { SiteCodes } from "@/components/site-codes";
 import { useArchive } from "@/lib/archive";
 import { PurchasingCell } from "@/components/purchasing-cell";
 import { UnitTasks } from "@/components/unit-tasks";
-import { useCan } from "@/lib/perms";
+import { useCan, hasPerm } from "@/lib/perms";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -422,7 +422,7 @@ function Roles({ w }: { w: WorkOrder }) {
                     ? <span className="inline-flex items-center gap-1" style={{ color: "var(--ok)" }}><CheckCircle2 size={13} />{fmtDateTime(r.confirmedAt)}</span>
                     : r.confirmRequestedAt
                       ? <span className="inline-flex items-center gap-1" style={{ color: "var(--warn)" }}><Clock size={13} />Asked {fmtDateTime(r.confirmRequestedAt)}{s.persona !== "tech" && <button className="ml-1 text-primary" onClick={() => s.confirmDate(w.id, r.id)}>Mark confirmed</button>}</span>
-                      : s.persona !== "tech" ? <button className="text-primary" onClick={() => s.requestConfirm(w.id, r.id)}>Ask to confirm</button> : <span className="text-ink-3">—</span>)
+                      : hasPerm(s, "office.records") ? <button className="text-primary" onClick={() => s.requestConfirm(w.id, r.id)}>Ask to confirm</button> : <span className="text-ink-3">—</span>)
                     : <span className="text-ink-3">—</span>}
                   {tech && (() => { const cv = customerVisit(r); return cv && <div className="inline-flex items-center gap-1 mt-0.5" style={{ color: cv.kind === "confirmed" ? "var(--ok)" : "var(--danger)" }}>{cv.kind === "confirmed" ? "Customer confirmed" : `Customer asks to move${cv.note ? `: ${cv.note}` : ""}`}</div>; })()}
                 </td>
@@ -434,7 +434,7 @@ function Roles({ w }: { w: WorkOrder }) {
                         {ROLE_STATUSES.map((x) => <option key={x}>{x}</option>)}
                       </select>
                     </div>
-                    {s.persona !== "tech" && r.status !== "Complete" && <RoleAlert w={w} roleId={r.id} />}
+                    {hasPerm(s, "office.records") && r.status !== "Complete" && <RoleAlert w={w} roleId={r.id} />}
                   </>) : <span className="text-ink-3 text-[12.5px]">Contact</span>}
                 </td>
                 <td className="text-right whitespace-nowrap">{r.personId && r.status !== "Complete" && <HandoffRole w={w} roleId={r.id} techOnly={tech} />}{s.persona !== "tech" && r.personId && r.status !== "Complete" && <button className="btn btn-ghost btn-sm" title="Take the person off; the role goes back to Posted" onClick={() => { s.clearAssignee(w.id, r.id); offerUndo(`${p?.name ?? "Assignee"} taken off ${r.type}`, () => s.restoreItem(w.id, "roles", r, idx)); }}>Clear</button>}<button className="btn btn-ghost btn-sm" onClick={() => { s.removeRole(w.id, r.id); offerUndo(`Removed ${r.type}${p ? ` (${p.name})` : ""}`, () => s.restoreItem(w.id, "roles", r, idx)); }} aria-label="Remove role"><Trash2 size={14} /></button></td>
@@ -648,7 +648,7 @@ function Billing({ w }: { w: WorkOrder }) {
   const b = billing(w, c, s.people, s.invoices);
   const [pct, setPct] = useState(25);
   const [hb, setHb] = useState(c.type === "Installation" ? 10 : 0);
-  const canBill = s.persona !== "tech" && w.kind === "WO";
+  const canBill = hasPerm(s, "invoices.edit") && w.kind === "WO";
   return (
     <div className="space-y-4">
       <div className="card p-4">
@@ -736,7 +736,7 @@ function HistoryPanel({ w, since }: { w: WorkOrder; since?: string | null }) {
                       <div className="flex items-start gap-2 flex-wrap">{h.flag === "Encrypted" ? <EncryptedNote woId={w.id} h={h} /> : <span>{h.text}</span>}<FlagChip h={h} /></div>
                       <div className="text-[12px] text-ink-3">{h.kind} · {h.by} · {fmtDateTime(h.at)}{h.notify?.length ? <> · told {h.notify.map((id) => s.people.find((p) => p.id === id)?.name ?? `#${id}`).join(", ")}</> : null}{h.resolvedAt && <> · resolved by {h.resolvedBy} {fmtDateTime(h.resolvedAt)}</>}</div>
                     </div>
-                    {(h.flag === "Pending" || h.flag === "Alert") && !h.resolvedAt && s.persona !== "tech" && <button className="btn btn-sm self-start" onClick={() => s.resolveNote(w.id, h.id)}>Resolve</button>}
+                    {(h.flag === "Pending" || h.flag === "Alert") && !h.resolvedAt && hasPerm(s, "office.records") && <button className="btn btn-sm self-start" onClick={() => s.resolveNote(w.id, h.id)}>Resolve</button>}
                   </li>
                 ))}
               </ol>

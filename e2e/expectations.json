@@ -838,5 +838,10 @@
   "^2 GL export: header Invoice,Date,Status,Customer account,Customer,Line kind,GL account,Description,Amount,GST,Qty,Unit price,WO,Contract,BU code,Progress bill,PO,Invoice total \\| rows 1 \\| row true \\| axe: clean$",
   "^3 contracts CSV: codes in header true \\| customer code true$",
   "^4 quote print: urgency true \\| caller true \\| type code true \\| units true \\| axe: clean$"
+ ],
+ "wave77-parity-r31": [
+  "^0 unknown role status refused true$",
+  "^1 stat day: vacation blocks true true \\| asked true true \\| cancel leaves it true \\| OK books true true \\| axe: clean$",
+  "^2 perms: setup 200 200 200 \\| API refuses clerk true \\| owner sees true true \\| clerk sees 0 0 \\| axe: clean$"
  ]
 }

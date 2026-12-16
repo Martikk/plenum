@@ -1,4 +1,5 @@
 "use client";
+import { hasPerm } from "@/lib/perms";
 import { useState } from "react";
 import clsx from "clsx";
 import { ClipboardCheck, Plus } from "lucide-react";
@@ -11,7 +12,7 @@ export function Checklists({ w, compact }: { w: WorkOrder; compact?: boolean }) 
   const s = useStore();
   const [pick, setPick] = useState<number | "">("");
   const lists = w.checklists ?? [];
-  const office = s.persona !== "tech";
+  const office = hasPerm(s, "office.records");
   const available = s.procedures.filter((p) => !lists.some((l) => l.procedureId === p.id));
 
   return (

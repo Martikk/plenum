@@ -1,4 +1,5 @@
 "use client";
+import { hasPerm } from "@/lib/perms";
 import { duplicateIds, dupKey, linkableOrgs, normPostal, recordExtrasError } from "@/lib/logic";
 import { MailFields } from "@/components/org-fields";
 import { EmailAboutButton } from "@/components/email";
@@ -37,7 +38,7 @@ function PeopleList() {
       <PageHeader title="People" sub="Staff and customer contacts."
         actions={<>
           <button className="btn" onClick={() => downloadCSV("people", ["ID", "Name", "Kind", "Title", "Organization", "Email", "Phone", "Skills"], list.map((p) => [p.id, p.name, p.kind, p.title, L.org(p.orgId)?.name, p.email, p.phone, p.skills?.join("; ")]))}><Download size={15} />CSV</button>
-          {s.persona !== "tech" && <Link href="/people?new=1" className="btn btn-primary"><Plus size={15} />Add contact</Link>}
+          {hasPerm(s, "office.records") && <Link href="/people?new=1" className="btn btn-primary"><Plus size={15} />Add contact</Link>}
         </>} />
       <div className="card">
         <div className="p-3 border-b border-line flex flex-wrap gap-2 items-center">
@@ -67,7 +68,7 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
   const blank: Person = { id: 0, name: "", initials: "", kind: "contact", orgId: orgPreset };
   const [edit, setEdit] = useState(isNew);
   const [f, setF] = useState<Person>(p ?? blank);
-  const canEdit = s.persona !== "tech" && (isNew || p?.kind === "contact");
+  const canEdit = hasPerm(s, "office.records") && (isNew || p?.kind === "contact");
   const extrasErr = edit ? recordExtrasError("contact", f as unknown as Record<string, unknown>) : null;
   if (!isNew && !p) return <Empty>Person not found. <Link className="text-primary" href="/people">People</Link></Empty>;
 
@@ -126,7 +127,7 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
       {p && p.kind === "contact" && canEdit && !p.anonymizedAt && <HandoverPanel p={p} />}
       {p && !p.anonymizedAt && <div><MergeInto kind="person" keepId={p.id} /></div>}
       {p && <PrivacyPanel p={p} />}
-      {p && !p.anonymizedAt && s.persona !== "tech" && <RecordFiles kind="person" id={p.id} title="Person files & notes" />}
+      {p && !p.anonymizedAt && hasPerm(s, "office.records") && <RecordFiles kind="person" id={p.id} title="Person files & notes" />}
       {p && (
         <section className="card overflow-hidden">
           <div className="px-4 h-11 flex items-center border-b border-line font-semibold">Active assignments ({active.length})</div>

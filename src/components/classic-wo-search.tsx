@@ -1,5 +1,6 @@
 "use client";
 /* GPP "Search Work Orders & Quotes": one search for both, started on WOs or quotes depending on the page. */
+import { hasPerm } from "@/lib/perms";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
@@ -19,7 +20,7 @@ export function ClassicWoSearch({ kind, setLayout }: { kind: "WO" | "QO"; setLay
   const invoiced = (w: WorkOrder) => { const c = con(w); return c && w.kind === "WO" ? economics(w, c, s.people, s.invoices).invoiced : 0; };
   return <ClassicSearch title="Work Orders & Quotes" setLayout={setLayout} rows={[...s.workOrders].sort((a, b) => b.id - a.id)} rowKey={(w) => w.id} href={(w) => `/work-orders/view?id=${w.id}`}
     initial={{ "WO/Quote": kind === "QO" ? "Quote" : "Work Order", ...(kind === "WO" ? { Closed: "No" } : {}) }}
-    actions={s.persona !== "tech" ? <><Link className="btn btn-sm btn-primary" href="/work-orders/new"><Plus size={14} />Work order</Link><Link className="btn btn-sm" href="/quotes/new"><Plus size={14} />Quote</Link></> : undefined}
+    actions={hasPerm(s, "office.records") ? <><Link className="btn btn-sm btn-primary" href="/work-orders/new"><Plus size={14} />Work order</Link><Link className="btn btn-sm" href="/quotes/new"><Plus size={14} />Quote</Link></> : undefined}
     fields={[
       { label: "ID(s)", kind: "text", get: (w) => String(w.id) },
       { label: "Previous ID", kind: "text", get: (w) => (w.previousWoId ? String(w.previousWoId) : "") },
