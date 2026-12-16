@@ -375,7 +375,8 @@ function Overview({ w }: { w: WorkOrder }) {
         <Field label="Pricing">
           <select className="field" value={w.estimate} onChange={up("estimate")}><option>Firm Price</option><option>Estimate</option></select>
         </Field>
-        <Field label="Due date"><input type="date" className="field" value={w.due ?? ""} onChange={up("due")} /></Field>
+        <Field label="Due date"><input type="date" className="field" value={w.due ?? ""} onChange={(e) => s.updateWO(w.id, { due: e.target.value, ...(e.target.value ? {} : { dueTime: undefined }) })} /></Field>
+        <Field label="Due time"><input type="time" className="field" disabled={!w.due} value={w.dueTime ?? ""} onChange={(e) => s.updateWO(w.id, { dueTime: e.target.value || undefined })} /></Field>
         <div className="md:col-span-2" aria-label="Equipment on this work order" role="group">
           <div className="label mb-1">Equipment on this job</div>
           {w.equipmentIds.length ? <div className="flex flex-wrap gap-2">{w.equipmentIds.map((id) => { const q = L.equip(id); return q && (
@@ -870,7 +871,8 @@ function ClassicMain({ w, goHistory }: { w: WorkOrder; goHistory: () => void }) 
           : <p className="text-ink-3 text-[13.5px] pt-2">No contacts on this record (add them under Roles).</p>}
         <BuildingContactsExtra w={w} classic /></CRow>
       <CRow label="Bill Type"><select className="field" aria-label="Bill Type" value={w.billType} onChange={up("billType")}>{["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"].map((x) => <option key={x}>{x}</option>)}</select></CRow>
-      <CRow label="Date Due"><input aria-label="Date Due" type="date" className="field" value={w.due ?? ""} onChange={up("due")} /></CRow>
+      <CRow label="Date Due"><span className="flex gap-2"><input aria-label="Date Due" type="date" className="field" value={w.due ?? ""} onChange={(e) => s.updateWO(w.id, { due: e.target.value || undefined, ...(e.target.value ? {} : { dueTime: undefined }) })} />
+        <input aria-label="Time Due" type="time" className="field !w-32" disabled={!w.due} value={w.dueTime ?? ""} onChange={(e) => s.updateWO(w.id, { dueTime: e.target.value || undefined })} /></span></CRow>
       <CRow label="Urgency"><select className="field" aria-label="Urgency" value={w.urgency} onChange={up("urgency")}>{["High", "Medium", "Low"].map((x) => <option key={x}>{x}</option>)}</select></CRow>
       {w.kind === "WO" && <CRow label="Schedule Colour"><span className="inline-flex items-center gap-2"><select className="field" aria-label="Schedule Colour" value={w.scheduleColor ?? ""} onChange={(e) => s.updateWO(w.id, { scheduleColor: (e.target.value || undefined) as WorkOrder["scheduleColor"] })}>
         <option value="">Automatic</option>{SCHEDULE_COLORS.map(([n, t]) => <option key={t} value={t}>{n}</option>)}</select>

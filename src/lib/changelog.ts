@@ -8,6 +8,12 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-13", title: "Due time on work orders",
+    items: [
+      "Work orders: set a time of day on the due date (Classic: 'Time Due'). Clearing the date clears the time.",
+    ],
+  },
+  {
     date: "2027-02-12", title: "Time summary and reminders on a person's card", for: ["office", "management"],
     items: [
       "Staff cards show the person's hours: today, yesterday, this and last week, this and last month, and each day of a week (Classic: 'Time Summary' tab).",

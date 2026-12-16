@@ -179,7 +179,7 @@ function WoTable({ items, empty, pool, held, me }: { items: Item[]; empty: strin
                   <div className="text-[12.5px] text-ink-2 line-clamp-2">Summary: {w.customerRequest}</div>
                   {w.requestedOnline && <div className="text-[12px] text-ink-3">Requested by {w.requestedOnline.by} · {fmtDate(w.requestedOnline.at)}</div>}</td>
                 <td className="num whitespace-nowrap">{r?.start ? fmtDateTime(r.start) : ""}</td>
-                {held && <><td className="num whitespace-nowrap">{r?.end ? fmtDateTime(r.end) : ""}</td><td className="num whitespace-nowrap">{w.due ? fmtDate(w.due.slice(0, 10) + "T12:00") : ""}</td></>}
+                {held && <><td className="num whitespace-nowrap">{r?.end ? fmtDateTime(r.end) : ""}</td><td className="num whitespace-nowrap">{w.due ? `${fmtDate(w.due.slice(0, 10) + "T12:00")}${w.dueTime ? ` ${w.dueTime}` : ""}` : ""}</td></>}
                 <td className="num text-right whitespace-nowrap">{fmtH(est)} / {fmtH(worked)}{est > 0 && <div className="text-[12px] text-ink-3">Left: {fmtH(Math.max(0, est - worked))}</div>}</td>
                 <td className="whitespace-nowrap">{c ? `${c.type}-${c.serviceType}` : ""}<div><UrgencyTag u={w.urgency} /></div></td>
                 <td>{b?.city}</td>

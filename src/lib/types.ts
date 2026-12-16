@@ -303,6 +303,8 @@ export interface WorkOrder {
   scheduleColor?: ScheduleColor;
   contractId: number; buildingId: number; orgId: number; equipmentIds: number[];
   createdAt: string; due?: string; urgency: Urgency; billType: BillType;
+  /** M-110: time of day on the due date ("HH:MM", GPP Date Due is a date-time); empty = any time that day. */
+  dueTime?: string;
   estimate: "Firm Price" | "Estimate"; pricePending: boolean;
   po?: string; caller?: string; previousWoId?: number;
   /** Billed in care of this organization (copied from the contract; editable until invoiced). */

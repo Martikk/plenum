@@ -921,5 +921,10 @@
  "wave90-parity-r44": [
   "^1 card: Time summary · Theo Tech \\| today 2\\.00 h \\| yesterday 1\\.50 h \\| tasks Renew gas ticket \\| added for 50 \\| axe: clean$",
   "^2 classic: tabs Time Summary,Reminder Notes2 \\| today 2\\.00 h \\| reminder shown true \\| axe: clean$"
+ ],
+ "wave91-parity-r45": [
+  "^1 server: time without date 403 \\| \\d{1,2}:\\d{2} 403 \\| \\d{1,2}:\\d{2} on a date 200$",
+  "^2 modern: shown \\d{1,2}:\\d{2} \\| saved \\d{1,2}:\\d{2} \\| axe: clean$",
+  "^3 classic: shown \\d{1,2}:\\d{2} \\| after clearing the date none none \\| time disabled true \\| axe: clean$"
  ]
 }
