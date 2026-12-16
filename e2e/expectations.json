@@ -938,5 +938,11 @@
  "wave94-parity-r48": [
   "^1 phone 375: thead absolute \\| row block \\| person label Person \\| no sideways page scroll true \\| time labels Who/Date/Type \\| axe: clean$",
   "^2 desktop 1400: thead static \\| row table-row \\| person label Person \\| no sideways page scroll true \\| time labels Who/Date/Type \\| axe: clean$"
+ ],
+ "wave95-parity-r49": [
+  "^1 invoice steps: 200/200/200 \\| statement rows top/mid/leaf: 1/1/1 \\| Balance due \\$420\\.00 \\| axe: clean$",
+  "^2 quote statement row: 1 \\| card: Outstanding invoices \\$400$",
+  "^3 server statement PDF: 200 application/pdf non-empty$",
+  "^4 user admin: api 403 \\| select disabled true \\| save buttons 0 \\| note 1 \\| owner disabled false \\| owner save 1 \\| axe: clean$"
  ]
 }

@@ -1,5 +1,5 @@
 "use client";
-import { duplicateIds, dupKey, linkableOrgs, orgCategories, peopleAtOrg } from "@/lib/logic";
+import { duplicateIds, dupKey, linkableOrgs, orgCategories, orgFamily, peopleAtOrg } from "@/lib/logic";
 import { useCan } from "@/lib/perms";
 import { whenSaved } from "@/lib/api";
 import { useArchive } from "@/lib/archive";
@@ -82,8 +82,7 @@ function OrgCard({ id }: { id: number }) {
   const d = useMemo(() => {
     if (!o) return null;
     // descendants (for roll-up)
-    const ids = new Set([id]); let grew = true;
-    while (grew) { grew = false; for (const x of s.orgs) if (x.parentId && ids.has(x.parentId) && !ids.has(x.id)) { ids.add(x.id); grew = true; } }
+    const ids = orgFamily(s.orgs, id);
     const wos = s.workOrders.filter((w) => ids.has(w.orgId));
     const revenue = wos.filter((w) => w.kind === "WO" && w.billType === "Billable").reduce((a, w) => { const c = L.contract(w.contractId); return a + (c ? economics(w, c, s.people, s.invoices).actual.sell : 0); }, 0);
     const invs = s.invoices.filter((i) => wos.some((w) => w.id === i.woId));

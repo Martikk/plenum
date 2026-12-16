@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { FileDown, Printer } from "lucide-react";
 import { apiEnabled, downloadPdf } from "@/lib/api";
 import { useLookups, useStore } from "@/lib/store";
-import { invoiceDetailParts, invoicePo, ratesFor, companyForUnit, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd, filtersText, beltsText, unitFilters } from "@/lib/logic";
+import { invoiceDetailParts, invoicePo, ratesFor, companyForUnit, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd, filtersText, beltsText, unitFilters, orgFamily } from "@/lib/logic";
 import { Logo } from "@/components/shell";
 import { lineDetail, maintenanceTables } from "@/lib/docmodel";
 import type { WorkOrder } from "@/lib/types";
@@ -63,7 +63,7 @@ function Doc() {
   const BASE = useCompany();
   // Each document's letterhead follows its contract's business unit (T-22); a statement takes ?unit= or its invoices' one unit.
   const unitOfWo = (woId?: number) => L.contract(L.wo(woId)?.contractId)?.businessUnit;
-  const stUnits = doc === "statement" ? [...new Set(s.invoices.filter((i) => i.status === "Sent" && !i.paidByCard).filter((i) => { const o = L.wo(i.woId)?.orgId; const org = s.orgs.find((x) => x.id === o); return o === Number(q.get("org")) || org?.parentId === Number(q.get("org")); }).map((i) => unitOfWo(i.woId)))] : [];
+  const stUnits = doc === "statement" ? [...new Set(s.invoices.filter((i) => i.status === "Sent" && !i.paidByCard).filter((i) => orgFamily(s.orgs, Number(q.get("org"))).has(L.wo(i.woId)?.orgId ?? -1)).map((i) => unitOfWo(i.woId)))] : [];
   const unit = doc === "invoice" ? unitOfWo(s.invoices.find((i) => i.id === id)?.woId) : doc === "statement" ? (q.get("unit") ?? (stUnits.length === 1 ? stUnits[0] : undefined)) : unitOfWo(id);
   const COMPANY = companyForUnit(BASE, s.settings.unitProfiles, unit);
 
@@ -125,7 +125,8 @@ function Doc() {
     const picked = (q.get("ids") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0);
     const pick = picked.length ? new Set(picked) : null;
     if (doc === "quotestatement") return <QuoteStatement org={org} contractId={ctr?.id} unit={unit} pick={pick} />;
-    const ids = new Set([org.id, ...s.orgs.filter((o) => o.parentId === org.id).map((o) => o.id)]);
+    // M-314: every organization under the account (any depth), the same set the organization card totals.
+    const ids = orgFamily(s.orgs, org.id);
     const today = new Date(); const ageOf = (d: string) => Math.floor((today.getTime() - new Date(d).getTime()) / 864e5);
     const only = q.get("unit");
     // M-491: an invoice paid by credit card is settled — it isn't owing on the statement.
@@ -243,7 +244,7 @@ function Doc() {
 /** Open quotes for a customer or one contract (GPP Quote Statement, T-38). */
 function QuoteStatement({ org, contractId, unit, pick }: { org: { id: number; name: string; address?: string; accountCode?: string }; contractId?: number; unit?: string; pick?: Set<number> | null }) {
   const s = useStore(); const L = useLookups();
-  const ids = new Set([org.id, ...s.orgs.filter((o) => o.parentId === org.id).map((o) => o.id)]);
+  const ids = orgFamily(s.orgs, org.id);
   const rows = s.workOrders.filter((w) => w.kind === "QO" && ids.has(w.orgId) && (!contractId || w.contractId === contractId) && (pick ? pick.has(w.id) : !["Approved", "Declined"].includes(w.quoteStatus ?? "")))
     .sort((a, b) => a.id - b.id).map((w) => { const c = L.contract(w.contractId); return { w, amt: c ? economics(w, c, s.people, s.invoices).quote.sell : 0 }; });
   const sum = rows.reduce((a, r) => a + r.amt, 0);

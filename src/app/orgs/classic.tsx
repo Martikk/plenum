@@ -1,7 +1,7 @@
 "use client";
 import { EntityWatchButton } from "@/components/wave6";
 import { AlsoCategories } from "@/components/org-fields";
-import { orgCategories } from "@/lib/logic";
+import { orgCategories, orgFamily } from "@/lib/logic";
 /* Organizations in the Classic (GamePlanPro) layout: search screen and organization card. */
 import { linkableOrgs } from "@/lib/logic";
 import Link from "next/link";
@@ -21,11 +21,7 @@ import { ContractGrid, InvGrid, PeopleGrid, WoGrid } from "@/components/classic-
 export const ORG_CATEGORIES = ["Customer", "Property Management Company", "Strata Unit", "Owner", "Educational Institution", "Corporation", "Contractor", "Subtrade", "Supplier", "Business Unit", "Other"];
 
 /** All organizations under `id` (itself included), for roll-ups. */
-function family(orgs: Org[], id: number) {
-  const ids = new Set([id]); let grew = true;
-  while (grew) { grew = false; for (const x of orgs) if (x.parentId && ids.has(x.parentId) && !ids.has(x.id)) { ids.add(x.id); grew = true; } }
-  return ids;
-}
+const family = (orgs: Org[], id: number) => orgFamily(orgs, id);
 
 export function ClassicOrgSearch({ setLayout }: { setLayout: (l: Layout) => void }) {
   const s = useStore(); const can = useCan();

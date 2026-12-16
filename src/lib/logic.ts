@@ -901,6 +901,14 @@ export function docTextFor(s: DocState, company: { name: string; phone: string }
   return out;
 }
 
+/** M-314: an organization and every organization under it, at any depth (itself included). Card roll-ups and
+ *  statements use the same set, so the balance on the card matches the statement. Safe against parent loops. */
+export function orgFamily<T extends { id: number; parentId?: number }>(orgs: T[], id: number): Set<number> {
+  const ids = new Set([id]); let grew = true;
+  while (grew) { grew = false; for (const x of orgs) if (x.parentId && ids.has(x.parentId) && !ids.has(x.id)) { ids.add(x.id); grew = true; } }
+  return ids;
+}
+
 /* ---------- Organization status and mailing address (T-34) ---------- */
 /** Organizations that can be picked for a new link (contract, contact, building…): Active ones, plus the one already chosen. */
 export function linkableOrgs<T extends { id: number; status?: string }>(orgs: T[], keepId?: number): T[] {

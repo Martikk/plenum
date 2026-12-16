@@ -8,6 +8,13 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-17", title: "Statements cover the whole customer group",
+    items: [
+      "A customer's statement and quote statement now include organizations at every level under it, not only the ones directly under it, so they match the totals on the organization card.",
+      "In Admin, the two-step sign-in policy is read-only for people who can't change company settings, instead of offering a Save that the server would refuse.",
+    ],
+  },
+  {
     date: "2027-02-16", title: "Work orders read better on a phone",
     items: [
       "On a phone, a work order's roles, time, materials and invoices show as cards, each value with its column name, instead of a table you scroll sideways.",

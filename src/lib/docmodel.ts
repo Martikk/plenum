@@ -3,7 +3,7 @@
  * the PDF that is attached to the email and kept in the work order's files (T-24); it mirrors the print page.
  * Pure: no browser, no database.
  */
-import { invoiceDetailParts, invoicePo, ratesFor, companyForUnit, DEFAULT_COMPANY, docTextFor, economics, fmtDate, GST, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, timeRate, timeSell, typeCode, type CalcSettings, type CompanyInfo } from "./logic";
+import { invoiceDetailParts, invoicePo, ratesFor, companyForUnit, DEFAULT_COMPANY, docTextFor, economics, fmtDate, GST, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, timeRate, timeSell, typeCode, orgFamily, type CalcSettings, type CompanyInfo } from "./logic";
 import type { Building, Contract, DocTemplate, Equipment, Invoice, Org, Person, WorkOrder } from "./types";
 
 export interface DocData { settings: CalcSettings; workOrders: WorkOrder[]; invoices: Invoice[]; contracts: Contract[]; buildings: Building[]; orgs: Org[]; people: Person[]; equipment: Equipment[]; docTemplates: DocTemplate[] }
@@ -110,7 +110,7 @@ export function reportDoc(d: DocData, woId: number, today = new Date()): DocMode
 
 export function statementDoc(d: DocData, orgId: number, unit?: string, today = new Date(), only: { contractId?: number; ids?: number[] } = {}): DocModel | null {
   const org = d.orgs.find((o) => o.id === orgId); if (!org) return null;
-  const ids = new Set([org.id, ...d.orgs.filter((o) => o.parentId === org.id).map((o) => o.id)]);
+  const ids = orgFamily(d.orgs, org.id);   // M-314: every level under the account, like the on-screen statement
   const wo = (id: number) => d.workOrders.find((w) => w.id === id);
   const sent = d.invoices.filter((i) => i.status === "Sent" && !i.paidByCard && ids.has(wo(i.woId)?.orgId ?? -1)
     && (!only.contractId || wo(i.woId)?.contractId === only.contractId) && (!only.ids?.length || only.ids.includes(i.id)));
