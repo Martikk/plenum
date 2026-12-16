@@ -668,6 +668,7 @@ function Billing({ w }: { w: WorkOrder }) {
             <button className="btn" disabled={b.remaining <= 0 || pct <= 0} onClick={() => { const id = s.createProgressInvoice(w.id, pct, hb); router.push(`/invoices?open=${id}`); }}>
               Progress invoice ({money2(Math.min(b.remaining, (b.value * pct) / 100))})</button>
             <button className="btn btn-primary" onClick={() => { const id = s.createFinalInvoice(w.id); router.push(`/invoices?open=${id}`); }}>Final invoice</button>
+            <button className="btn" onClick={() => { const id = s.createActualsInvoice(w.id); router.push(`/invoices?open=${id}`); }}>Invoice from actuals</button>
             <button className="btn btn-ghost" onClick={() => { const id = s.createInvoice(w.id); router.push(`/invoices?open=${id}`); }}>Blank invoice</button>
           </div>
         )}

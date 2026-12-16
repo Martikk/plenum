@@ -8,6 +8,15 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-29", title: "Invoice from actuals, fuller exports, quote print", for: ["office", "management"],
+    items: [
+      "Work order › Billing › Invoice from actuals: labour per person at contract rates and each part at its sell price, less what's already billed.",
+      "Invoice lines export takes a date range and adds quantity, unit price, WO, contract, BU code, progress flag, PO and invoice total.",
+      "Contracts CSV adds the customer account code and business-unit code.",
+      "Quotes print the quote type, urgency, who requested it and a table of the units (manufacturer, model, serial).",
+    ],
+  },
+  {
     date: "2027-01-28", title: "More KPIs, AI scope for quotes, shortcuts", for: ["office", "management"],
     items: [
       "Reports › KPI history adds 30-day revenue, billable hours and productivity, unsent quotes over 7 days, service WIP and pending PM proposals.",

@@ -2,7 +2,7 @@
 import { BuildingLink } from "@/components/building-ui";
 import Link from "next/link";
 import { useLookups, useStore } from "@/lib/store";
-import { fmtDate, money, pct, typeCode } from "@/lib/logic";
+import { fmtDate, money, pct, typeCode, unitCode } from "@/lib/logic";
 import { Empty, PageHeader } from "@/components/ui";
 import { Lock, Download, Plus, Search } from "lucide-react";
 import { useState } from "react";
@@ -39,8 +39,8 @@ function ModernContracts({ layout, setLayout }: { layout: Layout; setLayout: (l:
   const units = [...new Set(s.contracts.map((c) => c.businessUnit).filter((x): x is string => !!x))].sort();
   return (
     <div>
-      <PageHeader title="Contracts" sub="Contracts carry the business rules: rates, markups, PO policy, default roles and buildings." actions={<div className="flex flex-wrap gap-2 items-center"><LayoutSwitch layout={layout} setLayout={setLayout} className="" /><CanEditContracts><button className="btn btn-primary" onClick={() => setAdding(!adding)}><Plus size={15} />New contract</button></CanEditContracts><button className="btn" onClick={() => downloadCSV("contracts", ["ID", "Type", "Service", "Customer", "Buildings", "Journeyman rate", "Apprentice rate", "Material markup", "Subtrade markup", "Installation markup", "Quote markup", "PO required", "All-inclusive", "Rates locked", "Start", "End", "Active"],
-        list.map((c) => [c.id, c.type, c.serviceType, L.org(c.orgId)?.name, c.buildingIds.map((b) => L.building(b)?.name).join("; "), c.rates.journeyman, c.rates.apprentice, c.materialMarkup, c.subtradeMarkup, c.installationMarkup, c.quoteMarkup, c.poRequired ? "yes" : "", c.allInclusive ? "yes" : "", c.lockRates ? "yes" : "", c.start, c.end, c.active ? "yes" : "no"]))}><Download size={15} />CSV</button></div>} />
+      <PageHeader title="Contracts" sub="Contracts carry the business rules: rates, markups, PO policy, default roles and buildings." actions={<div className="flex flex-wrap gap-2 items-center"><LayoutSwitch layout={layout} setLayout={setLayout} className="" /><CanEditContracts><button className="btn btn-primary" onClick={() => setAdding(!adding)}><Plus size={15} />New contract</button></CanEditContracts><button className="btn" onClick={() => downloadCSV("contracts", ["ID", "Type", "Service", "Customer", "Buildings", "Journeyman rate", "Apprentice rate", "Material markup", "Subtrade markup", "Installation markup", "Quote markup", "PO required", "All-inclusive", "Rates locked", "Start", "End", "Active", "Customer code", "BU code", "Business unit", "Description"],
+        list.map((c) => [c.id, c.type, c.serviceType, L.org(c.orgId)?.name, c.buildingIds.map((b) => L.building(b)?.name).join("; "), c.rates.journeyman, c.rates.apprentice, c.materialMarkup, c.subtradeMarkup, c.installationMarkup, c.quoteMarkup, c.poRequired ? "yes" : "", c.allInclusive ? "yes" : "", c.lockRates ? "yes" : "", c.start, c.end, c.active ? "yes" : "no", L.org(c.orgId)?.accountCode ?? "", unitCode(s.settings.unitProfiles, c.businessUnit), c.businessUnit ?? "", `${c.type} – ${c.serviceType}${c.buildingIds.length === 1 ? ` · ${L.building(c.buildingIds[0])?.name ?? ""}` : ""}`]))}><Download size={15} />CSV</button></div>} />
       {adding && <NewContract onClose={() => setAdding(false)} />}
       <div className="card overflow-x-auto">
         <div className="p-3 border-b border-line flex flex-wrap gap-2 items-center">

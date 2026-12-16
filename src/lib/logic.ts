@@ -362,6 +362,28 @@ export function relTime(iso: string, now = new Date()) {
  * value: firm-price → quoted sell; estimate → max(quoted, T&M actual).
  * gross: sum of "Progress"/"Work Noted Above"/labour/parts lines on non-cancelled invoices (before holdback).
  */
+/** M-506 (GPP "Create Invoice"): invoice lines built from the job's actuals — labour per person and time type at contract
+ *  rates (qty × rate), each material at its sell price — less anything already billed on the work order. */
+export function actualsInvoiceLines(wo: WorkOrder, c: Contract, people: Person[], invoices: Invoice[]): Invoice["lines"] {
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const lab = new Map<string, { p?: Person; type: TimeEntry["type"]; hours: number; rate: number }>();
+  for (const t of wo.time) {
+    if (!(t.hours > 0)) continue;
+    const p = people.find((x) => x.id === t.personId); const rate = r2(timeRate(t, p, c)); const k = `${t.personId}|${t.type}|${rate}`;
+    const g = lab.get(k) ?? { p, type: t.type, hours: 0, rate }; g.hours += t.hours; lab.set(k, g);
+  }
+  const lines: Invoice["lines"] = [...lab.values()].map((g) => ({ kind: "Labour" as const, description: `${g.p?.group === "Apprentice" ? "Apprentice" : "Journeyman"}${g.p ? ` (${g.p.name})` : ""}${g.type !== "Regular" ? ` · ${g.type}` : ""}`,
+    qty: r2(g.hours), rate: g.rate, amount: r2(g.hours * g.rate) }));
+  for (const m of wo.materials) {
+    if (!(m.qty > 0)) continue; const total = r2(materialSell(m, c)); if (!total) continue;
+    const rate = r2(total / m.qty); // amount must equal qty × rate (server rule), so it follows the rounded rate
+    lines.push({ kind: "Parts", description: m.item || m.type, qty: m.qty, rate, amount: r2(m.qty * rate) });
+  }
+  if (!lines.length) lines.push({ kind: "Work Noted Above", description: "Per work performed", amount: 0 });
+  const billed = r2(billing(wo, c, people, invoices).gross);
+  if (billed > 0) lines.push({ kind: "Less previous billing", description: "Less billings to date", amount: -billed });
+  return lines;
+}
 export function billing(wo: WorkOrder, c: Contract, people: Person[], invoices: Invoice[]) {
   const e = economics(wo, c, people, invoices);
   const quoted = e.quote.sell;
