@@ -14,13 +14,14 @@ export function RecordFiles({ kind, id, title = "Files & notes" }: { kind: Recor
   const canAdd = office || kind === "building" || kind === "equipment";
   const [fl, setFl] = useState<FileRow[]>([]); const [notes, setNotes] = useState<RecordNote[]>([]);
   const [changes, setChanges] = useState<{ version: number; at: string; email: string | null }[]>([]);
-  const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [text, setText] = useState(""); const [flag, setFlag] = useState<"" | "alert" | "pending">(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(async () => {
     try { const r = await recordFiles.list(kind, id); setFl(r.files); setNotes(r.notes); } catch (e) { setErr((e as Error).message); }
     if (office) recordFiles.versions(kind, id).then(setChanges).catch(() => setChanges([]));
   }, [kind, id, office]);
   useEffect(() => { if (apiEnabled) void load(); }, [load]);
   if (!apiEnabled) return null;
+  const openFlagged = notes.filter((n) => n.flag && !n.resolvedAt).sort((a, b) => Number(b.flag === "alert") - Number(a.flag === "alert") || b.at.localeCompare(a.at));
   const open = async (f: FileRow) => window.open(await files.url(f.id), "_blank");
   return (
     <section aria-label={title} className="card">
@@ -51,15 +52,27 @@ export function RecordFiles({ kind, id, title = "Files & notes" }: { kind: Recor
       {canAdd && (
         <div className="px-4 pt-3 flex gap-2">
           <input className="field flex-1 min-w-0" aria-label={`Note on this ${kind}`} placeholder="Add a note (gate code changed, PM retired, keys with caretaker…)" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
-          <button className="btn shrink-0" disabled={!text.trim()} onClick={async () => { setErr(null); try { await recordFiles.note(kind, id, text.trim(), tell); setText(""); setTell([]); await load(); } catch (e) { setErr((e as Error).message); } }}><MessageSquarePlus size={15} />Add note</button>
+          <select className="field !w-auto shrink-0" aria-label="Note flag" value={flag} onChange={(e) => setFlag(e.target.value as typeof flag)}><option value="">Plain note</option><option value="pending">Pending</option><option value="alert">Alert</option></select>
+          <button className="btn shrink-0" disabled={!text.trim()} onClick={async () => { setErr(null); try { await recordFiles.note(kind, id, text.trim(), tell, flag || undefined); setText(""); setTell([]); setFlag(""); await load(); } catch (e) { setErr((e as Error).message); } }}><MessageSquarePlus size={15} />Add note</button>
         </div>
       )}
       {canAdd && (
         <div className="px-1"><NotifyPicker value={tell} onChange={setTell} /></div>
       )}
+      {openFlagged.length > 0 && (
+        <ul className="mx-4 mt-3 rounded-lg border p-2 space-y-1.5" aria-label="Open alert and pending notes" style={{ borderColor: openFlagged.some((n) => n.flag === "alert") ? "var(--danger)" : "var(--warn-border)", background: openFlagged.some((n) => n.flag === "alert") ? "var(--danger-bg)" : "var(--warn-bg)" }}>
+          {openFlagged.map((n) => (
+            <li key={n.id} className="flex items-start gap-2 text-[13px]">
+              <span className="flex-1 min-w-0 flex items-start gap-2" role={n.flag === "alert" ? "alert" : undefined}>
+                <span className="text-[11px] font-semibold uppercase px-1.5 rounded shrink-0" style={{ color: n.flag === "alert" ? "var(--danger)" : "var(--warn)" }}>{n.flag === "alert" ? "Alert" : "Pending"}</span>
+                <span className="min-w-0"><span className="text-ink">{n.text}</span> <span className="text-ink-3 text-[12px]">· {n.by ?? "—"} · {fmtDateTime(n.at)}</span></span></span>
+              {canAdd && <button className="btn btn-sm shrink-0" onClick={async () => { setErr(null); try { await recordFiles.resolve(n.id); await load(); } catch (e) { setErr((e as Error).message); } }}>Resolve</button>}
+            </li>))}
+        </ul>
+      )}
       <ol className="p-2 pt-2" aria-label="Notes and changes">
         {[...notes.map((n) => ({ at: n.at, key: `n${n.id}`, el: (
-          <><span className="text-ink">{n.text}</span> <span className="text-ink-3 text-[12px]">· {n.by ?? "—"}</span>
+          <>{n.flag && <span className="text-[11px] font-semibold uppercase mr-1" style={{ color: n.flag === "alert" ? "var(--danger)" : "var(--warn)" }}>{n.flag}{n.resolvedAt ? " · resolved" : ""}</span>}<span className="text-ink">{n.text}</span> <span className="text-ink-3 text-[12px]">· {n.by ?? "—"}{n.resolvedAt ? ` · resolved ${fmtDateTime(n.resolvedAt)}${n.resolvedBy ? ` by ${n.resolvedBy}` : ""}` : ""}</span>
             {office && <button aria-label="Remove note" className="ml-1 text-ink-3 hover:text-ink align-middle" onClick={async () => { await recordFiles.removeNote(n.id); await load(); }}><Trash2 size={11} /></button>}</>) })),
           ...changes.map((c) => ({ at: c.at, key: `v${c.version}`, el: <span className="text-ink-3">Record changed (version {c.version}) · {c.email ?? "—"}</span> }))]
           .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 60).map((r) => (

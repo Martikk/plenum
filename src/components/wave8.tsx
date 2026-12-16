@@ -253,6 +253,11 @@ export function Hotkeys() {
         if (c === "o") { e.preventDefault(); clickButton(/^Copy( To New| to new.*)?$/i); return; }
         if (c === "s") { e.preventDefault(); if (!clickButton(/^Save search$/)) router.push("/search"); return; }
         if (CTRL_ALT[c]) { e.preventDefault(); router.push(CTRL_ALT[c][0]); return; }
+        // M-667: Ctrl+Alt+1..9 opens the saved search given that shortcut (your own first, then shared ones).
+        const dg = /^Digit([1-9])$/.exec(e.code);
+        if (dg) { const st = useStore.getState(); const me = PERSONAS[st.persona]?.personId; const n = Number(dg[1]);
+          const hit = st.savedSearches.find((x) => x.shortcut === n && x.ownerId === me) ?? st.savedSearches.find((x) => x.shortcut === n && x.shared);
+          if (hit) { e.preventDefault(); router.push(`/search?${hit.qs}`); return; } }
       }
       if (e.metaKey || e.ctrlKey || e.altKey || t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t.isContentEditable) return;
       const k = e.key.toLowerCase();
@@ -272,7 +277,7 @@ export function Hotkeys() {
     <div className="fixed inset-0 z-50 bg-black/30 grid place-items-center px-4" onClick={() => setHelp(false)}>
       <div className="card p-5 w-full max-w-sm" role="dialog" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center mb-2"><Keyboard size={16} className="mr-2" /><h2 className="font-semibold flex-1">Keyboard shortcuts</h2><button className="btn btn-ghost btn-sm" onClick={() => setHelp(false)} aria-label="Close"><X size={14} /></button></div>
-        <div className="text-[13px]"><Row k="⌘K or /" l="Search" /><Row k="Ctrl Alt I" l="Make a note on this record" /><Row k="Ctrl Alt O" l="Copy To New (this record)" /><Row k="Ctrl Alt S" l="Save this search / open Advanced search" />{Object.entries(CTRL_ALT).map(([k, [, l]]) => <Row key={`ca${k}`} k={`Ctrl Alt ${k.toUpperCase()}`} l={l} />)}{Object.entries(NEW).map(([k, [, l]]) => <Row key={k} k={`n ${k}`} l={l} />)}{Object.entries(GO).map(([k, [, l]]) => <Row key={k} k={`g ${k}`} l={l} />)}<Row k="?" l="This help" /></div>
+        <div className="text-[13px]"><Row k="⌘K or /" l="Search" /><Row k="Ctrl Alt I" l="Make a note on this record" /><Row k="Ctrl Alt 1–9" l="Open a saved search (set the digit with its edit button)" /><Row k="Ctrl Alt O" l="Copy To New (this record)" /><Row k="Ctrl Alt S" l="Save this search / open Advanced search" />{Object.entries(CTRL_ALT).map(([k, [, l]]) => <Row key={`ca${k}`} k={`Ctrl Alt ${k.toUpperCase()}`} l={l} />)}{Object.entries(NEW).map(([k, [, l]]) => <Row key={k} k={`n ${k}`} l={l} />)}{Object.entries(GO).map(([k, [, l]]) => <Row key={k} k={`g ${k}`} l={l} />)}<Row k="?" l="This help" /></div>
       </div>
     </div>
   );

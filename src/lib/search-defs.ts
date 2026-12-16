@@ -5,7 +5,7 @@
 import { invoicePo, materialSell, buildingsNear, contractRoles, deriveStatus, duplicateBuildingIds, duplicateOrgIds, pmPeriodOf, streetNumber, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
 import { BUILDING_POSITIONS, DECLINE_REASONS, MATERIAL_STATUSES, ORG_POSITIONS, ORG_STATUSES, SKILLS } from "./types";
 import { TECH_ROLES } from "./types";
-import type { Building, Contract, Equipment, Invoice, MaterialEntry, Org, Person, PriceItem, Procedure, Project, Role, TimeEntry, TimeOff, WorkOrder } from "./types";
+import type { Building, Contract, Equipment, Invoice, MaterialEntry, Org, Person, PriceItem, Procedure, Project, Role, Task, TimeEntry, TimeOff, WorkOrder } from "./types";
 import type { RecordHistory } from "./api";
 
 export interface Ctx {
@@ -13,7 +13,7 @@ export interface Ctx {
   settings: { businessUnits?: string[]; quoteFollowUpDays?: number; zones?: string[]; equipmentTypes?: string[] };
   timeOff?: TimeOff[]; procedures?: Procedure[]; priceBook?: PriceItem[];
   /** Notes and files on other records, loaded from the server for the History & notes register (M-692). */
-  recordHistory?: RecordHistory; projects?: Project[];
+  recordHistory?: RecordHistory; projects?: Project[]; tasks?: Task[];
 }
 type V = string | number | boolean | null | undefined;
 export type FieldType = "text" | "ids" | "select" | "date" | "num" | "bool";
@@ -690,7 +690,7 @@ const ENTITY_NAME: Record<string, string> = { org: "Organization", building: "Bu
 const ENTITY_HREF: Record<string, (id: number) => string> = { org: (id) => `/orgs?id=${id}`, building: (id) => `/buildings?id=${id}`, equipment: (id) => `/equipment?id=${id}`,
   contract: (id) => `/contracts/view?id=${id}`, project: (id) => `/projects?id=${id}`, invoice: (id) => `/invoices?open=${id}`, person: (id) => `/people?id=${id}`, profile: (id) => `/maintenance?id=${id}` };
 type NoteRow = { id: string; entity: string; entityId: number; href: string; kind: string; text: string; flag?: string; access: string; by: string; at: string;
-  file?: string; open: boolean; updatedBy?: string; updatedAt?: string; woId?: number; orgId?: number };
+  file?: string; open: boolean; updatedBy?: string; updatedAt?: string; woId?: number; orgId?: number; reminder?: boolean };
 /** Which customer a record belongs to, for the Customer filter. */
 function orgOf(c: H, kind: string, id: number): number | undefined {
   if (kind === "org") return id;
@@ -709,13 +709,19 @@ function noteRows(c: H): NoteRow[] {
   const rh = c.recordHistory;
   if (rh) {
     for (const n of rh.notes) out.push({ id: `n-${n.id}`, entity: ENTITY_NAME[n.kind] ?? n.kind, entityId: n.entityId, href: ENTITY_HREF[n.kind]?.(n.entityId) ?? "#", kind: "Note", text: n.text,
-      access: "Internal", by: n.by ?? "", at: n.at, open: false, orgId: orgOf(c, n.kind, n.entityId) });
+      flag: n.flag === "alert" ? "Alert" : n.flag === "pending" ? "Pending" : undefined, access: "Internal", by: n.by ?? "", at: n.at, open: !!n.flag && !n.resolvedAt, updatedAt: n.resolvedAt ?? undefined, orgId: orgOf(c, n.kind, n.entityId) });
     for (const f of rh.files) {
       const k = f.ownerKind; const wo = !k ? c.wo(f.woId) : undefined;
       out.push({ id: `f-${f.id}`, entity: k ? ENTITY_NAME[k] ?? k : wo?.kind === "QO" ? "Quote" : "Work order", entityId: k ? f.ownerId ?? 0 : f.woId,
         href: k ? ENTITY_HREF[k]?.(f.ownerId ?? 0) ?? "#" : `/work-orders/view?id=${f.woId}`, kind: "File", text: f.name, file: f.name, access: f.public ? "Public" : "Internal",
         by: f.by ?? "", at: f.at, open: false, woId: k ? undefined : f.woId, orgId: k ? orgOf(c, k, f.ownerId ?? 0) : wo?.orgId });
     }
+  }
+  // M-692: tasks are Plenum's reminder notes (GPP's Reminder filter).
+  for (const t of c.tasks ?? []) {
+    const w = t.woId ? c.wo(t.woId) : undefined;
+    out.push({ id: `t-${t.id}`, entity: w ? (w.kind === "QO" ? "Quote" : "Work order") : "Task", entityId: t.woId ?? t.id, href: w ? `/work-orders/view?id=${w.id}` : "/", kind: "Reminder",
+      text: `${t.text}${t.due ? ` (due ${t.due}${t.dueTime ? ` ${t.dueTime}` : ""})` : ""}`, access: "Internal", by: t.createdBy, at: t.createdAt, open: !t.done, reminder: true, woId: t.woId, orgId: w?.orgId });
   }
   return out;
 }
@@ -726,11 +732,12 @@ const note: Entity<NoteRow> = {
     { key: "text", label: "Text", type: "text", get: (x) => x.text },
     { key: "entity", label: "Entity Type", type: "select", options: () => opt(["Work order", "Quote", "Organization", "Building", "Equipment", "Contract", "Project", "Invoice", "Person", "Maintenance profile"]), get: (x) => x.entity },
     { key: "entityId", label: "Entity ID(s)", type: "ids", get: (x) => x.entityId },
-    { key: "kind", label: "Type", type: "select", options: () => opt(["Note", "Change", "Status", "Alert", "File", "Email Sent"]), get: (x) => x.kind },
+    { key: "kind", label: "Type", type: "select", options: () => opt(["Note", "Change", "Status", "Alert", "File", "Email Sent", "Reminder"]), get: (x) => x.kind },
     { key: "file", label: "File Name", type: "text", get: (x) => x.file },
     { key: "access", label: "Access", type: "select", options: () => opt(["Public", "Internal"]), get: (x) => x.access },
     { key: "flag", label: "Flag", type: "select", options: () => opt(["Public", "Pending", "Alert", "Private"]), get: (x) => x.flag },
-    { key: "open", label: "Unresolved (pending / alert)", type: "bool", get: (x) => x.open },
+    { key: "open", label: "Unresolved (pending / alert / open reminder)", type: "bool", get: (x) => x.open },
+    { key: "reminder", label: "Reminder", type: "bool", get: (x) => !!x.reminder },
     { key: "by", label: "By", type: "text", get: (x) => x.by },
     { key: "at", label: "Date", type: "date", get: (x) => x.at.slice(0, 10) },
     { key: "updatedBy", label: "Updated By", type: "text", group: "More", get: (x) => x.updatedBy },

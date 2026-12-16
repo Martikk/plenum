@@ -445,10 +445,13 @@ export const files = {
 
 /** Files and notes on customers, buildings, units, contracts, projects, invoices, people and maintenance profiles (T-36, M-292, M-438). */
 export type RecordKind = "org" | "building" | "equipment" | "contract" | "project" | "invoice" | "person" | "profile";
-export interface RecordNote { id: number; text: string; at: string; by: string | null }
+export interface RecordNote { id: number; text: string; at: string; by: string | null;
+  /** M-633: alert (on top, shown on the site's work orders) or pending (to follow up) until resolved. */
+  flag?: "alert" | "pending" | null; resolvedAt?: string | null; resolvedBy?: string | null }
+export interface RecordAlert { id: number; kind: RecordKind; entityId: number; text: string; at: string; by: string | null }
 const VKIND: Record<RecordKind, string> = { org: "org", building: "building", equipment: "equipment", contract: "contracts", project: "project", invoice: "invoices", person: "person", profile: "profiles" };
 /** M-692: record notes and files (incl. work-order files) for the History & notes search. */
-export interface HistoryNote { id: number; kind: RecordKind; entityId: number; text: string; at: string; by: string | null }
+export interface HistoryNote { id: number; kind: RecordKind; entityId: number; text: string; at: string; by: string | null; flag?: "alert" | "pending" | null; resolvedAt?: string | null }
 export interface HistoryFile { id: number; ownerKind: RecordKind | null; ownerId: number | null; woId: number; name: string; mime: string; public: boolean; at: string; by: string | null }
 export interface RecordHistory { notes: HistoryNote[]; files: HistoryFile[] }
 export const historySearch = (p: { q?: string; file?: string; from?: string; to?: string; limit?: number } = {}) => {
@@ -458,7 +461,12 @@ export const historySearch = (p: { q?: string; file?: string; from?: string; to?
 export const recordFiles = {
   list: (kind: RecordKind, id: number) => call<{ files: FileRow[]; notes: RecordNote[] }>(`/api/record/${kind}/${id}/attachments`),
   upload: async (kind: RecordKind, id: number, f: File) => call<{ id: number }>(`/api/record/${kind}/${id}/files`, { method: "POST", body: JSON.stringify(await prepare(f)) }),
-  note: (kind: RecordKind, id: number, text: string, notify: number[] = []) => call<RecordNote>(`/api/record/${kind}/${id}/notes`, { method: "POST", body: JSON.stringify({ text, ...(notify.length ? { notify } : {}) }) }),
+  note: (kind: RecordKind, id: number, text: string, notify: number[] = [], flag?: "alert" | "pending") => call<RecordNote>(`/api/record/${kind}/${id}/notes`, { method: "POST", body: JSON.stringify({ text, ...(notify.length ? { notify } : {}), ...(flag ? { flag } : {}) }) }),
+  resolve: (id: number, reopen = false) => call(`/api/record-notes/${id}/resolve`, { method: "POST", body: JSON.stringify({ reopen }) }),
+  alerts: (q: { building?: number[]; org?: number[]; equipment?: number[] }) => {
+    const u = new URLSearchParams(); for (const [k, v] of Object.entries(q)) if (v?.length) u.set(k, v.join(","));
+    return call<RecordAlert[]>(`/api/record-alerts?${u}`);
+  },
   removeNote: (id: number) => call(`/api/record-notes/${id}`, { method: "DELETE" }),
   versions: (kind: RecordKind, id: number) => call<{ version: number; at: string; email: string | null }[]>(`/api/versions/${VKIND[kind]}/${id}`),
 };

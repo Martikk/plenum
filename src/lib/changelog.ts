@@ -8,6 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-01", title: "Site alerts, reminders in History, saved-search shortcuts",
+    items: [
+      "Notes on a building, customer or unit can be flagged Alert or Pending. Alerts (a dog on site, a locked gate) show at the top of the card and on every work order there until someone resolves them.",
+      "Advanced search › History & notes: tasks show as reminders, with a Reminder filter. Flagged notes on records count as unresolved.",
+      "Saved searches: add a description and a Ctrl Alt 1–9 shortcut with the edit button on the search's chip.",
+    ],
+  },
+  {
     date: "2027-01-31", title: "PO per invoice, part filter, task clean-up", for: ["office", "management"],
     items: [
       "Each invoice can carry its own PO # (handy for progress bills). Left empty, it uses the work order's PO. The PO shows on the printed invoice, in the email and in the QuickBooks file.",

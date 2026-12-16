@@ -138,8 +138,8 @@ function Search() {
     historySearch({ from: dateFrom, to: dateTo, limit: 5000 }).then((r) => { if (live) setRecHist(r); }).catch((e) => { if (live) setRecErr((e as Error).message); });
     return () => { live = false; };
   }, [ent.key, dateFrom, dateTo]);
-  const h = useMemo(() => helpers({ workOrders: s.workOrders, invoices: s.invoices, contracts: s.contracts, people: s.people, buildings: s.buildings, orgs: s.orgs, equipment: s.equipment, settings: s.settings, timeOff: s.timeOff, procedures: s.procedures, priceBook: s.priceBook, projects: s.projects, recordHistory: ent.key === "history" ? recHist : undefined }),
-    [s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.orgs, s.equipment, s.settings, s.timeOff, s.procedures, s.priceBook, s.projects, recHist, ent.key]);
+  const h = useMemo(() => helpers({ workOrders: s.workOrders, invoices: s.invoices, contracts: s.contracts, people: s.people, buildings: s.buildings, orgs: s.orgs, equipment: s.equipment, settings: s.settings, timeOff: s.timeOff, procedures: s.procedures, priceBook: s.priceBook, projects: s.projects, tasks: s.tasks, recordHistory: ent.key === "history" ? recHist : undefined }),
+    [s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.orgs, s.equipment, s.settings, s.timeOff, s.procedures, s.priceBook, s.projects, s.tasks, recHist, ent.key]);
   const rows = useMemo(() => runSearch(ent, f, h, sort), [ent, f, h, sort]);
   const groups = useMemo(() => (groupBy && ent.columns.some((c) => c.key === groupBy) ? groupRows(ent, rows, groupBy, h) : null), [ent, rows, groupBy, h]);
   const sums = ent.columns.filter((c) => c.sum);
@@ -173,8 +173,15 @@ function Search() {
           {saved.map((v) => {
             const mine = v.ownerId === meId; const owner = st.people.find((p) => p.id === v.ownerId);
             return (
-              <span key={v.id} className={clsx(CHIP, "border-line-strong text-ink-2")} title={mine ? (v.shared ? "Yours, shared with the team" : "Yours, private") : `Shared by ${owner?.name ?? "a colleague"}`}>
-                {v.shared && <Users size={11} aria-label="shared" />}<Link href={`/search?${v.qs}`}>{v.name}</Link>{!mine && <span className="text-ink-3 text-[11px]">· {owner?.initials ?? "?"}</span>}
+              <span key={v.id} className={clsx(CHIP, "border-line-strong text-ink-2")} title={`${v.description ? `${v.description}\n` : ""}${mine ? (v.shared ? "Yours, shared with the team" : "Yours, private") : `Shared by ${owner?.name ?? "a colleague"}`}${v.shortcut ? ` · Ctrl Alt ${v.shortcut}` : ""}`}>
+                {v.shared && <Users size={11} aria-label="shared" />}<Link href={`/search?${v.qs}`}>{v.name}</Link>{!mine && <span className="text-ink-3 text-[11px]">· {owner?.initials ?? "?"}</span>}{mine && v.shortcut ? <kbd className="text-ink-3 text-[10.5px] font-mono">⌃⌥{v.shortcut}</kbd> : null}
+                {mine && <button className="text-ink-3 hover:text-ink px-0.5 text-[11px]" aria-label={`Describe ${v.name}`} onClick={() => {
+                  const d = prompt(`What is "${v.name}" for? (shown when you point at it)`, v.description ?? ""); if (d == null) return;
+                  const k = prompt("Shortcut: a digit 1–9 to open it with Ctrl Alt + that digit (blank for none)", v.shortcut ? String(v.shortcut) : ""); if (k == null) return;
+                  const n = Number(k.trim()); const shortcut = /^[1-9]$/.test(k.trim()) ? n : undefined;
+                  for (const x of saved) if (shortcut && x.id !== v.id && x.ownerId === meId && x.shortcut === shortcut) st.saveSearch({ ...x, shortcut: undefined });
+                  st.saveSearch({ ...v, description: d.trim().slice(0, 300) || undefined, shortcut }); flash(shortcut ? `Saved. Ctrl Alt ${shortcut} opens it.` : "Saved.");
+                }}>edit</button>}
                 {mine && <button className="text-ink-3 hover:text-ink px-0.5 text-[11px]" aria-label={`${v.shared ? "Stop sharing" : "Share"} ${v.name}`} onClick={() => st.saveSearch({ ...v, shared: !v.shared })}>{v.shared ? "unshare" : "share"}</button>}
                 {(mine || officeCan("office.records")) && <button className="text-ink-3 hover:text-ink px-0.5" aria-label={`Remove saved search ${v.name}`} onClick={() => st.removeSearch(v.id)}>×</button>}</span>);
           })}

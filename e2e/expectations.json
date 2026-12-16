@@ -848,5 +848,10 @@
   "^1 invoice PO: placeholder shows WO PO true \\| saved PO-INV-7 \\| print true true \\| search true \\| too long refused true \\| axe: clean$",
   "^2 part filter: true true true \\| axe: clean$",
   "^3 tasks: creator stamped true \\| others can tick 200 \\| coord deletes owner's 403 \\| own 200 \\| admin deletes any 200 \\| UI delete owner's/own 0/1 \\| axe: clean$"
+ ],
+ "wave79-parity-r33": [
+  "^1 site alerts: panel 2 true \\| bad flag 400 \\| on WO true true true \\| resolved true true true \\| axe: clean$",
+  "^2 history: reminders 1 result true \\| open pending record note true \\| axe: clean$",
+  "^3 saved search: description Morning check \\| shortcut 3 \\| tooltip true \\| bad shortcut 400 \\| Ctrl Alt 3 opens true$"
  ]
 }

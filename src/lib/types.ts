@@ -459,4 +459,6 @@ export interface DocTemplate {
 }
 
 /** A saved Advanced-search query: the register, its filters (query string) and whether the whole team sees it. */
-export interface SavedSearch { id: number; ownerId: number; entity: string; name: string; qs: string; shared: boolean }
+export interface SavedSearch { id: number; ownerId: number; entity: string; name: string; qs: string; shared: boolean;
+  /** M-667: what the search is for, and a Ctrl+Alt+digit (1–9) that opens it. */
+  description?: string; shortcut?: number }
