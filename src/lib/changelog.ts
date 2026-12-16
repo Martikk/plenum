@@ -8,6 +8,13 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-15", title: "Import projects from GamePlanPro", for: ["office", "management"],
+    items: [
+      "Import › Projects: name, status, customer, start and due dates, description, parent project and budget. GamePlanPro statuses map to Plenum's: Draft → Planning, Started → Active, Hold → On hold, Complete / Closed → Done, Cancelled → Cancelled.",
+      "Importing the same file again updates the projects and keeps their work orders, milestones and wiki page.",
+    ],
+  },
+  {
     date: "2027-02-14", title: "Import filter definitions and belts", for: ["office", "management"],
     items: [
       "Import › Price book also takes GamePlanPro filter definitions and belts: size or belt code, media (MERV) and a cost override, which wins over the cost. They join the equipment filter and belt catalog.",

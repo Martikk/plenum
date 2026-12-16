@@ -18,10 +18,11 @@ const KINDS: [ImportKind, string, string][] = [
   ["contact", "Contacts", "GPP: Find → People → export (customer contacts)"],
   ["contract", "Contracts", "GPP: Find → Contracts → export"],
   ["wo", "Open work orders", "GPP: Find → Work Orders, status not Closed → export (closed history stays in GPP)"],
+  ["project", "Projects", "GPP: Find → Projects → export (status Draft / Started / Hold / Complete map to Planning / Active / On hold / Done)"],
   ["price", "Price book", "GPP: Find → Price Book / Parts → export; Admin › Filter Definitions and belts too (size, media, cost override)"],
 ];
 /** Order matters: later records point at earlier ones (buildings → organizations, work orders → buildings, contracts, staff). */
-const ORDER: ImportKind[] = ["org", "building", "contact", "contract", "equipment", "price", "wo"];
+const ORDER: ImportKind[] = ["org", "building", "contact", "contract", "equipment", "price", "wo", "project"];
 
 export default function Import() {
   const s = useStore();
@@ -37,8 +38,8 @@ export default function Import() {
 
   const headers = table?.[0] ?? [];
   const body = useMemo(() => table?.slice(1) ?? [], [table]);
-  const result = useMemo(() => table ? build(kind, body, map, { orgs: s.orgs, buildings: s.buildings, template: s.contracts[0] ?? FALLBACK_TEMPLATE, contracts: s.contracts, staff: s.people.filter((p) => p.kind === "staff") }) : null, [table, kind, body, map, s.orgs, s.buildings, s.contracts, s.people]);
-  const listOf = (k: ImportKind): { id: number }[] => (k === "org" ? s.orgs : k === "building" ? s.buildings : k === "equipment" ? s.equipment : k === "contact" ? s.people.filter((p) => p.kind === "contact") : k === "contract" ? s.contracts : k === "wo" ? s.workOrders.filter((w) => w.kind === "WO" && !w.closed) : s.priceBook);
+  const result = useMemo(() => table ? build(kind, body, map, { orgs: s.orgs, buildings: s.buildings, template: s.contracts[0] ?? FALLBACK_TEMPLATE, contracts: s.contracts, staff: s.people.filter((p) => p.kind === "staff"), projects: s.projects }) : null, [table, kind, body, map, s.orgs, s.buildings, s.contracts, s.people, s.projects]);
+  const listOf = (k: ImportKind): { id: number }[] => (k === "org" ? s.orgs : k === "building" ? s.buildings : k === "equipment" ? s.equipment : k === "contact" ? s.people.filter((p) => p.kind === "contact") : k === "contract" ? s.contracts : k === "wo" ? s.workOrders.filter((w) => w.kind === "WO" && !w.closed) : k === "project" ? s.projects : s.priceBook);
   const existing = listOf(kind).map((x) => x.id);
   const updates = result?.items.filter((i) => existing.includes(i.id)).length ?? 0;
 

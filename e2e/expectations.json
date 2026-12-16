@@ -365,7 +365,7 @@
   "^1 saved: Erin Walsh \\| png: true \\| size ok: true \\| shown: 1$",
   "^2 non-PNG signature: 403 Signature must be a name, a time and a small PNG image$",
   "^3 print: 1 \\| caption: 1$",
-  "^4 checklist: 1\\. Organizations / 2\\. Buildings / 3\\. Contacts / 4\\. Contracts / 5\\. Equipment / 6\\. Price book / 7\\. Open work orders$",
+  "^4 checklist: 1\\. Organizations / 2\\. Buildings / 3\\. Contacts / 4\\. Contracts / 5\\. Equipment / 6\\. Price book / 7\\. Open work orders / 8\\. Projects$",
   "^5 template: plenum-import-wo-template\\.csv \\| header: WO #,Building,Contract,Customer request,Urgency,Created,PO,Assigned tech,Scheduled,Work order name,Location$",
   "^6 preview: 2 ready \\(2 new, 0 update\\) \\| 1 row\\(s\\) skipped$",
   "^7 skipped csv: 4,\"Building not found: \"\"Nowhere Plaza\"\" — import buildings first\",\\d+,Nowhere Plaza,,x,,\\d{4}-\\d{2}-\\d{2}[T\\d:.Z]*,,,$",
@@ -929,5 +929,10 @@
  ],
  "wave92-parity-r46": [
   "^1 import: hint true \\| 3 ready \\(3 new, 0 update\\) \\| 1 row\\(s\\) skipped \\| saved 9301:filter/20x25x2/MERV 8/9\\.4 9302:filter/16x20x1/MERV 11/4\\.75 9303:belt/A42/-/12 \\| axe: clean$"
+ ],
+ "wave93-parity-r47": [
+  "^1 import: 3 ready \\(3 new, 0 update\\) / 1 row\\(s\\) skipped / axe: clean \\| saved 81:Active/org1/\\d+ 82:Planning/parent81 83:Done$",
+  "^2 re-import: milestone saved 200 \\| 3 ready \\(0 new, 3 update\\) / 1 row\\(s\\) skipped \\| status On hold \\| milestones 1 \\| wiki Site notes$",
+  "^3 list: tower true \\| phase true \\| axe: clean$"
  ]
 }

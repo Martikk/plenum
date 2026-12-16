@@ -156,7 +156,7 @@ interface State extends Data {
   confirmDate: (woId: number, roleId: number) => void;
   upsertPrice: (p: Omit<PriceItem, "id" | "updatedAt"> & { id?: number }) => void;
   removePrice: (id: number) => void;
-  importItems: (kind: "org" | "building" | "equipment" | "contact" | "contract" | "wo" | "price", items: { id: number }[]) => void;
+  importItems: (kind: "org" | "building" | "equipment" | "contact" | "contract" | "wo" | "price" | "project", items: { id: number }[]) => void;
 }
 
 const fresh = (): Data => structuredClone({
@@ -652,11 +652,13 @@ export const useStore = create<State>()(
         }),
         removePrice: (id) => set((s) => ({ priceBook: s.priceBook.filter((x) => x.id !== id) })),
         importItems: (kind, items) => set((s) => {
-          const key = ({ org: "orgs", building: "buildings", equipment: "equipment", contact: "people", contract: "contracts", wo: "workOrders", price: "priceBook" } as const)[kind];
+          const key = ({ org: "orgs", building: "buildings", equipment: "equipment", contact: "people", contract: "contracts", wo: "workOrders", price: "priceBook", project: "projects" } as const)[kind];
           const ids = new Set(items.map((i) => i.id));
           // A contract row updates what the file carries and keeps the rest (parties, billing settings), like the server.
           const prev = new Map((s[key] as { id: number }[]).map((x) => [x.id, x]));
-          const merged = kind === "contract" ? items.map((i) => ({ ...(prev.get(i.id) ?? {}), ...i })) : items;
+          // A project row (M-578) keeps its work orders, milestones and wiki page.
+          const merged = kind === "contract" ? items.map((i) => ({ ...(prev.get(i.id) ?? {}), ...i }))
+            : kind === "project" ? items.map((i) => { const o = prev.get(i.id) as Project | undefined; return o ? { ...o, ...i, woIds: o.woIds, milestones: o.milestones, wiki: o.wiki, ownerId: o.ownerId } : i; }) : items;
           return { [key]: [...(s[key] as { id: number }[]).filter((x) => !ids.has(x.id)), ...merged] } as Partial<State>;
         }),
       };

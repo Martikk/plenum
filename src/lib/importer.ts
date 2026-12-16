@@ -3,9 +3,9 @@ import { ymd } from "./logic";
  * CSV import for migrating from GamePlanPro search-result exports (or any CSV with similar headers).
  * Pure functions: parse → auto-map columns → build typed records + per-row errors.
  */
-import type { Building, Contract, ContractType, Equipment, MaterialType, Org, Person, PriceItem, ServiceType, Urgency, WorkOrder } from "./types";
+import type { Building, Contract, ContractType, Equipment, MaterialType, Org, Person, PriceItem, Project, ProjectStatus, ServiceType, Urgency, WorkOrder } from "./types";
 
-export type ImportKind = "org" | "building" | "equipment" | "contact" | "contract" | "wo" | "price";
+export type ImportKind = "org" | "building" | "equipment" | "contact" | "contract" | "wo" | "price" | "project";
 
 /** RFC 4180-ish parser: quotes, escaped quotes, CR/LF, tab or comma (auto-detected). */
 export function parseCSV(text: string): string[][] {
@@ -100,6 +100,18 @@ export const FIELDS: Record<ImportKind, { key: string; label: string; required?:
     { key: "name", label: "Work order name", aliases: ["work order name", "wo name"] },
     { key: "location", label: "Location", aliases: ["location", "wo location", "site location"] },
   ],
+  // M-578 / M-585: GPP projects with their status mapped onto Plenum's
+  project: [
+    { key: "id", label: "ID", required: true, aliases: ["id", "project id"] },
+    { key: "name", label: "Project", required: true, aliases: ["project", "project name", "name"] },
+    { key: "status", label: "Status", aliases: ["status", "project status"] },
+    { key: "org", label: "Customer", aliases: ["customer", "organization", "org"] },
+    { key: "start", label: "Start", aliases: ["start", "start date", "date start"] },
+    { key: "due", label: "Due", aliases: ["due", "due date", "date due"] },
+    { key: "description", label: "Description", aliases: ["project desc", "description", "desc"] },
+    { key: "parent", label: "Parent project", aliases: ["parent", "parent project"] },
+    { key: "budget", label: "Budget", aliases: ["budget"] },
+  ],
   price: [
     { key: "id", label: "ID", required: true, aliases: ["id", "part id", "item id"] },
     { key: "name", label: "Item", required: true, aliases: ["item", "description", "name", "part"] },
@@ -123,6 +135,7 @@ export function templateCSV(kind: ImportKind): string {
     equipment: ["3001", "RTU-1", "Rooftop Unit", "Trane/YSC120", "Roof", "Example Tower [2001]", "", "", "SN-0001"], contact: ["4001", "Jane Example", "jane@example.com", "604-555-0100", "Strata Manager", "", "", "", "Example Strata Corp [1001]"],
     contract: ["5001", "Service-HVAC | Example Strata Corp (S-H) | Example Tower", "Example Strata Corp [1001]", "Example Tower [2001]", "2026-01-01", "", "Active"],
     wo: ["60001", "Example Tower [2001]", "5001", "No heat in suite 1204", "High", "2026-11-28", "PO-123", "Marco Bellini", "2026-12-04 09:00", "", "Suite 1204, north riser"],
+    project: ["8001", "Boiler replacement 2027", "Started", "Example Strata Corp [1001]", "2027-03-01", "2027-06-30", "Two boilers, new venting", "", "250000"],
     price: ["7001", "Pleated filter 20x25x2 MERV 8", "F20252M8", "9.40", "Example Supply", "Parts", "filter", "20x25x2", "MERV 8", ""],
   };
   const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
@@ -154,9 +167,12 @@ function resolveRef<T extends { id: number; name: string }>(raw: string, list: T
 const SERVICE: ServiceType[] = ["Consult", "Controls", "Fleet", "HVAC", "Hydronics", "Meetings", "Piping", "Plumbing", "Standby", "Tools", "Training"];
 const TYPES: ContractType[] = ["Installation", "Maintenance", "Service"];
 
-export interface Ctx { orgs: Org[]; buildings: Building[]; template: Contract; contracts?: Contract[]; staff?: Person[] }
-export interface Result { items: (Org | Building | Equipment | Person | Contract | WorkOrder | PriceItem)[]; errors: { row: number; message: string }[]; }
+export interface Ctx { orgs: Org[]; buildings: Building[]; template: Contract; contracts?: Contract[]; staff?: Person[]; projects?: Project[] }
+export interface Result { items: (Org | Building | Equipment | Person | Contract | WorkOrder | PriceItem | Project)[]; errors: { row: number; message: string }[]; }
 
+/** GPP project statuses → Plenum (M-578): Draft → Planning, Started → Active, Hold → On hold, Complete / Closed → Done. */
+export const PROJECT_STATUS_MAP: Record<string, ProjectStatus> = { draft: "Planning", planning: "Planning", new: "Planning", started: "Active", active: "Active", "in progress": "Active", open: "Active",
+  hold: "On hold", "on hold": "On hold", complete: "Done", completed: "Done", closed: "Done", done: "Done", cancelled: "Cancelled", canceled: "Cancelled" };
 const URG: Record<string, Urgency> = { high: "High", urgent: "High", emergency: "High", "1": "High", medium: "Medium", normal: "Medium", "2": "Medium", low: "Low", "3": "Low" };
 const MAT: MaterialType[] = ["Parts", "Materials", "Equipment", "Supplies", "Tools", "Subtrade", "Other"];
 /** "2026-11-28", "11/28/2026", "28-Nov-2026", with optional time → ISO; null if unreadable. */
@@ -172,7 +188,7 @@ export function parseDate(s: string): string | null {
 export function build(kind: ImportKind, rows: string[][], map: Record<string, number>, ctx: Ctx): Result {
   const items: Result["items"] = []; const errors: Result["errors"] = [];
   // Records created earlier in the same file can be referenced by later rows
-  const orgs = [...ctx.orgs]; const buildings = [...ctx.buildings];
+  const orgs = [...ctx.orgs]; const buildings = [...ctx.buildings]; const projects = [...(ctx.projects ?? [])];
   rows.forEach((r, idx) => {
     const v = (k: string) => (map[k] != null ? (r[map[k]] ?? "").trim() : "");
     const rowNo = idx + 2; // 1-based + header line
@@ -239,6 +255,20 @@ export function build(kind: ImportKind, rows: string[][], map: Record<string, nu
         estimate: "Firm Price", pricePending: false, billType: "Billable",
         history: [{ id: id * 10 + 2, at: new Date().toISOString(), by: "Import", kind: "Change", text: "Imported from GamePlanPro" }],
       } as WorkOrder);
+    } else if (kind === "project") {
+      const status = v("status") ? PROJECT_STATUS_MAP[norm(v("status"))] : "Planning";
+      if (!status) { errors.push({ row: rowNo, message: `Unknown project status "${v("status")}" (Draft, Started, Hold, Complete, Closed, Cancelled)` }); return; }
+      const orgId = v("org") ? resolveRef(v("org"), orgs) : undefined;
+      if (orgId === null) { errors.push({ row: rowNo, message: `Customer not found: "${v("org")}" — import organizations first` }); return; }
+      const parentId = v("parent") ? resolveRef(v("parent"), projects) : undefined;
+      if (parentId === null) { errors.push({ row: rowNo, message: `Parent project not found: "${v("parent")}" — list parents above their sub-projects` }); return; }
+      const day = (k: string) => { if (!v(k)) return undefined; const d = parseDate(v(k)); return d ? ymd(new Date(d)) : null; };
+      const start = day("start"), due = day("due");
+      if (start === null || due === null) { errors.push({ row: rowNo, message: `Can't read date "${start === null ? v("start") : v("due")}"` }); return; }
+      const budget = v("budget") ? Number(v("budget").replace(/[$,\s]/g, "")) : undefined;
+      if (budget !== undefined && !(Number.isFinite(budget) && budget >= 0)) { errors.push({ row: rowNo, message: `Bad budget "${v("budget")}"` }); return; }
+      const pr: Project = { id, name: v("name"), status, orgId, start, due, description: v("description") || undefined, parentId, budget, woIds: [], milestones: [], wiki: "", updatedAt: new Date().toISOString(), updatedBy: "Import" };
+      items.push(pr); projects.push(pr);
     } else if (kind === "price") {
       const raw = v("costOverride") || v("cost"); // GPP: the override is what's charged when set
       const cost = Number(raw.replace(/[$,\s]/g, ""));
