@@ -843,5 +843,10 @@
   "^0 unknown role status refused true$",
   "^1 stat day: vacation blocks true true \\| asked true true \\| cancel leaves it true \\| OK books true true \\| axe: clean$",
   "^2 perms: setup 200 200 200 \\| API refuses clerk true \\| owner sees true true \\| clerk sees 0 0 \\| axe: clean$"
+ ],
+ "wave78-parity-r32": [
+  "^1 invoice PO: placeholder shows WO PO true \\| saved PO-INV-7 \\| print true true \\| search true \\| too long refused true \\| axe: clean$",
+  "^2 part filter: true true true \\| axe: clean$",
+  "^3 tasks: creator stamped true \\| others can tick 200 \\| coord deletes owner's 403 \\| own 200 \\| admin deletes any 200 \\| UI delete owner's/own 0/1 \\| axe: clean$"
  ]
 }

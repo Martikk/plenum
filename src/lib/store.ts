@@ -509,7 +509,7 @@ export const useStore = create<State>()(
         saveTask: (t) => set((s) => {
           const id = t.id ?? Math.max(0, ...s.tasks.map((x) => x.id)) + 1;
           const prev = s.tasks.find((x) => x.id === id);
-          const item: Task = { ...prev, ...t, id, createdBy: prev?.createdBy ?? me(), createdAt: prev?.createdAt ?? new Date().toISOString() } as Task;
+          const item: Task = { ...prev, ...t, id, createdBy: prev?.createdBy ?? me(), createdById: prev ? prev.createdById : PERSONAS[get().persona].personId, createdAt: prev?.createdAt ?? new Date().toISOString() } as Task;
           return { tasks: prev ? s.tasks.map((x) => (x.id === id ? item : x)) : [...s.tasks, item] };
         }),
         removeTask: (id) => set((s) => ({ tasks: s.tasks.filter((x) => x.id !== id) })),

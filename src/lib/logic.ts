@@ -421,6 +421,11 @@ export function offOn<T extends OffLike>(timeOff: T[], personId: number, date: s
   timeOff = timeOff.filter(timeOffBlocks);
   return timeOff.find((t) => (t.personId === personId || t.personId === 0) && t.start <= date && date <= t.end);
 }
+/** M-629: only the task's creator removes it (GPP), or someone who manages users. Older tasks fall back to the creator's name. */
+export const canDeleteTask = (t: { createdById?: number; createdBy?: string }, me: { id: number; name?: string }, admin: boolean) =>
+  admin || (t.createdById != null ? t.createdById === me.id : !!me.name && t.createdBy === me.name);
+/** M-489: the PO an invoice is billed under: its own, else the work order's. */
+export const invoicePo = (i: { po?: string } | undefined, w: { po?: string } | undefined) => i?.po?.trim() || w?.po?.trim() || undefined;
 export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /** Quick date entry: "t" today, "tm" tomorrow, "+3" in 3 days, "+2w" in 2 weeks, "mon".."sun" next weekday, "15" the 15th (this or next month), or ISO. */

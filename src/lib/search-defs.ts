@@ -2,7 +2,7 @@
  * Advanced search: every register is described here as filters + columns (no UI). The search page renders any of them
  * with the same features: filters kept in the URL, sorting, group-by totals ("report"), selection, CSV, saved searches.
  */
-import { materialSell, buildingsNear, contractRoles, deriveStatus, duplicateBuildingIds, duplicateOrgIds, pmPeriodOf, streetNumber, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
+import { invoicePo, materialSell, buildingsNear, contractRoles, deriveStatus, duplicateBuildingIds, duplicateOrgIds, pmPeriodOf, streetNumber, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
 import { BUILDING_POSITIONS, DECLINE_REASONS, MATERIAL_STATUSES, ORG_POSITIONS, ORG_STATUSES, SKILLS } from "./types";
 import { TECH_ROLES } from "./types";
 import type { Building, Contract, Equipment, Invoice, MaterialEntry, Org, Person, PriceItem, Procedure, Project, Role, TimeEntry, TimeOff, WorkOrder } from "./types";
@@ -324,7 +324,7 @@ export const INVOICE_STATUS_FILTERS = ["Draft", "Review Reqd", "Changes Reqd", "
 export function invoiceStatusKeys(i: Invoice, k?: Contract, w?: WorkOrder): string[] {
   const out: string[] = [i.status];
   if (i.status === "Sent" || i.status === "Paid") out.push("Sent or Paid");
-  if (k?.poRequired && !w?.po?.trim() && !["Sent", "Paid", "Cancelled"].includes(i.status)) out.push("PO Required");
+  if (k?.poRequired && !invoicePo(i, w) && !["Sent", "Paid", "Cancelled"].includes(i.status)) out.push("PO Required");
   return out;
 }
 const invoice: Entity<Invoice> = {
@@ -344,7 +344,7 @@ const invoice: Entity<Invoice> = {
     { key: "acct", label: "Accounting code", type: "text", get: (i, c) => c.org(c.wo(i.woId)?.orgId)?.accountCode },
     { key: "service", label: "Service type", type: "select", options: (c) => opt(uniq(c.contracts.map((k) => k.serviceType))), get: (i, c) => c.contract(c.wo(i.woId)?.contractId)?.serviceType },
     { key: "woClosed", label: "WO closed date", type: "date", get: (i, c) => c.wo(i.woId)?.milestones?.closed?.at.slice(0, 10) },
-    { key: "po", label: "PO #", type: "text", get: (i, c) => c.wo(i.woId)?.po },
+    { key: "po", label: "PO #", type: "text", get: (i, c) => invoicePo(i, c.wo(i.woId)) },
     { key: "ctype", label: "Contract type", type: "select", options: () => opt(["Service", "Maintenance", "Installation"]), get: (i, c) => c.contract(c.wo(i.woId)?.contractId)?.type },
     { key: "unit", label: "Business unit", type: "select", options: (c) => opt(c.settings.businessUnits ?? uniq(c.contracts.map((k) => k.businessUnit))), get: (i, c) => c.contract(c.wo(i.woId)?.contractId)?.businessUnit },
     { key: "bldg", label: "Building", type: "text", group: "Where", get: (i, c) => c.building(c.wo(i.woId)?.buildingId)?.name },

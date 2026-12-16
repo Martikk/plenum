@@ -6,7 +6,9 @@ import { materialCost, materialSell, unitCode, type UnitProfile } from "./logic"
 import type { Contract, MaterialEntry, Person, WorkOrder } from "./types";
 
 export interface ExportCtx { workOrders: WorkOrder[]; contracts: Contract[]; people: Person[]; glCodes?: Record<string, string>; unitProfiles?: Record<string, UnitProfile> }
-export interface ExportFilter { from: string; to: string; status?: string; card?: "" | "yes" | "no"; reconciled?: "" | "yes" | "no"; unit?: string }
+export interface ExportFilter { from: string; to: string; status?: string; card?: "" | "yes" | "no"; reconciled?: "" | "yes" | "no"; unit?: string;
+  /** M-536: Part ID (work order-line, e.g. 43010-2, or just the work order) or words in the description. */
+  part?: string }
 export interface ExportResult { headers: string[]; rows: (string | number)[][]; total: number; count: number }
 
 const day = (iso?: string) => (iso ?? "").slice(0, 10);
@@ -26,6 +28,7 @@ export function closedOn(w: WorkOrder): string | undefined {
 
 function lines(ctx: ExportCtx, f: ExportFilter) {
   const out: { w: WorkOrder; m: MaterialEntry; c?: Contract }[] = [];
+  const part = f.part?.trim();
   for (const w of ctx.workOrders) {
     if (w.kind !== "WO") continue;
     const c = ctx.contracts.find((k) => k.id === w.contractId);
@@ -34,6 +37,7 @@ function lines(ctx: ExportCtx, f: ExportFilter) {
       if (f.status && m.status !== f.status) continue;
       if (f.card === "yes" && !m.paidByCard) continue; if (f.card === "no" && m.paidByCard) continue;
       if (f.reconciled === "yes" && !m.reconciledAt) continue; if (f.reconciled === "no" && m.reconciledAt) continue;
+      if (part && !(partId(w, m) === part || (/^\d+$/.test(part) && String(w.id) === part) || m.item.toLowerCase().includes(part.toLowerCase()))) continue;
       out.push({ w, m, c });
     }
   }

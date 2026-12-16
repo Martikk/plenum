@@ -8,6 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-01-31", title: "PO per invoice, part filter, task clean-up", for: ["office", "management"],
+    items: [
+      "Each invoice can carry its own PO # (handy for progress bills). Left empty, it uses the work order's PO. The PO shows on the printed invoice, in the email and in the QuickBooks file.",
+      "Exports: filter inventory purchases, receipts and materials by Part ID, work order or description.",
+      "Tasks can only be deleted by the person who created them (or a user administrator). Anyone can still tick them done.",
+    ],
+  },
+  {
     date: "2027-01-30", title: "Stat-day call-outs and tidier buttons", for: ["office", "management"],
     items: [
       "Dispatch: a stat holiday no longer blocks scheduling outright. Pick an on-call tech and confirm the stat-day call-out. Personal time off still blocks.",

@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { FileDown, Printer } from "lucide-react";
 import { apiEnabled, downloadPdf } from "@/lib/api";
 import { useLookups, useStore } from "@/lib/store";
-import { ratesFor, companyForUnit, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd, filtersText, unitFilters } from "@/lib/logic";
+import { invoicePo, ratesFor, companyForUnit, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd, filtersText, unitFilters } from "@/lib/logic";
 import { Logo } from "@/components/shell";
 import { lineDetail, maintenanceTables } from "@/lib/docmodel";
 import type { WorkOrder } from "@/lib/types";
@@ -28,14 +28,14 @@ function Header({ title, no, date, unit }: { title: string; no: string; date: st
   );
 }
 
-function Parties({ w }: { w: WorkOrder }) {
+function Parties({ w, po = w.po }: { w: WorkOrder; po?: string }) {
   const L = useLookups();
   const o = L.org(w.orgId); const b = L.building(w.buildingId); const co = w.coOrgId ? L.org(w.coOrgId) : undefined;
   return (
     <div className="grid grid-cols-2 gap-6 mb-6 text-[13px]">
       <div><div className="label mb-1">Customer</div><div className="font-medium">{o?.name}{co && <> c/o {co.name}</>}</div>
         {co?.address && <div className="text-ink-2">{co.address}</div>}{o?.accountCode && <div className="text-ink-2">Account {o.accountCode}</div>}</div>
-      <div><div className="label mb-1">Site</div><div className="font-medium">{b?.name}</div><div className="text-ink-2">{b?.address}, {b?.city}</div>{w.po && <div className="text-ink-2">PO <span className="font-mono">{w.po}</span></div>}</div>
+      <div><div className="label mb-1">Site</div><div className="font-medium">{b?.name}</div><div className="text-ink-2">{b?.address}, {b?.city}</div>{po && <div className="text-ink-2">PO <span className="font-mono">{po}</span></div>}</div>
     </div>
   );
 }
@@ -82,7 +82,7 @@ function Doc() {
         <Header unit={unit} title={inv.credit ? "Credit note" : inv.progress ? "Progress invoice" : "Invoice"} no={String(inv.id)} date={fmtDate(inv.date)} />
         {inv.creditFor && <p className="-mt-4 mb-4 text-[13px] text-ink-2">Issued against invoice #{inv.creditFor}</p>}
         {!w.invoiceOnly && <div className="-mt-3 mb-4 print:hidden"><a className="text-[13px] text-primary underline" href={`/print?doc=invoice&id=${inv.id}&detail=${detail ? "0" : "1"}`}>{detail ? "Hide labour & material detail" : "Include labour & material detail"}</a>{L.contract(w.contractId)?.invoiceDetail && <span className="ml-2 text-[12px] text-ink-3">Detail is on for this contract.</span>}</div>}
-        <Parties w={w} />
+        <Parties w={w} po={invoicePo(inv, w)} />
         <DocSlotText text={dt.intro} />
         <Block label="Work order">#{w.id} {typeCode(L.contract(w.contractId), "WO")}</Block>
         {inv.note?.trim() && <div className="mb-5 whitespace-pre-wrap" aria-label="Invoice note">{inv.note}</div>}

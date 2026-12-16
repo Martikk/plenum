@@ -3,7 +3,7 @@
  * the PDF that is attached to the email and kept in the work order's files (T-24); it mirrors the print page.
  * Pure: no browser, no database.
  */
-import { ratesFor, companyForUnit, DEFAULT_COMPANY, docTextFor, economics, fmtDate, GST, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, timeRate, timeSell, typeCode, type CalcSettings, type CompanyInfo } from "./logic";
+import { invoicePo, ratesFor, companyForUnit, DEFAULT_COMPANY, docTextFor, economics, fmtDate, GST, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, timeRate, timeSell, typeCode, type CalcSettings, type CompanyInfo } from "./logic";
 import type { Building, Contract, DocTemplate, Equipment, Invoice, Org, Person, WorkOrder } from "./types";
 
 export interface DocData { settings: CalcSettings; workOrders: WorkOrder[]; invoices: Invoice[]; contracts: Contract[]; buildings: Building[]; orgs: Org[]; people: Person[]; equipment: Equipment[]; docTemplates: DocTemplate[] }
@@ -36,11 +36,11 @@ export function maintenanceTables(equipment: Equipment[], w: WorkOrder): DocTabl
   return [...units, ...lists];
 }
 
-function parties(d: DocData, w: WorkOrder) {
+function parties(d: DocData, w: WorkOrder, po = w.po) {
   const o = d.orgs.find((x) => x.id === w.orgId); const co = w.coOrgId ? d.orgs.find((x) => x.id === w.coOrgId) : undefined; const b = d.buildings.find((x) => x.id === w.buildingId);
   return [
     { label: "Customer", lines: [`${o?.name ?? ""}${co ? ` c/o ${co.name}` : ""}`, ...(co?.address ? [co.address] : []), ...(o?.accountCode ? [`Account ${o.accountCode}`] : [])] },
-    { label: "Site", lines: [b?.name ?? "", b ? `${b.address}, ${b.city}` : "", ...(w.po ? [`PO ${w.po}`] : [])] },
+    { label: "Site", lines: [b?.name ?? "", b ? `${b.address}, ${b.city}` : "", ...(po ? [`PO ${po}`] : [])] },
   ];
 }
 
@@ -53,7 +53,7 @@ export function invoiceDoc(d: DocData, id: number, opts: { detail?: boolean } = 
   const person = (pid?: number) => d.people.find((p) => p.id === pid);
   const title = inv.credit ? "Credit note" : inv.progress ? "Progress invoice" : "Invoice";
   return {
-    kind: "invoice", title, no: String(inv.id), date: fmtDate(inv.date), letterhead: L, parties: parties(d, w), woId: w.id,
+    kind: "invoice", title, no: String(inv.id), date: fmtDate(inv.date), letterhead: L, parties: parties(d, w, invoicePo(inv, w)), woId: w.id,
     blocks: [...(inv.creditFor ? [{ text: `Issued against invoice #${inv.creditFor}` }] : []), ...tx(undefined, dt.intro), { label: "Work order", text: `#${w.id} ${typeCode(c, "WO")}` }, ...tx(undefined, inv.note), ...tx("Your request", w.customerRequest), ...tx("Caller", w.caller), ...eqBlock(d, w), ...tx("Work performed", w.workPerformed),
       { table: { head: ["Item", "Description", "Amount"], right: [2], rows: inv.lines.map((l) => [l.kind, [l.description, lineDetail(l)].filter(Boolean).join("\n"), money2(l.amount)]) } }],
     totals: totals(sub, invoiceGst(inv)),

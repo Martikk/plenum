@@ -15,7 +15,7 @@ import { Receipt, Download, FileDown, CheckCircle2, XCircle, Send, Undo2, UserRo
 import { useLookups, useStore } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
 import { INVOICE_STATUS_FILTERS, invoiceStatusKeys } from "@/lib/search-defs";
-import { economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, lineAmount, money2, GST, MARGIN_THRESHOLD, round2, unitCode, ymd } from "@/lib/logic";
+import { invoicePo, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, lineAmount, money2, GST, MARGIN_THRESHOLD, round2, unitCode, ymd } from "@/lib/logic";
 import { Chip, Empty, InvoiceStatusBadge, MarginMeter, PageHeader } from "@/components/ui";
 import type { Invoice, InvoiceLine, InvoiceStatus } from "@/lib/types";
 import { ClassicCard, ClassicSearch, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
@@ -33,7 +33,7 @@ function GlExport() {
     downloadCSV("invoice-lines-gl", ["Invoice", "Date", "Status", "Customer account", "Customer", "Line kind", "GL account", "Description", "Amount", "GST", "Qty", "Unit price", "WO", "Contract", "BU code", "Progress bill", "PO", "Invoice total"],
       invs.flatMap((i) => { const w = L.wo(i.woId); const o = L.org(w?.orgId); const c = L.contract(w?.contractId); const tot = invoiceTotal(i).toFixed(2);
         return i.lines.map((l) => [i.id, i.date, i.status, o?.accountCode, o?.name, l.kind, gl[l.kind] ?? "", l.description, l.amount.toFixed(2), (l.noGst ? 0 : round2(l.amount * GST)).toFixed(2),
-          l.qty ?? 1, (l.rate ?? l.amount).toFixed(2), i.woId, c?.id ?? "", unitCode(s.settings.unitProfiles, c?.businessUnit), i.progress ? "Yes" : "No", w?.po ?? "", tot]); }));
+          l.qty ?? 1, (l.rate ?? l.amount).toFixed(2), i.woId, c?.id ?? "", unitCode(s.settings.unitProfiles, c?.businessUnit), i.progress ? "Yes" : "No", invoicePo(i, w) ?? "", tot]); }));
   };
   return (
     <span className="inline-flex items-center gap-1.5" role="group" aria-label="Invoice lines export">
@@ -80,7 +80,7 @@ function Review({ inv }: { inv: Invoice }) {
     { ok: sub <= 0, t: sub <= 0 ? `Credit total ${money2(sub)}` : "A credit note must total zero or less" },
     { ok: !!inv.creditFor, t: inv.creditFor ? `Against invoice ${inv.creditFor}` : "Not linked to an invoice" },
   ] : [
-    { ok: !c.poRequired || !!w.po, t: c.poRequired ? (w.po ? `PO ${w.po} present` : "PO required by contract — missing") : "PO not required" },
+    { ok: !c.poRequired || !!invoicePo(inv, w), t: c.poRequired ? (invoicePo(inv, w) ? `PO ${invoicePo(inv, w)} present` : "PO required by contract — missing") : "PO not required" },
     { ok: !!w.workPerformed?.trim(), t: w.workPerformed?.trim() ? "Work performed is written" : "Work performed is empty" },
     { ok: e.actual.missingCost === 0, t: e.actual.missingCost === 0 ? "All material costs entered" : `${e.actual.missingCost} material line(s) without cost` },
     { ok: sub > 0, t: sub > 0 ? "Invoice has a non-zero amount" : "Invoice amount is $0" },
@@ -157,6 +157,7 @@ function Review({ inv }: { inv: Invoice }) {
             <ul className="space-y-1.5 text-[13px]">{checks.map((x) => <Check key={x.t} ok={x.ok}>{x.t}</Check>)}</ul>
           </div>
           <div><div className="label mb-1">Margin on this invoice</div><MarginMeter margin={thisMargin} /></div>
+          {!inv.credit && <label className="block text-[13px]"><span className="label">PO # on this invoice</span><input className="field font-mono" aria-label="Invoice PO #" placeholder={w.po ? `Work order PO: ${w.po}` : "Same as the work order"} value={inv.po ?? ""} disabled={!can("invoices.edit")} onChange={(ev) => s.updateInvoice(inv.id, { po: ev.target.value || undefined })} /></label>}
           {!inv.credit && <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={!!inv.paidByCard} disabled={!can("invoices.edit")} onChange={(ev) => s.updateInvoice(inv.id, { paidByCard: ev.target.checked || undefined, cardPaidOn: ev.target.checked ? inv.cardPaidOn ?? ymd(new Date()) : undefined })} />Paid by credit card
             {inv.paidByCard && <input type="date" className="field !h-8 !w-auto" aria-label="Card payment date" value={inv.cardPaidOn ?? ""} disabled={!can("invoices.edit")} onChange={(ev) => s.updateInvoice(inv.id, { cardPaidOn: ev.target.value || undefined })} />}</label>}
           {inv.reviewNote && <div className="text-[13px] rounded-md p-2 border" style={{ background: "var(--warn-bg)", borderColor: "var(--warn-border)", color: "var(--warn)" }}>Note: {inv.reviewNote}</div>}
@@ -177,7 +178,7 @@ function Review({ inv }: { inv: Invoice }) {
                 <button className="btn justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Changes Reqd", note || "Changes requested")}><Undo2 size={15} />Changes</button>
                 <button className="btn justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Review Reqd", `Escalated to CEO${note ? `: ${note}` : ""}`)}><UserRoundCog size={15} />Ask CEO</button>
               </div>}
-              {c.poRequired && !w.po && <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "PO Requested", "PO requested from customer")}>Request PO from customer</button>}
+              {c.poRequired && !invoicePo(inv, w) && <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "PO Requested", "PO requested from customer")}>Request PO from customer</button>}
             </div>
           )}
           {inv.status === "Approved" && canApprove && (
@@ -275,7 +276,7 @@ function ClassicInvoiceSearch({ setLayout }: { setLayout: (l: Layout) => void })
       { label: "Contract Type", kind: "select", get: (i) => con(i)?.type, options: ["Service", "Maintenance", "Installation"] },
       { label: "Client", kind: "text", get: (i) => org(i)?.name },
       { label: "WO ID", kind: "text", get: (i) => String(i.woId) },
-      { label: "PO #", kind: "text", get: (i) => wo(i)?.po },
+      { label: "PO #", kind: "text", get: (i) => invoicePo(i, wo(i)) },
       { label: "Building", kind: "text", get: (i) => L.building(wo(i)?.buildingId)?.name },
       { label: "Location", kind: "text", get: (i) => { const b = L.building(wo(i)?.buildingId); return b ? `${b.address} ${b.city}` : undefined; }, placeholder: "Address or city" },
       { label: "Sales Rep", kind: "select", get: (i) => L.person(con(i)?.salesRepId)?.name },
@@ -295,7 +296,7 @@ function ClassicInvoiceSearch({ setLayout }: { setLayout: (l: Layout) => void })
       { h: "Contract Type", c: (i) => con(i)?.type },
       { h: "WO", c: (i) => <Link className="num text-primary" href={`/work-orders/view?id=${i.woId}`}>{i.woId}</Link> },
       { h: "Building/Location", c: (i) => L.building(wo(i)?.buildingId)?.name },
-      { h: "PO #", c: (i) => wo(i)?.po },
+      { h: "PO #", c: (i) => invoicePo(i, wo(i)) },
       { h: "Date", c: (i) => <span className="num">{fmtDate(i.date)}</span> },
       { h: "Sub Amount", right: true, c: (i) => money2(invoiceSubtotal(i)), total: (i) => invoiceSubtotal(i) },
       { h: "GST", right: true, c: (i) => money2(invoiceGst(i)), total: (i) => invoiceGst(i) },
@@ -328,7 +329,7 @@ function ClassicInvoiceCard({ id, setLayout }: { id: number; setLayout: (l: Layo
           <CRow label="Customer Acct Code"><RO>{o?.accountCode}</RO></CRow>
           <CRow label="Business Unit"><RO>{c?.businessUnit}</RO></CRow>
           <CRow label="Caller"><RO>{caller}</RO></CRow>
-          <CRow label="PO #"><RO>{w?.po}</RO></CRow>
+          <CRow label="PO #"><input className="field font-mono" aria-label="Invoice PO #" placeholder={w?.po ? `WO: ${w.po}` : ""} value={inv.po ?? ""} disabled={!can("invoices.edit")} onChange={(ev) => s.updateInvoice(inv.id, { po: ev.target.value || undefined })} /></CRow>
           <CRow label="Invoice Date"><InvoiceDate inv={inv} classic /></CRow>
           <CRow label="Customer Request" wide><RO>{w?.customerRequest}</RO></CRow>
           <CRow label="Buildings" href={b ? `/buildings?id=${b.id}` : undefined}><RO>{b?.name}</RO></CRow>

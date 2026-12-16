@@ -5,7 +5,8 @@ import { useState } from "react";
 import clsx from "clsx";
 import { Plus, Trash2, ListTodo, Mail } from "lucide-react";
 import { PERSONAS, useStore } from "@/lib/store";
-import { fmtDate, ymd } from "@/lib/logic";
+import { canDeleteTask, fmtDate, ymd } from "@/lib/logic";
+import { useCan } from "@/lib/perms";
 
 /** Tasks & reminders. `woId` → tasks on that record; `mine` → tasks assigned to the current user. */
 export function Tasks({ woId, mine, title = "Tasks" }: { woId?: number; mine?: boolean; title?: string }) {
@@ -20,6 +21,7 @@ export function Tasks({ woId, mine, title = "Tasks" }: { woId?: number; mine?: b
     .sort((a, b) => Number(a.done) - Number(b.done) || (a.due ?? "9999").localeCompare(b.due ?? "9999"));
   const doneCount = s.tasks.filter((t) => (woId ? t.woId === woId : true) && (mine ? t.assigneeId === me : true) && t.done).length;
   const who = (id: number) => s.people.find((p) => p.id === id)?.name ?? "—";
+  const can = useCan(); const meP = { id: me ?? -1, name: s.people.find((p) => p.id === me)?.name };
 
   return (
     <section className="card p-4">
@@ -43,7 +45,7 @@ export function Tasks({ woId, mine, title = "Tasks" }: { woId?: number; mine?: b
                   {!woId && t.woId && <> · <Link className="text-primary num" href={`/work-orders/view?id=${t.woId}`}>#{t.woId}</Link></>}
                 </span>
               </span>
-              <button className="opacity-0 group-hover:opacity-100 text-ink-3 hover:text-ink" aria-label="Delete task" onClick={() => s.removeTask(t.id)}><Trash2 size={13} /></button>
+              {canDeleteTask(t, meP, can("users.manage")) && <button className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-ink-3 hover:text-ink" aria-label="Delete task" onClick={() => s.removeTask(t.id)}><Trash2 size={13} /></button>}
             </li>
           );
         })}

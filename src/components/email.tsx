@@ -4,7 +4,7 @@ import { Mail, Paperclip, Send, X } from "lucide-react";
 import { apiEnabled, autoMailPreview, files, mailLog, mailStatus, MAIL_ATTACH_LIMIT, sendEmail, type FileRow, type MailAttachment, type MailLogRow, type MailStatus } from "@/lib/api";
 import { PERSONAS, useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
-import { economics, fillPreset, type EmailPreset, fmtDate, fmtDateTime, invoiceGst, invoiceSubtotal, invoiceTotal, money2 } from "@/lib/logic";
+import { invoicePo, economics, fillPreset, type EmailPreset, fmtDate, fmtDateTime, invoiceGst, invoiceSubtotal, invoiceTotal, money2 } from "@/lib/logic";
 import { docTextFor } from "./doc-templates";
 import { Field } from "./ui";
 import { useCompany } from "./wave7";
@@ -84,7 +84,7 @@ function Composer({ w, about, onClose, company, s, initial, onSent }: { w?: Work
     if (k === "invoice") {
       const inv = s.invoices.find((i) => i.id === iid); if (!inv) return { subject: "", body: "" };
       const sub = invoiceSubtotal(inv);
-      return { subject: `Invoice #${inv.id} – ${site} (WO #${w.id})`, body: hi + `Invoice #${inv.id} dated ${fmtDate(inv.date)} for work at ${site}${w.po ? `, PO ${w.po}` : ""}: ${money2(sub)} + GST ${money2(invoiceGst(inv))} = ${money2(invoiceTotal(inv))}.\n\n${company.paymentTerms}` };
+      return { subject: `Invoice #${inv.id} – ${site} (WO #${w.id})`, body: hi + `Invoice #${inv.id} dated ${fmtDate(inv.date)} for work at ${site}${invoicePo(inv, w) ? `, PO ${invoicePo(inv, w)}` : ""}: ${money2(sub)} + GST ${money2(invoiceGst(inv))} = ${money2(invoiceTotal(inv))}.\n\n${company.paymentTerms}` };
     }
     if (k === "report") {
       const done = w.time.reduce((t, x) => t + x.hours, 0);

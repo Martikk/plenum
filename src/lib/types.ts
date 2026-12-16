@@ -264,6 +264,8 @@ export interface Invoice {
   note?: string;
   /** The customer paid by credit card (filter in Invoices). */
   paidByCard?: boolean;
+  /** M-489: PO for this invoice; empty = the work order's PO (progress bills can each carry their own). */
+  po?: string;
   /** M-491: the day the card payment went through (goes into the QuickBooks card-payments file). */
   cardPaidOn?: string;
   credit?: boolean; creditFor?: number; // credit note against invoice `creditFor`
@@ -393,6 +395,8 @@ export interface TimeOff {
 
 /** Task / reminder on a record (or standalone), assigned to a staff member. */
 export interface Task { id: number; text: string; assigneeId: number; due?: string; done: boolean; woId?: number; createdBy: string; createdAt: string;
+  /** M-629: who created it (person id, stamped by the server); only they (or a user administrator) can delete it. */
+  createdById?: number;
   /** M-630 future reminder: time on the due date ("HH:MM") and an email to the assignee then; remindedAt is stamped by the server when it goes. */
   dueTime?: string; remind?: boolean; remindedAt?: string }
 
