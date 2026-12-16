@@ -27,6 +27,41 @@ function Switch() {
   return <Maintenance layout={layout} setLayout={setLayout} />;
 }
 
+/** M-452: GPP's Maintenance Runs — each period × business unit that generated PM work orders, with undo while untouched. */
+function PmRuns() {
+  const s = useStore(); const L = useLookups(); const office = useCan()("office.records");
+  const [msg, setMsg] = useState("");
+  const all = [...s.workOrders, ...s.voidedWorkOrders].filter((w) => w.pmPeriod && w.profileId != null);
+  const runs = new Map<string, { ym: string; unit: string; ids: number[]; voided: number; at: string }>();
+  for (const w of all) {
+    const unit = L.contract(w.contractId)?.businessUnit ?? ""; const k = `${w.pmPeriod}|${unit}`;
+    const r = runs.get(k) ?? { ym: w.pmPeriod!, unit, ids: [], voided: 0, at: w.createdAt };
+    if (w.voided) r.voided++; else r.ids.push(w.id);
+    if (w.createdAt < r.at) r.at = w.createdAt; runs.set(k, r);
+  }
+  const list = [...runs.values()].sort((a, b) => b.ym.localeCompare(a.ym) || a.unit.localeCompare(b.unit)).slice(0, 24);
+  if (!list.length) return null;
+  return (
+    <section className="card mb-4" aria-label="Maintenance runs">
+      <div className="px-4 h-11 flex items-center gap-2 border-b border-line"><CalendarClock size={15} /><h2 className="font-semibold">Maintenance runs</h2>{msg && <span role="status" className="ml-auto text-[12.5px] text-ink-2">{msg}</span>}</div>
+      <div className="overflow-x-auto"><table className="w-full text-[13px]">
+        <thead><tr className="text-left text-ink-3 text-[12px]"><th className="px-4 py-1.5 font-medium">Period</th><th className="font-medium">Business unit</th><th className="font-medium text-right">Work orders</th><th className="font-medium text-right">Voided</th><th className="font-medium">Generated</th><th /></tr></thead>
+        <tbody>{list.map((r) => (
+          <tr key={`${r.ym}|${r.unit}`} className="border-t border-line">
+            <td className="px-4 py-1.5 num">{r.ym}</td><td>{r.unit || "—"}</td>
+            <td className="text-right num"><Link className="text-primary" href={`/search?e=wo&f.ids=${r.ids.join(",")}`}>{r.ids.length}</Link></td>
+            <td className="text-right num text-ink-3">{r.voided || ""}</td><td className="num text-ink-3">{r.at.slice(0, 10)}</td>
+            <td className="text-right pr-4">{office && r.ids.length > 0 && <button className="btn btn-sm" onClick={() => {
+              if (!window.confirm(`Undo the ${r.ym}${r.unit ? ` ${r.unit}` : ""} run? Work orders not started yet are voided (kept in the audit trail) and can be generated again.`)) return;
+              const x = s.undoPmRun(r.ym, r.unit || undefined);
+              setMsg(`Voided ${x.voided.length} work order(s)${x.kept.length ? `; kept ${x.kept.length} already started (${x.kept.map((i) => `#${i}`).join(", ")})` : ""}.`);
+            }}>Undo run</button>}</td>
+          </tr>))}</tbody>
+      </table></div>
+    </section>
+  );
+}
+
 function Maintenance({ layout, setLayout }: { layout: Layout; setLayout: (l: Layout) => void }) {
   const s = useStore(); const L = useLookups();
   const office = useCan()("office.records");
@@ -37,7 +72,9 @@ function Maintenance({ layout, setLayout }: { layout: Layout; setLayout: (l: Lay
   const [f, setF] = useState({ name: "", contractId: s.contracts[0]?.id ?? 0, buildingId: s.contracts[0]?.buildingIds[0] ?? 0, months: [] as number[], hours: 2, techId: 0, description: "" });
 
   const month = Number(ym.slice(5));
-  const due = s.profiles.filter((p) => p.active && p.months.includes(month));
+  const [unit, setUnit] = useState("");
+  const units = s.settings.businessUnits ?? [];
+  const due = s.profiles.filter((p) => p.active && p.months.includes(month) && (!unit || L.contract(p.contractId)?.businessUnit === unit));
   const pending = due.filter((p) => !p.generated.includes(ym));
   const techs = s.people.filter((p) => p.kind === "staff" && p.group !== "Office");
   const contract = L.contract(f.contractId)!;
@@ -82,15 +119,18 @@ function Maintenance({ layout, setLayout }: { layout: Layout; setLayout: (l: Lay
 
       <div className="card p-4 mb-4 flex flex-wrap items-end gap-4">
         <Field label="Period"><input type="month" className="field" value={ym} onChange={(e) => { setYm(e.target.value); setResult(null); }} /></Field>
+        {units.length > 0 && <Field label="Business unit"><select className="field" value={unit} onChange={(e) => { setUnit(e.target.value); setResult(null); }}><option value="">All</option>{units.map((u) => <option key={u}>{u}</option>)}</select></Field>}
         <div className="text-ink-2 pb-1.5"><span className="num font-semibold text-ink">{due.length}</span> profile(s) due in {M[month - 1]} · <span className="num font-semibold text-ink">{pending.length}</span> not generated yet</div>
         <div className="flex-1" />
-        {office && <button className="btn btn-primary" disabled={!pending.length} onClick={() => setResult(s.generatePM(ym))}><CalendarPlus size={15} />Generate {pending.length} work order{pending.length === 1 ? "" : "s"}</button>}
+        {office && <button className="btn btn-primary" disabled={!pending.length} onClick={() => setResult(s.generatePM(ym, unit || undefined))}><CalendarPlus size={15} />Generate {pending.length} work order{pending.length === 1 ? "" : "s"}</button>}
       </div>
       {result && (
         <div className="card p-3 mb-4 text-[13.5px]" style={{ background: "var(--ok-bg)", borderColor: "var(--ok)", color: "var(--ok)" }}>
           Created {result.length} work order(s): {result.map((id) => <Link key={id} className="underline num mr-2" href={`/work-orders/view?id=${id}`}>#{id}</Link>)} · <Link className="underline" href="/dispatch">open dispatch</Link>
         </div>
       )}
+
+      <PmRuns />
 
       {adding && (
         <div className="card p-4 mb-4 grid md:grid-cols-3 gap-3">

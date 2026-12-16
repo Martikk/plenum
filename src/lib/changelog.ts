@@ -8,6 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-02", title: "Maintenance runs, stored invoice PDFs, productivity report", for: ["office", "management"],
+    items: [
+      "Maintenance: generate a month's PM work orders for one business unit at a time. Each run is listed with its work orders, and a run can be undone while its jobs haven't started.",
+      "Invoices: 'Save PDF to files' keeps the invoice as it stands today in the invoice's files.",
+      "Advanced search › Time entries › Report by Worker now shows actual, billable and overtime hours and productivity (billable ÷ actual).",
+    ],
+  },
+  {
     date: "2027-02-01", title: "Site alerts, reminders in History, saved-search shortcuts",
     items: [
       "Notes on a building, customer or unit can be flagged Alert or Pending. Alerts (a dog on site, a locked gate) show at the top of the card and on every work order there until someone resolves them.",

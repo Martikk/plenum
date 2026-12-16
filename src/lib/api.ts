@@ -1,4 +1,5 @@
 "use client";
+import { ID_FLOOR } from "./idfloor";
 import { DEFAULT_SETTINGS, rebaseWorkOrder } from "./logic";
 import { create } from "zustand";
 import { PERSONAS, useStore, type Persona } from "./store";
@@ -165,6 +166,7 @@ export async function pull(background = false): Promise<void> {
     throw e;
   }
   useSync.getState().set({ offline: false, archive: (data.archive as SyncState["archive"]) ?? null });
+  { const m = (data.archive as { maxIds?: { wo?: number; invoice?: number } } | undefined)?.maxIds; if (m) { ID_FLOOR.wo = m.wo ?? 0; ID_FLOOR.invoice = m.invoice ?? 0; } }
   delete data.archive;
   // Keep older records already loaded on demand (the sign-in set only has active ones).
   for (const coll of ["workOrders", "invoices"] as const) {
@@ -458,6 +460,8 @@ export const historySearch = (p: { q?: string; file?: string; from?: string; to?
   const u = new URLSearchParams(); for (const [k, v] of Object.entries(p)) if (v != null && v !== "") u.set(k, String(v));
   return call<RecordHistory>(`/api/history-search${u.toString() ? `?${u}` : ""}`);
 };
+/** M-499: render a document on the server and keep it in the record's files. */
+export const storePdf = (doc: "invoice" | "quote" | "report", id: number) => call<{ id: number; name: string }>(`/api/pdf/${doc}/${id}/store`, { method: "POST", body: "{}" });
 export const recordFiles = {
   list: (kind: RecordKind, id: number) => call<{ files: FileRow[]; notes: RecordNote[] }>(`/api/record/${kind}/${id}/attachments`),
   upload: async (kind: RecordKind, id: number, f: File) => call<{ id: number }>(`/api/record/${kind}/${id}/files`, { method: "POST", body: JSON.stringify(await prepare(f)) }),

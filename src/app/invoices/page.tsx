@@ -3,7 +3,7 @@ import { RecordFiles } from "@/components/record-files";
 import { AccountIssueBanner } from "@/components/contract-parties";
 import { BuildingLink } from "@/components/building-ui";
 import { LockMark } from "@/components/period-lock";
-import { apiEnabled, whenSaved } from "@/lib/api";
+import { apiEnabled, storePdf, whenSaved } from "@/lib/api";
 import { InvoiceEmail } from "@/components/email";
 import { QboExport, QboStatus } from "@/components/qbo";
 import { useCan } from "@/lib/perms";
@@ -52,8 +52,21 @@ function Check({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   );
 }
 
+/** M-499: GPP's "Create PDF" — the invoice as it stands now, kept in the invoice's files. */
+function StorePdf({ inv, small, onDone }: { inv: Invoice; small?: boolean; onDone?: () => void }) {
+  const can = useCan(); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
+  if (!apiEnabled || !can("invoices.edit")) return null;
+  return (<>
+    <button className={`btn ${small ? "btn-sm" : "btn-ghost btn-sm"}`} disabled={busy} onClick={async () => {
+      setBusy(true); setMsg("");
+      try { await new Promise<void>((ok) => whenSaved(ok)); const r = await storePdf("invoice", inv.id); setMsg(`Saved ${r.name}`); onDone?.(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+    }}><FileDown size={small ? 14 : 13} />{busy ? "Saving…" : "Save PDF to files"}</button>
+    {msg && <span role="status" className="text-[12px] text-ink-3">{msg}</span>}
+  </>);
+}
+
 function Review({ inv }: { inv: Invoice }) {
-  const s = useStore();
+  const s = useStore(); const [filesKey, setFilesKey] = useState(0);
   const L = useLookups();
   const w = L.wo(inv.woId)!;
   const c = L.contract(w.contractId)!;
@@ -106,7 +119,7 @@ function Review({ inv }: { inv: Invoice }) {
         </div>
         <div className="text-right">
           <div className="num text-[22px] font-semibold">{money2(invoiceTotal(inv))}</div>
-          <Link href={`/print?doc=invoice&id=${inv.id}`} className="text-[12.5px] text-primary inline-flex items-center gap-1"><FileDown size={13} />PDF</Link>
+          <div className="flex flex-wrap items-center justify-end gap-1"><Link href={`/print?doc=invoice&id=${inv.id}`} className="text-[12.5px] text-primary inline-flex items-center gap-1"><FileDown size={13} />PDF</Link><StorePdf inv={inv} onDone={() => setFilesKey((k) => k + 1)} /></div>
           <div className="text-[12px] text-ink-3 num">{money2(sub)} + GST {money2(invoiceGst(inv))}</div>
         </div>
       </div>
@@ -201,7 +214,7 @@ function Review({ inv }: { inv: Invoice }) {
           {inv.status === "PO Requested" && <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Review Reqd")}>PO received → back to review</button>}
         </aside>
       </div>
-      <div className="mt-4"><RecordFiles kind="invoice" id={inv.id} title="Invoice files & notes" /></div>
+      <div className="mt-4"><RecordFiles key={filesKey} kind="invoice" id={inv.id} title="Invoice files & notes" /></div>
     </div>
   );
 }
@@ -316,7 +329,7 @@ function ClassicInvoiceCard({ id, setLayout }: { id: number; setLayout: (l: Layo
     back={{ href: "/invoices", label: "Invoices" }} sections="Invoice sections" setLayout={setLayout}
     initial={["Draft", "Review Reqd", "Changes Reqd"].includes(inv.status) ? "review" : undefined}
     badges={<><InvoiceStatusBadge s={inv.status} />{inv.progress && <span className="text-[12px] text-ink-3">progress billing</span>}<LockMark date={inv.date} /></>}
-    actions={<><Link className="btn btn-sm" href={`/print?doc=invoice&id=${inv.id}`}><FileDown size={14} />PDF</Link>
+    actions={<><Link className="btn btn-sm" href={`/print?doc=invoice&id=${inv.id}`}><FileDown size={14} />PDF</Link><StorePdf inv={inv} small />
       {can("invoices.edit") && <button className="btn btn-sm" onClick={() => { const nid = s.copyInvoice(inv.id); whenSaved(() => { window.location.href = `/invoices?open=${nid}`; }); }}><Copy size={14} />Copy To New</button>}</>}
     tabs={[
       { key: "main", label: "Main", render: () => (

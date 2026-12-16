@@ -19,7 +19,9 @@ type V = string | number | boolean | null | undefined;
 export type FieldType = "text" | "ids" | "select" | "date" | "num" | "bool";
 export interface Field<R> { key: string; label: string; type: FieldType; group?: string; options?: (c: Ctx) => [string, string][]; get: (r: R, c: H) => V | V[] }
 export interface Column<R> { key: string; label: string; get: (r: R, c: H) => V; kind?: "num" | "money" | "pct" | "date"; sum?: boolean; href?: (r: R) => string; group?: boolean }
-export interface Entity<R> { key: string; label: string; /** Name of the matching GamePlanPro "Find" screen (Classic layout). */ gpp?: string; rows: (c: H) => R[]; id: (r: R) => number | string; fields: Field<R>[]; columns: Column<R>[]; sort: string; desc?: boolean; history?: boolean }
+export interface Entity<R> { key: string; label: string; /** Name of the matching GamePlanPro "Find" screen (Classic layout). */ gpp?: string; rows: (c: H) => R[]; id: (r: R) => number | string; fields: Field<R>[]; columns: Column<R>[]; sort: string; desc?: boolean; history?: boolean;
+  /** Extra "Report by" columns: one summed column as a share of another (e.g. productivity = billable ÷ actual hours). */
+  ratios?: { key: string; label: string; num: string; den: string }[] }
 
 /** Context with lookups and cached economics, built once per search. */
 export interface H extends Ctx {
@@ -219,6 +221,7 @@ const roles: Entity<RoleRow> = {
 type TimeRow = { w: WorkOrder; t: TimeEntry; est: boolean };
 const time: Entity<TimeRow> = {
   key: "time", label: "Time entries", gpp: "Time Entries", history: true, sort: "date", desc: true,
+  ratios: [{ key: "prod", label: "Productivity", num: "billH", den: "actH" }],
   rows: (c) => c.workOrders.flatMap((w) => [...w.time.map((t) => ({ w, t, est: false })), ...w.quotedTime.map((t) => ({ w, t, est: true }))]), id: (x) => `${x.w.id}-${x.est ? "q" : "a"}-${x.t.id}`,
   fields: [
     { key: "ids", label: "Time ID(s)", type: "ids", get: (x) => x.t.id },
@@ -247,6 +250,10 @@ const time: Entity<TimeRow> = {
     { key: "type", label: "Type", get: (x) => x.t.type, group: true },
     { key: "est", label: "Act/Est", get: (x) => (x.est ? "Estimated" : "Actual"), group: true },
     { key: "hours", label: "Hours", get: (x) => x.t.hours, kind: "num", sum: true },
+    // M-564: GPP Productivity Report / User Totals — actual, billable and overtime hours per worker (Report by Worker).
+    { key: "actH", label: "Actual h", get: (x) => (x.est ? 0 : x.t.hours), kind: "num", sum: true },
+    { key: "billH", label: "Billable h", get: (x) => (!x.est && x.w.kind === "WO" && x.w.billType === "Billable" ? x.t.hours : 0), kind: "num", sum: true },
+    { key: "otH", label: "OT h", get: (x) => (!x.est && x.t.type !== "Regular" ? x.t.hours : 0), kind: "num", sum: true },
     { key: "wo", label: "WO", get: (x) => x.w.id, href: (x) => `/work-orders/view?id=${x.w.id}`, group: true },
     { key: "customer", label: "Customer", get: (x, c) => c.org(x.w.orgId)?.name, group: true },
     { key: "ctype", label: "Contract type", get: (x, c) => c.contract(x.w.contractId)?.type, group: true },

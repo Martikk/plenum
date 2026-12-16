@@ -24,8 +24,8 @@ const B = 'http://localhost:3000'; const D = process.argv[2];
   // 6 report mode: hours by worker, totals equal the sum
   await go('/search?e=time&f.est=actual&g=worker');
   const rows = await p.locator('tbody tr').allInnerTexts(); const total = await p.locator('tfoot tr').innerText();
-  const sum = rows.reduce((a, r) => a + Number(r.split('\t').pop().replace(/,/g, '')), 0);
-  console.log('6 hours by worker groups:', rows.length, '| total row:', total.replace(/\s+/g, ' '), '| sum of groups matches:', Math.abs(sum - Number(total.split('\t').pop().replace(/,/g, ''))) < 0.01);
+  const sum = rows.reduce((a, r) => a + Number(r.split('\t').filter((x) => !x.endsWith('%')).pop().replace(/,/g, '')), 0);
+  console.log('6 hours by worker groups:', rows.length, '| total row:', total.replace(/\s+/g, ' '), '| sum of groups matches:', Math.abs(sum - Number(total.split('\t').filter((x) => !x.endsWith('%')).pop().replace(/,/g, ''))) < 0.01);
   // 7 materials without cost, by vendor
   await go('/search?e=material&f.noCost=yes'); console.log('7 materials missing cost:', await count());
   // 8 roles: unassigned tech roles

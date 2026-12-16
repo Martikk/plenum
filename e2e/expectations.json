@@ -198,7 +198,7 @@
   "^3 service\\+high: 5 results$",
   "^4 text thermostat: 1,999 results$",
   "^5 PM with unit tasks not all done: 2 results$",
-  "^6 hours by worker groups: 7 \\| total row: Total 10 82 \\| sum of groups matches: true$",
+  "^6 hours by worker groups: 7 \\| total row: Total 10 82 82 79 8 96% \\| sum of groups matches: true$",
   "^7 materials missing cost: 4 results$",
   "^8 unassigned primary tech roles: 3 results$",
   "^9 selection: 14 results → 2 results \\| ids filter in URL: true$",
@@ -853,5 +853,10 @@
   "^1 site alerts: panel 2 true \\| bad flag 400 \\| on WO true true true \\| resolved true true true \\| axe: clean$",
   "^2 history: reminders 1 result true \\| open pending record note true \\| axe: clean$",
   "^3 saved search: description Morning check \\| shortcut 3 \\| tooltip true \\| bad shortcut 400 \\| Ctrl Alt 3 opens true$"
+ ],
+ "wave80-parity-r34": [
+  "^1 runs: BU filter true \\| rows 2 true true \\| undo South true true true \\| North kept true true true \\| axe: clean$",
+  "^2 stored PDF: true \\| files 1 application/pdf \\| listed true \\| pdf bytes true \\| axe: clean$",
+  "^3 productivity: header true \\| row Theo Tech 4 7 7 5 1 71% \\| axe: clean$"
  ]
 }

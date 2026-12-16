@@ -22,6 +22,7 @@ const CHIP = "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border te
 // Links from before this page covered every register (bookmarks, other pages): old work-order parameters keep working.
 const LEGACY: Record<string, string> = { q: "q", kind: "kind", status: "status", type: "ctype", unit: "unit", org: "org", building: "building", tech: "tech", urgency: "urgency", bill: "bill", po: "po", from: "created.from", to: "created.to", minGm: "gm.from", maxGm: "gm.to" };
 
+const share = (n?: number, d?: number) => (d ? `${Math.round(((n ?? 0) / d) * 100)}%` : "—");
 function fmt(c: Column<unknown>, v: unknown) {
   if (v == null || v === "") return "";
   if (c.kind === "money" && typeof v === "number") return money(v);
@@ -143,6 +144,7 @@ function Search() {
   const rows = useMemo(() => runSearch(ent, f, h, sort), [ent, f, h, sort]);
   const groups = useMemo(() => (groupBy && ent.columns.some((c) => c.key === groupBy) ? groupRows(ent, rows, groupBy, h) : null), [ent, rows, groupBy, h]);
   const sums = ent.columns.filter((c) => c.sum);
+  const ratios = (ent.ratios ?? []).filter((r) => sums.some((c) => c.key === r.num) && sums.some((c) => c.key === r.den));
   const active = Object.keys(f).filter((k) => f[k]).length;
   const idField = ent.fields.find((x) => x.type === "ids");
   const groupsOf = [...new Set(ent.fields.map((x) => x.group ?? "Main"))];
@@ -245,9 +247,9 @@ function Search() {
 
         {groups ? (
           <table className="tbl text-[13px]">
-            <thead><tr><th>{ent.columns.find((c) => c.key === groupBy)?.label}</th><th className="text-right">Count</th>{sums.map((c) => <th key={c.key} className="text-right">{c.label}</th>)}</tr></thead>
-            <tbody>{groups.map((g) => <tr key={g.key}><td>{g.key}</td><td className="text-right num">{g.n}</td>{sums.map((c) => <td key={c.key} className="text-right num">{fmt(c, g.sums[c.key])}</td>)}</tr>)}</tbody>
-            <tfoot><tr className="font-semibold"><td>Total</td><td className="text-right num">{rows.length}</td>{sums.map((c) => <td key={c.key} className="text-right num">{fmt(c, groups.reduce((a, g) => a + g.sums[c.key], 0))}</td>)}</tr></tfoot>
+            <thead><tr><th>{ent.columns.find((c) => c.key === groupBy)?.label}</th><th className="text-right">Count</th>{sums.map((c) => <th key={c.key} className="text-right">{c.label}</th>)}{ratios.map((r) => <th key={r.key} className="text-right">{r.label}</th>)}</tr></thead>
+            <tbody>{groups.map((g) => <tr key={g.key}><td>{g.key}</td><td className="text-right num">{g.n}</td>{sums.map((c) => <td key={c.key} className="text-right num">{fmt(c, g.sums[c.key])}</td>)}{ratios.map((r) => <td key={r.key} className="text-right num">{share(g.sums[r.num], g.sums[r.den])}</td>)}</tr>)}</tbody>
+            <tfoot><tr className="font-semibold"><td>Total</td><td className="text-right num">{rows.length}</td>{sums.map((c) => <td key={c.key} className="text-right num">{fmt(c, groups.reduce((a, g) => a + g.sums[c.key], 0))}</td>)}{ratios.map((r) => <td key={r.key} className="text-right num">{share(groups.reduce((a, g) => a + g.sums[r.num], 0), groups.reduce((a, g) => a + g.sums[r.den], 0))}</td>)}</tr></tfoot>
           </table>
         ) : (
           <table className="tbl text-[13px]">
