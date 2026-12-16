@@ -325,7 +325,7 @@ Status: ✅ same · ≈ different but covers the need · ◐ partial · ✗ miss
 | M-243 | Material entry (status Tech to Order / Taken from Truck / Tech to Pickup …) | field | ✅ | P3 | Job card add material: From my truck / I'll order it / Office to order; Picked up / Received | — | — |
 | M-244 | Photos / files (camera upload) | action | ✅ | P2 | Job card Take photo / Upload / public toggle (src/components/files.tsx) | Needs connection (no offline photo queue) — basements/mechanical rooms often have no signal. Effort M for offline queue. | — |
 | M-245 | Your Time Summary (Day / Prev Day / Week / Prev Week / Month / Prev Month) | output | ◐ | P2 | Job card 'Time today'; End of day '{h} h logged today'; Reports › Hours by employee (office) (src/components/… | Tech has no own week/month view to check hours before payroll. Effort S: 'My hours' section on /my reusing PayrollExport logic filtered to me. | 'My hours' card: this week / last week with per-day list; tap day → entries. | ✅ done in R10 ✅ done in Audit
-| M-246 | Person › Time Summary (any person) | output | ≈ | P3 | Reports › Hours by employee (Today/This week/This month/period) + Payroll CSV | Office view exists by period. | — |
+| M-246 | Person › Time Summary (any person) | output | ≈ | P3 | Reports › Hours by employee (Today/This week/This month/period) + Payroll CSV | Office view exists by period. | — | ✅ done in R44
 | M-247 | WO Main › GPP-AI work write-up | action | ≈ | P3 | Assistant 'Draft work performed' (src/components/assistant.tsx) | Available on WO view, not on /my job card. | — |
 | M-248 | Plenum › Offline outbox with three-way merge | rule | ➕ | P3 | src/lib/api.ts push, rebaseWorkOrder | — | — |
 | M-249 | Plenum › Tech time-off request / withdraw from phone | action | ➕ | P3 | src/components/timeoff.tsx MyTimeOff | — | — |
@@ -390,7 +390,7 @@ Status: ✅ same · ≈ different but covers the need · ◐ partial · ✗ miss
 | M-303 | Person Positions › Contract Roles grid | column | ✗ | P3 | — | Contract default people exist (Contract.defaultRolePersonIds) but no role type and no reverse view on person. Effort S after contract roles model. | Read-only list 'Default contact on contracts'. | ✅ done in R16 ✅ done in Audit
 | M-304 | Person Positions › Building Positions grid | column | ✗ | P3 | — | No building positions model. Effort M (see Building People grid). | — | ✅ done in R16 ✅ done in Audit
 | M-305 | Person Positions › Swap (bulk hand-over) | action | ◐ | P2 | Hand off open work (moves WO assignments of staff) – src/components/wave7.tsx BulkHandoff | Plenum hands off WO roles only; contacts' contract/building duties can't be swapped (no model). When a property manager changes, office must edit each contract… | On contact card: 'Replace this contact on N contracts/buildings with…'. | ✅ done in R11 ✅ done in Audit
-| M-306 | Person Reminder Notes grid | column | ≈ | P3 | Tasks (src/components/tasks.tsx) | Tasks with assignee/due cover reminders; no per-person note list. | — |
+| M-306 | Person Reminder Notes grid | column | ≈ | P3 | Tasks (src/components/tasks.tsx) | Tasks with assignee/due cover reminders; no per-person note list. | — | ✅ done in R44
 | M-307 | Person Reminder Notes › Priorities | field | ✗ | Skip | — | — | — |
 | M-308 | Person Active Assignments | column | ✅ | — | Active assignments (WO, Building, Role, Scheduled, Status) – People › src/app/people/page.tsx; Active/Past As… | Plenum adds Past Assignments. | — |
 | M-309 | Person IVY Career Goal | field | ✗ | Skip | — | — | — |
