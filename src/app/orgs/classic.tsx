@@ -31,6 +31,8 @@ export function ClassicOrgSearch({ setLayout }: { setLayout: (l: Layout) => void
   const s = useStore(); const can = useCan();
   const [add, setAdd] = useState(false); const [n, setN] = useState({ name: "", category: "Customer" });
   const parent = (o: Org) => s.orgs.find((p) => p.id === o.parentId)?.name;
+  // M-256: the chain of parents, top first ("Holdings › Strata Corp")
+  const lineage = (o: Org) => { const out: string[] = []; let p = s.orgs.find((x) => x.id === o.parentId); for (let i = 0; p && i < 20; i++) { out.unshift(p.name); p = s.orgs.find((x) => x.id === p!.parentId); } return out.join(" › "); };
   return <ClassicSearch title="Organizations" setLayout={setLayout} rows={[...s.orgs].sort((a, b) => b.id - a.id)} match={{ Type: (o, v) => orgCategories(o).includes(v) }} rowKey={(o) => o.id} href={(o) => `/orgs?id=${o.id}`}
     actions={can("office.records") && <button className="btn btn-sm btn-primary" aria-expanded={add} onClick={() => setAdd(!add)}><Plus size={14} />New organization</button>}
     extra={add && <div className="border border-line rounded-md p-3 my-3 max-w-[460px] space-y-0.5" role="group" aria-label="New organization">
@@ -51,7 +53,10 @@ export function ClassicOrgSearch({ setLayout }: { setLayout: (l: Layout) => void
       { h: "Organization", c: (o) => o.name },
       { h: "Type", c: (o) => o.category },
       { h: "Account Code", c: (o) => <span className="font-mono text-[12.5px]">{o.accountCode}</span> },
+      { h: "Short Name", c: (o) => o.shortName },
       { h: "Parent", c: parent },
+      { h: "Lineage", c: lineage },
+      { h: "Created", c: (o) => <span className="num">{o.createdAt ? fmtDate(o.createdAt) : ""}</span> },
       { h: "Address", c: (o) => o.address },
       { h: "Buildings", right: true, c: (o) => s.buildings.filter((b) => b.orgId === o.id).length },
       { h: "Open WOs", right: true, c: (o) => s.workOrders.filter((w) => w.orgId === o.id && w.kind === "WO" && !w.closed).length },

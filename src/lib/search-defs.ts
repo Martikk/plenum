@@ -101,6 +101,9 @@ const wo: Entity<WorkOrder> = {
     { key: "parentOrg", label: "Parent org", type: "select", group: "Where", options: parentOpts, get: (w, c) => lineage(c, w.orgId) },
     { key: "near", label: "Within 5 km of building", type: "select", group: "Where", options: bldgOpts, get: (w, c) => buildingsNear(c.buildings, w.buildingId).map(String) },
     { key: "building", label: "Building", type: "select", group: "Where", options: (c) => c.buildings.map((b) => [String(b.id), b.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1])), get: (w) => String(w.buildingId) },
+    { key: "complex", label: "Complex (parent building)", type: "select", group: "Where",
+      options: (c) => c.buildings.filter((b) => c.buildings.some((x) => x.parentBuildingId === b.id)).map((b) => [String(b.id), b.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1])),
+      get: (w, c) => { const out: string[] = []; let b = c.building(w.buildingId); for (let i = 0; b && i < 20; i++) { out.push(String(b.id)); b = b.parentBuildingId != null ? c.building(b.parentBuildingId) : undefined; } return out; } },
     { key: "bldg", label: "Building / address", type: "text", group: "Where", get: (w, c) => `${c.building(w.buildingId)?.name ?? ""} ${c.building(w.buildingId)?.address ?? ""}` },
     // M-072: GPP's GPS from/to — the building's map position, as a latitude / longitude box.
     { key: "lat", label: "GPS latitude", type: "num", group: "Where", get: (w, c) => c.building(w.buildingId)?.lat ?? null },
@@ -224,6 +227,8 @@ const roles: Entity<RoleRow> = {
     { key: "customer", label: "Customer", get: (x, c) => c.org(x.w.orgId)?.name, group: true },
     { key: "building", label: "Building", get: (x, c) => c.building(x.w.buildingId)?.name },
     { key: "confirm", label: "Confirmed", get: (x) => (x.r.confirmedAt ? "yes" : x.r.confirmRequestedAt ? "asked" : "") },
+    { key: "due", label: "Due", get: (x) => x.w.due ?? "", kind: "date" },
+    { key: "others", label: "Others", get: (x, c) => [...new Set(x.w.roles.filter((y) => y.id !== x.r.id && y.personId && y.personId !== x.r.personId).map((y) => c.person(y.personId)?.name).filter(Boolean))].join(", ") },
   ],
 };
 

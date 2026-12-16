@@ -880,5 +880,12 @@
   "^3 backlog: column true \\| Theo 4\\.0 \\| axe: clean$",
   "^4 building contacts: modern Site Contact, Sam Site, 604-555-0160, sam@site\\.example \\| classic Site Contact, Sam Site, 604-555-0160, sam@site\\.example \\| axe: clean$",
   "^5 time-off email: office request mails 2 not-sent \\| approved Approved Approved \\| emails to Theo 1 Time off approved sent \\| skip flag saved true \\| axe: clean$"
+ ],
+ "wave84-parity-r38": [
+  "^1 complex: Harbour Complex 2 results \\| Cedar alone 1 result \\| roles Others Sara Second \\| Due true \\| axe: clean$",
+  "^2 orgs: short name HH \\| lineage Harbour Holdings › Harbour Strata \\| created true \\| axe: clean$",
+  "^3 people: buildings Harbour Complex, Cedar Court \\| address 500 Main St, Vancouver \\| created true \\| axe: clean$",
+  "^4 profiles: saved 200 \\| server created date true \\| Tech3 Tim Third \\| Filter Change Yes \\| Contract Status Active \\| Start true \\| axe: clean$",
+  "^5 tag lookup: one opens it true \\| two listed true true \\| unknown true \\| axe: clean$"
  ]
 }

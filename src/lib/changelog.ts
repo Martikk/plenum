@@ -8,6 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-06", title: "Search by complex, more list columns, open a unit by its tag",
+    items: [
+      "Advanced search › Work orders: filter by complex (a parent building and the buildings under it). Roles show the due date and the other people on the job.",
+      "Classic lists: organizations show short name, lineage and created date; people show buildings, address and created date; maintenance profiles show start, contract status, third tech, filter change and created date.",
+      "Scanning or typing /equipment?tag=… opens the unit with that tag, so the old stickers keep working.",
+    ],
+  },
+  {
     date: "2027-02-05", title: "More addresses per building, backlog hours, building contacts on work orders",
     items: [
       "Buildings: list other civic addresses (another entrance, a second street front), one per line. They show on the card and are found by search.",

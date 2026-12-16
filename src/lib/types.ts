@@ -377,6 +377,8 @@ export interface MaintProfile {
   filterInstructions?: string;
   /** Day of the month generated visits are due (1–31, kept inside the month); unset = the month's last day (M-449). */
   dueDay?: number;
+  /** Stamped by the server when the profile is created (M-437). */
+  createdAt?: string;
 }
 
 /** Price book entry: purchase cost used to fill material lines automatically. */

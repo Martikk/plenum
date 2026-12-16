@@ -14,7 +14,7 @@ import { useLookups, useStore } from "@/lib/store";
 import { Avatar, Chip, Field, PageHeader } from "@/components/ui";
 import { FiltersToOrder, MaintReport, ProfileEditor } from "@/components/maint-extra";
 import { FeeIncrease } from "@/components/contract-tools";
-import { money } from "@/lib/logic";
+import { fmtDate, money } from "@/lib/logic";
 
 const M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const ymOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -106,12 +106,18 @@ function Maintenance({ layout, setLayout }: { layout: Layout; setLayout: (l: Lay
               { h: "ID", c: (p) => <Link className="num text-primary font-medium" href={`/maintenance?id=${p.id}`}>{p.id}</Link> },
               { h: "Profile", c: (p) => p.name },
               { h: "Contract", c: (p) => { const c = L.contract(p.contractId); return c && <Link className="text-primary" href={`/contracts/view?id=${c.id}`}>{c.type}-{c.serviceType} | {L.org(c.orgId)?.name}</Link>; } },
+              { h: "Start", c: (p) => <span className="num">{L.contract(p.contractId)?.start ? fmtDate(L.contract(p.contractId)!.start) : ""}</span> },
+              { h: "Contract Status", c: (p) => (L.contract(p.contractId) ? (L.contract(p.contractId)!.active ? "Active" : "Inactive") : "") },
               { h: "Building", c: (p) => <BuildingLink id={p.buildingId} /> },
               { h: "Months", c: (p) => p.months.map((m) => M[m - 1]).join(", ") },
               { h: "Hours", right: true, c: (p) => p.hours },
               { h: "Price", right: true, c: (p) => (p.price ? money(p.price) : "") },
               { h: "Tech1", c: (p) => L.person(p.techIds[0])?.name },
               { h: "Tech2", c: (p) => L.person(p.techIds[1])?.name },
+              { h: "Tech3", c: (p) => L.person(p.techIds[2])?.name },
+              // M-437: filters are changed on this visit when the profile says how, or its units list filters
+              { h: "Filter Change", c: (p) => (p.filterInstructions?.trim() || p.equipmentIds.some((id) => L.equip(id)?.filters?.trim()) ? "Yes" : "") },
+              { h: "Created", c: (p) => <span className="num">{p.createdAt ? fmtDate(p.createdAt) : ""}</span> },
               { h: "Status", c: (p) => (p.active ? "Active" : "Inactive") },
             ]} />
         : <PageHeader title="Maintenance profiles" sub="Recurring PM visits per contract and building. Generate the month's work orders in one click; they land in the dispatch backlog."

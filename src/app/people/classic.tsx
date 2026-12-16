@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Check, Plus, UserRound } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
-import { fmtDateTime } from "@/lib/logic";
+import { fmtDate, fmtDateTime } from "@/lib/logic";
 import type { Person } from "@/lib/types";
 import { Empty, RoleStatusBadge } from "@/components/ui";
 import { EmailAboutButton } from "@/components/email";
@@ -40,6 +40,9 @@ export function ClassicPeopleSearch({ setLayout }: { setLayout: (l: Layout) => v
       { h: "Email", c: (p) => p.email },
       { h: "Phone", c: (p) => <span className="num">{p.phone}</span> },
       { h: "Organization(s)", c: org },
+      { h: "Building(s)", c: (p) => [...new Set((p.positions ?? []).filter((x) => x.buildingId != null && x.status === "Active").map((x) => s.buildings.find((b) => b.id === x.buildingId)?.name).filter(Boolean))].join(", ") },
+      { h: "Address", c: (p) => (p.mail ? [p.mail.street1, p.mail.city].filter(Boolean).join(", ") : "") },
+      { h: "Created", c: (p) => <span className="num">{p.createdAt ? fmtDate(p.createdAt) : ""}</span> },
       { h: "WOs", right: true, c: (p) => s.workOrders.filter((w) => w.kind === "WO" && w.roles.some((r) => r.personId === p.id)).length },
       { h: "Quotes", right: true, c: (p) => s.workOrders.filter((w) => w.kind === "QO" && w.roles.some((r) => r.personId === p.id)).length },
     ]} />;
