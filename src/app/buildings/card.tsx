@@ -62,7 +62,7 @@ export function BuildingCard({ id }: { id: number }) {
             <Field label="Building name *"><input className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
             <Field label="Customer"><select className="field" value={f.orgId} onChange={(e) => setF({ ...f, orgId: Number(e.target.value) })}>{linkableOrgs(s.orgs, Number(f.orgId) || undefined).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
             <Field label="Street address *"><input className="field" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
-            <Field label="City"><input className="field" value={f.city ?? ""} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
+            <Field label="City"><input className="field" list="plenum-cities" autoComplete="off" value={f.city ?? ""} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
             <Field label="Access notes" className="sm:col-span-2"><textarea className="field min-h-20" value={f.access ?? ""} onChange={(e) => setF({ ...f, access: e.target.value || undefined })} /></Field>
             <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={!!f.keysRequired} onChange={(e) => setF({ ...f, keysRequired: e.target.checked || undefined })} />Keys required</label>
             <div className="flex gap-2 justify-end"><button type="button" className="btn" onClick={() => setF(null)}>Cancel</button><button className="btn btn-primary" disabled={!ok}><Check size={14} />Save</button></div>

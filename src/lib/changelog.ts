@@ -8,6 +8,16 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-03", title: "Double-booking warning, overdue confirmations, city list",
+    items: [
+      "Dispatch: dropping a tech onto a visit that overlaps another of their visits asks before double-booking.",
+      "Advanced search › Roles: the Date confirmation filter can show only overdue confirmations (asked 24 h+ ago, or the visit starts within 24 h).",
+      "Advanced search › Work orders: filter by whether supplier bills for the parts are reconciled. Time entries show their ID.",
+      "City fields suggest BC municipalities and cities already used.",
+      "Help lists every role status with its colour and the build you are on. The person menu links to your own person record.",
+    ],
+  },
+  {
     date: "2027-02-02", title: "Maintenance runs, stored invoice PDFs, productivity report", for: ["office", "management"],
     items: [
       "Maintenance: generate a month's PM work orders for one business unit at a time. Each run is listed with its work orders, and a run can be undone while its jobs haven't started.",

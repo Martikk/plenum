@@ -23,6 +23,9 @@ export interface Entity<R> { key: string; label: string; /** Name of the matchin
   /** Extra "Report by" columns: one summed column as a share of another (e.g. productivity = billable ÷ actual hours). */
   ratios?: { key: string; label: string; num: string; den: string }[] }
 
+/** M-212: a date confirmation is overdue when it was asked for 24 h+ ago, or the visit starts within 24 h, and nobody confirmed. */
+export const confirmLate = (r: { confirmRequestedAt?: string; confirmedAt?: string; start?: string }, now = Date.now()) =>
+  !!r.confirmRequestedAt && !r.confirmedAt && (now - Date.parse(r.confirmRequestedAt) >= 864e5 || (!!r.start && Date.parse(r.start) - now < 864e5));
 /** Context with lookups and cached economics, built once per search. */
 export interface H extends Ctx {
   org: (id?: number) => Org | undefined; building: (id?: number) => Building | undefined; person: (id?: number) => Person | undefined;
@@ -119,6 +122,8 @@ const wo: Entity<WorkOrder> = {
     { key: "pm", label: "From a maintenance profile", type: "bool", group: "Flags", get: (w) => w.profileId != null },
     { key: "pmRun", label: "Maint run (month)", type: "select", group: "Flags", options: (c) => opt(uniq(c.workOrders.map(pmPeriodOf)).sort().reverse()), get: (w) => pmPeriodOf(w) },
     { key: "alert", label: "Has open alert note", type: "bool", group: "Flags", get: (w) => w.history.some((h) => h.flag === "Alert" && !h.resolvedAt) },
+    { key: "reconciled", label: "Supplier bills reconciled", type: "select", group: "Money", options: () => [["all", "All parts reconciled"], ["some", "Some reconciled"], ["none", "None reconciled"], ["noparts", "No bought parts"]],
+      get: (w) => { const m = w.materials.filter((x) => x.status !== "Taken from Truck"); const n = m.filter((x) => x.reconciledAt).length; return !m.length ? "noparts" : n === m.length ? "all" : n ? "some" : "none"; } },
     { key: "pending", label: "Has pending note", type: "bool", group: "Flags", get: (w) => w.history.some((h) => h.flag === "Pending" && !h.resolvedAt) },
     { key: "outOfSpec", label: "Reading out of spec", type: "bool", group: "Flags", get: (w) => Object.values(w.unitChecks ?? {}).some((u) => u.items.some((i) => i.out)) },
     { key: "unitsDone", label: "All unit tasks done", type: "bool", group: "Flags", get: (w) => { const u = Object.values(w.unitChecks ?? {}); return u.length > 0 && u.every(unitDone); } },
@@ -186,7 +191,8 @@ const roles: Entity<RoleRow> = {
     { key: "scheduled", label: "Scheduled", type: "bool", get: (x) => !!x.r.start },
     { key: "start", label: "Scheduled start", type: "date", get: (x) => x.r.start?.slice(0, 10) },
     { key: "range", label: "Scheduled during (overlaps)", type: "date", get: (x) => roleDays(x.r) },
-    { key: "confirm", label: "Date confirmation", type: "select", options: () => [["requested", "Requested, not confirmed"], ["confirmed", "Confirmed"]], get: (x) => (x.r.confirmedAt ? "confirmed" : x.r.confirmRequestedAt ? "requested" : null) },
+    { key: "confirm", label: "Date confirmation", type: "select", options: () => [["requested", "Requested, not confirmed"], ["late", "Requested, overdue (asked 24 h+ ago or starts within 24 h)"], ["confirmed", "Confirmed"]],
+      get: (x) => (x.r.confirmedAt ? "confirmed" : x.r.confirmRequestedAt ? (confirmLate(x.r) ? ["requested", "late"] : "requested") : null) },
     { key: "skill", label: "Skill required", type: "select", options: (c) => opt(uniq(c.workOrders.flatMap((w) => w.roles.map((r) => r.skill)))), get: (x) => x.r.skill },
     { key: "instr", label: "Instructions", type: "text", get: (x) => x.r.instruction },
     { key: "woIds", label: "WO ID(s)", type: "ids", get: (x) => x.w.id },
@@ -245,6 +251,7 @@ const time: Entity<TimeRow> = {
     { key: "wostatus", label: "WO status", type: "select", options: () => opt(STATUSES), get: (x) => status(x.w) },
   ],
   columns: [
+    { key: "id", label: "ID", get: (x) => x.t.id },
     { key: "date", label: "Date", get: (x) => x.t.date ?? "", kind: "date" },
     { key: "worker", label: "Worker", get: (x, c) => c.person(x.t.personId)?.name, group: true },
     { key: "type", label: "Type", get: (x) => x.t.type, group: true },

@@ -75,10 +75,10 @@ export default function Dispatch() {
   };
 
   const conflicts = useMemo(() => {
-    const set = new Set<number>();
+    const set = new Set<string>();
     for (const a of blocks) for (const b of blocks) {
-      if (a.r.id >= b.r.id || a.r.personId !== b.r.personId) continue;
-      if (new Date(a.r.start!) < new Date(b.r.end!) && new Date(b.r.start!) < new Date(a.r.end!)) { set.add(a.r.id); set.add(b.r.id); }
+      if (a === b || a.r.personId !== b.r.personId) continue;
+      if (new Date(a.r.start!) < new Date(b.r.end!) && new Date(b.r.start!) < new Date(a.r.end!)) { set.add(`${a.w.id}:${a.r.id}`); set.add(`${b.w.id}:${b.r.id}`); }
     }
     return set;
   }, [blocks]);
@@ -107,6 +107,11 @@ export default function Dispatch() {
     if (stat && !off) {
       if (!window.confirm(`${stat.note ?? "Stat holiday"}: schedule ${p.name} as a stat-day call-out?`)) return;
     } else if (off) { flash(`${p.name} is off ${onDate.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" })}${offPartial(off, ymd(onDate)) ? ` ${offHours(off, ymd(onDate))}` : ""}: ${off.kind}${off.note ? ` (${off.note})` : ""}`, "warn"); return; }
+    // M-205: GPP refuses an overlapping booking; Plenum asks, since a short call-out can sit inside a long job.
+    const clash = s.workOrders.filter((x) => x.kind === "WO" && !x.closed).flatMap((x) => x.roles.filter((y) => y.personId === p.id && y.start && y.end && !(x.id === w.id && y.id === r.id)).map((y) => ({ x, y })))
+      .find(({ y }) => new Date(y.start!) < end && start < new Date(y.end!));
+    const hm = (iso: string) => new Date(iso).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false });
+    if (clash && !window.confirm(`${p.name} is already booked on #${clash.x.id} ${hm(clash.y.start!)}–${hm(clash.y.end!)}. Double-book anyway?`)) return;
     s.scheduleRole(w.id, r.id, p.id, start.toISOString(), end.toISOString());
     const skillNote = r.skill && !p.skills?.includes(r.skill) ? ` · note: preferred skill ${r.skill}` : "";
     flash(`#${w.id} → ${p.name}, ${start.toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}${skillNote}`, skillNote ? "warn" : "ok");
@@ -352,7 +357,7 @@ export default function Dispatch() {
                           const live = resize && resize.roleId === r.id ? new Date(resize.endMs).toISOString() : r.end!;
                           const l = pct(r.start!), wd = pct(live) - l;
                           const b = L.building(w.buildingId);
-                          const conflict = conflicts.has(r.id);
+                          const conflict = conflicts.has(`${w.id}:${r.id}`);
                           return (
                             <Link key={r.id} href={`/work-orders/view?id=${w.id}`} draggable={!readOnly && (!selfOnly || p.id === me.id)}
                               onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag({ woId: w.id, roleId: r.id, durMin: (new Date(r.end!).getTime() - new Date(r.start!).getTime()) / 60000 }); }}

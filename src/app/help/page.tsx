@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useStore } from "@/lib/store";
-import { PageHeader } from "@/components/ui";
+import type { RoleStatus } from "@/lib/types";
+import { PageHeader, RoleStatusBadge } from "@/components/ui";
 
 type Step = string | [string, string]; // text, or [link text, href] at the start of the step
 interface Task { title: string; steps: Step[][] }
@@ -88,6 +89,13 @@ function Help() {
         </ul>
         <p className="text-[13px] text-ink-3">Something hard to use? Tell your office administrator so it can be fixed.</p>
       </section>
+      <section className="card p-5 space-y-2" aria-labelledby="roles-h">
+        <h2 id="roles-h" className="font-semibold">Role statuses</h2>
+        <p className="text-[14px] text-ink-2">Each person on a work order has a role (Primary Tech, Secondary Tech, Team Leader, contacts) with its own status. The work order&apos;s status follows its tech roles.</p>
+        <dl className="grid sm:grid-cols-[10rem_1fr] gap-x-4 gap-y-2 text-[14px]">
+          {ROLE_HELP.map(([st, what]) => <div key={st} className="contents"><dt><RoleStatusBadge s={st} size="sm" /></dt><dd className="text-ink-2">{what}</dd></div>)}
+        </dl>
+      </section>
       <section className="card p-5 space-y-2" aria-labelledby="privacy-h2">
         <h2 id="privacy-h2" className="font-semibold">Privacy (PIPEDA)</h2>
         <p className="text-[14px] text-ink-2">The company holds personal information about staff and customer contacts to do the work: names, contact details, assignments, time, notes and the activity log.</p>
@@ -98,8 +106,20 @@ function Help() {
           <li>Every download and removal is recorded in the activity log. Passwords and two-factor secrets are never exported.</li>
         </ul>
       </section>
+      <p className="text-[12px] text-ink-3 px-1">Plenum build {process.env.NEXT_PUBLIC_BUILD ?? "dev"}</p>
     </div>
   );
 }
+
+/** M-041: what each role status means (GPP Help › Role Statuses). */
+const ROLE_HELP: [RoleStatus, string][] = [
+  ["Holding", "Not given to anyone yet; waiting in the dispatch backlog."],
+  ["Posted", "Offered to the techs' pool; any qualified tech can take it from My jobs."],
+  ["Assigned", "Booked to a person and time. They can confirm the date with the customer."],
+  ["Declined", "The person turned it down (with a reason); it goes back to the backlog."],
+  ["Responding", "The tech is on the way or on site."],
+  ["Incomplete", "The visit happened but the work isn't finished (parts, return visit)."],
+  ["Complete", "The person's part is done. When every tech role is complete the work order is Complete and can be invoiced."],
+];
 
 export default function Page() { return <Suspense><Help /></Suspense>; }

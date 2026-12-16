@@ -78,7 +78,7 @@ function BuildingMain({ b, quotes }: { b: Building; quotes: number }) {
   const err = buildingFieldsError({ ...f, postal: f.postal?.trim() || undefined }, (id) => s.buildings.find((x) => x.id === id)?.parentBuildingId);
   const t = (k: "name" | "address" | "city" | "access") => office
     ? (k === "access" ? <textarea aria-label="Bldg Access" className="field min-h-32" value={f.access ?? ""} onChange={(e) => setF({ ...f, access: e.target.value || undefined })} />
-      : <input aria-label={({ name: "Name", address: "Street", city: "City" } as const)[k]} className="field" value={f[k] ?? ""} onChange={(e) => setF({ ...f, [k]: e.target.value })} />)
+      : <input aria-label={({ name: "Name", address: "Street", city: "City" } as const)[k]} list={k === "city" ? "plenum-cities" : undefined} className="field" value={f[k] ?? ""} onChange={(e) => setF({ ...f, [k]: e.target.value })} />)
     : <RO>{b[k]}</RO>;
   return (
     <div className="space-y-0.5">

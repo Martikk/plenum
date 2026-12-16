@@ -858,5 +858,13 @@
   "^1 runs: BU filter true \\| rows 2 true true \\| undo South true true true \\| North kept true true true \\| axe: clean$",
   "^2 stored PDF: true \\| files 1 application/pdf \\| listed true \\| pdf bytes true \\| axe: clean$",
   "^3 productivity: header true \\| row Theo Tech 4 7 7 5 1 71% \\| axe: clean$"
+ ],
+ "wave81-parity-r35": [
+  "^1 double-book: asked true true \\| cancel leaves it true \\| OK books true true \\| axe: clean$",
+  "^2 confirmations: late 1 result \\| requested 2 results \\| confirmed 1 result \\| axe: clean$",
+  "^3 reconciled: some 1 result true \\| no bought parts 7 results \\| all 0 results \\| time ID column true true \\| axe: clean$",
+  "^4 help: role statuses 7 \\| build stamp true \\| axe: clean$",
+  "^5 my record: url true \\| shows name true \\| axe: clean$",
+  "^6 cities: inputs true \\| BC true \\| existing city true \\| unique true \\| axe: clean$"
  ]
 }

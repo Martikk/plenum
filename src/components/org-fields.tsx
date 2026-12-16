@@ -17,7 +17,7 @@ export function MailFields({ m, legacy, onChange, legend = "Mailing address", ex
       <legend className="label mb-1">{legend}{!m && legacy ? <span className="text-ink-3 font-normal"> · now: {legacy}</span> : null}</legend>
       <Field label="Street 1"><input className="field" value={v.street1} onChange={(e) => set({ street1: e.target.value })} /></Field>
       <Field label="Street 2"><input className="field" value={v.street2 ?? ""} onChange={(e) => set({ street2: e.target.value || undefined })} /></Field>
-      <Field label="City"><input className="field" value={v.city} onChange={(e) => set({ city: e.target.value })} /></Field>
+      <Field label="City"><input className="field" list="plenum-cities" autoComplete="off" value={v.city} onChange={(e) => set({ city: e.target.value })} /></Field>
       <Field label="Province / state"><select className="field" value={v.province} onChange={(e) => set({ province: e.target.value })}>{[...new Set([v.province, ...PROVINCES])].map((x) => <option key={x}>{x}</option>)}</select></Field>
       <Field label="Postal code"><input className="field font-mono uppercase" placeholder="A1A 1A1" value={v.postal} onChange={(e) => set({ postal: e.target.value })} /></Field>
       <Field label="Country"><select className="field" value={v.country} onChange={(e) => set({ country: e.target.value })}><option>Canada</option><option>USA</option></select></Field>
