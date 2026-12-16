@@ -1003,6 +1003,18 @@ export function duplicateIds<T extends { id: number }>(rows: T[], key: (r: T) =>
   return new Set([...m.values()].filter((v) => v.length > 1).flat());
 }
 
+/** M-222: working days in a time-off entry: weekdays, less company stat holidays (a stat holiday itself counts its weekdays). */
+export function timeOffDays(t: { personId: number; start: string; end: string }, all: { personId: number; start: string; end: string; status?: string }[] = []): number {
+  const stats = all.filter((x) => x.personId === 0 && x !== t && (!x.status || x.status === "Approved"));
+  let n = 0;
+  for (let d = new Date(t.start + "T12:00:00Z"); d <= new Date(t.end + "T12:00:00Z") && n < 400; d = new Date(d.getTime() + 864e5)) {
+    const day = d.getUTCDay(); const iso = d.toISOString().slice(0, 10);
+    if (day === 0 || day === 6) continue;
+    if (t.personId !== 0 && stats.some((x) => x.start <= iso && iso <= x.end)) continue;
+    n++;
+  }
+  return n;
+}
 /** M-025: quoted hours not yet worked by a person on open work orders where they hold an unfinished role (GPP "Hrs Load"). */
 export function backlogHours(wos: { kind: string; closed?: boolean; roles: { personId?: number; status: string }[]; quotedTime?: { personId: number; hours: number }[]; time: { personId: number; hours: number }[] }[], personId: number): number {
   let h = 0;

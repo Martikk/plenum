@@ -8,6 +8,16 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-07", title: "\"Is not\" filters, working days on time off, quotes needing attention",
+    items: [
+      "Advanced search: most dropdown filters can be flipped to 'is not' (for example, every work order not in a given status).",
+      "Time off shows working days (weekdays minus stat holidays); search shows the same count.",
+      "Search people by the work-order role they hold; search equipment by filter size and type. Classic maintenance list shows when filters were last changed.",
+      "Reports › Quote pipeline lists the quotes needing attention now. Responding from the classic home page marks your role as Responding.",
+      "Time entries must have numeric hours between -1000 and 1000.",
+    ],
+  },
+  {
     date: "2027-02-06", title: "Search by complex, more list columns, open a unit by its tag",
     items: [
       "Advanced search › Work orders: filter by complex (a parent building and the buildings under it). Roles show the due date and the other people on the job.",

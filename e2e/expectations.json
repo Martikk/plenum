@@ -887,5 +887,14 @@
   "^3 people: buildings Harbour Complex, Cedar Court \\| address 500 Main St, Vancouver \\| created true \\| axe: clean$",
   "^4 profiles: saved 200 \\| server created date true \\| Tech3 Tim Third \\| Filter Change Yes \\| Contract Status Active \\| Start true \\| axe: clean$",
   "^5 tag lookup: one opens it true \\| two listed true true \\| unknown true \\| axe: clean$"
+ ],
+ "wave85-parity-r39": [
+  "^1 respond: button true \\| status Responding \\| opened WO true \\| axe: clean$",
+  "^2 hours: negative correction 200 \\| 5000 refused true \\| text refused true$",
+  "^3 working days: search 1 result 1 \\| pending list true \\| axe: clean$",
+  "^4 people: all 3 results \\| not staff 1 result \\| operator not \\| Property Contact 1 result \\| Primary Tech 1 result \\| axe: clean$",
+  "^5 filters: size 1 result \\| type 1 result \\| not size 1 result \\| axe: clean$",
+  "^6 profile filter changed: \\w{3} \\d{1,2} \\| axe: clean$",
+  "^7 quote backlog: Not sent after 5 days: 1 PM proposals awaiting a decision: 1 \\| axe: clean$"
  ]
 }

@@ -117,6 +117,7 @@ function Maintenance({ layout, setLayout }: { layout: Layout; setLayout: (l: Lay
               { h: "Tech3", c: (p) => L.person(p.techIds[2])?.name },
               // M-437: filters are changed on this visit when the profile says how, or its units list filters
               { h: "Filter Change", c: (p) => (p.filterInstructions?.trim() || p.equipmentIds.some((id) => L.equip(id)?.filters?.trim()) ? "Yes" : "") },
+              { h: "Filter Changed", c: (p) => { const d = p.equipmentIds.map((id) => L.equip(id)?.filtersChangedAt).filter((x): x is string => !!x).sort().pop(); return <span className="num">{d ? fmtDate(d) : ""}</span>; } },
               { h: "Created", c: (p) => <span className="num">{p.createdAt ? fmtDate(p.createdAt) : ""}</span> },
               { h: "Status", c: (p) => (p.active ? "Active" : "Inactive") },
             ]} />

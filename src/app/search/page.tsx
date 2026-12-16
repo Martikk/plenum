@@ -31,11 +31,16 @@ function fmt(c: Column<unknown>, v: unknown) {
   return String(v);
 }
 
+/** M-283: GPP "Is / Is Not" on list filters. */
+function NotOp({ fd, f, set }: { fd: FDef<unknown>; f: Filters; set: (k: string, v: string) => void }) {
+  return <select className="field !w-24 shrink-0 !px-2" aria-label={`${fd.label}: is or is not`} value={f[`${fd.key}.not`] === "1" ? "not" : "is"} onChange={(e) => set(`${fd.key}.not`, e.target.value === "not" ? "1" : "")}><option value="is">is</option><option value="not">is not</option></select>;
+}
+
 function Control({ fd, f, set }: { fd: FDef<unknown>; f: Filters; set: (k: string, v: string) => void; }) {
   const s = useStore();
   const ctx = { workOrders: s.workOrders, invoices: s.invoices, contracts: s.contracts, people: s.people, buildings: s.buildings, orgs: s.orgs, equipment: s.equipment, settings: s.settings, timeOff: s.timeOff, procedures: s.procedures, priceBook: s.priceBook };
   const v = f[fd.key] ?? "";
-  if (fd.type === "select") return <Field label={fd.label}><select className="field" value={v} onChange={(e) => set(fd.key, e.target.value)}><option value="">Any</option>{fd.options!(ctx).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>;
+  if (fd.type === "select") return <Field label={fd.label}><div className="flex gap-1.5"><select className="field min-w-0 flex-1" value={v} onChange={(e) => set(fd.key, e.target.value)}><option value="">Any</option>{fd.options!(ctx).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>{v && <NotOp fd={fd} f={f} set={set} />}</div></Field>;
   if (fd.type === "bool") return <Field label={fd.label}><select className="field" value={v} onChange={(e) => set(fd.key, e.target.value)}><option value="">Any</option><option value="yes">Yes</option><option value="no">No</option></select></Field>;
   if (fd.type === "date" || fd.type === "num") {
     const t = fd.type === "date" ? "date" : "text";
@@ -56,7 +61,7 @@ function ClassicControl({ fd, f, set }: { fd: FDef<unknown>; f: Filters; set: (k
     <div className={CROW}>
       <label htmlFor={range ? `${id}-from` : id} className="sm:text-right text-[13.5px] sm:pt-2 text-ink-2">{fd.label}:</label>
       <div className={range ? "max-w-[540px] flex items-center gap-1.5" : "max-w-[260px]"}>
-        {fd.type === "select" ? <select id={id} className="field" value={v} onChange={(e) => set(fd.key, e.target.value)}><option value=""></option>{fd.options!(ctx).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        {fd.type === "select" ? <div className="flex gap-1.5"><select id={id} className="field min-w-0 flex-1" value={v} onChange={(e) => set(fd.key, e.target.value)}><option value=""></option>{fd.options!(ctx).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>{v && <NotOp fd={fd} f={f} set={set} />}</div>
           : fd.type === "bool" ? <select id={id} className="field" value={v} onChange={(e) => set(fd.key, e.target.value)}><option value=""></option><option value="yes">Yes</option><option value="no">No</option></select>
           : range ? <>
             <input id={`${id}-from`} type={fd.type === "date" ? "date" : "text"} inputMode={fd.type === "num" ? "decimal" : undefined} className="field num min-w-0 flex-1" value={f[`${fd.key}.from`] ?? ""} onChange={(e) => set(`${fd.key}.from`, e.target.value)} />

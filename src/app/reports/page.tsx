@@ -6,7 +6,7 @@ import { MaintenanceReports } from "@/components/maint-reports";
 import { KpiHistory, SalesReport } from "@/components/sales-kpi";
 import { AlertTriangle, ArrowUpRight, Download, Server } from "lucide-react";
 import { PERSONAS, useStore } from "@/lib/store";
-import { deriveStatus, money } from "@/lib/logic";
+import { deriveStatus, money, quoteFollowUp } from "@/lib/logic";
 import { apiEnabled, reports } from "@/lib/api";
 import { computeReport, reportDefaults, type ReportData } from "@/lib/reports";
 import { downloadCSV } from "@/lib/csv";
@@ -152,6 +152,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) {
         </Panel>
         <Panel title="Quote pipeline" sub="Quotes created in the period">
           {funnel.map(([k, v]) => <Bar key={k} label={k} value={v} max={maxFunnel} display={String(v)} title={`${k}: ${v}`} />)}
+          <QuoteBacklog />
         </Panel>
       </div>
       {d.ops && <Operations ops={d.ops} />}
@@ -281,3 +282,16 @@ function ReportsTabs() {
   );
 }
 export default function Reports() { return <Suspense><ReportsTabs /></Suspense>; }
+
+/** M-548: GPP Quote Pipeline extras — open quotes not sent after 5 days, and PM proposals waiting on the customer. Now, not per period. */
+function QuoteBacklog() {
+  const wos = useStore((s) => s.workOrders);
+  const stale = wos.filter((q) => quoteFollowUp(q) === "stale-draft").length;
+  const pm = wos.filter((q) => q.kind === "QO" && !q.closed && q.pmProposal && q.quoteStatus !== "Approved" && q.quoteStatus !== "Declined").length;
+  return (
+    <ul className="mt-3 pt-2 border-t border-line text-[13px] space-y-1" aria-label="Quotes needing attention now">
+      <li><Link className="text-primary" href="/search?e=wo&f.followup=stale-draft">Not sent after 5 days</Link>: <span className="num font-medium">{stale}</span></li>
+      <li><Link className="text-primary" href="/quotes">PM proposals awaiting a decision</Link>: <span className="num font-medium">{pm}</span></li>
+    </ul>
+  );
+}

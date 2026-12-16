@@ -171,7 +171,7 @@ function WoTable({ items, empty, pool, held, me }: { items: Item[]; empty: strin
               <tr key={`${w.id}-${r?.id ?? 0}`}>
                 <td className="whitespace-nowrap"><Link className="num text-primary font-semibold" href={`/work-orders/view?id=${w.id}`}>{w.id}</Link>
                   <div className="mt-1">{r ? <RoleStatusBadge s={r.status} size="sm" /> : <WOStatusBadge s={deriveStatus(w)} size="sm" />}</div>
-                  {r && r.personId === me && r.status === "Assigned" && <Link className="btn btn-sm mt-1" href={`/work-orders/view?id=${w.id}`}>Respond</Link>}
+                  {r && r.personId === me && r.status === "Assigned" && <Link className="btn btn-sm mt-1" href={`/work-orders/view?id=${w.id}`} onClick={() => s.setRoleStatus(w.id, r.id, "Responding")}>Respond</Link>}
                   {pool && s.persona === "tech" && r && <button className="btn btn-sm btn-primary mt-1" disabled={!fits && !!r.skillRequired} onClick={() => s.claimRole(w.id, r.id)}><Hand size={13} />Take it</button>}</td>
                 <td className="min-w-[240px]"><div className="font-medium">{b?.name}</div><div className="text-[12.5px] text-ink-2">Location: {b?.address}</div>
                   <div className="text-[12.5px] text-ink-2 line-clamp-2">Summary: {w.customerRequest}</div>

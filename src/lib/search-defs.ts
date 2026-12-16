@@ -2,7 +2,7 @@
  * Advanced search: every register is described here as filters + columns (no UI). The search page renders any of them
  * with the same features: filters kept in the URL, sorting, group-by totals ("report"), selection, CSV, saved searches.
  */
-import { invoicePo, materialSell, buildingsNear, contractRoles, deriveStatus, duplicateBuildingIds, duplicateOrgIds, pmPeriodOf, streetNumber, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
+import { timeOffDays, invoicePo, materialSell, buildingsNear, contractRoles, deriveStatus, duplicateBuildingIds, duplicateOrgIds, pmPeriodOf, streetNumber, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
 import { BUILDING_POSITIONS, DECLINE_REASONS, MATERIAL_STATUSES, ORG_POSITIONS, ORG_STATUSES, SKILLS } from "./types";
 import { TECH_ROLES } from "./types";
 import type { Building, Contract, Equipment, Invoice, MaterialEntry, Org, Person, PriceItem, Procedure, Project, Role, Task, TimeEntry, TimeOff, WorkOrder } from "./types";
@@ -397,6 +397,8 @@ const equipment: Entity<Equipment> = {
   key: "equipment", label: "Equipment", sort: "tag",
   rows: (c) => c.equipment, id: (e) => e.id,
   fields: [
+    { key: "fSize", label: "Filter size", type: "select", group: "Filters & belts", options: (c) => opt(uniq(c.equipment.flatMap((e) => (e.filterItems ?? []).map((x) => x.size)))), get: (e) => (e.filterItems ?? []).map((x) => x.size) },
+    { key: "fType", label: "Filter type", type: "select", group: "Filters & belts", options: (c) => opt(uniq(c.equipment.flatMap((e) => (e.filterItems ?? []).map((x) => x.type ?? "")).filter(Boolean))), get: (e) => (e.filterItems ?? []).map((x) => x.type ?? "") },
     { key: "ids", label: "ID(s)", type: "ids", get: (e) => e.id },
     { key: "tag", label: "Tag", type: "text", get: (e) => e.tag },
     { key: "type", label: "Equipment type", type: "select", options: (c) => opt(uniq(c.equipment.map((e) => e.type))), get: (e) => e.type },
@@ -527,6 +529,7 @@ const person: Entity<Person> = {
     { key: "dups", label: "Possible duplicates", type: "bool", get: (p, c) => dupPeople(c).has(p.id) },
     { key: "phone", label: "Phone", type: "text", get: (p) => p.phone },
     { key: "email", label: "Email", type: "text", get: (p) => p.email },
+    { key: "woRole", label: "Work order role", type: "select", options: (c) => opt(uniq(c.workOrders.flatMap((w) => w.roles.map((r) => r.type)))), get: (p, c) => uniq(c.workOrders.flatMap((w) => w.roles.filter((r) => r.personId === p.id).map((r) => r.type))) },
     { key: "hasRole", label: "Has a role on any WO", type: "bool", get: (p, c) => c.workOrders.some((w) => w.roles.some((r) => r.personId === p.id)) },
     { key: "created", label: "Created date", type: "date", get: (p) => p.createdAt?.slice(0, 10) },
     { key: "leader", label: "Team leader", type: "select", options: staffOpts, get: (p) => String(p.teamLeaderId ?? "") },
@@ -592,7 +595,7 @@ const contract: Entity<Contract> = {
 };
 
 /* ---------------- Time off (GPP "Find > Time Off") ---------------- */
-const days = (t: TimeOff) => Math.round((Date.parse(t.end + "T12:00:00Z") - Date.parse(t.start + "T12:00:00Z")) / 864e5) + 1;
+const days = (t: TimeOff, c: H) => timeOffDays(t, c.timeOff ?? []);
 const worker = (t: TimeOff, c: H) => (t.personId === 0 ? "Everyone (company)" : c.person(t.personId)?.name ?? "");
 const timeoff: Entity<TimeOff> = {
   key: "timeoff", label: "Time off", gpp: "Time Off", sort: "start", desc: true,
@@ -615,7 +618,7 @@ const timeoff: Entity<TimeOff> = {
     { key: "kind", label: "Type", get: (t) => t.kind, group: true },
     { key: "start", label: "Time Off Begin Date", get: (t) => t.start, kind: "date" },
     { key: "end", label: "Time Off End Date", get: (t) => t.end, kind: "date" },
-    { key: "days", label: "Time Off Days", get: days, kind: "num", sum: true },
+    { key: "days", label: "Time Off Days", get: (t, c) => days(t, c), kind: "num", sum: true },
     { key: "note", label: "Note", get: (t) => t.note ?? "" },
     { key: "created", label: "Created", get: (t) => t.requestedAt?.slice(0, 10) ?? "", kind: "date" },
     { key: "by", label: "By", get: (t) => t.requestedBy ?? "", group: true },
@@ -816,7 +819,7 @@ export function matches<R>(e: Entity<R>, r: R, f: Filters, h: H): boolean {
     switch (fd.type) {
       case "text": { const hay = asList(got).filter((x) => x != null).join(" ").toLowerCase(); if (!v.toLowerCase().split(/\s+/).filter(Boolean).every((t) => hay.includes(t))) return false; break; }
       case "ids": { const ids = parseIds(v); if (ids.size && !asList(got).some((x) => ids.has(Number(x)))) return false; break; }
-      case "select": if (!asList(got).some((x) => String(x ?? "") === v)) return false; break;
+      case "select": { const hit = asList(got).some((x) => String(x ?? "") === v); if (f[`${fd.key}.not`] === "1" ? hit : !hit) return false; break; }
       case "bool": if ((v === "yes") !== !!got) return false; break;
       case "date": { const ds = asList(got).filter((x): x is string => typeof x === "string" && !!x); if (!ds.some((d) => (!from || d >= from) && (!to || d <= to))) return false; break; }
       case "num": { const n = typeof got === "number" ? got : null; if (n == null) return false; if (from !== undefined && from !== "" && n < Number(from)) return false; if (to !== undefined && to !== "" && n > Number(to)) return false; break; }
