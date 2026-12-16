@@ -8,6 +8,13 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-08", title: "More queues on Reports, printable equipment list",
+    items: [
+      "Reports › My queues also counts overdue date confirmations, quotes not sent after 5 days, quotes needing follow-up, open work orders by contract type and invoices in Draft, Review Reqd, Changes Reqd and Approved. Each row opens the matching search.",
+      "Buildings and organizations: 'Equipment list' prints every active unit with tag, make and model, serial, location, filters, belts and warranty. For an organization it covers its sub-organizations' buildings too.",
+    ],
+  },
+  {
     date: "2027-02-07", title: "\"Is not\" filters, working days on time off, quotes needing attention",
     items: [
       "Advanced search: most dropdown filters can be flipped to 'is not' (for example, every work order not in a given status).",

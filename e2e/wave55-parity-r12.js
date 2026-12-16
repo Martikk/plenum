@@ -44,7 +44,7 @@ const layout = async (p, l) => { const g = p.getByRole('group', { name: 'Page la
   const win = (await m.getByRole('link', { name: /^Quote win rate/ }).innerText()).replace(/\s+/g, ' ');
   const q = m.getByRole('table', { name: 'My queues' });
   const qRows = (await q.locator('tbody tr').allInnerTexts()).map((x) => x.split('\t')[0]);
-  const qTotals = (await q.locator('tbody tr td:last-child').allInnerTexts()).map(Number);
+  const qTotals = (await q.locator('tbody tr').allInnerTexts()).filter((x) => /^Work orders /.test(x)).map((x) => Number(x.trim().split('\t').pop()));
   const w = (await boot()).workOrders;
   const openWO = w.filter((x) => x.kind === 'WO' && !x.closed).length;
   const cmp = await m.getByText(/^Compared with the previous/).count() + await m.getByText(/^No work in the previous/).count();
@@ -53,7 +53,7 @@ const layout = async (p, l) => { const g = p.getByRole('group', { name: 'Page la
   const scroll375 = await axe(ph, ['scrollable-region-focusable']);
   await ph.goto(B + '/reports?tab=maintenance'); await ph.waitForTimeout(2500);
   const scrollM = await axe(ph, ['scrollable-region-focusable']);
-  console.log('2 win rate tile:', /\d+% \d+ of \d+ decided|— no quotes decided/.test(win.replace(/Quote win rate /, '')), '| My queues:', qRows.join(','), '| WO totals add up:', qTotals.slice(1).reduce((a, x) => a + x, 0) === openWO, '| comparison shown once:', cmp, '| phone scroll areas:', scroll375.join(',') || 'ok', scrollM.join(',') || 'ok', '| axe:', (await axe(m)).join(',') || 'none');
+  console.log('2 win rate tile:', /\d+% \d+ of \d+ decided|— no quotes decided/.test(win.replace(/Quote win rate /, '')), '| My queues:', qRows.join(','), '| WO totals add up:', qTotals.reduce((a, x) => a + x, 0) === openWO, '| comparison shown once:', cmp, '| phone scroll areas:', scroll375.join(',') || 'ok', scrollM.join(',') || 'ok', '| axe:', (await axe(m)).join(',') || 'none');
 
   // 3 D-17 Merge duplicate lives in "⋯"; Escape closes; tonnage in tons
   await m.goto(B + '/buildings'); await m.waitForTimeout(1500); await layout(m, 'Modern');

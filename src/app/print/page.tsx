@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { FileDown, Printer } from "lucide-react";
 import { apiEnabled, downloadPdf } from "@/lib/api";
 import { useLookups, useStore } from "@/lib/store";
-import { invoiceDetailParts, invoicePo, ratesFor, companyForUnit, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd, filtersText, unitFilters } from "@/lib/logic";
+import { invoiceDetailParts, invoicePo, ratesFor, companyForUnit, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd, filtersText, beltsText, unitFilters } from "@/lib/logic";
 import { Logo } from "@/components/shell";
 import { lineDetail, maintenanceTables } from "@/lib/docmodel";
 import type { WorkOrder } from "@/lib/types";
@@ -155,6 +155,7 @@ function Doc() {
 
   if (doc === "building") return <BuildingReport id={id} unit={unit} />;
   if (doc === "equipment") return <EquipmentSheet id={id} />;
+  if (doc === "equiplist") return <CustomerEquipmentList org={Number(q.get("org")) || undefined} building={Number(q.get("building")) || undefined} unit={unit} />;
 
   if (doc === "worksheet") return <Worksheet id={id} />;
   const w = L.wo(id);
@@ -288,6 +289,29 @@ function BuildingReport({ id, unit }: { id: number; unit?: string }) {
       <table className="w-full text-[13px] border-collapse">
         <thead><tr className="border-b border-ink text-left"><th className="py-1.5">Tag</th><th>Type</th><th>Make / model</th><th>Serial</th><th>Location</th><th>Last inspected</th></tr></thead>
         <tbody>{eq.map((e) => <tr key={e.id} className="border-b border-line"><td className="py-1.5 font-mono">{e.tag}</td><td>{e.type}</td><td>{[e.manufacturer, e.model].filter(Boolean).join(" ")}</td><td className="font-mono">{e.serial ?? ""}</td><td>{e.location ?? ""}</td><td className="num">{e.lastInspected ? fmtDate(e.lastInspected) : ""}</td></tr>)}</tbody>
+      </table>
+    </>
+  );
+}
+
+/** M-367: customer equipment list (GPP Admin › Equipment List) — every active unit at a building, or at all buildings of an
+ *  organization and its sub-organizations, with nameplate, filters and belts. */
+function CustomerEquipmentList({ org, building, unit }: { org?: number; building?: number; unit?: string }) {
+  const s = useStore(); const L = useLookups();
+  const orgIds = org != null ? new Set([org, ...s.orgs.filter((o) => o.parentId === org).map((o) => o.id)]) : null;
+  const bIds = new Set(s.buildings.filter((b) => (building != null ? b.id === building : orgIds?.has(b.orgId))).map((b) => b.id));
+  const who = building != null ? L.building(building)?.name : org != null ? L.org(org)?.name : undefined;
+  if (!who) return <p>Pick a building or an organization.</p>;
+  const eq = s.equipment.filter((e) => bIds.has(e.buildingId) && e.status !== "Inactive")
+    .sort((a, z) => (L.building(a.buildingId)?.name ?? "").localeCompare(L.building(z.buildingId)?.name ?? "") || (a.sort ?? 9999) - (z.sort ?? 9999) || a.tag.localeCompare(z.tag, undefined, { numeric: true }));
+  return (
+    <>
+      <Header unit={unit} title="Equipment list" no={String(building ?? org)} date={fmtDate(ymd(new Date()))} />
+      <div className="mb-4 text-[13px]"><div className="font-medium">{who}</div><div className="text-ink-2">{eq.length} unit{eq.length === 1 ? "" : "s"}{building == null ? ` at ${bIds.size} building${bIds.size === 1 ? "" : "s"}` : ""}</div></div>
+      <table className="w-full text-[12.5px] border-collapse" aria-label="Equipment list">
+        <thead><tr className="border-b border-ink text-left">{building == null && <th className="py-1.5">Building</th>}<th className="py-1.5">Tag</th><th>Type</th><th>Make / model</th><th>Serial</th><th>Location</th><th>Filters</th><th>Belts</th><th>Warranty</th></tr></thead>
+        <tbody>{eq.map((e) => <tr key={e.id} className="border-b border-line align-top">{building == null && <td className="py-1.5 pr-2">{L.building(e.buildingId)?.name}</td>}<td className="py-1.5 font-mono pr-2">{e.tag}</td><td className="pr-2">{e.type}</td><td className="pr-2">{[e.manufacturer, e.model].filter(Boolean).join(" ")}</td><td className="font-mono pr-2">{e.serial}</td><td className="pr-2">{e.location}</td><td className="pr-2">{filtersText(unitFilters(e)) || e.filters}</td><td className="pr-2">{e.beltItems?.length ? beltsText(e.beltItems) : e.belts}</td><td className="whitespace-nowrap">{e.warrantyUntil?.slice(0, 10)}</td></tr>)}
+          {!eq.length && <tr><td colSpan={9} className="py-3 text-ink-2">No active equipment.</td></tr>}</tbody>
       </table>
     </>
   );

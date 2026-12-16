@@ -110,6 +110,7 @@ function OrgCard({ id }: { id: number }) {
             {o.physical && <p className="text-ink-3 text-[12.5px]">Physical: {fmtMail(o.physical)}</p>}
           </div>
           <Link className="btn" href={`/print?doc=statement&org=${id}`}><FileText size={14} />Statement</Link>
+          <Link className="btn" href={`/print?doc=equiplist&org=${id}`}><FileText size={14} />Equipment list</Link>
           <EmailAboutButton about={{ type: "org", id: o.id }} />
           {canEdit && !edit && <button className="btn" onClick={() => { setF(o); setEdit(true); }}><Pencil size={14} />Edit</button>}
         </div>

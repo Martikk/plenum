@@ -681,7 +681,7 @@
  ],
  "wave55-parity-r12": [
   "^1 QuickBooks block before / after open: 0 1 \\| collapsed: false \\| open above the queue: true \\| empty chip: 1 \\| cleared to All: true \\| axe: none$",
-  "^2 win rate tile: true \\| My queues: Quotes open,Work orders unassigned,Work orders assigned,Work orders responding,Work orders incomplete,Work orders complete \\| WO totals add up: true \\| comparison shown once: 1 \\| phone scroll areas: ok ok \\| axe: none$",
+  "^2 win rate tile: true \\| My queues: Quotes open,Quotes not sent after 5 days,Quotes needing follow-up,Date confirmations overdue,Work orders unassigned,Work orders assigned,Work orders responding,Work orders incomplete,Work orders complete,Active work orders · Installation,Active work orders · Maintenance,Active work orders · Service,Invoices · Draft,Invoices · Review Reqd,Invoices · Changes Reqd,Invoices · Approved \\| WO totals add up: true \\| comparison shown once: 1 \\| phone scroll areas: ok ok \\| axe: none$",
   "^3 merge buttons on the list: 0 \\| ⋯ menus: true \\| menu: Merge duplicate… true \\| Escape closes: true \\| merge form opens: 1 \\| tonnage in tons: true$",
   "^4 heading counts quotes: true \\| totals row: Total \\(4\\) \\| Quoted total matches rows: true \\| Invoiced total: true$",
   "^5 bad postal flagged: 1 true \\| saved: Rear entrance, 1520 Cedar Lane BC V7J 1A4 103 true \\| History & Files: 1 \\| refused self / loop / missing / postal: 400 400 400 400 \\| modern shows parent: 1 \\| axe: none$",
@@ -896,5 +896,12 @@
   "^5 filters: size 1 result \\| type 1 result \\| not size 1 result \\| axe: clean$",
   "^6 profile filter changed: \\w{3} \\d{1,2} \\| axe: clean$",
   "^7 quote backlog: Not sent after 5 days: 1 PM proposals awaiting a decision: 1 \\| axe: clean$"
+ ],
+ "wave86-parity-r40": [
+  "^1 queues: invoices saved 200 200 \\| rows present true \\| confirm overdue 1 \\| not sent 1 \\| follow-up 1 \\| draft 1 \\| review 1 \\| by type Active work orders · Service 1 \\| axe: clean$",
+  "^  links: confirmations 1 result \\| invoices draft 1 result$",
+  "^2 building: link /print\\?doc=equiplist&building=1 \\| rows RTU-1 \\| columns Tag\\|Type\\|Make / model\\|Serial\\|Location\\|Filters\\|Belts\\|Warranty \\| filters 2 × 20x25x2 MERV 8 \\| belts 1 × A42 \\| warranty \\d{4}-\\d{2}-\\d{2}[T\\d:.Z]* \\| axe: clean$",
+  "^  org: link /print\\?doc=equiplist&org=1 \\| rows Harbour East FC-1,Harbour Tower RTU-1 \\| 2 units at 2 buildings \\| axe: clean$",
+  "^  classic org link true$"
  ]
 }

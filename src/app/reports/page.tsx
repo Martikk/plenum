@@ -8,6 +8,7 @@ import { AlertTriangle, ArrowUpRight, Download, Server } from "lucide-react";
 import { PERSONAS, useStore } from "@/lib/store";
 import { deriveStatus, money, quoteFollowUp } from "@/lib/logic";
 import { apiEnabled, reports } from "@/lib/api";
+import { confirmLate } from "@/lib/search-defs";
 import { computeReport, reportDefaults, type ReportData } from "@/lib/reports";
 import { downloadCSV } from "@/lib/csv";
 import { Avatar, Chip, PageHeader } from "@/components/ui";
@@ -248,16 +249,27 @@ function Operations({ ops }: { ops: NonNullable<ReportData["ops"]> }) {
 function MyQueues() {
   const s = useStore(); const me = PERSONAS[s.persona]?.personId;
   const open = s.workOrders.filter((w) => !w.closed);
-  const mine = (w: (typeof open)[number]) => me != null && w.roles.some((r) => r.personId === me && r.status !== "Complete" && r.status !== "Declined");
-  const rows: [string, string, (w: (typeof open)[number]) => boolean][] = [
-    ["Quotes open", "/search?e=wo&f.kind=QO", (w) => w.kind === "QO"],
-    ...(["Unassigned", "Assigned", "Responding", "Incomplete", "Complete"] as const).map((st): [string, string, (w: (typeof open)[number]) => boolean] => [`Work orders ${st.toLowerCase()}`, `/search?e=wo&f.kind=WO&f.status=${st}`, (w) => w.kind === "WO" && deriveStatus(w) === st]),
+  type W = (typeof open)[number];
+  const mine = (w: W | undefined) => !!w && me != null && w.roles.some((r) => r.personId === me && r.status !== "Complete" && r.status !== "Declined");
+  const fu = s.settings.quoteFollowUpDays ?? 7;
+  const wo = (label: string, href: string, f: (w: W) => boolean): [string, string, number, number] => { const all = open.filter(f); return [label, href, all.filter(mine).length, all.length]; };
+  const types = [...new Set(open.filter((w) => w.kind === "WO").map((w) => s.contracts.find((c) => c.id === w.contractId)?.type).filter((x): x is NonNullable<typeof x> => !!x))].sort();
+  const lateRoles = open.flatMap((w) => w.roles.filter((r) => confirmLate(r)).map((r) => ({ w, r })));
+  const invs = (st: string): [string, string, number, number] => { const all = s.invoices.filter((i) => i.status === st); return [`Invoices · ${st}`, `/search?e=invoice&f.status=${encodeURIComponent(st)}`, all.filter((i) => mine(s.workOrders.find((w) => w.id === i.woId))).length, all.length]; };
+  const rows: [string, string, number, number][] = [
+    wo("Quotes open", "/search?e=wo&f.kind=QO", (w) => w.kind === "QO"),
+    wo("Quotes not sent after 5 days", "/search?e=wo&f.followup=stale-draft", (w) => quoteFollowUp(w, fu) === "stale-draft"),
+    wo("Quotes needing follow-up", "/search?e=wo&f.followup=chase", (w) => quoteFollowUp(w, fu) === "chase"),
+    ["Date confirmations overdue", "/search?e=role&f.confirm=late", lateRoles.filter(({ r }) => r.personId === me).length, lateRoles.length],
+    ...(["Unassigned", "Assigned", "Responding", "Incomplete", "Complete"] as const).map((st) => wo(`Work orders ${st.toLowerCase()}`, `/search?e=wo&f.kind=WO&f.status=${st}`, (w) => w.kind === "WO" && deriveStatus(w) === st)),
+    ...types.map((t) => wo(`Active work orders · ${t}`, `/search?e=wo&f.kind=WO&f.ctype=${encodeURIComponent(t)}`, (w) => w.kind === "WO" && s.contracts.find((c) => c.id === w.contractId)?.type === t)),
+    ...["Draft", "Review Reqd", "Changes Reqd", "Approved"].map(invs),
   ];
   return (
     <Panel title="My queues" sub="Open work right now: assigned to you and in total">
       <table className="tbl text-[13px]" aria-label="My queues"><thead><tr><th>Queue</th><th className="text-right">Assigned to you</th><th className="text-right">Total</th></tr></thead>
-        <tbody>{rows.map(([label, href, f]) => { const all = open.filter(f); return (
-          <tr key={label}><td><Link className="text-primary" href={href}>{label}</Link></td><td className="text-right num">{all.filter(mine).length}</td><td className="text-right num">{all.length}</td></tr>); })}</tbody></table>
+        <tbody>{rows.map(([label, href, m, all]) => (
+          <tr key={label}><td><Link className="text-primary" href={href}>{label}</Link></td><td className="text-right num">{m}</td><td className="text-right num">{all}</td></tr>))}</tbody></table>
     </Panel>
   );
 }

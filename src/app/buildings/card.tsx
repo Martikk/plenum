@@ -55,6 +55,7 @@ export function BuildingCard({ id }: { id: number }) {
             <Link className="btn btn-primary" href={`/work-orders/new?building=${id}`}><Plus size={14} />New work order</Link>
             {office && !f && <button className="btn" onClick={() => setF(b)}><Pencil size={14} />Edit building</button>}
             <Link className="btn" href={`/print?doc=building&id=${b.id}`}><FileText size={14} />Building report</Link>
+            <Link className="btn" href={`/print?doc=equiplist&building=${b.id}`}><FileText size={14} />Equipment list</Link>
             <EmailAboutButton about={{ type: "building", id: b.id }} />
           </div>
         </div>
