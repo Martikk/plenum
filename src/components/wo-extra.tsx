@@ -1,5 +1,5 @@
 "use client";
-import { useCan } from "@/lib/perms";
+import { useCan, hasPerm } from "@/lib/perms";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertOctagon, CalendarRange, Check, Eye } from "lucide-react";
@@ -49,7 +49,7 @@ export function AlertBanner({ w }: { w: WorkOrder }) {
         <div key={h.id} className="flex items-start gap-2">
           <AlertOctagon size={16} className="mt-0.5 shrink-0" style={{ color: "var(--danger)" }} />
           <div className="flex-1"><span className="font-medium">{h.text}</span> <span className="text-[12px] text-ink-3">{h.by} · {fmtDateTime(h.at)}</span></div>
-          {s.persona !== "tech" && <button className="btn btn-sm" onClick={() => s.resolveNote(w.id, h.id)}><Check size={14} />Clear</button>}
+          {hasPerm(s, "office.records") && <button className="btn btn-sm" onClick={() => s.resolveNote(w.id, h.id)}><Check size={14} />Clear</button>}
         </div>
       ))}
     </div>

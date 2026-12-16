@@ -21,8 +21,8 @@ export type RoleType =
 
 export const TECH_ROLES: RoleType[] = ["Primary Tech", "Secondary Tech", "Team Leader", "Internal", "Service Coordinator"];
 
-export type RoleStatus =
-  | "Holding" | "Posted" | "Assigned" | "Declined" | "Responding" | "Incomplete" | "Complete";
+export const ROLE_STATUSES = ["Holding", "Posted", "Assigned", "Declined", "Responding", "Incomplete", "Complete"] as const;
+export type RoleStatus = (typeof ROLE_STATUSES)[number];
 
 /** Derived WO status (observed in GPP search filter "WO/QO Status"). */
 export type WOStatus = "Unassigned" | "Assigned" | "Responding" | "Incomplete" | "Complete" | "Closed";

@@ -1,8 +1,8 @@
 "use client";
+import { useCan } from "@/lib/perms";
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Camera, Copy, Upload, Trash2, Globe, Lock, FileText, Loader2 } from "lucide-react";
-import { useStore } from "@/lib/store";
 import { apiEnabled, files, useSync, type FileRow } from "@/lib/api";
 
 export function Thumb({ id, mime, name, portal, className }: { id: number; mime: string; name: string; portal?: boolean; className?: string }) {
@@ -19,7 +19,7 @@ export function Thumb({ id, mime, name, portal, className }: { id: number; mime:
 
 /** `linkedId`: the quote made from this work order, or the work order this quote came from (M-181): the office can copy its files over. */
 export function WOFiles({ woId, compact, linkedId }: { woId: number; compact?: boolean; linkedId?: number }) {
-  const office = useStore((x) => x.persona !== "tech");
+  const office = useCan()("office.records"); // M-685: the permission the server checks, not the role
   const [rows, setRows] = useState<FileRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);

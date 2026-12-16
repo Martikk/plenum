@@ -49,7 +49,7 @@
   "^1 letterhead: true \\| terms: true$",
   "^2 units in list: 2$",
   "^3 search by unit: 6 results$",
-  "^4 GL csv: ﻿Invoice,Date,Status,Customer account,Customer,Line kind,GL account,Description,Amount,GST\r \\|\\| \\d+,\\d{4}-\\d{2}-\\d{2}[T\\d:.Z]*,Paid,4103,Cedarpoint Living,Per Agreement,4200,Deposit per approved quote,600\\.00,30\\.00$",
+  "^4 GL csv: ﻿Invoice,Date,Status,Customer account,Customer,Line kind,GL account,Description,Amount,GST,Qty,Unit price,WO,Contract,BU code,Progress bill,PO,Invoice total\r \\|\\| \\d+,\\d{4}-\\d{2}-\\d{2}[T\\d:.Z]*,Paid,4103,Cedarpoint Living,Per Agreement,4200,Deposit per approved quote,600\\.00,30\\.00,.*$",
   "^5 versions: v1 \\w{3} \\d{1,2}, \\d{1,2}:\\d{2} · system Restore Changed after this: Work performed: Replaced 2 thermostats, programmed per tenant schedule\\. → Replaced 2 thermostats.*$",
   "^6 type options: 30 \\| mfr options: 18$",
   "^7 month rows: \\d+$",
@@ -832,5 +832,16 @@
   "^1 KPIs: revenue 250 \\| billable h 3 \\| productivity 0\\.75 \\| unsent >7d 800 \\| service WIP > 0 true \\| pending proposals 1 \\| tiles shown true \\| axe: clean$",
   "^2 scope draft: tech 403 Quote scope drafts are for the office \\| unknown task 400 \\| office 403 true$",
   "^3 shortcuts: project copied true \\| search saved true \\| listed true$"
+ ],
+ "wave76-parity-r30": [
+  "^1 actuals invoice: saved true \\| opened true \\| labour lines 2 true \\| OT line true \\| parts 3 true \\| less billed -100 \\| axe: clean$",
+  "^2 GL export: header Invoice,Date,Status,Customer account,Customer,Line kind,GL account,Description,Amount,GST,Qty,Unit price,WO,Contract,BU code,Progress bill,PO,Invoice total \\| rows 1 \\| row true \\| axe: clean$",
+  "^3 contracts CSV: codes in header true \\| customer code true$",
+  "^4 quote print: urgency true \\| caller true \\| type code true \\| units true \\| axe: clean$"
+ ],
+ "wave77-parity-r31": [
+  "^0 unknown role status refused true$",
+  "^1 stat day: vacation blocks true true \\| asked true true \\| cancel leaves it true \\| OK books true true \\| axe: clean$",
+  "^2 perms: setup 200 200 200 \\| API refuses clerk true \\| owner sees true true \\| clerk sees 0 0 \\| axe: clean$"
  ]
 }

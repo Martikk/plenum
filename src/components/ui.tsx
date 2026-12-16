@@ -37,7 +37,7 @@ export function RoleStatusBadge({ s, size }: { s: RoleStatus; size?: "sm" | "md"
     Incomplete: ["incomplete", <RotateCcw key="i" size={I} />],
     Complete: ["complete", <CheckCircle2 key="i" size={I} />],
   };
-  const [tone, icon] = map[s];
+  const [tone, icon] = map[s] ?? map.Holding;
   return <Pill tone={tone} icon={icon} size={size}>{s}</Pill>;
 }
 

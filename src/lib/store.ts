@@ -7,7 +7,7 @@ import type {
   Building, Contract, Equipment, HistoryItem, Invoice, InvoiceStatus, MaterialEntry, Org, Person,
   QuoteStatus, DeclineReason, Role, RoleStatus, RoleType, TimeEntry, WorkOrder,
 } from "./types";
-import { canRelink, pmDueDate, applySettings, rolesFromContract, lockedInvoiceChange, lockedTimeChange, bcStatHolidays, billing, deriveStatus, DEFAULT_SETTINGS, backfillMilestones, nextRevision, stampMilestones, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
+import { actualsInvoiceLines, canRelink, pmDueDate, applySettings, rolesFromContract, lockedInvoiceChange, lockedTimeChange, bcStatHolidays, billing, deriveStatus, DEFAULT_SETTINGS, backfillMilestones, nextRevision, stampMilestones, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
 import { planMerge, type MergeKind } from "./merge";
 /** Append a rate-log entry when rates or markups changed. */
 function logRates(prev: Contract, next: Contract, by: string, note: string): Contract {
@@ -95,6 +95,8 @@ interface State extends Data {
   createProgressInvoice: (woId: number, pct: number, holdbackPct: number) => number;
   /** Final invoice: full value less previous billing, plus release of held holdback. */
   createFinalInvoice: (woId: number) => number;
+  /** M-506: invoice built from the job's time and materials. */
+  createActualsInvoice: (woId: number) => number;
   /** Local demo only (the server stamps these when the API is on). */
   markQboExported: (ids: number[]) => void;
   setInvoiceStatus: (id: number, s: InvoiceStatus, note?: string) => void;
@@ -391,6 +393,14 @@ export const useStore = create<State>()(
           if (b.outstandingHoldback > 0) lines.push({ kind: "Holdback release", description: "Release of holdback (due after lien period)", amount: Math.round(b.outstandingHoldback * 100) / 100 });
           set((s) => ({ invoices: [{ id, woId, date: ymd(new Date()), status: "Draft", progress: false, lines }, ...s.invoices] }));
           patchWO(woId, (x) => ({ ...x, history: [hist("Change", `Final invoice ${id} created`), ...x.history] }));
+          return id;
+        },
+        createActualsInvoice: (woId) => {
+          const st = get(); const w = st.workOrders.find((x) => x.id === woId)!; const c = st.contracts.find((x) => x.id === w.contractId)!;
+          const id = Math.max(...st.invoices.map((i) => i.id)) + 1;
+          const lines = actualsInvoiceLines(w, c, st.people, st.invoices);
+          set((s) => ({ invoices: [{ id, woId, date: ymd(new Date()), status: "Draft", progress: false, lines }, ...s.invoices] }));
+          patchWO(woId, (x) => ({ ...x, history: [hist("Change", `Invoice ${id} created from actuals`), ...x.history] }));
           return id;
         },
         setInvoiceStatus: (id, st, note) => {

@@ -77,8 +77,9 @@ export function quoteDoc(d: DocData, woId: number): DocModel | null {
   const eq = w.equipmentIds.map((x) => d.equipment.find((q) => q.id === x)).filter((q): q is Equipment => !!q);
   return {
     kind: "quote", title: "Quote", no: `${w.id}${w.quoteRevision ? ` rev ${w.quoteRevision}` : ""}`, date: fmtDate(w.quoteSentAt ?? w.createdAt), letterhead: L, parties: parties(d, w), woId: w.id,
-    blocks: [...tx(undefined, dt.intro), { label: "Your request", text: w.customerRequest }, ...tx("Work recommended", w.workRecommended), ...tx("Scope of work", dt.scope),
-      ...(eq.length ? [{ label: "Equipment", text: eq.map((q) => `${q.tag} ${q.type}`).join(", ") }] : []),
+    blocks: [{ text: `Quote type ${typeCode(c, "QO")} · Urgency ${w.urgency}${w.caller ? ` · Requested by ${w.caller}` : ""}` }, ...tx(undefined, dt.intro), { label: "Your request", text: w.customerRequest }, ...tx("Work recommended", w.workRecommended), ...tx("Scope of work", dt.scope),
+      // M-606: units with manufacturer, model and serial, as on GPP's quote print.
+      ...(eq.length ? [{ table: { head: ["Tag", "Type", "Manufacturer", "Model", "Serial #", "Location"], right: [], rows: eq.map((q) => [q.tag, q.type, q.manufacturer ?? "", q.model ?? "", q.serial ?? "", q.location ?? ""]) } }] : []),
       { table: { head: ["Description", "Amount"], right: [1], rows: lines.map((l) => [l.d, money2(l.a)]) } }],
     totals: totals(sub),
     after: [{ text: `${w.estimate === "Estimate" ? "This is a non-binding estimate; final price is based on time and materials." : "Firm price for the scope above."} ${w.validUntil ? `Valid until ${fmtDate(w.validUntil)}. ` : ""}${dt.terms ? "" : "Work outside the scope above is billed at contract rates."}`.trim() },

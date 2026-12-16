@@ -175,11 +175,23 @@ function Doc() {
       <>
         <Header unit={unit} title="Quote" no={`${w.id}${w.quoteRevision ? ` rev ${w.quoteRevision}` : ""}`} date={fmtDate(w.quoteSentAt ?? w.createdAt)} />
         <Parties w={w} />
+        {/* M-606: GPP's quote header — contract-type quote number, urgency and who called it in. */}
+        <div className="grid grid-cols-3 gap-6 -mt-3 mb-5 text-[12.5px]" aria-label="Quote details">
+          <div><div className="label">Quote type</div><div className="font-mono">{typeCode(c, "QO")}</div></div>
+          <div><div className="label">Urgency</div><div>{w.urgency}</div></div>
+          <div><div className="label">Requested by</div><div>{w.caller || "—"}</div></div>
+        </div>
         <DocSlotText text={dt.intro} />
         <Block label="Your request">{w.customerRequest}</Block>
         {w.workRecommended && <Block label="Work recommended">{w.workRecommended}</Block>}
         <DocSlotText text={dt.scope} label="Scope of work" />
-        {w.equipmentIds.length > 0 && <Block label="Equipment">{w.equipmentIds.map((x) => { const q = L.equip(x)!; return `${q.tag} ${q.type}`; }).join(", ")}</Block>}
+        {w.equipmentIds.length > 0 && (
+          <div className="mb-5"><div className="label mb-1">Equipment</div>
+            <table className="w-full text-[12.5px] border-collapse" aria-label="Equipment on this quote">
+              <thead><tr className="border-b border-line text-left"><th className="py-1">Tag</th><th>Type</th><th>Manufacturer</th><th>Model</th><th>Serial #</th><th>Location</th></tr></thead>
+              <tbody>{w.equipmentIds.map((x) => L.equip(x)).filter((q): q is NonNullable<typeof q> => !!q).map((q) => (
+                <tr key={q.id} className="border-b border-line"><td className="py-1 font-mono">{q.tag}</td><td>{q.type}</td><td>{q.manufacturer ?? ""}</td><td>{q.model ?? ""}</td><td className="font-mono">{q.serial ?? ""}</td><td>{q.location ?? ""}</td></tr>))}</tbody>
+            </table></div>)}
         <table className="w-full text-[13px] border-collapse">
           <thead><tr className="border-b border-ink text-left"><th className="py-1.5">Description</th><th className="text-right">Amount</th></tr></thead>
           <tbody>{lines.map((l, i) => <tr key={i} className="border-b border-line"><td className="py-1.5">{l.d}</td><td className="text-right num">{money2(l.a)}</td></tr>)}</tbody>

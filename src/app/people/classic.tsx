@@ -14,7 +14,7 @@ import { EmailAboutButton } from "@/components/email";
 import { PrivacyPanel } from "@/components/privacy";
 import { BulkHandoff } from "@/components/wave7";
 import { RecordFiles } from "@/components/record-files";
-import { useCan } from "@/lib/perms";
+import { useCan, hasPerm } from "@/lib/perms";
 import { apiEnabled, users, type UserRow } from "@/lib/api";
 import { ClassicCard, ClassicSearch, CRow, CTable, RO, type Layout } from "@/components/classic";
 
@@ -24,7 +24,7 @@ export function ClassicPeopleSearch({ setLayout }: { setLayout: (l: Layout) => v
   const s = useStore(); const L = useLookups();
   const org = (p: Person) => (p.kind === "staff" ? "Staff" : L.org(p.orgId)?.name);
   return <ClassicSearch title="People" setLayout={setLayout} rows={[...s.people].sort((a, b) => b.id - a.id)} rowKey={(p) => p.id} href={(p) => `/people?id=${p.id}`}
-    actions={s.persona !== "tech" && <Link href="/people?new=1" className="btn btn-sm btn-primary"><Plus size={14} />New contact</Link>}
+    actions={hasPerm(s, "office.records") && <Link href="/people?new=1" className="btn btn-sm btn-primary"><Plus size={14} />New contact</Link>}
     fields={[
       { label: "Person ID", kind: "text", get: (p) => String(p.id) },
       { label: "Person Name", kind: "text", get: (p) => p.name },
@@ -67,7 +67,7 @@ export function ClassicPersonCard({ id, setLayout }: { id: number; setLayout: (l
       { key: "past", label: "Past Assignments", count: past.length, render: () => grid(past, "Past assignments") },
       { key: "privacy", label: "Personal Information", render: () => <PrivacyPanel p={p} /> },
       // M-292/M-311: dated notes, files (signed forms, certificates) and the change history, for the office.
-      ...(s.persona !== "tech" && !p.anonymizedAt ? [{ key: "files", label: "History & Files", render: () => <RecordFiles kind="person" id={p.id} title="Person files & notes" /> }] : []),
+      ...(hasPerm(s, "office.records") && !p.anonymizedAt ? [{ key: "files", label: "History & Files", render: () => <RecordFiles kind="person" id={p.id} title="Person files & notes" /> }] : []),
       // M-292: System Access — the sign-in accounts linked to this person (management).
       ...(can("users.manage") ? [{ key: "access", label: "System Access", render: () => <SystemAccess personId={p.id} /> }] : []),
     ]} />;
@@ -75,7 +75,7 @@ export function ClassicPersonCard({ id, setLayout }: { id: number; setLayout: (l
 
 function PersonMain({ p }: { p: Person }) {
   const s = useStore(); const L = useLookups();
-  const canEdit = s.persona !== "tech" && p.kind === "contact" && !p.anonymizedAt;
+  const canEdit = hasPerm(s, "office.records") && p.kind === "contact" && !p.anonymizedAt;
   const [f, setF] = useState(p);
   const dirty = JSON.stringify(f) !== JSON.stringify(p);
   const txt = (k: "name" | "title" | "email" | "phone", label: string) => (

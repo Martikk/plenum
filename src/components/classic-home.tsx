@@ -2,6 +2,7 @@
 /* Home in the Classic (GamePlanPro) layout: the GPP tab bar (Your Assignments, Roles in Pool, Roles On Hold,
  * Cust Requests, Unassigned Orders, Technicians), the Company Notices grid and the assignments grid
  * grouped by contract type, with GPP's columns. Same data and actions as the modern home. */
+import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import clsx from "clsx";
 import { useState, type ReactNode } from "react";
@@ -110,7 +111,8 @@ export function ClassicHome({ setLayout }: { setLayout: (l: Layout) => void }) {
 
 function NoticesGrid() {
   const s = useStore();
-  const office = s.persona !== "tech";
+  // M-685: posting and deleting notices needs office.records on the server — gate on the permission, not the role.
+  const office = useCan()("office.records");
   const [f, setF] = useState<{ text: string; alert: boolean; until: string; file?: Notice["file"] } | null>(null);
   const today = ymd(new Date()); const [q, setQ] = useState(""); const [alertsOnly, setAlertsOnly] = useState(false);
   const list = s.notices.filter((n) => (!n.until || n.until >= today) && (!alertsOnly || n.alert) && (!q.trim() || hit(`${n.text} ${n.by} ${n.file?.name ?? ""}`, q))).sort((a, b) => Number(b.alert) - Number(a.alert) || b.createdAt.localeCompare(a.createdAt));

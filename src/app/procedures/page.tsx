@@ -1,4 +1,5 @@
 "use client";
+import { hasPerm } from "@/lib/perms";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Plus, Trash2, Pencil, Check, Gauge, Library } from "lucide-react";
@@ -14,7 +15,7 @@ const blank = (type = ""): Draft => ({ name: type ? `${type} PM` : "", equipment
 /** Procedure library: tasks per equipment type (shown on every unit of a work order) and checklists for whole work orders. */
 function Procedures() {
   const s = useStore();
-  const office = s.persona !== "tech";
+  const office = hasPerm(s, "office.records");
   const [layout, setLayout] = useLayout();
   const [edit, setEdit] = useState<Draft | null>(null);
   const [msg, setMsg] = useState<string | null>(null);

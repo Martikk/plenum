@@ -15,12 +15,33 @@ import { Receipt, Download, FileDown, CheckCircle2, XCircle, Send, Undo2, UserRo
 import { useLookups, useStore } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
 import { INVOICE_STATUS_FILTERS, invoiceStatusKeys } from "@/lib/search-defs";
-import { economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, lineAmount, money2, GST, MARGIN_THRESHOLD, round2, ymd } from "@/lib/logic";
+import { economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, lineAmount, money2, GST, MARGIN_THRESHOLD, round2, unitCode, ymd } from "@/lib/logic";
 import { Chip, Empty, InvoiceStatusBadge, MarginMeter, PageHeader } from "@/components/ui";
 import type { Invoice, InvoiceLine, InvoiceStatus } from "@/lib/types";
 import { ClassicCard, ClassicSearch, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
 
 const FILTERS: (InvoiceStatus | "queue" | "all")[] = ["queue", "Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved", "Sent", "Paid", "Cancelled", "all"];
+
+/** "Lines with GL codes" (GPP Export - Invoice, M-716): one row per line of sent and paid invoices in a date range, with the
+ *  GL account, contract, business-unit code, progress flag, PO, quantity/price and the invoice total. */
+function GlExport() {
+  const s = useStore(); const L = useLookups();
+  const [from, setFrom] = useState(""); const [to, setTo] = useState("");
+  const run = () => {
+    const gl = s.settings.glCodes ?? {};
+    const invs = s.invoices.filter((i) => (i.status === "Sent" || i.status === "Paid") && (!from || i.date.slice(0, 10) >= from) && (!to || i.date.slice(0, 10) <= to)).sort((a, b) => a.id - b.id);
+    downloadCSV("invoice-lines-gl", ["Invoice", "Date", "Status", "Customer account", "Customer", "Line kind", "GL account", "Description", "Amount", "GST", "Qty", "Unit price", "WO", "Contract", "BU code", "Progress bill", "PO", "Invoice total"],
+      invs.flatMap((i) => { const w = L.wo(i.woId); const o = L.org(w?.orgId); const c = L.contract(w?.contractId); const tot = invoiceTotal(i).toFixed(2);
+        return i.lines.map((l) => [i.id, i.date, i.status, o?.accountCode, o?.name, l.kind, gl[l.kind] ?? "", l.description, l.amount.toFixed(2), (l.noGst ? 0 : round2(l.amount * GST)).toFixed(2),
+          l.qty ?? 1, (l.rate ?? l.amount).toFixed(2), i.woId, c?.id ?? "", unitCode(s.settings.unitProfiles, c?.businessUnit), i.progress ? "Yes" : "No", w?.po ?? "", tot]); }));
+  };
+  return (
+    <span className="inline-flex items-center gap-1.5" role="group" aria-label="Invoice lines export">
+      <input type="date" className="field !h-8 !w-auto" aria-label="Lines from" value={from} onChange={(e) => setFrom(e.target.value)} />
+      <input type="date" className="field !h-8 !w-auto" aria-label="Lines to" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+      <button className="btn btn-sm" onClick={run}><Download size={13} />Lines with GL codes (sent & paid)</button>
+    </span>);
+}
 
 function Check({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   return (
@@ -201,8 +222,7 @@ function InvoicesInner() {
     <div>
       <PageHeader title="Invoices" sub="Every invoice is reviewed by the Coordination Manager before it is emailed to the customer; contentious ones go to the CEO." actions={<button className="btn" onClick={() => downloadCSV("invoices", ["Invoice", "Status", "Date", "WO", "Building", "Organization", "PO", "Progress", "Subtotal", "GST", "Total"],
         list.map((i) => { const w = L.wo(i.woId); const sub = invoiceSubtotal(i); return [i.id, i.status, i.date, i.woId, L.building(w?.buildingId)?.name, L.org(w?.orgId)?.name, w?.po, i.progress ? "yes" : "", sub.toFixed(2), invoiceGst(i).toFixed(2), invoiceTotal(i).toFixed(2)]; }))}><Download size={15} />CSV</button>} />
-      <div className="flex flex-wrap justify-end gap-2 -mt-2 mb-2"><QboExport collapsible /><button className="btn btn-sm" onClick={() => { const gl = s.settings.glCodes ?? {}; downloadCSV("invoice-lines-gl", ["Invoice", "Date", "Status", "Customer account", "Customer", "Line kind", "GL account", "Description", "Amount", "GST"],
-        s.invoices.filter((i) => i.status === "Sent" || i.status === "Paid").flatMap((i) => { const w = L.wo(i.woId); const o = L.org(w?.orgId); return i.lines.map((l) => [i.id, i.date, i.status, o?.accountCode, o?.name, l.kind, gl[l.kind] ?? "", l.description, l.amount.toFixed(2), (l.noGst ? 0 : round2(l.amount * GST)).toFixed(2)]); })); }}><Download size={13} />Lines with GL codes (sent & paid)</button></div>
+      <div className="flex flex-wrap justify-end gap-2 -mt-2 mb-2"><QboExport collapsible /><GlExport /></div>
       <div className="flex flex-wrap gap-2 mb-3">
         {FILTERS.map((k) => <Chip key={k} active={f === k} onClick={() => setF(k)} count={s.invoices.filter((i) => (k === "all" ? true : k === "queue" ? inQueue(i) : i.status === k)).length}>{k === "queue" ? "Review queue" : k === "all" ? "All" : k}</Chip>)}
         <label className="inline-flex items-center gap-1.5 text-[13px] ml-auto"><input type="checkbox" checked={coOnly} onChange={(e) => setCoOnly(e.target.checked)} />Billed c/o only</label>
