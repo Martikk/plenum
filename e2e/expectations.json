@@ -944,5 +944,11 @@
   "^2 quote statement row: 1 \\| card: Outstanding invoices \\$400$",
   "^3 server statement PDF: 200 application/pdf non-empty$",
   "^4 user admin: api 403 \\| select disabled true \\| save buttons 0 \\| note 1 \\| owner disabled false \\| owner save 1 \\| axe: clean$"
+ ],
+ "wave96-parity-r50": [
+  "^1 desk before: Notifications \\(3 unread\\) \\| server after opening one: t1-\\d{4}-\\d{2}-\\d{2}[T\\d:.Z]* \\| axe: clean$",
+  "^2 phone before: Notifications \\(2 unread\\) \\| phone after mark all: Notifications \\| desk after reload: Notifications$",
+  "^3 offline read sent up: true \\| phone: Notifications$",
+  "^4 concurrent: true \\| no duplicates: true \\| bad: 400/400/400/400 \\| 100 ok: 200 \\| capped: 500 newest kept true oldest dropped true \\| other login sees it: false$"
  ]
 }

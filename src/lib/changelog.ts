@@ -8,6 +8,12 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-18", title: "Read notifications stay read on every device",
+    items: [
+      "Notifications you open or mark as read in the bell are remembered for your login, so your phone and your desk computer show the same unread count.",
+    ],
+  },
+  {
     date: "2027-02-17", title: "Statements cover the whole customer group",
     items: [
       "A customer's statement and quote statement now include organizations at every level under it, not only the ones directly under it, so they match the totals on the organization card.",

@@ -5,18 +5,31 @@ import clsx from "clsx";
 import { Bell, ThumbsUp, ThumbsDown, Calculator, XCircle, Eye, AlertTriangle, CalendarPlus } from "lucide-react";
 import { PERSONAS, useStore } from "@/lib/store";
 import { deriveStatus, economics, relTime, MARGIN_THRESHOLD, quoteFollowUp, ymd } from "@/lib/logic";
+import { apiEnabled, seenNotes } from "@/lib/api";
 
 interface Note { id: string; at: string; icon: React.ReactNode; tone: string; text: string; href: string }
 
 const KEY = "plenum-seen";
 const readSeen = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(KEY) ?? "[]")); } catch { return new Set(); } };
 
-/** Notifications are derived from current data per role; "seen" is remembered per browser. */
+/** Notifications are derived from current data per role; "seen" is remembered per login on the server (M-650), with
+ *  this browser's copy as the fallback when offline or in the local demo. */
 export function Notifications() {
   const s = useStore();
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState<Set<string>>(new Set());
-  useEffect(() => setSeen(readSeen()), []);
+  useEffect(() => {
+    const local = readSeen(); setSeen(local);
+    if (!apiEnabled) return;
+    let live = true;
+    // Read on another device counts here too; anything read here while offline is sent up.
+    seenNotes.get().then((r) => { if (!live) return; const all = new Set([...local, ...r.seen]); setSeen(all); const up = [...local].filter((x) => !r.seen.includes(x)).slice(-100); if (up.length) seenNotes.add(up).catch(() => {}); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  const remember = (next: Set<string>, added: string[]) => {
+    setSeen(next); try { localStorage.setItem(KEY, JSON.stringify([...next].slice(-500))); } catch {}
+    if (apiEnabled && added.length) seenNotes.add(added.slice(-100)).catch(() => {});
+  };
 
   const notes = useMemo(() => {
     const out: Note[] = [];
@@ -112,7 +125,7 @@ export function Notifications() {
   }, [s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.orgs, s.persona, s.tasks, s.dayDone, s.settings.quoteFollowUpDays, s.settings.safetyCheckHours]);
 
   const unread = notes.filter((n) => !seen.has(n.id)).length;
-  const markAll = () => { const next = new Set([...seen, ...notes.map((n) => n.id)]); setSeen(next); try { localStorage.setItem(KEY, JSON.stringify([...next].slice(-500))); } catch {} };
+  const markAll = () => { const added = notes.map((n) => n.id).filter((x) => !seen.has(x)); remember(new Set([...seen, ...added]), added); };
 
   return (
     <div className="relative">
@@ -131,7 +144,7 @@ export function Notifications() {
             <div className="max-h-[60vh] overflow-auto">
               {notes.length === 0 && <p className="p-4 text-ink-3">Nothing needs your attention.</p>}
               {notes.map((n) => (
-                <Link key={n.id} href={n.href} onClick={() => { setOpen(false); const next = new Set(seen).add(n.id); setSeen(next); try { localStorage.setItem(KEY, JSON.stringify([...next].slice(-500))); } catch {} }}
+                <Link key={n.id} href={n.href} onClick={() => { setOpen(false); if (!seen.has(n.id)) remember(new Set(seen).add(n.id), [n.id]); }}
                   className={clsx("flex gap-2.5 px-3 py-2.5 border-b border-line last:border-0 hover:bg-sunken/60", !seen.has(n.id) && "bg-primary-soft/40")}>
                   <span className="mt-0.5 grid place-items-center w-6 h-6 rounded-full shrink-0" style={{ background: `var(--s-${n.tone}-bg)`, color: `var(--s-${n.tone})` }}>{n.icon}</span>
                   <span className="min-w-0 flex-1">

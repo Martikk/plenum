@@ -122,6 +122,12 @@ export async function saveAccessGroups(accessGroups: import("./logic").AccessGro
   await pull();
 }
 export interface DeviceRow { id: number; label: string; createdAt: string; lastUsed: string; current?: boolean }
+/** M-650: which bell notifications this login has read, kept on the server so every device agrees. */
+export const seenNotes = {
+  get: () => call<{ seen: string[] }>("/api/me/seen"),
+  add: (ids: string[]) => call<{ seen: string[] }>("/api/me/seen", { method: "POST", body: JSON.stringify({ ids }) }),
+};
+
 export const devices = {
   mine: () => call<DeviceRow[]>("/api/me/devices"),
   signOut: (id: number) => call<{ ok: true }>(`/api/me/devices/${id}`, { method: "DELETE" }),
