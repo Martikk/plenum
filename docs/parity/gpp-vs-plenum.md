@@ -461,7 +461,7 @@ Status: ✅ same · ≈ different but covers the need · ◐ partial · ✗ miss
 | M-369 | Admin › Belt Types | field | ≈ | P3 | Price book belts (codes + price) – src/app/pricebook | Belt catalogue lives in price book with cost. | — |
 | M-370 | Admin › Filter Types | field | ≈ | P3 | Price book filter types/datalist | From price book catalogue. | — |
 | M-371 | Admin › Filter Dimensions | field | ≈ | P3 | Price book filter sizes (normSize) – src/lib/logic.ts | Sizes come from price book entries. | — |
-| M-372 | Admin › Filter Definitions (cost, cost override) | field | ≈ | P2 | Price book filter items + findFilterPrice – src/lib/logic.ts; 'not in catalog' warnings | Price book replaces definitions; import of GPP filter definitions needed (importer 'price'). | — |
+| M-372 | Admin › Filter Definitions (cost, cost override) | field | ≈ | P2 | Price book filter items + findFilterPrice – src/lib/logic.ts; 'not in catalog' warnings | Price book replaces definitions; import of GPP filter definitions needed (importer 'price'). | — | ✅ done in R46
 | M-373 | Admin › Equipment Refrigerant | field | ◐ | P3 | Hard-coded list in Equipment › src/components/equipment-ui.tsx | Not configurable. Move to settings. Effort S. | — | ✅ done in R15 ✅ done in Audit
 | M-374 | Plenum-only › Encrypted building access codes (reveal 60 s, audited) | field | ➕ | — | src/components/site-codes.tsx; GET/PUT /api/secure/building/:id | Stored encrypted; each reveal audited. | Good on mobile for techs at the door. |
 | M-375 | Plenum-only › Zones + geocoding (Locate N without a position, Look up from address) | action | ➕ | — | src/components/building-ui.tsx; POST /api/geo/buildings | OpenStreetMap geocoder. | — |
