@@ -40,6 +40,10 @@ export const FIELDS: Record<ImportKind, { key: string; label: string; required?:
     { key: "name", label: "Name", required: true, aliases: ["organization", "org name", "name", "customer"] },
     { key: "accountCode", label: "Account code", aliases: ["account code", "accnt code", "acct"] },
     { key: "category", label: "Category", aliases: ["category", "type"] },
+    { key: "parent", label: "Parent organization", aliases: ["parent", "parent org", "parent organization", "parent org name"] },
+    { key: "shortName", label: "Short name", aliases: ["org name short", "short name"] },
+    { key: "phone", label: "Phone", aliases: ["phone", "main phone"] },
+    { key: "email", label: "Email", aliases: ["email", "e-mail"] },
   ],
   building: [
     { key: "id", label: "ID", required: true, aliases: ["id", "building id", "bldg id"] },
@@ -55,16 +59,23 @@ export const FIELDS: Record<ImportKind, { key: string; label: string; required?:
     { key: "id", label: "ID", required: true, aliases: ["id", "equip id"] },
     { key: "tag", label: "Tag", aliases: ["tag"] },
     { key: "type", label: "Type", required: true, aliases: ["type", "equip type", "equipment"] },
-    { key: "mms", label: "Mfg/Model/Serial", aliases: ["mfg/model/serial", "manufacturer", "mfg"] },
+    { key: "mms", label: "Mfg/Model/Serial", aliases: ["mfg/model/serial"] },
     { key: "location", label: "Location", aliases: ["location", "area served"] },
     { key: "building", label: "Building", required: true, aliases: ["building", "bldg", "building name"] },
+    { key: "manufacturer", label: "Manufacturer", aliases: ["manufacturer", "mfg", "make"] },
+    { key: "model", label: "Model", aliases: ["model", "model #", "model no"] },
+    { key: "serial", label: "Serial", aliases: ["serial", "serial #", "serial no", "serial number"] },
   ],
   contact: [
     { key: "id", label: "ID", required: true, aliases: ["id", "person id"] },
-    { key: "name", label: "Name", required: true, aliases: ["person", "name", "contact"] },
+    { key: "name", label: "Name", aliases: ["person", "name", "contact", "full name"] }, // or First + Last name (GPP, M-293)
     { key: "email", label: "Email", aliases: ["email", "e-mail"] },
     { key: "phone", label: "Phone", aliases: ["phone", "mobile", "cell"] },
     { key: "title", label: "Title", aliases: ["title", "position", "role"] },
+    { key: "first", label: "First name", aliases: ["first name", "first"] },
+    { key: "last", label: "Last name", aliases: ["last name", "last", "surname"] },
+    { key: "salutation", label: "Salutation", aliases: ["salutation"] },
+    { key: "org", label: "Organization", aliases: ["organization", "org", "company"] },
   ],
   contract: [
     { key: "id", label: "ID", required: true, aliases: ["id", "contract id"] },
@@ -86,6 +97,8 @@ export const FIELDS: Record<ImportKind, { key: string; label: string; required?:
     { key: "po", label: "PO", aliases: ["po", "po #", "po number", "purchase order"] },
     { key: "tech", label: "Assigned tech", aliases: ["primary tech", "tech", "assigned", "assigned to", "technician"] },
     { key: "start", label: "Scheduled", aliases: ["scheduled", "start", "scheduled date", "appointment"] },
+    { key: "name", label: "Work order name", aliases: ["work order name", "wo name"] },
+    { key: "location", label: "Location", aliases: ["location", "wo location", "site location"] },
   ],
   price: [
     { key: "id", label: "ID", required: true, aliases: ["id", "part id", "item id"] },
@@ -101,10 +114,10 @@ export const FIELDS: Record<ImportKind, { key: string; label: string; required?:
 export function templateCSV(kind: ImportKind): string {
   const cols = FIELDS[kind].map((f) => f.label);
   const ex: Record<ImportKind, string[]> = {
-    org: ["1001", "Example Strata Corp", "4101", "Customer"], building: ["2001", "Example Tower", "", "123", "Example St", "Vancouver", "Example Strata Corp [1001]", "Lockbox at gate"],
-    equipment: ["3001", "RTU-1", "Rooftop Unit", "Trane/YSC120", "Roof", "Example Tower [2001]"], contact: ["4001", "Jane Example", "jane@example.com", "604-555-0100", "Strata Manager"],
+    org: ["1001", "Example Strata Corp", "4101", "Customer", "", "Example", "604-555-0100", "office@example.com"], building: ["2001", "Example Tower", "", "123", "Example St", "Vancouver", "Example Strata Corp [1001]", "Lockbox at gate"],
+    equipment: ["3001", "RTU-1", "Rooftop Unit", "Trane/YSC120", "Roof", "Example Tower [2001]", "", "", "SN-0001"], contact: ["4001", "Jane Example", "jane@example.com", "604-555-0100", "Strata Manager", "", "", "", "Example Strata Corp [1001]"],
     contract: ["5001", "Service-HVAC | Example Strata Corp (S-H) | Example Tower", "Example Strata Corp [1001]", "Example Tower [2001]", "2026-01-01", "", "Active"],
-    wo: ["60001", "Example Tower [2001]", "5001", "No heat in suite 1204", "High", "2026-11-28", "PO-123", "Marco Bellini", "2026-12-04 09:00"],
+    wo: ["60001", "Example Tower [2001]", "5001", "No heat in suite 1204", "High", "2026-11-28", "PO-123", "Marco Bellini", "2026-12-04 09:00", "", "Suite 1204, north riser"],
     price: ["7001", "Pleated filter 20x25x2 MERV 8", "F20252M8", "9.40", "Example Supply", "Parts"],
   };
   const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
@@ -163,7 +176,9 @@ export function build(kind: ImportKind, rows: string[][], map: Record<string, nu
     for (const f of FIELDS[kind]) if (f.required && f.key !== "id" && !v(f.key)) { errors.push({ row: rowNo, message: `${f.label} is empty` }); return; }
 
     if (kind === "org") {
-      const o: Org = { id, name: v("name"), category: v("category") || "Customer", accountCode: v("accountCode") || undefined };
+      const parentId = v("parent") ? resolveRef(v("parent"), orgs) : undefined;
+      if (parentId === null) { errors.push({ row: rowNo, message: `Parent organization not found: "${v("parent")}" — list parents above their sub-organizations` }); return; }
+      const o: Org = { id, name: v("name"), category: v("category") || "Customer", accountCode: v("accountCode") || undefined, parentId, shortName: v("shortName") || undefined, phone: v("phone") || undefined, email: v("email") || undefined };
       items.push(o); orgs.push(o);
     } else if (kind === "building") {
       const orgId = resolveRef(v("org"), orgs);
@@ -174,12 +189,16 @@ export function build(kind: ImportKind, rows: string[][], map: Record<string, nu
     } else if (kind === "equipment") {
       const buildingId = resolveRef(v("building"), buildings);
       if (!buildingId) { errors.push({ row: rowNo, message: `Building not found: "${v("building")}"` }); return; }
-      const [manufacturer, model] = v("mms").split("/").map((x) => x.trim());
-      items.push({ id, buildingId, type: v("type"), tag: v("tag") || "NoTag", manufacturer: manufacturer || undefined, model: model || undefined, location: v("location") || undefined } as Equipment);
+      const [mfg, mdl, sn] = v("mms").split("/").map((x) => x.trim());
+      const manufacturer = v("manufacturer") || mfg, model = v("model") || mdl, serial = v("serial") || sn;
+      items.push({ id, buildingId, type: v("type"), tag: v("tag") || "NoTag", manufacturer: manufacturer || undefined, model: model || undefined, serial: serial || undefined, location: v("location") || undefined } as Equipment);
     } else if (kind === "contact") {
-      const name = v("name");
+      const name = v("name") || [v("first"), v("last")].filter(Boolean).join(" ");
+      if (!name) { errors.push({ row: rowNo, message: "Name is empty (fill Name, or First and Last name)" }); return; }
+      const orgId = v("org") ? resolveRef(v("org"), orgs) : undefined;
+      if (orgId === null) { errors.push({ row: rowNo, message: `Organization not found: "${v("org")}" — import organizations first` }); return; }
       const initials = name.split(/\s+/).map((x) => x[0]?.toUpperCase() ?? "").join("").slice(0, 2) || "?";
-      items.push({ id, name, initials, kind: "contact", title: v("title") || undefined, email: v("email") || undefined, phone: v("phone") || undefined } as Person);
+      items.push({ id, name, initials, kind: "contact", title: v("title") || undefined, email: v("email") || undefined, phone: v("phone") || undefined, salutation: v("salutation") || undefined, orgId } as Person);
     } else if (kind === "contract") {
       // GPP name: "Service-Plumbing | Org (S-P) | Building"
       const head = v("contract").split("|")[0].trim();
@@ -210,8 +229,8 @@ export function build(kind: ImportKind, rows: string[][], map: Record<string, nu
       const start = v("start") ? parseDate(v("start")) : null;
       const roles = [{ id: id * 10 + 1, type: "Primary Tech" as const, personId: tech?.id, status: (tech ? "Assigned" : "Posted") as "Assigned" | "Posted", ...(tech && start ? { start, end: new Date(Date.parse(start) + 2 * 3600e3).toISOString() } : {}) }];
       items.push({
-        id, kind: "WO", name: `${b.name}-${id}-WO`, contractId: contract.id, buildingId, orgId: b.orgId, createdAt: created, urgency: URG[norm(v("urgency"))] ?? "Medium",
-        customerRequest: v("request"), po: v("po") || undefined, equipmentIds: [], roles, time: [], quotedTime: [], materials: [], quotedMaterials: [],
+        id, kind: "WO", name: v("name") || `${b.name}-${id}-WO`, contractId: contract.id, buildingId, orgId: b.orgId, createdAt: created, urgency: URG[norm(v("urgency"))] ?? "Medium",
+        customerRequest: v("location") ? `${v("request")}\nLocation: ${v("location")}` : v("request"), po: v("po") || undefined, equipmentIds: [], roles, time: [], quotedTime: [], materials: [], quotedMaterials: [],
         estimate: "Firm Price", pricePending: false, billType: "Billable",
         history: [{ id: id * 10 + 2, at: new Date().toISOString(), by: "Import", kind: "Change", text: "Imported from GamePlanPro" }],
       } as WorkOrder);

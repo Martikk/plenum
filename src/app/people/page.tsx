@@ -103,6 +103,7 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
           <div className="grid sm:grid-cols-3 gap-3">
             <h1 className="sm:col-span-3 text-[18px] font-semibold">{isNew ? "New customer contact" : "Edit contact"}</h1>
             <Field label="Full name *"><input className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+            <Field label="Salutation"><input className="field" value={f.salutation ?? ""} onChange={(e) => setF({ ...f, salutation: e.target.value.trim() ? e.target.value : undefined })} placeholder="Mr., Ms., Dr." maxLength={20} /></Field>
             <Field label="Title"><input className="field" value={f.title ?? ""} onChange={(e) => setF({ ...f, title: e.target.value || undefined })} placeholder="e.g. Strata Manager" /></Field>
             <Field label="Organization"><select className="field" value={f.orgId ?? ""} onChange={(e) => setF({ ...f, orgId: e.target.value ? Number(e.target.value) : undefined })}>
               <option value="">— none —</option>{linkableOrgs(s.orgs, f.orgId).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>

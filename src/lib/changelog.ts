@@ -8,6 +8,16 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-11", title: "GamePlanPro import keeps more, notices to CSV", for: ["office", "management"],
+    items: [
+      "Import › Organizations: parent organization, short name, phone and email.",
+      "Import › Contacts: GamePlanPro's First name, Last name and Salutation, and the contact's organization. Contacts have a Salutation field.",
+      "Import › Equipment: separate Manufacturer, Model and Serial columns (the combined Mfg/Model/Serial still works).",
+      "Import › Open work orders: the GamePlanPro work order name is kept, and its Location is added to the request.",
+      "Home (Classic) › Company Notices: export the list to CSV.",
+    ],
+  },
+  {
     date: "2027-02-10", title: "Several skills per role",
     items: [
       "Work order › Roles: tick every skill a job needs (for example Gas Fitter A and Backflow Ticket) and mark them Mandatory.",

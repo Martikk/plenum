@@ -366,7 +366,7 @@
   "^2 non-PNG signature: 403 Signature must be a name, a time and a small PNG image$",
   "^3 print: 1 \\| caption: 1$",
   "^4 checklist: 1\\. Organizations / 2\\. Buildings / 3\\. Contacts / 4\\. Contracts / 5\\. Equipment / 6\\. Price book / 7\\. Open work orders$",
-  "^5 template: plenum-import-wo-template\\.csv \\| header: WO #,Building,Contract,Customer request,Urgency,Created,PO,Assigned tech,Scheduled$",
+  "^5 template: plenum-import-wo-template\\.csv \\| header: WO #,Building,Contract,Customer request,Urgency,Created,PO,Assigned tech,Scheduled,Work order name,Location$",
   "^6 preview: 2 ready \\(2 new, 0 update\\) \\| 1 row\\(s\\) skipped$",
   "^7 skipped csv: 4,\"Building not found: \"\"Nowhere Plaza\"\" — import buildings first\",\\d+,Nowhere Plaza,,x,,\\d{4}-\\d{2}-\\d{2}[T\\d:.Z]*,,,$",
   "^8 imported: High PO-9 tech=1 Assigned \\| Low Posted contract=1001 \\| history: Imported from GamePlanPro$",
@@ -912,5 +912,10 @@
   "^1 edit: saved skills \\[\"Gas Fitter A\",\"Backflow Ticket\"\\] \\| mandatory true \\| shown Gas Fitter A, Backflow Ticket · required \\| axe: clean$",
   "^2 pool: gina 403 This job needs a skill you don't have: Backflow Ticket \\| bo 200 \\| holder 51$",
   "^3 search: backflow 1 result \\| gas 1 result \\| controls 0 results$"
+ ],
+ "wave89-parity-r43": [
+  "^1 import: orgs 2 ready \\(2 new, 0 update\\) / none skipped \\| parent 501 \\| short/phone/email HG 604-555-0100 office@example\\.com \\| contacts 1 ready \\(1 new, 0 update\\) / 1 row\\(s\\) skipped \\| person Jane Example JE Ms\\. org 502$",
+  "^2 contact form: salutation Ms\\. \\| axe: clean$",
+  "^3 notices csv: company-notices-DATE\\.csv \\| header ID,Note,Alert,Until,By,Date,File \\| rows 2 \\| first 2,Gas leak protocol updated,Yes \\| axe: clean$"
  ]
 }
