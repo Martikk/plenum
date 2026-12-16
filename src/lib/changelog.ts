@@ -8,6 +8,12 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-14", title: "Import filter definitions and belts", for: ["office", "management"],
+    items: [
+      "Import › Price book also takes GamePlanPro filter definitions and belts: size or belt code, media (MERV) and a cost override, which wins over the cost. They join the equipment filter and belt catalog.",
+    ],
+  },
+  {
     date: "2027-02-13", title: "Due time on work orders",
     items: [
       "Work orders: set a time of day on the due date (Classic: 'Time Due'). Clearing the date clears the time.",

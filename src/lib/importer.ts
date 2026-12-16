@@ -107,6 +107,11 @@ export const FIELDS: Record<ImportKind, { key: string; label: string; required?:
     { key: "cost", label: "Unit cost", required: true, aliases: ["unit cost", "cost", "price"] },
     { key: "vendor", label: "Vendor", aliases: ["vendor", "supplier", "vendor id"] },
     { key: "type", label: "Type", aliases: ["type", "material type"] },
+    // M-372: GPP Filter Definitions / belt lists — size or belt code, filter media, a cost override that wins over cost
+    { key: "category", label: "Catalog (filter / belt)", aliases: ["catalog", "category", "kind"] },
+    { key: "size", label: "Size / belt code", aliases: ["size", "filter size", "dimension", "dimensions", "belt code", "belt"] },
+    { key: "filterType", label: "Filter type", aliases: ["filter type", "media", "efficiency", "merv"] },
+    { key: "costOverride", label: "Cost override", aliases: ["cost override", "override cost", "override"] },
   ],
 };
 
@@ -118,7 +123,7 @@ export function templateCSV(kind: ImportKind): string {
     equipment: ["3001", "RTU-1", "Rooftop Unit", "Trane/YSC120", "Roof", "Example Tower [2001]", "", "", "SN-0001"], contact: ["4001", "Jane Example", "jane@example.com", "604-555-0100", "Strata Manager", "", "", "", "Example Strata Corp [1001]"],
     contract: ["5001", "Service-HVAC | Example Strata Corp (S-H) | Example Tower", "Example Strata Corp [1001]", "Example Tower [2001]", "2026-01-01", "", "Active"],
     wo: ["60001", "Example Tower [2001]", "5001", "No heat in suite 1204", "High", "2026-11-28", "PO-123", "Marco Bellini", "2026-12-04 09:00", "", "Suite 1204, north riser"],
-    price: ["7001", "Pleated filter 20x25x2 MERV 8", "F20252M8", "9.40", "Example Supply", "Parts"],
+    price: ["7001", "Pleated filter 20x25x2 MERV 8", "F20252M8", "9.40", "Example Supply", "Parts", "filter", "20x25x2", "MERV 8", ""],
   };
   const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   return "\ufeff" + [cols, ex[kind]].map((r) => r.map(esc).join(",")).join("\r\n") + "\r\n";
@@ -235,10 +240,17 @@ export function build(kind: ImportKind, rows: string[][], map: Record<string, nu
         history: [{ id: id * 10 + 2, at: new Date().toISOString(), by: "Import", kind: "Change", text: "Imported from GamePlanPro" }],
       } as WorkOrder);
     } else if (kind === "price") {
-      const cost = Number(v("cost").replace(/[$,\s]/g, ""));
-      if (!Number.isFinite(cost) || cost < 0) { errors.push({ row: rowNo, message: `Bad unit cost "${v("cost")}"` }); return; }
+      const raw = v("costOverride") || v("cost"); // GPP: the override is what's charged when set
+      const cost = Number(raw.replace(/[$,\s]/g, ""));
+      if (!Number.isFinite(cost) || cost < 0) { errors.push({ row: rowNo, message: `Bad unit cost "${raw}"` }); return; }
       const type = MAT.find((t) => t.toLowerCase() === norm(v("type"))) ?? "Parts";
-      items.push({ id, name: v("name"), sku: v("sku") || undefined, unitCost: Math.round(cost * 100) / 100, vendor: v("vendor") || undefined, type, updatedAt: new Date().toISOString() } as PriceItem);
+      // M-372: filters and belts join the equipment catalog — said so in a Catalog column, or read from the size (20x25x2 = filter, A42 / 3VX500 = belt)
+      const size = v("size").replace(/\s+/g, "").replace(/[×X]/g, "x");
+      const cat = /^filt/i.test(v("category")) ? "filter" : /^belt/i.test(v("category")) ? "belt"
+        : !size ? undefined : /^\d+(\.\d+)?x\d+(\.\d+)?(x\d+(\.\d+)?)?$/.test(size) ? "filter" : /^[A-Z]{1,3}\d{2,4}$/i.test(size) ? "belt" : undefined;
+      if (v("category") && !cat && !/^(none|other|part|-)?$/i.test(v("category"))) { errors.push({ row: rowNo, message: `Catalog must be filter or belt, not "${v("category")}"` }); return; }
+      items.push({ id, name: v("name"), sku: v("sku") || undefined, unitCost: Math.round(cost * 100) / 100, vendor: v("vendor") || undefined, type, updatedAt: new Date().toISOString(),
+        ...(cat ? { category: cat, size: cat === "belt" ? size.toUpperCase() : size, filterType: cat === "filter" ? v("filterType") || undefined : undefined } : {}) } as PriceItem);
     }
   });
   return { items, errors };
