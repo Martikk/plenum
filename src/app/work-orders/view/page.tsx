@@ -18,7 +18,7 @@ import {
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import {
   billing, deriveStatus, economics, ratesFor, fmtDate, fmtDateTime, invoiceSubtotal, materialSell, money, money2, pct, typeCode, MARGIN_THRESHOLD, PST,
-  ymd, underWarranty, customerVisit,
+  ymd, underWarranty, customerVisit, peopleAtBuilding,
 } from "@/lib/logic";
 import { WarrantyBadge } from "@/components/equipment-ui";
 import {
@@ -228,6 +228,7 @@ function WODetail() {
                 {p.email && <div className="text-ink-2 inline-flex items-center gap-1"><Mail size={12} />{p.email}</div>}
               </div>); })}
             {w.roles.every((r) => TECH_ROLES.includes(r.type) || !r.personId) && <p className="text-ink-3 text-[13px]">No contacts on this {isQ ? "quote" : "work order"}.</p>}
+            <BuildingContactsExtra w={w} />
           </div>
         </aside>
       </div>
@@ -847,7 +848,8 @@ function ClassicMain({ w, goHistory }: { w: WorkOrder; goHistory: () => void }) 
       <CRow label="Building Contacts" wide>
         {contacts.length ? <ul className="list-disc pl-5 text-[13.5px] pt-1.5 space-y-0.5">{contacts.map(({ r, p }) => (
           <li key={r.id}>{r.type}, <Link className="text-primary" href={`/people?id=${p.id}`}>{p.name}</Link>{p.phone && <>, <a className="text-primary" href={`tel:${p.phone}`}>{p.phone}</a></>}{p.email && <>, <a className="text-primary" href={`mailto:${p.email}`}>{p.email}</a></>}</li>))}</ul>
-          : <p className="text-ink-3 text-[13.5px] pt-2">No contacts on this record (add them under Roles).</p>}</CRow>
+          : <p className="text-ink-3 text-[13.5px] pt-2">No contacts on this record (add them under Roles).</p>}
+        <BuildingContactsExtra w={w} classic /></CRow>
       <CRow label="Bill Type"><select className="field" aria-label="Bill Type" value={w.billType} onChange={up("billType")}>{["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"].map((x) => <option key={x}>{x}</option>)}</select></CRow>
       <CRow label="Date Due"><input aria-label="Date Due" type="date" className="field" value={w.due ?? ""} onChange={up("due")} /></CRow>
       <CRow label="Urgency"><select className="field" aria-label="Urgency" value={w.urgency} onChange={up("urgency")}>{["High", "Medium", "Low"].map((x) => <option key={x}>{x}</option>)}</select></CRow>
@@ -929,5 +931,20 @@ function LogFollowUp({ w }: { w: WorkOrder }) {
       <button className="btn" onClick={() => { const how = window.prompt("Follow-up — how and what was said (e.g. Phoned Dana, deciding next week)"); if (how != null) s.logFollowUp(w.id, how); }}><Phone size={15} />Log follow-up</button>
       {last && <span className="text-[12.5px] text-ink-3">Followed up {n}× · last {fmtDate(last.at)} by {last.by}</span>}
     </span>
+  );
+}
+
+/** M-108: people with an active position at the work order's building who aren't already a contact role on it. */
+function BuildingContactsExtra({ w, classic }: { w: WorkOrder; classic?: boolean }) {
+  const people = useStore((s) => s.people);
+  const onWo = new Set(w.roles.map((r) => r.personId));
+  const at = peopleAtBuilding(people, w.buildingId).filter(({ p }) => !onWo.has(p.id) && !p.anonymizedAt);
+  if (!at.length) return null;
+  return (
+    <div className={classic ? "pt-1.5" : "mt-3 pt-2 border-t border-line"}>
+      <div className="label mb-1">At the building</div>
+      <ul className={classic ? "list-disc pl-5 text-[13.5px] space-y-0.5" : "space-y-1.5 text-[13px]"} aria-label="Building contacts">{at.map(({ p, positions }) => (
+        <li key={p.id}>{positions.join(", ")}, <Link className="text-primary" href={`/people?id=${p.id}`}>{p.name}</Link>{p.phone && <>, <a className="text-primary" href={`tel:${p.phone}`}>{p.phone}</a></>}{p.email && <>, <a className="text-primary" href={`mailto:${p.email}`}>{p.email}</a></>}</li>))}</ul>
+    </div>
   );
 }

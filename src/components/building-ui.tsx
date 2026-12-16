@@ -3,10 +3,16 @@ import { Building2, Check, MapPin, Pencil, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLookups, useStore } from "@/lib/store";
 import Link from "next/link";
-import { hasPos, parseLatLng } from "@/lib/logic";
+import { altAddressFields, buildingAltAddresses, hasPos, parseLatLng } from "@/lib/logic";
 import { useCan } from "@/lib/perms";
 import { apiEnabled, geocodeBuildings } from "@/lib/api";
 import type { Building } from "@/lib/types";
+
+/** M-332: alternate civic addresses, one per line. Keeps its own text while typing so a new line can be started. */
+export function AltAddresses({ b, onChange, label = "Other addresses", className = "field min-h-16" }: { b: { extraAddress?: string; moreAddresses?: string[] }; onChange: (x: { extraAddress?: string; moreAddresses?: string[] }) => void; label?: string; className?: string }) {
+  const [t, setT] = useState(() => buildingAltAddresses(b).join("\n"));
+  return <textarea aria-label={label} className={className} placeholder="One per line (other entrance, second street front)" value={t} onChange={(e) => { setT(e.target.value); onChange(altAddressFields(e.target.value)); }} />;
+}
 
 /** A building's name that opens its building page (T-45). */
 export function BuildingLink({ id, className, children }: { id?: number; className?: string; children?: React.ReactNode }) {

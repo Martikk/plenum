@@ -1003,12 +1003,31 @@ export function duplicateIds<T extends { id: number }>(rows: T[], key: (r: T) =>
   return new Set([...m.values()].filter((v) => v.length > 1).flat());
 }
 
+/** M-025: quoted hours not yet worked by a person on open work orders where they hold an unfinished role (GPP "Hrs Load"). */
+export function backlogHours(wos: { kind: string; closed?: boolean; roles: { personId?: number; status: string }[]; quotedTime?: { personId: number; hours: number }[]; time: { personId: number; hours: number }[] }[], personId: number): number {
+  let h = 0;
+  for (const w of wos) {
+    if (w.kind !== "WO" || w.closed || !w.roles.some((r) => r.personId === personId && r.status !== "Complete" && r.status !== "Declined")) continue;
+    const q = (w.quotedTime ?? []).filter((t) => t.personId === personId).reduce((a, t) => a + t.hours, 0);
+    const d = w.time.filter((t) => t.personId === personId).reduce((a, t) => a + t.hours, 0);
+    h += Math.max(0, q - d);
+  }
+  return Math.round(h * 10) / 10;
+}
+/** M-332: a building's alternate addresses, in order. */
+export const buildingAltAddresses = (b: { extraAddress?: string; moreAddresses?: string[] }) => [b.extraAddress, ...(b.moreAddresses ?? [])].filter((x): x is string => !!x?.trim());
+/** M-332: lines typed one per line → the stored fields (blank lines dropped). */
+export function altAddressFields(text: string): { extraAddress?: string; moreAddresses?: string[] } {
+  const l = text.split("\n").map((x) => x.trim()).filter(Boolean);
+  return { extraAddress: l[0], moreAddresses: l.length > 1 ? l.slice(1) : undefined };
+}
 /** Building civic address and parent checks (D-20); null when fine. */
-export function buildingFieldsError(b: { id?: number; province?: unknown; postal?: unknown; extraAddress?: unknown; parentBuildingId?: unknown; beltsIncluded?: unknown; description?: unknown }, parentOf?: (id: number) => number | undefined): string | null {
+export function buildingFieldsError(b: { id?: number; province?: unknown; postal?: unknown; extraAddress?: unknown; moreAddresses?: unknown; parentBuildingId?: unknown; beltsIncluded?: unknown; description?: unknown }, parentOf?: (id: number) => number | undefined): string | null {
   if (b.description != null && !(typeof b.description === "string" && b.description.length <= 1000)) return "Description is up to 1,000 characters";
   if (b.province != null && !(typeof b.province === "string" && PROVINCES.includes(b.province))) return "Pick a province";
   if (b.postal != null && !(typeof b.postal === "string" && postalOk(b.postal, "Canada"))) return "Postal code looks wrong (A1A 1A1)";
   if (b.extraAddress != null && !(typeof b.extraAddress === "string" && b.extraAddress.length <= 200)) return "Extra address is up to 200 characters";
+  if (b.moreAddresses != null && !(Array.isArray(b.moreAddresses) && b.moreAddresses.length <= 10 && b.moreAddresses.every((x) => typeof x === "string" && x.length <= 200))) return "Up to 10 more addresses of up to 200 characters";
   if (b.beltsIncluded != null && typeof b.beltsIncluded !== "boolean") return "Belts included is yes/no";
   if (b.parentBuildingId != null) {
     if (!Number.isInteger(b.parentBuildingId)) return "Pick a parent building";

@@ -91,6 +91,8 @@ export interface Building {
   hasCodes?: boolean;
   /** Civic address parts beyond street + city (D-20): province, postal code, an extra address line (other entrance, unit range). */
   province?: string; postal?: string; extraAddress?: string;
+  /** M-332: further alternate civic addresses (other entrances, a second street front), after extraAddress. */
+  moreAddresses?: string[];
   /** A parent building (e.g. tower within a complex) and whether belts are included in maintenance. */
   parentBuildingId?: number; beltsIncluded?: boolean;
   /** Free-text description of the building (M-326): "12-storey residential tower, 2 rooftop units", searchable. */
@@ -396,6 +398,8 @@ export interface TimeOff {
   id: number; personId: number; start: string; end: string; kind: "Vacation" | "Sick" | "Training" | "Stat holiday" | "Other"; note?: string;
   /** Partial days (M-221): off from this time on the first day / until this time on the last day ("HH:MM"); whole days when unset. */
   startTime?: string; endTime?: string;
+  /** M-225: don't email the notice for this save (push still goes). */
+  skipEmail?: boolean;
   status?: TimeOffStatus; /** Paid out in payroll on this date (M-224). */ paidDate?: string; requestedAt?: string; requestedBy?: string; decidedAt?: string; decidedBy?: string; decisionNote?: string;
 }
 

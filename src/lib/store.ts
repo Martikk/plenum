@@ -123,7 +123,7 @@ interface State extends Data {
   saveTimeOff: (t: Omit<TimeOff, "id"> & { id?: number }) => void;
   removeTimeOff: (id: number) => void;
   requestTimeOff: (t: { personId: number; kind: TimeOff["kind"]; start: string; end: string; note?: string; startTime?: string; endTime?: string }) => void;
-  decideTimeOff: (id: number, status: "Approved" | "Rejected" | "Withdrawn", note?: string) => void;
+  decideTimeOff: (id: number, status: "Approved" | "Rejected" | "Withdrawn", note?: string, skipEmail?: boolean) => void;
   /** Adds BC statutory holidays for a year as company holidays (skips dates already there); returns how many were added. */
   addStatHolidays: (year: number) => number;
   /** Draft credit note reversing an invoice (negated lines). */
@@ -517,7 +517,7 @@ export const useStore = create<State>()(
         }),
         removeTimeOff: (id) => set((s) => ({ timeOff: s.timeOff.filter((x) => x.id !== id) })),
         requestTimeOff: (t) => set((s) => ({ timeOff: [...s.timeOff, { ...t, id: Math.max(0, ...s.timeOff.map((x) => x.id)) + 1, status: "Requested", requestedAt: new Date().toISOString(), requestedBy: me() }] })),
-        decideTimeOff: (id, status, note) => set((s) => ({ timeOff: s.timeOff.map((x) => (x.id === id ? { ...x, status, decidedAt: new Date().toISOString(), decidedBy: me(), ...(note ? { decisionNote: note } : {}) } : x)) })),
+        decideTimeOff: (id, status, note, skipEmail) => set((s) => ({ timeOff: s.timeOff.map((x) => (x.id === id ? { ...x, status, decidedAt: new Date().toISOString(), decidedBy: me(), skipEmail: skipEmail || undefined, ...(note ? { decisionNote: note } : {}) } : x)) })),
         addStatHolidays: (year) => {
           const have = new Set(get().timeOff.filter((t) => t.personId === 0).map((t) => t.start));
           const add = bcStatHolidays(year).filter((h) => !have.has(h.date));

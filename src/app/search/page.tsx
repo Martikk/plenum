@@ -247,9 +247,9 @@ function Search() {
 
         {groups ? (
           <table className="tbl text-[13px]">
-            <thead><tr><th>{ent.columns.find((c) => c.key === groupBy)?.label}</th><th className="text-right">Count</th>{sums.map((c) => <th key={c.key} className="text-right">{c.label}</th>)}{ratios.map((r) => <th key={r.key} className="text-right">{r.label}</th>)}</tr></thead>
-            <tbody>{groups.map((g) => <tr key={g.key}><td>{g.key}</td><td className="text-right num">{g.n}</td>{sums.map((c) => <td key={c.key} className="text-right num">{fmt(c, g.sums[c.key])}</td>)}{ratios.map((r) => <td key={r.key} className="text-right num">{share(g.sums[r.num], g.sums[r.den])}</td>)}</tr>)}</tbody>
-            <tfoot><tr className="font-semibold"><td>Total</td><td className="text-right num">{rows.length}</td>{sums.map((c) => <td key={c.key} className="text-right num">{fmt(c, groups.reduce((a, g) => a + g.sums[c.key], 0))}</td>)}{ratios.map((r) => <td key={r.key} className="text-right num">{share(groups.reduce((a, g) => a + g.sums[r.num], 0), groups.reduce((a, g) => a + g.sums[r.den], 0))}</td>)}</tr></tfoot>
+            <thead><tr><th>{ent.columns.find((c) => c.key === groupBy)?.label}</th><th className="text-right">Count</th>{sums.map((c) => <th key={c.key} className="text-right">{c.label}</th>)}{ratios.map((r) => <th key={r.key} className="text-right">{r.label}</th>)}{(ent.distinct ?? []).map((d) => <th key={d.key} className="text-right">{d.label}</th>)}</tr></thead>
+            <tbody>{groups.map((g) => <tr key={g.key}><td>{g.key}</td><td className="text-right num">{g.n}</td>{sums.map((c) => <td key={c.key} className="text-right num">{fmt(c, g.sums[c.key])}</td>)}{ratios.map((r) => <td key={r.key} className="text-right num">{share(g.sums[r.num], g.sums[r.den])}</td>)}{(ent.distinct ?? []).map((d) => <td key={d.key} className="text-right num">{g.sets[d.key].size}</td>)}</tr>)}</tbody>
+            <tfoot><tr className="font-semibold"><td>Total</td><td className="text-right num">{rows.length}</td>{sums.map((c) => <td key={c.key} className="text-right num">{fmt(c, groups.reduce((a, g) => a + g.sums[c.key], 0))}</td>)}{ratios.map((r) => <td key={r.key} className="text-right num">{share(groups.reduce((a, g) => a + g.sums[r.num], 0), groups.reduce((a, g) => a + g.sums[r.den], 0))}</td>)}{(ent.distinct ?? []).map((d) => <td key={d.key} className="text-right num">{new Set(groups.flatMap((g) => [...g.sets[d.key]])).size}</td>)}</tr></tfoot>
           </table>
         ) : (
           <table className="tbl text-[13px]">

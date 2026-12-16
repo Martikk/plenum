@@ -21,7 +21,9 @@ export interface Field<R> { key: string; label: string; type: FieldType; group?:
 export interface Column<R> { key: string; label: string; get: (r: R, c: H) => V; kind?: "num" | "money" | "pct" | "date"; sum?: boolean; href?: (r: R) => string; group?: boolean }
 export interface Entity<R> { key: string; label: string; /** Name of the matching GamePlanPro "Find" screen (Classic layout). */ gpp?: string; rows: (c: H) => R[]; id: (r: R) => number | string; fields: Field<R>[]; columns: Column<R>[]; sort: string; desc?: boolean; history?: boolean;
   /** Extra "Report by" columns: one summed column as a share of another (e.g. productivity = billable ÷ actual hours). */
-  ratios?: { key: string; label: string; num: string; den: string }[] }
+  ratios?: { key: string; label: string; num: string; den: string }[];
+  /** Extra "Report by" columns counting distinct values across a group's rows (M-565: complexes over contracts). */
+  distinct?: { key: string; label: string; values: (r: R, c: H) => (string | number)[] }[] }
 
 /** M-212: a date confirmation is overdue when it was asked for 24 h+ ago, or the visit starts within 24 h, and nobody confirmed. */
 export const confirmLate = (r: { confirmRequestedAt?: string; confirmedAt?: string; start?: string }, now = Date.now()) =>
@@ -443,7 +445,7 @@ const building: Entity<Building> = {
   rows: (c) => c.buildings, id: (b) => b.id,
   fields: [
     { key: "ids", label: "ID(s)", type: "ids", get: (b) => b.id },
-    { key: "name", label: "Name / address", type: "text", get: (b) => `${b.name} ${b.address} ${b.extraAddress ?? ""}` },
+    { key: "name", label: "Name / address", type: "text", get: (b) => `${b.name} ${b.address} ${b.extraAddress ?? ""} ${(b.moreAddresses ?? []).join(" ")}` },
     { key: "desc", label: "Description", type: "text", get: (b) => b.description },
     { key: "streetNo", label: "Street #", type: "num", get: (b) => streetNumber(b.address) },
     { key: "city", label: "City", type: "select", options: cityOpts, get: (b) => b.city },
@@ -537,6 +539,11 @@ const person: Entity<Person> = {
   ],
 };
 const contract: Entity<Contract> = {
+  // M-565: GPP "Distinct Complex Count" / "Number of Contract Buildings" — a complex is the top parent building.
+  distinct: [
+    { key: "complexes", label: "Distinct complexes", values: (k, c) => k.buildingIds.map((id) => { let b = c.buildings.find((x) => x.id === id); for (let i = 0; b?.parentBuildingId != null && i < 20; i++) { const up = c.buildings.find((x) => x.id === b!.parentBuildingId); if (!up) break; b = up; } return b?.id ?? id; }) },
+    { key: "bldgs", label: "Distinct buildings", values: (k) => k.buildingIds },
+  ],
   key: "contract", label: "Contracts", sort: "id",
   rows: (c) => c.contracts, id: (k) => k.id,
   fields: [
@@ -823,11 +830,12 @@ export function runSearch<R>(e: Entity<R>, f: Filters, h: H, sort?: { key: strin
 export function groupRows<R>(e: Entity<R>, rows: R[], by: string, h: H) {
   const col = e.columns.find((c) => c.key === by)!;
   const sums = e.columns.filter((c) => c.sum);
-  const g = new Map<string, { key: string; n: number; sums: Record<string, number> }>();
+  const g = new Map<string, { key: string; n: number; sums: Record<string, number>; sets: Record<string, Set<string | number>> }>();
   for (const r of rows) {
     const k = String(col.get(r, h) ?? "—") || "—";
-    const x = g.get(k) ?? { key: k, n: 0, sums: Object.fromEntries(sums.map((s) => [s.key, 0])) };
+    const x = g.get(k) ?? { key: k, n: 0, sums: Object.fromEntries(sums.map((s) => [s.key, 0])), sets: Object.fromEntries((e.distinct ?? []).map((d) => [d.key, new Set<string | number>()])) };
     x.n++; for (const s of sums) { const v = s.get(r, h); if (typeof v === "number") x.sums[s.key] += v; }
+    for (const d of e.distinct ?? []) for (const v of d.values(r, h)) x.sets[d.key].add(v);
     g.set(k, x);
   }
   return [...g.values()].sort((a, b) => b.n - a.n);

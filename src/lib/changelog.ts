@@ -8,6 +8,16 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-05", title: "More addresses per building, backlog hours, building contacts on work orders",
+    items: [
+      "Buildings: list other civic addresses (another entrance, a second street front), one per line. They show on the card and are found by search.",
+      "Advanced search › Contracts › Report by shows distinct complexes and distinct buildings.",
+      "Home › Technicians now: 'Hrs load' shows quoted hours each tech hasn't worked yet on open jobs.",
+      "Work orders list the building's contacts (site contact, caretaker…) next to the work order's own contacts.",
+      "Time-off requests and decisions are emailed to people who don't have app notifications on. Tick 'Skip email notice' to send none.",
+    ],
+  },
+  {
     date: "2027-02-04", title: "Invoice detail per invoice, quote follow-ups, time entry author",
     items: [
       "Invoices: choose which detail the PDF shows (none, labour, materials or both) on each invoice. It is saved, so re-prints and emails match what was reviewed.",

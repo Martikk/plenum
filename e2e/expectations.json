@@ -666,7 +666,7 @@
   "^4 totals: Today,Yesterday,This week,Last week,This month,Last month \\| day rows \\+ week: 8 \\| can step back: true \\| axe: none$",
   "^5 chips: 2 \\| saved notify: \\[1,2\\] \\| told shown: true \\| mail to tech login: true true \\| list frozen: 403$",
   "^6 attach chip: 1 \\| saved file: loto-procedure\\.pdf application/pdf \\| link on notice: true \\| tech can open: 200 true \\| customer: 403 \\| unknown file refused: true$",
-  "^7 cols: Tech,Status,Now / next,Today,Hours logged,Open,WIP \\$,Day \\| rows: 8 \\| header: true \\| old panel gone: true$",
+  "^7 cols: Tech,Status,Now / next,Today,Hours logged,Open,Hrs load,WIP \\$,Day \\| rows: 8 \\| header: true \\| old panel gone: true$",
   "^8 customer: true \\| person: true \\| equipment: true \\| my: true$"
  ],
  "wave54-parity-r11": [
@@ -873,5 +873,12 @@
   "^3 entered by: save 200 \\| first kept true \\| second is the clerk true \\| header true \\| rows true true \\| search 2 true true \\| axe: clean$",
   "^4 presets in email: chips 2 \\| appended true \\| kept the draft true \\| axe: clean$",
   "^5 follow-up: chase before 1 result \\| shown true \\| saved 1 Phoned Dana, council decides next week \\| history true \\| chase after 0 results \\| column true 1 \\| axe: clean$"
+ ],
+ "wave83-parity-r37": [
+  "^1 addresses: saved \\[\"Rear entrance, 12 Cedar Lane\",\\[\"Parkade, 44 Cedar Ave\"\\]\\] \\| shown true \\| search 1 result \\| classic \"Rear entrance, 12 Cedar Lane\\\\nParkade, 44 Cedar Ave\" \\| 11 refused true \\| axe: clean$",
+  "^2 complexes: header true \\| total Total 2 4 2 3 \\| axe: clean$",
+  "^3 backlog: column true \\| Theo 4\\.0 \\| axe: clean$",
+  "^4 building contacts: modern Site Contact, Sam Site, 604-555-0160, sam@site\\.example \\| classic Site Contact, Sam Site, 604-555-0160, sam@site\\.example \\| axe: clean$",
+  "^5 time-off email: office request mails 2 not-sent \\| approved Approved Approved \\| emails to Theo 1 Time off approved sent \\| skip flag saved true \\| axe: clean$"
  ]
 }
