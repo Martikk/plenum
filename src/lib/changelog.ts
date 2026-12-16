@@ -8,6 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-10", title: "Several skills per role",
+    items: [
+      "Work order › Roles: tick every skill a job needs (for example Gas Fitter A and Backflow Ticket) and mark them Mandatory.",
+      "Only people with all mandatory skills can take the job from the open-jobs pool or be dropped on it in Dispatch; Dispatch suggests the best match.",
+      "Advanced search › Roles › Skill required finds roles by any of their skills.",
+    ],
+  },
+  {
     date: "2027-02-09", title: "See what changed on a record", for: ["office", "management"],
     items: [
       "Files & notes on organizations, buildings, units, contracts, people, projects, invoices and maintenance profiles now lists what each save changed, field by field (for example 'City: Burnaby → Vancouver'), with who saved it and when.",

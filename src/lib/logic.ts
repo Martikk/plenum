@@ -1139,3 +1139,12 @@ export function duplicateOrgIds(orgs: { id: number; name: string }[]): Set<numbe
   const by = new Map<string, number[]>(); for (const o of orgs) { const k = key(o.name); if (k) by.set(k, [...(by.get(k) ?? []), o.id]); }
   return new Set([...by.values()].filter((v) => v.length > 1).flat());
 }
+
+/** M-137: every skill a role asks for (the original single skill plus any added ones). */
+export function roleSkills(r: { skill?: string; skills?: string[] }): string[] {
+  return [...new Set([r.skill, ...(r.skills ?? [])].filter((x): x is string => !!x))];
+}
+/** Skills of a role that the person lacks (empty = fits). */
+export function missingSkills(r: { skill?: string; skills?: string[] }, p?: { skills?: string[] }): string[] {
+  return roleSkills(r).filter((k) => !(p?.skills ?? []).includes(k));
+}

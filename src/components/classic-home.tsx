@@ -9,7 +9,7 @@ import { useState, type ReactNode } from "react";
 import { Download, Hand, Maximize2, Plus, Trash2 } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { deriveStatus, fmtDate, fmtDateTime, ymd } from "@/lib/logic";
+import { deriveStatus, fmtDate, fmtDateTime, missingSkills, roleSkills, ymd } from "@/lib/logic";
 import type { Notice, Role, WorkOrder } from "@/lib/types";
 import { NoticeAttach, NoticeFile } from "./notices";
 import { RoleStatusBadge, UrgencyTag, WOStatusBadge } from "@/components/ui";
@@ -166,7 +166,7 @@ function WoTable({ items, empty, pool, held, me }: { items: Item[]; empty: strin
             const others = w.roles.filter((x) => x !== r && x.personId && TECH.includes(x.type) && x.type !== "Team Leader").map((x) => L.person(x.personId)?.name).filter(Boolean);
             const lead = L.person(w.roles.find((x) => x.type === "Team Leader")?.personId)?.name;
             const parts = w.materials.filter((m) => m.status && !["Taken from Truck", "Tech Received", "Office Received"].includes(m.status)).length;
-            const fits = !r?.skill || (meP?.skills ?? []).includes(r.skill);
+            const fits = !r || !missingSkills(r, meP).length;
             return (
               <tr key={`${w.id}-${r?.id ?? 0}`}>
                 <td className="whitespace-nowrap"><Link className="num text-primary font-semibold" href={`/work-orders/view?id=${w.id}`}>{w.id}</Link>
@@ -184,7 +184,7 @@ function WoTable({ items, empty, pool, held, me }: { items: Item[]; empty: strin
                 <td>{others.join(", ")}</td>
                 <td>{lead}</td>
                 <td className="whitespace-nowrap">{w.onHold ? "On hold" : deriveStatus(w)}{parts > 0 && <div className="text-[12px]" style={{ color: "var(--warn)" }}>{parts} part{parts === 1 ? "" : "s"} pending</div>}<div><PartsCount w={w} /></div></td>
-                <td>{r ? <>{r.type}{r.skill ? <div className="text-[12px] text-ink-3">{r.skill}{r.skillRequired ? " (req.)" : ""}</div> : null}</> : ""}</td>
+                <td>{r ? <>{r.type}{roleSkills(r).length ? <div className="text-[12px] text-ink-3">{roleSkills(r).join(", ")}{r.skillRequired ? " (req.)" : ""}</div> : null}</> : ""}</td>
                 <td className="num whitespace-nowrap">{fmtDate(w.createdAt)}</td>
               </tr>);
           })}

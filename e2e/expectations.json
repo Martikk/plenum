@@ -907,5 +907,10 @@
  "wave87-parity-r41": [
   "^1 org: saves 200 200 200 \\| change rows 2 \\| latest: City: Burnaby → Vancouver; Short name: — → Harbour \\| version 2: Phone: 604-555-0100 → 604-555-0199; Categories: added Strata \\| axe: clean$",
   "^2 unit: change rows 1 \\| latest: Serial: SN-1 → SN-1A; Filters: 1 added; Warranty until: — → \\d{4}-\\d{2}-\\d{2}[T\\d:.Z]* \\| no version diffs \\| axe: clean$"
+ ],
+ "wave88-parity-r42": [
+  "^1 edit: saved skills \\[\"Gas Fitter A\",\"Backflow Ticket\"\\] \\| mandatory true \\| shown Gas Fitter A, Backflow Ticket · required \\| axe: clean$",
+  "^2 pool: gina 403 This job needs a skill you don't have: Backflow Ticket \\| bo 200 \\| holder 51$",
+  "^3 search: backflow 1 result \\| gas 1 result \\| controls 0 results$"
  ]
 }

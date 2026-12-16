@@ -2,7 +2,7 @@
  * Advanced search: every register is described here as filters + columns (no UI). The search page renders any of them
  * with the same features: filters kept in the URL, sorting, group-by totals ("report"), selection, CSV, saved searches.
  */
-import { timeOffDays, invoicePo, materialSell, buildingsNear, contractRoles, deriveStatus, duplicateBuildingIds, duplicateOrgIds, pmPeriodOf, streetNumber, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
+import { roleSkills, timeOffDays, invoicePo, materialSell, buildingsNear, contractRoles, deriveStatus, duplicateBuildingIds, duplicateOrgIds, pmPeriodOf, streetNumber, economics, orgCategories, etaLate, invoiceGst, invoiceSubtotal, invoiceTotal, materialStage, needsBill, normSize, quoteFollowUp, unitDone, unitFilters } from "./logic";
 import { BUILDING_POSITIONS, DECLINE_REASONS, MATERIAL_STATUSES, ORG_POSITIONS, ORG_STATUSES, SKILLS } from "./types";
 import { TECH_ROLES } from "./types";
 import type { Building, Contract, Equipment, Invoice, MaterialEntry, Org, Person, PriceItem, Procedure, Project, Role, Task, TimeEntry, TimeOff, WorkOrder } from "./types";
@@ -200,7 +200,7 @@ const roles: Entity<RoleRow> = {
     { key: "range", label: "Scheduled during (overlaps)", type: "date", get: (x) => roleDays(x.r) },
     { key: "confirm", label: "Date confirmation", type: "select", options: () => [["requested", "Requested, not confirmed"], ["late", "Requested, overdue (asked 24 h+ ago or starts within 24 h)"], ["confirmed", "Confirmed"]],
       get: (x) => (x.r.confirmedAt ? "confirmed" : x.r.confirmRequestedAt ? (confirmLate(x.r) ? ["requested", "late"] : "requested") : null) },
-    { key: "skill", label: "Skill required", type: "select", options: (c) => opt(uniq(c.workOrders.flatMap((w) => w.roles.map((r) => r.skill)))), get: (x) => x.r.skill },
+    { key: "skill", label: "Skill required", type: "select", options: (c) => opt(uniq(c.workOrders.flatMap((w) => w.roles.flatMap((r) => roleSkills(r))))), get: (x) => roleSkills(x.r) },
     { key: "instr", label: "Instructions", type: "text", get: (x) => x.r.instruction },
     { key: "woIds", label: "WO ID(s)", type: "ids", get: (x) => x.w.id },
     { key: "kind", label: "WO / Quote", type: "select", options: () => [["WO", "Work order"], ["QO", "Quote"]], get: (x) => x.w.kind },

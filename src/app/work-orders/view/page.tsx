@@ -25,7 +25,9 @@ import {
   Avatar, Empty, Field, InvoiceStatusBadge, MarginMeter, QuoteStatusBadge, RoleStatusBadge, UrgencyTag, WOStatusBadge,
 } from "@/components/ui";
 import type { MaterialType, QuoteStatus, RoleStatus, RoleType, TimeType, WorkOrder } from "@/lib/types";
-import { SCHEDULE_COLORS, TECH_ROLES } from "@/lib/types";
+import { SCHEDULE_COLORS, SKILLS, TECH_ROLES } from "@/lib/types";
+import type { Skill } from "@/lib/types";
+import { roleSkills } from "@/lib/logic";
 import { WOFiles } from "@/components/files";
 import { CloseJob } from "@/components/close-job";
 import { EmailButton } from "@/components/email";
@@ -393,6 +395,23 @@ function Overview({ w }: { w: WorkOrder }) {
   );
 }
 
+/** M-137: the skills a tech role needs, and whether they are mandatory (only people with all of them can take it). */
+function RoleSkillsEdit({ w, roleId }: { w: WorkOrder; roleId: number }) {
+  const s = useStore(); const r = w.roles.find((x) => x.id === roleId)!; const list = roleSkills(r);
+  const office = hasPerm(s, "office.records");
+  const set = (skills: string[], req = !!r.skillRequired) => s.updateWO(w.id, { roles: w.roles.map((x) => (x.id === roleId ? { ...x, skill: undefined, skills: skills as Skill[], skillRequired: skills.length ? req : undefined } : x)) });
+  if (!office) return list.length ? <div className="text-[12px] text-ink-3 font-normal whitespace-normal">{list.join(", ")}{r.skillRequired ? " · required" : ""}</div> : null;
+  return (
+    <details className="text-[12px] font-normal mt-0.5">
+      <summary className="cursor-pointer text-ink-3 whitespace-normal">{list.length ? `${list.join(", ")}${r.skillRequired ? " · required" : ""}` : "Skills…"}</summary>
+      <fieldset className="mt-1 grid gap-0.5 p-2 rounded-md border border-line bg-surface min-w-[220px]" aria-label={`Skills needed for ${r.type}`}>
+        {SKILLS.map((k) => <label key={k} className="inline-flex items-center gap-1.5"><input type="checkbox" checked={list.includes(k)} onChange={(e) => set(e.target.checked ? [...list, k] : list.filter((x) => x !== k))} />{k}</label>)}
+        <label className="inline-flex items-center gap-1.5 mt-1 pt-1 border-t border-line font-medium"><input type="checkbox" disabled={!list.length} checked={!!r.skillRequired} onChange={(e) => set(list, e.target.checked)} />Mandatory</label>
+      </fieldset>
+    </details>
+  );
+}
+
 function Roles({ w }: { w: WorkOrder }) {
   const s = useStore();
   const L = useLookups();
@@ -415,7 +434,7 @@ function Roles({ w }: { w: WorkOrder }) {
             const tech = TECH_ROLES.includes(r.type);
             return (
               <tr key={r.id}>
-                <td className="font-medium whitespace-nowrap">{r.type}{r.skill && <div className="text-[12px] text-ink-3 font-normal">{r.skill}{r.skillRequired ? " · required" : ""}</div>}</td>
+                <td className="font-medium whitespace-nowrap">{r.type}{tech && <RoleSkillsEdit w={w} roleId={r.id} />}</td>
                 <td>{p ? <span className="inline-flex items-center gap-2"><Avatar initials={p.initials} />{p.name}</span> : <span className="text-ink-3">Unassigned</span>}
                   <RoleInstruction w={w} roleId={r.id} text={r.instruction} /></td>
                 <td className="num whitespace-nowrap text-ink-2">{r.start ? <>{fmtDateTime(r.start)}<span className="text-ink-3"> – {new Date(r.end!).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}</span></> : tech ? <Link href="/dispatch" className="text-primary">Schedule</Link> : "—"}</td>

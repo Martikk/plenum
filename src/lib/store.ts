@@ -541,7 +541,7 @@ export const useStore = create<State>()(
             ...structuredClone(src), id, name: `${b.name}-${id}-${src.kind}`, createdAt: new Date().toISOString(), copiedFrom: src.id,
             closed: false, onHold: false, callback: false, requestedOnline: undefined, workPerformed: undefined,
             quoteStatus: src.kind === "QO" ? "Draft" : undefined, quoteSentAt: undefined, pricingAlertAt: undefined, pricePending: src.kind === "QO",
-            roles: src.roles.filter((r) => r.type !== "Service Coordinator").map((r) => techTypes.includes(r.type) ? { id: nid(), type: r.type, status: "Holding" as RoleStatus, skill: r.skill, skillRequired: r.skillRequired, instruction: r.instruction } : { ...r, id: nid() }),
+            roles: src.roles.filter((r) => r.type !== "Service Coordinator").map((r) => techTypes.includes(r.type) ? { id: nid(), type: r.type, status: "Holding" as RoleStatus, skill: r.skill, skills: r.skills, skillRequired: r.skillRequired, instruction: r.instruction } : { ...r, id: nid() }),
             time: [], materials: [],
             history: [hist("Change", `Copied from #${src.id}`)],
           };

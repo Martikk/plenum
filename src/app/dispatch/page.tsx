@@ -7,6 +7,7 @@ import clsx from "clsx";
 import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw, GripVertical, Lock, AlertTriangle, Info, Palmtree, CheckCircle2, Map as MapIcon } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
+import { missingSkills, roleSkills } from "@/lib/logic";
 import { customerVisit, nextFreeSlot, offDuring, offHours, offOn, offPartial, offWindow, timeOffBlocks, ymd } from "@/lib/logic";
 import { TimeOffPanel } from "@/components/timeoff";
 import { Avatar, RoleStatusBadge, UrgencyTag, PageHeader } from "@/components/ui";
@@ -96,7 +97,7 @@ export default function Dispatch() {
   const place = (drag: Drag, p: Person, min: number, onDate: Date) => {
     const w = L.wo(drag.woId)!; const r = w.roles.find((x) => x.id === drag.roleId)!;
     if (!canDropOn(p)) { flash(selfOnly ? "Senior techs can schedule only themselves" : "Read-only for this persona", "warn"); return; }
-    if (r.skill && r.skillRequired && !p.skills?.includes(r.skill)) { flash(`${p.name} lacks required skill: ${r.skill}`, "warn"); return; }
+    if (r.skillRequired && missingSkills(r, p).length) { flash(`${p.name} lacks required skill: ${missingSkills(r, p).join(", ")}`, "warn"); return; }
     const start = new Date(onDate); start.setHours(START_H, 0, 0, 0); start.setMinutes(start.getMinutes() + Math.min(min, SPAN * 60 - 30));
     const end = new Date(start.getTime() + drag.durMin * 60000);
     // M-221: a partial day off blocks only its hours; the rest of the day can be booked.
@@ -170,7 +171,7 @@ export default function Dispatch() {
           <div className="font-medium truncate mt-0.5">{b?.name}{b?.zone && <span className="ml-1.5 text-[11px] font-normal px-1 rounded bg-sunken text-ink-3">{b.zone}</span>}</div>
           <div className="text-[12.5px] text-ink-2 line-clamp-2">{w.customerRequest}</div>
           <AccountIssueBanner c={L.contract(w.contractId)} compact />
-          <div className="text-[11.5px] text-ink-3 mt-1">{r.type}{r.skill ? ` · ${r.skill}${r.skillRequired ? " (req.)" : ""}` : ""}{r.status === "Declined" && r.personId ? ` · declined by ${L.person(r.personId)?.initials}` : ""}</div>
+          <div className="text-[11.5px] text-ink-3 mt-1">{r.type}{roleSkills(r).length ? ` · ${roleSkills(r).join(", ")}${r.skillRequired ? " (req.)" : ""}` : ""}{r.status === "Declined" && r.personId ? ` · declined by ${L.person(r.personId)?.initials}` : ""}</div>
           {!readOnly && kb?.roleId !== r.id && <button className="btn btn-sm mt-1.5" onClick={() => setKb({ roleId: r.id, pid: selfOnly ? String(me.id) : "", date: ymd(day), time: "08:00", hours: Math.max(0.5, dur / 60) })}>Schedule…</button>}
           {kb?.roleId === r.id && (
             <form className="mt-2 grid grid-cols-2 gap-1.5 text-[12.5px]" aria-label={`Schedule #${w.id} ${r.type}`} onSubmit={(e) => {
@@ -185,7 +186,7 @@ export default function Dispatch() {
               <label><span className="label">Hours</span><input type="number" min={0.5} max={12} step={0.5} className="field !h-8 num" value={kb.hours} onChange={(e) => setKb({ ...kb, hours: Number(e.target.value) || 0.5 })} /></label>
               <div className="flex items-end gap-1"><button className="btn btn-primary btn-sm">Schedule</button><button type="button" className="btn btn-sm" onClick={() => setKb(null)}>Cancel</button></div>
             </form>)}
-          {!readOnly && (() => { const sug = bal.suggest(r.skill, r.skillRequired); return sug ? <div className="text-[11.5px] mt-0.5" style={{ color: "var(--primary)" }}>Suggest: {sug.name} · {(bal.load.get(sug.id) ?? 0).toFixed(0)}h this week</div> : null; })()}
+          {!readOnly && (() => { const sug = bal.suggest(roleSkills(r), r.skillRequired); return sug ? <div className="text-[11.5px] mt-0.5" style={{ color: "var(--primary)" }}>Suggest: {sug.name} · {(bal.load.get(sug.id) ?? 0).toFixed(0)}h this week</div> : null; })()}
         </div>
       </div>
     );

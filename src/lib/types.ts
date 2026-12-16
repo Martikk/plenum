@@ -214,6 +214,8 @@ export interface Role {
   /** M-211: when the role was added (server stamp; roles from before R26 have none). */
   createdAt?: string;
   start?: string; end?: string; instruction?: string; skill?: Skill; skillRequired?: boolean;
+  /** M-137: further skills the job needs (GPP lists several per role); `skillRequired` makes all of them mandatory. */
+  skills?: Skill[];
   /** Role alert (T-8, M-628): "late" (default) emails when `status` isn't reached by `by`; "reached" emails once it is.
    *  `to`: people to email (staff or customer contacts; 0 = whoever holds the role). None = coordinators + safety list. */
   remindIfNotStatus?: { status: RoleStatus; by: string; when?: "late" | "reached"; to?: number[] };
