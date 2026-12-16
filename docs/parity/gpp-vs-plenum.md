@@ -179,7 +179,7 @@ Status: ✅ same · ≈ different but covers the need · ◐ partial · ✗ miss
 | M-107 | WO Main › Building Access (Show/Hide Info) | output | ✅ | P3 | Classic 'Building Access' disclosure; Modern Site card + Access codes reveal (src/components/site-codes.tsx) | Plenum adds encrypted codes with logged reveal. | — |
 | M-108 | WO Main › Building Contacts | output | ≈ | P3 | Classic 'Building Contacts' (from WO contact roles); Modern Contacts card | Uses WO contact roles, not building positions; building contacts only if added as roles. Consider showing building people too (S). | — | ✅ done in R37
 | M-109 | WO Main › Bill Type | field | ✅ | P3 | Overview/Classic 'Bill type' | — | — |
-| M-110 | WO Main › Date Due | field | ≈ | P3 | Overview 'Due date' (date only) | No time of day on due; SLA response times are in contract Response Time Hrs. | — |
+| M-110 | WO Main › Date Due | field | ≈ | P3 | Overview 'Due date' (date only) | No time of day on due; SLA response times are in contract Response Time Hrs. | — | ✅ done in R45
 | M-111 | WO Main › Urgency | field | ✅ | P3 | Overview/Classic 'Urgency' | — | — |
 | M-112 | WO Main › Notes banner (bldg access; 'N notes need review – View') | output | ✅ | P3 | Classic 'Notes' ('{n} notes need review' + View); Modern Alert banner (src/components/wo-extra.tsx) | — | — |
 | M-113 | WO Main › Customer Request | field | ✅ | P3 | Overview/Classic 'Customer request' | Shown on portal and documents. | — |
