@@ -14,6 +14,8 @@ import { EmailAboutButton } from "@/components/email";
 import { PrivacyPanel } from "@/components/privacy";
 import { BulkHandoff } from "@/components/wave7";
 import { RecordFiles } from "@/components/record-files";
+import { HoursSummary } from "@/components/hours-summary";
+import { Tasks } from "@/components/tasks";
 import { useCan, hasPerm } from "@/lib/perms";
 import { apiEnabled, users, type UserRow } from "@/lib/api";
 import { ClassicCard, ClassicSearch, CRow, CTable, RO, type Layout } from "@/components/classic";
@@ -68,6 +70,9 @@ export function ClassicPersonCard({ id, setLayout }: { id: number; setLayout: (l
       { key: "main", label: "Main", render: () => <PersonMain key={JSON.stringify(p)} p={p} /> },
       { key: "active", label: "Active Assignments", count: active.length, render: () => <>{grid(active, "Active assignments")}{p.kind === "staff" && <div className="mt-4"><BulkHandoff personId={p.id} /></div>}{!p.anonymizedAt && <div className="mt-4"><MergeInto kind="person" keepId={p.id} /></div>}</> },
       { key: "past", label: "Past Assignments", count: past.length, render: () => grid(past, "Past assignments") },
+      // M-246 / M-306: the person's time summary and reminder notes (tasks assigned to them), for the office.
+      ...(p.kind === "staff" && hasPerm(s, "office.records") ? [{ key: "time", label: "Time Summary", render: () => <HoursSummary personId={p.id} title={`Time summary · ${p.name}`} id="person-hours" note="From this person's time entries on the work orders loaded here. Payroll uses the approved timesheet." /> },
+        { key: "reminders", label: "Reminder Notes", count: s.tasks.filter((t) => t.assigneeId === p.id && !t.done).length, render: () => <Tasks forPerson={p.id} title={`Reminders & tasks · ${p.name}`} /> }] : []),
       { key: "privacy", label: "Personal Information", render: () => <PrivacyPanel p={p} /> },
       // M-292/M-311: dated notes, files (signed forms, certificates) and the change history, for the office.
       ...(hasPerm(s, "office.records") && !p.anonymizedAt ? [{ key: "files", label: "History & Files", render: () => <RecordFiles kind="person" id={p.id} title="Person files & notes" /> }] : []),

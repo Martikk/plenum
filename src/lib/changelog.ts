@@ -8,6 +8,13 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-12", title: "Time summary and reminders on a person's card", for: ["office", "management"],
+    items: [
+      "Staff cards show the person's hours: today, yesterday, this and last week, this and last month, and each day of a week (Classic: 'Time Summary' tab).",
+      "Staff cards list the reminders and tasks assigned to that person; add one right there (Classic: 'Reminder Notes' tab).",
+    ],
+  },
+  {
     date: "2027-02-11", title: "GamePlanPro import keeps more, notices to CSV", for: ["office", "management"],
     items: [
       "Import › Organizations: parent organization, short name, phone and email.",

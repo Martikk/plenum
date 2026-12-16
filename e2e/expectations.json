@@ -917,5 +917,9 @@
   "^1 import: orgs 2 ready \\(2 new, 0 update\\) / none skipped \\| parent 501 \\| short/phone/email HG 604-555-0100 office@example\\.com \\| contacts 1 ready \\(1 new, 0 update\\) / 1 row\\(s\\) skipped \\| person Jane Example JE Ms\\. org 502$",
   "^2 contact form: salutation Ms\\. \\| axe: clean$",
   "^3 notices csv: company-notices-DATE\\.csv \\| header ID,Note,Alert,Until,By,Date,File \\| rows 2 \\| first 2,Gas leak protocol updated,Yes \\| axe: clean$"
+ ],
+ "wave90-parity-r44": [
+  "^1 card: Time summary · Theo Tech \\| today 2\\.00 h \\| yesterday 1\\.50 h \\| tasks Renew gas ticket \\| added for 50 \\| axe: clean$",
+  "^2 classic: tabs Time Summary,Reminder Notes2 \\| today 2\\.00 h \\| reminder shown true \\| axe: clean$"
  ]
 }

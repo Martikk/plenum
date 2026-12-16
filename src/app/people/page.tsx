@@ -1,4 +1,6 @@
 "use client";
+import { HoursSummary } from "@/components/hours-summary";
+import { Tasks } from "@/components/tasks";
 import { hasPerm } from "@/lib/perms";
 import { duplicateIds, dupKey, linkableOrgs, normPostal, recordExtrasError } from "@/lib/logic";
 import { MailFields } from "@/components/org-fields";
@@ -123,6 +125,8 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
         )}
       </div>
       {p && p.kind === "staff" && <BulkHandoff personId={p.id} />}
+      {p && p.kind === "staff" && hasPerm(s, "office.records") && <HoursSummary personId={p.id} title={`Time summary · ${p.name}`} id="person-hours" note="From this person's time entries on the work orders loaded here. Payroll uses the approved timesheet." />}
+      {p && p.kind === "staff" && hasPerm(s, "office.records") && <Tasks forPerson={p.id} title={`Reminders & tasks · ${p.name}`} />}
       {p && p.kind === "contact" && <PositionsPanel p={p} canEdit={canEdit && !p.anonymizedAt} />}
       {p && p.kind === "contact" && <ContractRolesPanel p={p} />}
       {p && p.kind === "contact" && canEdit && !p.anonymizedAt && <HandoverPanel p={p} />}

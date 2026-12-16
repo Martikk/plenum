@@ -9,17 +9,18 @@ import { canDeleteTask, fmtDate, ymd } from "@/lib/logic";
 import { useCan } from "@/lib/perms";
 
 /** Tasks & reminders. `woId` → tasks on that record; `mine` → tasks assigned to the current user. */
-export function Tasks({ woId, mine, title = "Tasks" }: { woId?: number; mine?: boolean; title?: string }) {
+/** `forPerson` (M-306): the person card's reminders — tasks assigned to that person, new ones default to them. */
+export function Tasks({ woId, mine, title = "Tasks", forPerson }: { woId?: number; mine?: boolean; title?: string; forPerson?: number }) {
   const s = useStore();
   const me = PERSONAS[s.persona]?.personId;
   const staff = s.people.filter((p) => p.kind === "staff");
   const today = ymd(new Date());
-  const [f, setF] = useState({ text: "", assigneeId: me ?? staff[0].id, due: "", dueTime: "", remind: false });
+  const [f, setF] = useState({ text: "", assigneeId: forPerson ?? me ?? staff[0].id, due: "", dueTime: "", remind: false });
   const add = (assigneeId: number) => { s.saveTask({ text: f.text.trim(), assigneeId, due: f.due || undefined, dueTime: f.due && f.dueTime ? f.dueTime : undefined, remind: f.due && f.remind ? true : undefined, done: false, woId }); setF({ ...f, text: "", dueTime: "", remind: false }); };
   const [showDone, setShowDone] = useState(false);
-  const list = s.tasks.filter((t) => (woId ? t.woId === woId : true) && (mine ? t.assigneeId === me : true) && (showDone || !t.done))
+  const list = s.tasks.filter((t) => (woId ? t.woId === woId : true) && (mine ? t.assigneeId === me : true) && (forPerson != null ? t.assigneeId === forPerson : true) && (showDone || !t.done))
     .sort((a, b) => Number(a.done) - Number(b.done) || (a.due ?? "9999").localeCompare(b.due ?? "9999"));
-  const doneCount = s.tasks.filter((t) => (woId ? t.woId === woId : true) && (mine ? t.assigneeId === me : true) && t.done).length;
+  const doneCount = s.tasks.filter((t) => (woId ? t.woId === woId : true) && (mine ? t.assigneeId === me : true) && (forPerson != null ? t.assigneeId === forPerson : true) && t.done).length;
   const who = (id: number) => s.people.find((p) => p.id === id)?.name ?? "—";
   const can = useCan(); const meP = { id: me ?? -1, name: s.people.find((p) => p.id === me)?.name };
 
