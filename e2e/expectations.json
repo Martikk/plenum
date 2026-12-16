@@ -934,5 +934,9 @@
   "^1 import: 3 ready \\(3 new, 0 update\\) / 1 row\\(s\\) skipped / axe: clean \\| saved 81:Active/org1/\\d+ 82:Planning/parent81 83:Done$",
   "^2 re-import: milestone saved 200 \\| 3 ready \\(0 new, 3 update\\) / 1 row\\(s\\) skipped \\| status On hold \\| milestones 1 \\| wiki Site notes$",
   "^3 list: tower true \\| phase true \\| axe: clean$"
+ ],
+ "wave94-parity-r48": [
+  "^1 phone 375: thead absolute \\| row block \\| person label Person \\| no sideways page scroll true \\| time labels Who/Date/Type \\| axe: clean$",
+  "^2 desktop 1400: thead static \\| row table-row \\| person label Person \\| no sideways page scroll true \\| time labels Who/Date/Type \\| axe: clean$"
  ]
 }

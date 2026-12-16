@@ -1,4 +1,5 @@
 "use client";
+import { StackLabels } from "@/components/stack-tables";
 import { AccountIssueBanner, PreAuthNote, WOBillingFields } from "@/components/contract-parties";
 import { BuildingLink } from "@/components/building-ui";
 import { SiteCodes } from "@/components/site-codes";
@@ -60,7 +61,7 @@ import type { NoteFlag } from "@/lib/types";
 type Tab = "overview" | "roles" | "materials" | "time" | "invoices" | "files" | "history";
 
 export default function Page() {
-  return <Suspense><WODetail /></Suspense>;
+  return <Suspense><StackLabels /><WODetail /></Suspense>;
 }
 
 function WODetail() {
@@ -427,7 +428,7 @@ function Roles({ w }: { w: WorkOrder }) {
   const staffLabel = useStaffLabel();
   return (
     <div className="card overflow-hidden">
-      <table className="tbl">
+      <table className="tbl tbl-stack">
         <thead><tr><th>Role</th><th>Person</th><th>Scheduled</th><th>Date confirmed</th><th>Status</th><th></th></tr></thead>
         <tbody>
           {w.roles.map((r, idx) => {
@@ -547,7 +548,7 @@ function Materials({ w }: { w: WorkOrder }) {
         return (
           <div key={key} className="card overflow-hidden">
             <div className="px-4 h-11 flex items-center border-b border-line font-semibold">{title}</div>
-            <table className="tbl">
+            <table className="tbl tbl-stack">
               <thead><tr><th>Type</th><th>Item</th>{!quoted && <th>Purchasing</th>}<th className="text-right">Qty</th><th className="text-right">Unit cost</th><th className="text-right">Cost +PST</th><th className="text-right">Sell</th><th></th></tr></thead>
               <tbody>
                 {rows.map((m, idx) => {
@@ -619,7 +620,7 @@ function Time({ w }: { w: WorkOrder }) {
           <div key={key} className="card overflow-hidden">
             <div className="px-4 h-11 flex items-center justify-between border-b border-line"><span className="font-semibold">{title}</span>
               <span className="num text-ink-2">{w[key].reduce((a, t) => a + t.hours, 0).toFixed(1)} h</span></div>
-            <table className="tbl">
+            <table className="tbl tbl-stack">
               <thead><tr><th>Who</th><th>Date</th><th>Type</th><th className="text-right">Hours</th><th>Note</th>{key === "time" && <th>Entered by</th>}<th></th></tr></thead>
               <tbody>
                 {w[key].map((t, idx) => { const p = L.person(t.personId)!; return (
@@ -699,7 +700,7 @@ function Billing({ w }: { w: WorkOrder }) {
       </div>
       <div className="card overflow-hidden">
         {invs.length === 0 ? <Empty>No invoices yet.</Empty> : (
-          <table className="tbl"><thead><tr><th>Invoice</th><th>Date</th><th>Type</th><th className="text-right">Subtotal</th><th>Status</th></tr></thead>
+          <table className="tbl tbl-stack"><thead><tr><th>Invoice</th><th>Date</th><th>Type</th><th className="text-right">Subtotal</th><th>Status</th></tr></thead>
             <tbody>{invs.map((i) => (
               <tr key={i.id} className="cursor-pointer" onClick={() => router.push(`/invoices?open=${i.id}`)}>
                 <td className="num font-semibold text-primary">{i.id}</td><td className="num">{fmtDate(i.date)}</td>

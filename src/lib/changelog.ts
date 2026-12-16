@@ -8,6 +8,12 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-16", title: "Work orders read better on a phone",
+    items: [
+      "On a phone, a work order's roles, time, materials and invoices show as cards, each value with its column name, instead of a table you scroll sideways.",
+    ],
+  },
+  {
     date: "2027-02-15", title: "Import projects from GamePlanPro", for: ["office", "management"],
     items: [
       "Import › Projects: name, status, customer, start and due dates, description, parent project and budget. GamePlanPro statuses map to Plenum's: Draft → Planning, Started → Active, Hold → On hold, Complete / Closed → Done, Cancelled → Cancelled.",
