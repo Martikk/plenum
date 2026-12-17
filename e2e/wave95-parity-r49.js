@@ -1,6 +1,6 @@
 // Parity release R49: a statement and a quote statement include organizations at every level under the account, the
 // same set the organization card totals (M-314; on screen and in the server PDF); Admin › Security policy is read-only
-// for a user administrator who can't change company settings (M-704); axe.
+// for a user administrator who can't change company settings (M-704); R51: the card's outstanding amount says it's before GST; axe.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -55,7 +55,10 @@ const cell = async (table, rowText, header, keyHeader) => { const hs = (await ta
   // the organization card's outstanding total and the statement agree on which invoices count
   await p.goto(B + '/orgs?id=1'); await p.waitForTimeout(2500); await layout(p, 'Modern');
   const card = await p.getByText(/Outstanding/).first().locator('..').innerText().catch(() => 'n/a');
-  console.log('2 quote statement row:', qrow, '| card:', card.replace(/\s+/g, ' ').trim().slice(0, 60));
+  await layout(p, 'Classic');
+  const classic = (await p.getByText(/^Outstanding before GST/).first().innerText().catch(() => 'n/a')).replace(/\s+/g, ' ').trim();
+  await layout(p, 'Modern');
+  console.log('2 quote statement row:', qrow, '| card:', card.replace(/\s+/g, ' ').trim().slice(0, 60), '| classic:', classic);
 
   // 3 server PDF statement (emailed to the customer) renders; which invoices it lists is covered by the API unit test r49
   const pdf = await fetch(API + '/api/pdf/statement/1', { headers: H(t) });

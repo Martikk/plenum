@@ -8,6 +8,12 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-19", title: "Organization balance says it's before GST",
+    items: [
+      "The outstanding amount on an organization card is now labelled \"before GST\", so it isn't mistaken for the statement's balance due, which includes GST.",
+    ],
+  },
+  {
     date: "2027-02-18", title: "Read notifications stay read on every device",
     items: [
       "Notifications you open or mark as read in the bell are remembered for your login, so your phone and your desk computer show the same unread count.",

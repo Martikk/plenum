@@ -73,7 +73,7 @@ export function ClassicOrgCard({ id, setLayout }: { id: number; setLayout: (l: L
   const projects = s.projects.filter((p) => p.orgId != null && ids.has(p.orgId));
   const outstanding = invs.filter((i) => i.status === "Sent" && !i.paidByCard).reduce((a, i) => a + invoiceSubtotal(i), 0);
   return <ClassicCard icon={Building} id={o.id} title={o.name} sub={o.category} back={{ href: "/orgs", label: "Organizations" }} sections="Organization sections" setLayout={setLayout}
-    badges={outstanding > 0 ? <span className="text-[12.5px] text-ink-2">Outstanding <span className="num font-medium">{money(outstanding)}</span></span> : undefined}
+    badges={outstanding > 0 ? <span className="text-[12.5px] text-ink-2" title="Sent, unpaid invoices before GST; the statement shows the balance with GST">Outstanding before GST <span className="num font-medium">{money(outstanding)}</span></span> : undefined}
     actions={<><Link className="btn btn-sm" href={`/print?doc=statement&org=${id}`}><FileText size={14} />Statement</Link>
       <Link className="btn btn-sm" href={`/print?doc=equiplist&org=${id}`}><FileText size={14} />Equipment list</Link>
       <EmailAboutButton about={{ type: "org", id: o.id }} />

@@ -139,7 +139,7 @@ function OrgCard({ id }: { id: number }) {
           </div>
         )}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-line rounded-lg overflow-hidden border border-line mt-4">
-          {[["Revenue (billable WOs)", money(d.revenue)], ["Outstanding invoices", money(d.outstanding)], ["Buildings", String(buildings.length)], ["Active contracts", String(contracts.filter((c) => c.active).length)]].map(([k, v]) => (
+          {[["Revenue (billable WOs)", money(d.revenue)], ["Outstanding invoices (before GST)", money(d.outstanding)], ["Buildings", String(buildings.length)], ["Active contracts", String(contracts.filter((c) => c.active).length)]].map(([k, v]) => (
             <div key={k} className="bg-surface p-3"><div className="label">{k}</div><div className="num text-[17px] font-semibold mt-0.5">{v}</div></div>))}
         </div>
         <div className="mt-3"><MergeInto kind="org" keepId={id} /></div>
