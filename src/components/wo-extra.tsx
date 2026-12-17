@@ -7,7 +7,7 @@ import { useStore } from "@/lib/store";
 import { fmtDateTime, money } from "@/lib/logic";
 import { Field } from "@/components/ui";
 import type { HistoryItem, NoteFlag, WorkOrder } from "@/lib/types";
-import { readEncryptedNote } from "@/lib/api";
+import { apiEnabled, readEncryptedNote, recordFiles, type RecordAlert } from "@/lib/api";
 
 export const FLAG_STYLE: Record<NoteFlag, { bg: string; fg: string; label: string }> = {
   Public: { bg: "var(--primary-soft)", fg: "var(--primary)", label: "Public · customer sees it" },
@@ -42,9 +42,23 @@ export function FlagChip({ h }: { h: HistoryItem }) {
 export function AlertBanner({ w }: { w: WorkOrder }) {
   const s = useStore();
   const alerts = w.history.filter((h) => h.kind === "Note" && h.flag === "Alert" && !h.resolvedAt);
-  if (!alerts.length) return null;
+  // M-633: open alert notes on the site, the customer or the units on this job (access hazards, keys, dogs).
+  const [site, setSite] = useState<RecordAlert[]>([]);
+  const units = (w.equipmentIds ?? []).join(",");
+  useEffect(() => {
+    if (!apiEnabled) return;
+    recordFiles.alerts({ building: [w.buildingId], org: [w.orgId], equipment: units ? units.split(",").map(Number) : [] }).then(setSite).catch(() => setSite([]));
+  }, [w.buildingId, w.orgId, units]);
+  if (!alerts.length && !site.length) return null;
+  const where = (a: RecordAlert) => a.kind === "building" ? { label: "Site", href: `/buildings?id=${a.entityId}` } : a.kind === "org" ? { label: "Customer", href: `/orgs?id=${a.entityId}` } : { label: "Unit", href: `/equipment?id=${a.entityId}` };
   return (
     <div className="rounded-lg p-3 mb-4 border space-y-1.5" style={{ borderColor: "var(--danger)", background: "var(--danger-bg)" }} role="alert">
+      {site.map((a) => (
+        <div key={`r${a.id}`} className="flex items-start gap-2">
+          <AlertOctagon size={16} className="mt-0.5 shrink-0" style={{ color: "var(--danger)" }} />
+          <div className="flex-1"><Link className="text-[11.5px] font-semibold uppercase mr-1 underline" href={where(a).href}>{where(a).label} alert</Link><span className="font-medium">{a.text}</span> <span className="text-[12px] text-ink-3">{a.by} · {fmtDateTime(a.at)}</span></div>
+        </div>
+      ))}
       {alerts.map((h) => (
         <div key={h.id} className="flex items-start gap-2">
           <AlertOctagon size={16} className="mt-0.5 shrink-0" style={{ color: "var(--danger)" }} />

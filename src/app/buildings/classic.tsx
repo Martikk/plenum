@@ -2,7 +2,7 @@
 import { EntityWatchButton } from "@/components/wave6";
 import { BuildingAssistant } from "@/components/assistant";
 /* Buildings in the Classic (GamePlanPro) layout: search screen and building card. */
-import { buildingFieldsError, linkableOrgs, normPostal, PROVINCES } from "@/lib/logic";
+import { buildingAltAddresses, buildingFieldsError, linkableOrgs, normPostal, PROVINCES } from "@/lib/logic";
 import Link from "next/link";
 import { useState } from "react";
 import { Building2, Check, MapPin, Tags } from "lucide-react";
@@ -16,7 +16,7 @@ import { SiteCodes } from "@/components/site-codes";
 import { MergeInto } from "@/components/admin-tools";
 import { ClassicCard, ClassicSearch, CRow, RO, type Layout } from "@/components/classic";
 import { ContractGrid, EquipGrid, InvGrid, PeopleGrid, WoGrid } from "@/components/classic-records";
-import { NewBuildingButton, SiteZone } from "@/components/building-ui";
+import { AltAddresses, NewBuildingButton, SiteZone } from "@/components/building-ui";
 import { useRouter } from "next/navigation";
 import { RecordFiles } from "@/components/record-files";
 
@@ -78,7 +78,7 @@ function BuildingMain({ b, quotes }: { b: Building; quotes: number }) {
   const err = buildingFieldsError({ ...f, postal: f.postal?.trim() || undefined }, (id) => s.buildings.find((x) => x.id === id)?.parentBuildingId);
   const t = (k: "name" | "address" | "city" | "access") => office
     ? (k === "access" ? <textarea aria-label="Bldg Access" className="field min-h-32" value={f.access ?? ""} onChange={(e) => setF({ ...f, access: e.target.value || undefined })} />
-      : <input aria-label={({ name: "Name", address: "Street", city: "City" } as const)[k]} className="field" value={f[k] ?? ""} onChange={(e) => setF({ ...f, [k]: e.target.value })} />)
+      : <input aria-label={({ name: "Name", address: "Street", city: "City" } as const)[k]} list={k === "city" ? "plenum-cities" : undefined} className="field" value={f[k] ?? ""} onChange={(e) => setF({ ...f, [k]: e.target.value })} />)
     : <RO>{b[k]}</RO>;
   return (
     <div className="space-y-0.5">
@@ -87,7 +87,7 @@ function BuildingMain({ b, quotes }: { b: Building; quotes: number }) {
         ? <select aria-label="Organization" className="field" value={f.orgId} onChange={(e) => setF({ ...f, orgId: Number(e.target.value) })}>{linkableOrgs(s.orgs, Number(f.orgId) || undefined).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
         : <RO>{s.orgs.find((o) => o.id === b.orgId)?.name}</RO>}</CRow>
       <CRow label="Street">{t("address")}</CRow>
-      <CRow label="Extra Addr">{office ? <input aria-label="Extra Addr" className="field" maxLength={200} value={f.extraAddress ?? ""} onChange={(e) => setF({ ...f, extraAddress: e.target.value || undefined })} /> : <RO>{b.extraAddress}</RO>}</CRow>
+      <CRow label="Extra Addr">{office ? <AltAddresses key={b.id} label="Extra Addr" b={f} onChange={(x) => setF({ ...f, ...x })} /> : <RO>{buildingAltAddresses(b).join("; ")}</RO>}</CRow>
       <CRow label="City">{t("city")}</CRow>
       <CRow label="Province">{office ? <select aria-label="Province" className="field" value={f.province ?? ""} onChange={(e) => setF({ ...f, province: e.target.value || undefined })}><option value="">—</option>{PROVINCES.map((p) => <option key={p}>{p}</option>)}</select> : <RO>{b.province}</RO>}</CRow>
       <CRow label="Postal Code">{office ? <input aria-label="Postal Code" className="field" maxLength={7} value={f.postal ?? ""} aria-invalid={!!err} aria-describedby={err ? "bpost-err" : undefined} onChange={(e) => setF({ ...f, postal: e.target.value || undefined })} /> : <RO>{b.postal}</RO>}</CRow>

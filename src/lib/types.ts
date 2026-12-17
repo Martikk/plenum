@@ -91,6 +91,8 @@ export interface Building {
   hasCodes?: boolean;
   /** Civic address parts beyond street + city (D-20): province, postal code, an extra address line (other entrance, unit range). */
   province?: string; postal?: string; extraAddress?: string;
+  /** M-332: further alternate civic addresses (other entrances, a second street front), after extraAddress. */
+  moreAddresses?: string[];
   /** A parent building (e.g. tower within a complex) and whether belts are included in maintenance. */
   parentBuildingId?: number; beltsIncluded?: boolean;
   /** Free-text description of the building (M-326): "12-storey residential tower, 2 rooftop units", searchable. */
@@ -141,6 +143,8 @@ export interface Person {
   teamLeaderId?: number;
   email?: string; phone?: string;
   orgId?: number;            // customer contacts: their organization
+  /** GPP Salutation (Mr., Ms., Dr.…), kept from the import (M-293). */
+  salutation?: string;
   notes?: string;
   /** Set when personal details were removed on request (PIPEDA); the record stays so past work keeps its history. */
   anonymizedAt?: string;
@@ -212,6 +216,8 @@ export interface Role {
   /** M-211: when the role was added (server stamp; roles from before R26 have none). */
   createdAt?: string;
   start?: string; end?: string; instruction?: string; skill?: Skill; skillRequired?: boolean;
+  /** M-137: further skills the job needs (GPP lists several per role); `skillRequired` makes all of them mandatory. */
+  skills?: Skill[];
   /** Role alert (T-8, M-628): "late" (default) emails when `status` isn't reached by `by`; "reached" emails once it is.
    *  `to`: people to email (staff or customer contacts; 0 = whoever holds the role). None = coordinators + safety list. */
   remindIfNotStatus?: { status: RoleStatus; by: string; when?: "late" | "reached"; to?: number[] };
@@ -225,6 +231,8 @@ export interface TimeEntry {
   id: number; personId: number; date?: string; hours: number; type: TimeType; note?: string;
   /** M-567: when the entry was first recorded (server stamp; entries from before R24 have none). */
   createdAt?: string;
+  /** M-158: person who entered it (server stamp from the signed-in user; older entries have none). */
+  createdById?: number;
 }
 
 /** Where a part is in purchasing (GPP's material status list). */
@@ -264,6 +272,10 @@ export interface Invoice {
   note?: string;
   /** The customer paid by credit card (filter in Invoices). */
   paidByCard?: boolean;
+  /** M-492: detail tables on this invoice's PDF; unset = the contract's default. */
+  detail?: "none" | "labour" | "materials" | "both";
+  /** M-489: PO for this invoice; empty = the work order's PO (progress bills can each carry their own). */
+  po?: string;
   /** M-491: the day the card payment went through (goes into the QuickBooks card-payments file). */
   cardPaidOn?: string;
   credit?: boolean; creditFor?: number; // credit note against invoice `creditFor`
@@ -291,6 +303,8 @@ export interface WorkOrder {
   scheduleColor?: ScheduleColor;
   contractId: number; buildingId: number; orgId: number; equipmentIds: number[];
   createdAt: string; due?: string; urgency: Urgency; billType: BillType;
+  /** M-110: time of day on the due date ("HH:MM", GPP Date Due is a date-time); empty = any time that day. */
+  dueTime?: string;
   estimate: "Firm Price" | "Estimate"; pricePending: boolean;
   po?: string; caller?: string; previousWoId?: number;
   /** Billed in care of this organization (copied from the contract; editable until invoiced). */
@@ -320,6 +334,8 @@ export interface WorkOrder {
   signature?: { name: string; at: string; image: string; by?: string };
   /** Automatic emails already sent for this record (so each goes once). */
   autoFollowUpAt?: string; visitReminderFor?: string;
+  /** M-127: manual quote follow-ups logged by the office. */
+  followUps?: { at: string; by: string; how: string }[];
   /** Second automatic quote follow-up sent (T-25). */
   autoFollowUp2At?: string;
   /** Status emails already sent to the customer ("Assigned", "Complete"). */
@@ -367,6 +383,8 @@ export interface MaintProfile {
   filterInstructions?: string;
   /** Day of the month generated visits are due (1–31, kept inside the month); unset = the month's last day (M-449). */
   dueDay?: number;
+  /** Stamped by the server when the profile is created (M-437). */
+  createdAt?: string;
 }
 
 /** Price book entry: purchase cost used to fill material lines automatically. */
@@ -388,11 +406,15 @@ export interface TimeOff {
   id: number; personId: number; start: string; end: string; kind: "Vacation" | "Sick" | "Training" | "Stat holiday" | "Other"; note?: string;
   /** Partial days (M-221): off from this time on the first day / until this time on the last day ("HH:MM"); whole days when unset. */
   startTime?: string; endTime?: string;
+  /** M-225: don't email the notice for this save (push still goes). */
+  skipEmail?: boolean;
   status?: TimeOffStatus; /** Paid out in payroll on this date (M-224). */ paidDate?: string; requestedAt?: string; requestedBy?: string; decidedAt?: string; decidedBy?: string; decisionNote?: string;
 }
 
 /** Task / reminder on a record (or standalone), assigned to a staff member. */
 export interface Task { id: number; text: string; assigneeId: number; due?: string; done: boolean; woId?: number; createdBy: string; createdAt: string;
+  /** M-629: who created it (person id, stamped by the server); only they (or a user administrator) can delete it. */
+  createdById?: number;
   /** M-630 future reminder: time on the due date ("HH:MM") and an email to the assignee then; remindedAt is stamped by the server when it goes. */
   dueTime?: string; remind?: boolean; remindedAt?: string }
 
@@ -455,4 +477,6 @@ export interface DocTemplate {
 }
 
 /** A saved Advanced-search query: the register, its filters (query string) and whether the whole team sees it. */
-export interface SavedSearch { id: number; ownerId: number; entity: string; name: string; qs: string; shared: boolean }
+export interface SavedSearch { id: number; ownerId: number; entity: string; name: string; qs: string; shared: boolean;
+  /** M-667: what the search is for, and a Ctrl+Alt+digit (1–9) that opens it. */
+  description?: string; shortcut?: number }

@@ -7,6 +7,7 @@ import type {
   Building, Contract, Equipment, HistoryItem, Invoice, InvoiceStatus, MaterialEntry, Org, Person,
   QuoteStatus, DeclineReason, Role, RoleStatus, RoleType, TimeEntry, WorkOrder,
 } from "./types";
+import { ID_FLOOR, nextIdAbove } from "./idfloor";
 import { actualsInvoiceLines, canRelink, pmDueDate, applySettings, rolesFromContract, lockedInvoiceChange, lockedTimeChange, bcStatHolidays, billing, deriveStatus, DEFAULT_SETTINGS, backfillMilestones, nextRevision, stampMilestones, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
 import { planMerge, type MergeKind } from "./merge";
 /** Append a rate-log entry when rates or markups changed. */
@@ -75,6 +76,7 @@ interface State extends Data {
   createQuote: (wo: Omit<WorkOrder, "id" | "name" | "history" | "createdAt">) => number;
   createWorkOrder: (wo: Omit<WorkOrder, "id" | "name" | "history" | "createdAt">) => number;
   addNote: (woId: number, text: string, flag?: import("./types").NoteFlag, notify?: number[]) => void;
+  logFollowUp: (woId: number, how: string) => void;
   resolveNote: (woId: number, noteId: number) => void;
   saveContract: (c: Contract) => void;
   toggleWatch: (woId: number) => void;
@@ -108,7 +110,9 @@ interface State extends Data {
   updateProfile: (id: number, patch: Partial<MaintProfile>) => void;
   addProfile: (p: Omit<MaintProfile, "id" | "generated">) => void;
   /** Create PM work orders for every active profile due in `ym` ("YYYY-MM"). Returns created WO ids. */
-  generatePM: (ym: string) => number[];
+  generatePM: (ym: string, unit?: string) => number[];
+  /** M-452: void a run's untouched work orders (no time, parts, invoices or field progress) and let it be generated again. */
+  undoPmRun: (ym: string, unit?: string) => { voided: number[]; kept: number[] };
   setSettings: (s: CalcSettings) => void;
   /** Upsert a reference record (org, building, equipment, contact). */
   saveRecord: (kind: "org" | "building" | "equipment" | "contact", rec: { id?: number } & Record<string, unknown>) => number;
@@ -119,7 +123,7 @@ interface State extends Data {
   saveTimeOff: (t: Omit<TimeOff, "id"> & { id?: number }) => void;
   removeTimeOff: (id: number) => void;
   requestTimeOff: (t: { personId: number; kind: TimeOff["kind"]; start: string; end: string; note?: string; startTime?: string; endTime?: string }) => void;
-  decideTimeOff: (id: number, status: "Approved" | "Rejected" | "Withdrawn", note?: string) => void;
+  decideTimeOff: (id: number, status: "Approved" | "Rejected" | "Withdrawn", note?: string, skipEmail?: boolean) => void;
   /** Adds BC statutory holidays for a year as company holidays (skips dates already there); returns how many were added. */
   addStatHolidays: (year: number) => number;
   /** Draft credit note reversing an invoice (negated lines). */
@@ -152,7 +156,7 @@ interface State extends Data {
   confirmDate: (woId: number, roleId: number) => void;
   upsertPrice: (p: Omit<PriceItem, "id" | "updatedAt"> & { id?: number }) => void;
   removePrice: (id: number) => void;
-  importItems: (kind: "org" | "building" | "equipment" | "contact" | "contract" | "wo" | "price", items: { id: number }[]) => void;
+  importItems: (kind: "org" | "building" | "equipment" | "contact" | "contract" | "wo" | "price" | "project", items: { id: number }[]) => void;
 }
 
 const fresh = (): Data => structuredClone({
@@ -309,19 +313,21 @@ export const useStore = create<State>()(
           return woId;
         },
         createQuote: (input) => {
-          const id = Math.max(...get().workOrders.map((w) => w.id), ...get().voidedWorkOrders.map((w) => w.id)) + 1;
+          const id = nextIdAbove([...get().workOrders.map((w) => w.id), ...get().voidedWorkOrders.map((w) => w.id)], ID_FLOOR.wo);
           const b = get().buildings.find((b) => b.id === input.buildingId)!;
           const c = get().contracts.find((x) => x.id === input.contractId);
           set((s) => ({ workOrders: [{ ...fromContract(c), ...input, id, name: `${b.name}-${id}-QO`, createdAt: new Date().toISOString(), history: [hist("Change", "Quote created")] }, ...s.workOrders] }));
           return id;
         },
         createWorkOrder: (input) => {
-          const id = Math.max(...get().workOrders.map((w) => w.id), ...get().voidedWorkOrders.map((w) => w.id)) + 1;
+          const id = nextIdAbove([...get().workOrders.map((w) => w.id), ...get().voidedWorkOrders.map((w) => w.id)], ID_FLOOR.wo);
           const b = get().buildings.find((b) => b.id === input.buildingId)!;
           const c = get().contracts.find((x) => x.id === input.contractId);
           set((s) => ({ workOrders: [{ ...fromContract(c), ...input, id, name: `${b.name}-${id}-WO`, createdAt: new Date().toISOString(), history: [hist("Change", "Work order created")] }, ...s.workOrders] }));
           return id;
         },
+        logFollowUp: (woId, how) => { const at = new Date().toISOString(); const h = how.trim().slice(0, 200) || "Followed up";
+          patchWO(woId, (w) => ({ ...w, followUps: [...(w.followUps ?? []), { at, by: me(), how: h }], history: [hist("Note", `Quote follow-up: ${h}`), ...w.history] })); },
         addNote: (woId, text, flag, notify) => patchWO(woId, (w) => ({ ...w, history: [{ ...hist("Note", text), ...(flag ? { flag } : {}), ...(notify?.length ? { notify } : {}) }, ...w.history] })),
         resolveNote: (woId, noteId) => patchWO(woId, (w) => ({ ...w, history: w.history.map((h) => (h.id === noteId ? { ...h, resolvedAt: new Date().toISOString(), resolvedBy: me() } : h)) })),
         saveContract: (c) => set((s) => {
@@ -367,7 +373,7 @@ export const useStore = create<State>()(
           return id;
         },
         createInvoice: (woId) => {
-          const id = Math.max(...get().invoices.map((i) => i.id)) + 1;
+          const id = nextIdAbove(get().invoices.map((i) => i.id), ID_FLOOR.invoice);
           set((s) => ({ invoices: [{ id, woId, date: ymd(new Date()), status: "Draft", progress: false, lines: [{ kind: "Work Noted Above", description: "Per work performed", amount: 0 }] }, ...s.invoices] }));
           patchWO(woId, (w) => ({ ...w, history: [hist("Change", `Invoice ${id} created`), ...w.history] }));
           return id;
@@ -376,7 +382,7 @@ export const useStore = create<State>()(
           const st = get(); const w = st.workOrders.find((x) => x.id === woId)!; const c = st.contracts.find((x) => x.id === w.contractId)!;
           const b = billing(w, c, st.people, st.invoices);
           const amount = Math.min(b.remaining, Math.round(b.value * pct) / 100);
-          const id = Math.max(...st.invoices.map((i) => i.id)) + 1;
+          const id = nextIdAbove(st.invoices.map((i) => i.id), ID_FLOOR.invoice);
           const lines: Invoice["lines"] = [{ kind: "Progress", description: `Progress billing #${b.count + 1}: ${pct}% of ${b.value.toLocaleString("en-CA", { style: "currency", currency: "CAD" })}`, amount }];
           if (holdbackPct > 0) lines.push({ kind: "Holdback", description: `Holdback ${holdbackPct}% (Builders Lien Act)`, amount: -Math.round(amount * holdbackPct) / 100 });
           set((s) => ({ invoices: [{ id, woId, date: ymd(new Date()), status: "Draft", progress: true, lines }, ...s.invoices] }));
@@ -387,7 +393,7 @@ export const useStore = create<State>()(
         createFinalInvoice: (woId) => {
           const st = get(); const w = st.workOrders.find((x) => x.id === woId)!; const c = st.contracts.find((x) => x.id === w.contractId)!;
           const b = billing(w, c, st.people, st.invoices);
-          const id = Math.max(...st.invoices.map((i) => i.id)) + 1;
+          const id = nextIdAbove(st.invoices.map((i) => i.id), ID_FLOOR.invoice);
           const lines: Invoice["lines"] = [{ kind: "Work Noted Above", description: "Total contract value", amount: Math.round(b.value * 100) / 100 }];
           if (b.gross > 0) lines.push({ kind: "Less previous billing", description: "Less progress billings to date", amount: -Math.round(b.gross * 100) / 100 });
           if (b.outstandingHoldback > 0) lines.push({ kind: "Holdback release", description: "Release of holdback (due after lien period)", amount: Math.round(b.outstandingHoldback * 100) / 100 });
@@ -397,7 +403,7 @@ export const useStore = create<State>()(
         },
         createActualsInvoice: (woId) => {
           const st = get(); const w = st.workOrders.find((x) => x.id === woId)!; const c = st.contracts.find((x) => x.id === w.contractId)!;
-          const id = Math.max(...st.invoices.map((i) => i.id)) + 1;
+          const id = nextIdAbove(st.invoices.map((i) => i.id), ID_FLOOR.invoice);
           const lines = actualsInvoiceLines(w, c, st.people, st.invoices);
           set((s) => ({ invoices: [{ id, woId, date: ymd(new Date()), status: "Draft", progress: false, lines }, ...s.invoices] }));
           patchWO(woId, (x) => ({ ...x, history: [hist("Change", `Invoice ${id} created from actuals`), ...x.history] }));
@@ -414,11 +420,24 @@ export const useStore = create<State>()(
         reopenWO: (woId) => patchWO(woId, (w) => withStatusLog(w, { ...w, closed: false })),
         updateProfile: (id, patch) => set((s) => ({ profiles: s.profiles.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
         addProfile: (p) => set((s) => ({ profiles: [...s.profiles, { ...p, id: Math.max(700, ...s.profiles.map((x) => x.id)) + 1, generated: [] }] })),
-        generatePM: (ym) => {
+        undoPmRun: (ym, unit) => {
+          const st = get();
+          const run = st.workOrders.filter((w) => w.pmPeriod === ym && w.profileId != null && (!unit || st.contracts.find((c) => c.id === w.contractId)?.businessUnit === unit));
+          const started = (w: WorkOrder) => w.time.length > 0 || w.materials.length > 0 || st.invoices.some((i) => i.woId === w.id)
+            || w.roles.some((r) => r.status === "Responding" || r.status === "Incomplete" || r.status === "Complete") || !!w.closed;
+          const voided = run.filter((w) => !started(w)).map((w) => w.id); const kept = run.filter(started).map((w) => w.id);
+          for (const id of voided) get().voidWO(id, `Maintenance run ${ym}${unit ? ` (${unit})` : ""} undone`);
+          const back = new Set(run.filter((w) => voided.includes(w.id)).map((w) => w.profileId!));
+          for (const w of run) if (kept.includes(w.id)) back.delete(w.profileId!);
+          if (back.size) set((s) => ({ profiles: s.profiles.map((p) => (back.has(p.id) ? { ...p, generated: p.generated.filter((x) => x !== ym) } : p)) }));
+          return { voided, kept };
+        },
+        generatePM: (ym, unit) => {
           const month = Number(ym.slice(5, 7));
           const st = get();
-          const due = st.profiles.filter((p) => p.active && p.months.includes(month) && !p.generated.includes(ym));
-          let id = Math.max(...st.workOrders.map((w) => w.id));
+          const due = st.profiles.filter((p) => p.active && p.months.includes(month) && !p.generated.includes(ym)
+            && (!unit || st.contracts.find((c) => c.id === p.contractId)?.businessUnit === unit));
+          let id = nextIdAbove([...st.workOrders.map((w) => w.id), ...st.voidedWorkOrders.map((w) => w.id)], ID_FLOOR.wo) - 1;
           const created: WorkOrder[] = due.map((p) => {
             const c = st.contracts.find((c) => c.id === p.contractId)!;
             const b = st.buildings.find((b) => b.id === p.buildingId)!;
@@ -445,7 +464,7 @@ export const useStore = create<State>()(
             };
           });
           // Invoice-only profiles: draft invoice at the agreed price, ready for review.
-          let invId = Math.max(...st.invoices.map((i) => i.id));
+          let invId = nextIdAbove(st.invoices.map((i) => i.id), ID_FLOOR.invoice) - 1;
           const newInvoices = created.filter((w) => w.invoiceOnly).map((w) => {
             const p = due.find((x) => x.id === w.profileId)!;
             return { id: ++invId, woId: w.id, date: ymd(new Date()), status: "Draft" as const, progress: false,
@@ -498,7 +517,7 @@ export const useStore = create<State>()(
         }),
         removeTimeOff: (id) => set((s) => ({ timeOff: s.timeOff.filter((x) => x.id !== id) })),
         requestTimeOff: (t) => set((s) => ({ timeOff: [...s.timeOff, { ...t, id: Math.max(0, ...s.timeOff.map((x) => x.id)) + 1, status: "Requested", requestedAt: new Date().toISOString(), requestedBy: me() }] })),
-        decideTimeOff: (id, status, note) => set((s) => ({ timeOff: s.timeOff.map((x) => (x.id === id ? { ...x, status, decidedAt: new Date().toISOString(), decidedBy: me(), ...(note ? { decisionNote: note } : {}) } : x)) })),
+        decideTimeOff: (id, status, note, skipEmail) => set((s) => ({ timeOff: s.timeOff.map((x) => (x.id === id ? { ...x, status, decidedAt: new Date().toISOString(), decidedBy: me(), skipEmail: skipEmail || undefined, ...(note ? { decisionNote: note } : {}) } : x)) })),
         addStatHolidays: (year) => {
           const have = new Set(get().timeOff.filter((t) => t.personId === 0).map((t) => t.start));
           const add = bcStatHolidays(year).filter((h) => !have.has(h.date));
@@ -509,20 +528,20 @@ export const useStore = create<State>()(
         saveTask: (t) => set((s) => {
           const id = t.id ?? Math.max(0, ...s.tasks.map((x) => x.id)) + 1;
           const prev = s.tasks.find((x) => x.id === id);
-          const item: Task = { ...prev, ...t, id, createdBy: prev?.createdBy ?? me(), createdAt: prev?.createdAt ?? new Date().toISOString() } as Task;
+          const item: Task = { ...prev, ...t, id, createdBy: prev?.createdBy ?? me(), createdById: prev ? prev.createdById : PERSONAS[get().persona].personId, createdAt: prev?.createdAt ?? new Date().toISOString() } as Task;
           return { tasks: prev ? s.tasks.map((x) => (x.id === id ? item : x)) : [...s.tasks, item] };
         }),
         removeTask: (id) => set((s) => ({ tasks: s.tasks.filter((x) => x.id !== id) })),
         copyWO: (woId) => {
           const st = get(); const src = st.workOrders.find((w) => w.id === woId)!;
-          const id = Math.max(...st.workOrders.map((w) => w.id)) + 1;
+          const id = nextIdAbove([...st.workOrders.map((w) => w.id), ...st.voidedWorkOrders.map((w) => w.id)], ID_FLOOR.wo);
           const b = st.buildings.find((x) => x.id === src.buildingId)!;
           const techTypes = ["Primary Tech", "Secondary Tech", "Team Leader"];
           const copy: WorkOrder = {
             ...structuredClone(src), id, name: `${b.name}-${id}-${src.kind}`, createdAt: new Date().toISOString(), copiedFrom: src.id,
             closed: false, onHold: false, callback: false, requestedOnline: undefined, workPerformed: undefined,
             quoteStatus: src.kind === "QO" ? "Draft" : undefined, quoteSentAt: undefined, pricingAlertAt: undefined, pricePending: src.kind === "QO",
-            roles: src.roles.filter((r) => r.type !== "Service Coordinator").map((r) => techTypes.includes(r.type) ? { id: nid(), type: r.type, status: "Holding" as RoleStatus, skill: r.skill, skillRequired: r.skillRequired, instruction: r.instruction } : { ...r, id: nid() }),
+            roles: src.roles.filter((r) => r.type !== "Service Coordinator").map((r) => techTypes.includes(r.type) ? { id: nid(), type: r.type, status: "Holding" as RoleStatus, skill: r.skill, skills: r.skills, skillRequired: r.skillRequired, instruction: r.instruction } : { ...r, id: nid() }),
             time: [], materials: [],
             history: [hist("Change", `Copied from #${src.id}`)],
           };
@@ -612,7 +631,7 @@ export const useStore = create<State>()(
           history: [hist("Status", "Visit date confirmed"), ...w.history] })),
         createCredit: (invoiceId) => {
           const st = get(); const src = st.invoices.find((i) => i.id === invoiceId)!;
-          const id = Math.max(...st.invoices.map((i) => i.id)) + 1;
+          const id = nextIdAbove(st.invoices.map((i) => i.id), ID_FLOOR.invoice);
           set((s) => ({ invoices: [{ id, woId: src.woId, date: ymd(new Date()), status: "Draft", progress: false, credit: true, creditFor: invoiceId,
             lines: src.lines.map((l) => ({ ...l, description: `Credit: ${l.description}`, amount: -Math.abs(l.amount) })) }, ...s.invoices] }));
           patchWO(src.woId, (w) => ({ ...w, history: [hist("Change", `Credit note ${id} drafted against invoice ${invoiceId}`), ...w.history] }));
@@ -620,7 +639,7 @@ export const useStore = create<State>()(
         },
         copyInvoice: (invoiceId) => {
           const st = get(); const src = st.invoices.find((i) => i.id === invoiceId)!;
-          const id = Math.max(...st.invoices.map((i) => i.id)) + 1;
+          const id = nextIdAbove(st.invoices.map((i) => i.id), ID_FLOOR.invoice);
           set((s) => ({ invoices: [{ id, woId: src.woId, date: ymd(new Date()), status: "Draft", progress: src.progress, note: src.note, ...(src.credit ? { credit: true, creditFor: src.creditFor } : {}),
             lines: src.lines.map((l) => ({ ...l })) }, ...s.invoices] }));
           patchWO(src.woId, (w) => ({ ...w, history: [hist("Change", `${src.credit ? "Credit note" : "Invoice"} ${id} copied from ${invoiceId}`), ...w.history] }));
@@ -633,11 +652,13 @@ export const useStore = create<State>()(
         }),
         removePrice: (id) => set((s) => ({ priceBook: s.priceBook.filter((x) => x.id !== id) })),
         importItems: (kind, items) => set((s) => {
-          const key = ({ org: "orgs", building: "buildings", equipment: "equipment", contact: "people", contract: "contracts", wo: "workOrders", price: "priceBook" } as const)[kind];
+          const key = ({ org: "orgs", building: "buildings", equipment: "equipment", contact: "people", contract: "contracts", wo: "workOrders", price: "priceBook", project: "projects" } as const)[kind];
           const ids = new Set(items.map((i) => i.id));
           // A contract row updates what the file carries and keeps the rest (parties, billing settings), like the server.
           const prev = new Map((s[key] as { id: number }[]).map((x) => [x.id, x]));
-          const merged = kind === "contract" ? items.map((i) => ({ ...(prev.get(i.id) ?? {}), ...i })) : items;
+          // A project row (M-578) keeps its work orders, milestones and wiki page.
+          const merged = kind === "contract" ? items.map((i) => ({ ...(prev.get(i.id) ?? {}), ...i }))
+            : kind === "project" ? items.map((i) => { const o = prev.get(i.id) as Project | undefined; return o ? { ...o, ...i, woIds: o.woIds, milestones: o.milestones, wiki: o.wiki, ownerId: o.ownerId } : i; }) : items;
           return { [key]: [...(s[key] as { id: number }[]).filter((x) => !ids.has(x.id)), ...merged] } as Partial<State>;
         }),
       };

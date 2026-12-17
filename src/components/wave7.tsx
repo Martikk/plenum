@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRightLeft, Hand, History, Plus, RotateCcw, ShieldCheck } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
+import { missingSkills, roleSkills } from "@/lib/logic";
 import { companyForUnit, logoError, DEFAULT_COMPANY, DEFAULT_REFRIGERANTS, DEFAULT_VOLTAGES, fmtDateTime, parseTypeLines, typeLines, type UnitProfile, GPP_GROUPS, PERMS, ROLE_PERMS, type AccessGroup, type CompanyInfo, type Perm } from "@/lib/logic";
 import { apiEnabled, saveAccessGroups, versions, type Version } from "@/lib/api";
 import { Field, UrgencyTag } from "@/components/ui";
@@ -140,12 +141,12 @@ export function RolePool() {
   return (
     <>
       <h2 className="label uppercase tracking-wide pt-2">Open jobs you can take ({pool.length})</h2>
-      {pool.map(({ w, r }) => { const fits = !r.skill || (me.skills ?? []).includes(r.skill); return (
+      {pool.map(({ w, r }) => { const miss = missingSkills(r, me); const fits = !miss.length; return (
         <div key={r.id} className="card p-4">
           <div className="flex items-start gap-2">
             <div className="flex-1 min-w-0"><div className="font-medium">#{w.id} {L.building(w.buildingId)?.name} <UrgencyTag u={w.urgency} /></div>
               <div className="text-ink-2 text-[13.5px]">{w.customerRequest}</div>
-              <div className="text-[12px] text-ink-3 mt-1">{r.type}{r.skill ? ` · needs ${r.skill}` : ""}{!fits && r.skillRequired ? " · you don't have this skill" : ""}</div></div>
+              <div className="text-[12px] text-ink-3 mt-1">{r.type}{roleSkills(r).length ? ` · needs ${roleSkills(r).join(", ")}` : ""}{!fits && r.skillRequired ? ` · you don't have ${miss.join(", ")}` : ""}</div></div>
             <button className="btn btn-primary" disabled={!fits && !!r.skillRequired} onClick={() => s.claimRole(w.id, r.id)}><Hand size={15} />Take it</button>
           </div>
         </div>); })}

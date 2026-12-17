@@ -51,6 +51,7 @@ export default function Exports() {
           <Field label="From"><input type="date" className="field" value={f.from} onChange={set("from")} /></Field>
           <Field label="To"><input type="date" className="field" value={f.to} min={f.from} onChange={set("to")} /></Field>
           <Field label="Status"><select className="field" value={f.status} onChange={set("status")}><option value="">Any</option>{MATERIAL_STATUSES.filter((x) => x !== "Taken from Truck" || kind === "materials").map((x) => <option key={x}>{x}</option>)}</select></Field>
+          <Field label="Part ID or description"><input className="field font-mono" value={f.part ?? ""} placeholder="e.g. 43010-2" onChange={set("part")} /></Field>
           <Field label="Paid by card"><select className="field" value={f.card} onChange={set("card")}><option value="">Any</option><option value="yes">Yes</option><option value="no">No</option></select></Field>
           <Field label="Reconciled"><select className="field" value={f.reconciled} onChange={set("reconciled")}><option value="">Any</option><option value="yes">Yes</option><option value="no">No</option></select></Field>
           {units.length > 0 && <Field label="Business unit"><select className="field" value={f.unit} onChange={set("unit")}><option value="">All</option>{units.map((u) => <option key={u}>{u}</option>)}</select></Field>}

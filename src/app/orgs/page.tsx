@@ -1,5 +1,5 @@
 "use client";
-import { duplicateIds, dupKey, linkableOrgs, orgCategories, peopleAtOrg } from "@/lib/logic";
+import { duplicateIds, dupKey, linkableOrgs, orgCategories, orgFamily, peopleAtOrg } from "@/lib/logic";
 import { useCan } from "@/lib/perms";
 import { whenSaved } from "@/lib/api";
 import { useArchive } from "@/lib/archive";
@@ -82,8 +82,7 @@ function OrgCard({ id }: { id: number }) {
   const d = useMemo(() => {
     if (!o) return null;
     // descendants (for roll-up)
-    const ids = new Set([id]); let grew = true;
-    while (grew) { grew = false; for (const x of s.orgs) if (x.parentId && ids.has(x.parentId) && !ids.has(x.id)) { ids.add(x.id); grew = true; } }
+    const ids = orgFamily(s.orgs, id);
     const wos = s.workOrders.filter((w) => ids.has(w.orgId));
     const revenue = wos.filter((w) => w.kind === "WO" && w.billType === "Billable").reduce((a, w) => { const c = L.contract(w.contractId); return a + (c ? economics(w, c, s.people, s.invoices).actual.sell : 0); }, 0);
     const invs = s.invoices.filter((i) => wos.some((w) => w.id === i.woId));
@@ -110,6 +109,7 @@ function OrgCard({ id }: { id: number }) {
             {o.physical && <p className="text-ink-3 text-[12.5px]">Physical: {fmtMail(o.physical)}</p>}
           </div>
           <Link className="btn" href={`/print?doc=statement&org=${id}`}><FileText size={14} />Statement</Link>
+          <Link className="btn" href={`/print?doc=equiplist&org=${id}`}><FileText size={14} />Equipment list</Link>
           <EmailAboutButton about={{ type: "org", id: o.id }} />
           {canEdit && !edit && <button className="btn" onClick={() => { setF(o); setEdit(true); }}><Pencil size={14} />Edit</button>}
         </div>
@@ -139,7 +139,7 @@ function OrgCard({ id }: { id: number }) {
           </div>
         )}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-line rounded-lg overflow-hidden border border-line mt-4">
-          {[["Revenue (billable WOs)", money(d.revenue)], ["Outstanding invoices", money(d.outstanding)], ["Buildings", String(buildings.length)], ["Active contracts", String(contracts.filter((c) => c.active).length)]].map(([k, v]) => (
+          {[["Revenue (billable WOs)", money(d.revenue)], ["Outstanding invoices (before GST)", money(d.outstanding)], ["Buildings", String(buildings.length)], ["Active contracts", String(contracts.filter((c) => c.active).length)]].map(([k, v]) => (
             <div key={k} className="bg-surface p-3"><div className="label">{k}</div><div className="num text-[17px] font-semibold mt-0.5">{v}</div></div>))}
         </div>
         <div className="mt-3"><MergeInto kind="org" keepId={id} /></div>

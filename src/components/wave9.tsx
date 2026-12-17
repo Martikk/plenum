@@ -6,7 +6,7 @@ import { AlertTriangle, CreditCard, History, TrendingDown, TrendingUp } from "lu
 import { useStore } from "@/lib/store";
 import { cardState, deriveStatus, fmtDate, money, pct, timeOffBlocks, ymd } from "@/lib/logic";
 import { WOStatusBadge } from "@/components/ui";
-import type { Contract, WorkOrder } from "@/lib/types";
+import type { Contract, Person, WorkOrder } from "@/lib/types";
 import { SCHEDULE_COLORS } from "@/lib/types";
 import type { ReportData, ReportSummary } from "@/lib/reports";
 
@@ -90,10 +90,13 @@ export function useBalance() {
     for (const w of s.workOrders) if (!w.closed) for (const r of w.roles) if (r.personId && r.start && r.end) { const a = new Date(r.start); if (a >= mon && a < sun) load.set(r.personId, (load.get(r.personId) ?? 0) + (new Date(r.end).getTime() - a.getTime()) / 36e5); }
     const techs = s.people.filter((p) => p.kind === "staff" && p.group !== "Office");
     const today = ymd(now);
-    const suggest = (skill?: string, required?: boolean) => techs
+    // M-137: a role can ask for several skills; with "required" only people holding all of them qualify, otherwise the best match wins.
+    const suggest = (skill?: string | string[], required?: boolean) => { const want = (Array.isArray(skill) ? skill : [skill]).filter((x): x is string => !!x);
+      const has = (p: Person) => want.filter((k) => (p.skills ?? []).includes(k as never)).length;
+      return techs
       .filter((p) => !s.timeOff.some((t) => timeOffBlocks(t) && t.personId === p.id && t.start <= today && t.end >= today))
-      .filter((p) => !skill || !required || (p.skills ?? []).includes(skill as never))
-      .sort((a, b) => Number(!!skill && (b.skills ?? []).includes(skill as never)) - Number(!!skill && (a.skills ?? []).includes(skill as never)) || (load.get(a.id) ?? 0) - (load.get(b.id) ?? 0))[0];
+      .filter((p) => !want.length || !required || has(p) === want.length)
+      .sort((a, b) => has(b) - has(a) || (load.get(a.id) ?? 0) - (load.get(b.id) ?? 0))[0]; };
     return { load, suggest, capacity: 40 };
   }, [s.workOrders, s.people, s.timeOff]);
 }

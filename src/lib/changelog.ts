@@ -8,6 +8,160 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-19", title: "Organization balance says it's before GST",
+    items: [
+      "The outstanding amount on an organization card is now labelled \"before GST\", so it isn't mistaken for the statement's balance due, which includes GST.",
+    ],
+  },
+  {
+    date: "2027-02-18", title: "Read notifications stay read on every device",
+    items: [
+      "Notifications you open or mark as read in the bell are remembered for your login, so your phone and your desk computer show the same unread count.",
+    ],
+  },
+  {
+    date: "2027-02-17", title: "Statements cover the whole customer group",
+    items: [
+      "A customer's statement and quote statement now include organizations at every level under it, not only the ones directly under it, so they match the totals on the organization card.",
+      "In Admin, the two-step sign-in policy is read-only for people who can't change company settings, instead of offering a Save that the server would refuse.",
+    ],
+  },
+  {
+    date: "2027-02-16", title: "Work orders read better on a phone",
+    items: [
+      "On a phone, a work order's roles, time, materials and invoices show as cards, each value with its column name, instead of a table you scroll sideways.",
+    ],
+  },
+  {
+    date: "2027-02-15", title: "Import projects from GamePlanPro", for: ["office", "management"],
+    items: [
+      "Import › Projects: name, status, customer, start and due dates, description, parent project and budget. GamePlanPro statuses map to Plenum's: Draft → Planning, Started → Active, Hold → On hold, Complete / Closed → Done, Cancelled → Cancelled.",
+      "Importing the same file again updates the projects and keeps their work orders, milestones and wiki page.",
+    ],
+  },
+  {
+    date: "2027-02-14", title: "Import filter definitions and belts", for: ["office", "management"],
+    items: [
+      "Import › Price book also takes GamePlanPro filter definitions and belts: size or belt code, media (MERV) and a cost override, which wins over the cost. They join the equipment filter and belt catalog.",
+    ],
+  },
+  {
+    date: "2027-02-13", title: "Due time on work orders",
+    items: [
+      "Work orders: set a time of day on the due date (Classic: 'Time Due'). Clearing the date clears the time.",
+    ],
+  },
+  {
+    date: "2027-02-12", title: "Time summary and reminders on a person's card", for: ["office", "management"],
+    items: [
+      "Staff cards show the person's hours: today, yesterday, this and last week, this and last month, and each day of a week (Classic: 'Time Summary' tab).",
+      "Staff cards list the reminders and tasks assigned to that person; add one right there (Classic: 'Reminder Notes' tab).",
+    ],
+  },
+  {
+    date: "2027-02-11", title: "GamePlanPro import keeps more, notices to CSV", for: ["office", "management"],
+    items: [
+      "Import › Organizations: parent organization, short name, phone and email.",
+      "Import › Contacts: GamePlanPro's First name, Last name and Salutation, and the contact's organization. Contacts have a Salutation field.",
+      "Import › Equipment: separate Manufacturer, Model and Serial columns (the combined Mfg/Model/Serial still works).",
+      "Import › Open work orders: the GamePlanPro work order name is kept, and its Location is added to the request.",
+      "Home (Classic) › Company Notices: export the list to CSV.",
+    ],
+  },
+  {
+    date: "2027-02-10", title: "Several skills per role",
+    items: [
+      "Work order › Roles: tick every skill a job needs (for example Gas Fitter A and Backflow Ticket) and mark them Mandatory.",
+      "Only people with all mandatory skills can take the job from the open-jobs pool or be dropped on it in Dispatch; Dispatch suggests the best match.",
+      "Advanced search › Roles › Skill required finds roles by any of their skills.",
+    ],
+  },
+  {
+    date: "2027-02-09", title: "See what changed on a record", for: ["office", "management"],
+    items: [
+      "Files & notes on organizations, buildings, units, contracts, people, projects, invoices and maintenance profiles now lists what each save changed, field by field (for example 'City: Burnaby → Vancouver'), with who saved it and when.",
+    ],
+  },
+  {
+    date: "2027-02-08", title: "More queues on Reports, printable equipment list",
+    items: [
+      "Reports › My queues also counts overdue date confirmations, quotes not sent after 5 days, quotes needing follow-up, open work orders by contract type and invoices in Draft, Review Reqd, Changes Reqd and Approved. Each row opens the matching search.",
+      "Buildings and organizations: 'Equipment list' prints every active unit with tag, make and model, serial, location, filters, belts and warranty. For an organization it covers its sub-organizations' buildings too.",
+    ],
+  },
+  {
+    date: "2027-02-07", title: "\"Is not\" filters, working days on time off, quotes needing attention",
+    items: [
+      "Advanced search: most dropdown filters can be flipped to 'is not' (for example, every work order not in a given status).",
+      "Time off shows working days (weekdays minus stat holidays); search shows the same count.",
+      "Search people by the work-order role they hold; search equipment by filter size and type. Classic maintenance list shows when filters were last changed.",
+      "Reports › Quote pipeline lists the quotes needing attention now. Responding from the classic home page marks your role as Responding.",
+      "Time entries must have numeric hours between -1000 and 1000.",
+    ],
+  },
+  {
+    date: "2027-02-06", title: "Search by complex, more list columns, open a unit by its tag",
+    items: [
+      "Advanced search › Work orders: filter by complex (a parent building and the buildings under it). Roles show the due date and the other people on the job.",
+      "Classic lists: organizations show short name, lineage and created date; people show buildings, address and created date; maintenance profiles show start, contract status, third tech, filter change and created date.",
+      "Scanning or typing /equipment?tag=… opens the unit with that tag, so the old stickers keep working.",
+    ],
+  },
+  {
+    date: "2027-02-05", title: "More addresses per building, backlog hours, building contacts on work orders",
+    items: [
+      "Buildings: list other civic addresses (another entrance, a second street front), one per line. They show on the card and are found by search.",
+      "Advanced search › Contracts › Report by shows distinct complexes and distinct buildings.",
+      "Home › Technicians now: 'Hrs load' shows quoted hours each tech hasn't worked yet on open jobs.",
+      "Work orders list the building's contacts (site contact, caretaker…) next to the work order's own contacts.",
+      "Time-off requests and decisions are emailed to people who don't have app notifications on. Tick 'Skip email notice' to send none.",
+    ],
+  },
+  {
+    date: "2027-02-04", title: "Invoice detail per invoice, quote follow-ups, time entry author",
+    items: [
+      "Invoices: choose which detail the PDF shows (none, labour, materials or both) on each invoice. It is saved, so re-prints and emails match what was reviewed.",
+      "Statements sent from the server can be narrowed to one contract or to picked invoices, like the printed one.",
+      "Quotes: 'Log follow-up' records a phone call or visit in History and restarts the 'needs chasing' clock. Advanced search shows follow-up counts and the last follow-up date.",
+      "Time entries show who entered them.",
+      "The email composer offers the office's note presets.",
+    ],
+  },
+  {
+    date: "2027-02-03", title: "Double-booking warning, overdue confirmations, city list",
+    items: [
+      "Dispatch: dropping a tech onto a visit that overlaps another of their visits asks before double-booking.",
+      "Advanced search › Roles: the Date confirmation filter can show only overdue confirmations (asked 24 h+ ago, or the visit starts within 24 h).",
+      "Advanced search › Work orders: filter by whether supplier bills for the parts are reconciled. Time entries show their ID.",
+      "City fields suggest BC municipalities and cities already used.",
+      "Help lists every role status with its colour and the build you are on. The person menu links to your own person record.",
+    ],
+  },
+  {
+    date: "2027-02-02", title: "Maintenance runs, stored invoice PDFs, productivity report", for: ["office", "management"],
+    items: [
+      "Maintenance: generate a month's PM work orders for one business unit at a time. Each run is listed with its work orders, and a run can be undone while its jobs haven't started.",
+      "Invoices: 'Save PDF to files' keeps the invoice as it stands today in the invoice's files.",
+      "Advanced search › Time entries › Report by Worker now shows actual, billable and overtime hours and productivity (billable ÷ actual).",
+    ],
+  },
+  {
+    date: "2027-02-01", title: "Site alerts, reminders in History, saved-search shortcuts",
+    items: [
+      "Notes on a building, customer or unit can be flagged Alert or Pending. Alerts (a dog on site, a locked gate) show at the top of the card and on every work order there until someone resolves them.",
+      "Advanced search › History & notes: tasks show as reminders, with a Reminder filter. Flagged notes on records count as unresolved.",
+      "Saved searches: add a description and a Ctrl Alt 1–9 shortcut with the edit button on the search's chip.",
+    ],
+  },
+  {
+    date: "2027-01-31", title: "PO per invoice, part filter, task clean-up", for: ["office", "management"],
+    items: [
+      "Each invoice can carry its own PO # (handy for progress bills). Left empty, it uses the work order's PO. The PO shows on the printed invoice, in the email and in the QuickBooks file.",
+      "Exports: filter inventory purchases, receipts and materials by Part ID, work order or description.",
+      "Tasks can only be deleted by the person who created them (or a user administrator). Anyone can still tick them done.",
+    ],
+  },
+  {
     date: "2027-01-30", title: "Stat-day call-outs and tidier buttons", for: ["office", "management"],
     items: [
       "Dispatch: a stat holiday no longer blocks scheduling outright. Pick an on-call tech and confirm the stat-day call-out. Personal time off still blocks.",

@@ -421,6 +421,19 @@ export function offOn<T extends OffLike>(timeOff: T[], personId: number, date: s
   timeOff = timeOff.filter(timeOffBlocks);
   return timeOff.find((t) => (t.personId === personId || t.personId === 0) && t.start <= date && date <= t.end);
 }
+/** M-629: only the task's creator removes it (GPP), or someone who manages users. Older tasks fall back to the creator's name. */
+export const canDeleteTask = (t: { createdById?: number; createdBy?: string }, me: { id: number; name?: string }, admin: boolean) =>
+  admin || (t.createdById != null ? t.createdById === me.id : !!me.name && t.createdBy === me.name);
+/** M-492: which detail tables an invoice prints. A print link's &detail=1/0 wins, then the invoice's own choice, then the
+ *  contract (invoiceDetail, less the labour or materials table it leaves out). */
+export function invoiceDetailParts(inv: { detail?: "none" | "labour" | "materials" | "both" }, c: { invoiceDetail?: boolean; invoiceNoLabourDetail?: boolean; invoiceNoMaterialDetail?: boolean } | undefined, forced?: boolean) {
+  if (forced != null) return { labour: forced, parts: forced };
+  if (inv.detail) return { labour: inv.detail === "labour" || inv.detail === "both", parts: inv.detail === "materials" || inv.detail === "both" };
+  const on = !!c?.invoiceDetail;
+  return { labour: on && !c?.invoiceNoLabourDetail, parts: on && !c?.invoiceNoMaterialDetail };
+}
+/** M-489: the PO an invoice is billed under: its own, else the work order's. */
+export const invoicePo = (i: { po?: string } | undefined, w: { po?: string } | undefined) => i?.po?.trim() || w?.po?.trim() || undefined;
 export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /** Quick date entry: "t" today, "tm" tomorrow, "+3" in 3 days, "+2w" in 2 weeks, "mon".."sun" next weekday, "15" the 15th (this or next month), or ISO. */
@@ -512,13 +525,15 @@ export function effectivePerms(role: string, groupId: string | null | undefined,
 }
 
 /** Quote follow-up state: "chase" (sent, no decision for N days), "expiring" (≤3 days left), "expired", "stale-draft" (draft/pricing older than 5 days), or null. */
-export function quoteFollowUp(q: { kind: string; quoteStatus?: string; quoteSentAt?: string; validUntil?: string; createdAt: string; closed?: boolean }, days = 7, now = new Date()): "chase" | "expiring" | "expired" | "stale-draft" | null {
+export function quoteFollowUp(q: { kind: string; quoteStatus?: string; quoteSentAt?: string; validUntil?: string; createdAt: string; closed?: boolean; followUps?: { at: string }[] }, days = 7, now = new Date()): "chase" | "expiring" | "expired" | "stale-draft" | null {
   if (q.kind !== "QO" || q.closed) return null;
   const today = ymd(now);
   if (q.quoteStatus === "Sent") {
     if (q.validUntil && q.validUntil < today) return "expired";
     if (q.validUntil && (new Date(q.validUntil + "T23:59:59").getTime() - now.getTime()) < 3 * 864e5) return "expiring";
-    if (q.quoteSentAt && now.getTime() - new Date(q.quoteSentAt).getTime() > days * 864e5) return "chase";
+    // M-127: a logged follow-up restarts the clock.
+    const last = [q.quoteSentAt, ...(q.followUps ?? []).map((f) => f.at)].filter(Boolean).sort().pop();
+    if (last && now.getTime() - new Date(last).getTime() > days * 864e5) return "chase";
   }
   if ((q.quoteStatus === "Draft" || q.quoteStatus === "Pricing") && now.getTime() - new Date(q.createdAt).getTime() > 5 * 864e5) return "stale-draft";
   return null;
@@ -886,6 +901,14 @@ export function docTextFor(s: DocState, company: { name: string; phone: string }
   return out;
 }
 
+/** M-314: an organization and every organization under it, at any depth (itself included). Card roll-ups and
+ *  statements use the same set, so the balance on the card matches the statement. Safe against parent loops. */
+export function orgFamily<T extends { id: number; parentId?: number }>(orgs: T[], id: number): Set<number> {
+  const ids = new Set([id]); let grew = true;
+  while (grew) { grew = false; for (const x of orgs) if (x.parentId && ids.has(x.parentId) && !ids.has(x.id)) { ids.add(x.id); grew = true; } }
+  return ids;
+}
+
 /* ---------- Organization status and mailing address (T-34) ---------- */
 /** Organizations that can be picked for a new link (contract, contact, building…): Active ones, plus the one already chosen. */
 export function linkableOrgs<T extends { id: number; status?: string }>(orgs: T[], keepId?: number): T[] {
@@ -988,12 +1011,43 @@ export function duplicateIds<T extends { id: number }>(rows: T[], key: (r: T) =>
   return new Set([...m.values()].filter((v) => v.length > 1).flat());
 }
 
+/** M-222: working days in a time-off entry: weekdays, less company stat holidays (a stat holiday itself counts its weekdays). */
+export function timeOffDays(t: { personId: number; start: string; end: string }, all: { personId: number; start: string; end: string; status?: string }[] = []): number {
+  const stats = all.filter((x) => x.personId === 0 && x !== t && (!x.status || x.status === "Approved"));
+  let n = 0;
+  for (let d = new Date(t.start + "T12:00:00Z"); d <= new Date(t.end + "T12:00:00Z") && n < 400; d = new Date(d.getTime() + 864e5)) {
+    const day = d.getUTCDay(); const iso = d.toISOString().slice(0, 10);
+    if (day === 0 || day === 6) continue;
+    if (t.personId !== 0 && stats.some((x) => x.start <= iso && iso <= x.end)) continue;
+    n++;
+  }
+  return n;
+}
+/** M-025: quoted hours not yet worked by a person on open work orders where they hold an unfinished role (GPP "Hrs Load"). */
+export function backlogHours(wos: { kind: string; closed?: boolean; roles: { personId?: number; status: string }[]; quotedTime?: { personId: number; hours: number }[]; time: { personId: number; hours: number }[] }[], personId: number): number {
+  let h = 0;
+  for (const w of wos) {
+    if (w.kind !== "WO" || w.closed || !w.roles.some((r) => r.personId === personId && r.status !== "Complete" && r.status !== "Declined")) continue;
+    const q = (w.quotedTime ?? []).filter((t) => t.personId === personId).reduce((a, t) => a + t.hours, 0);
+    const d = w.time.filter((t) => t.personId === personId).reduce((a, t) => a + t.hours, 0);
+    h += Math.max(0, q - d);
+  }
+  return Math.round(h * 10) / 10;
+}
+/** M-332: a building's alternate addresses, in order. */
+export const buildingAltAddresses = (b: { extraAddress?: string; moreAddresses?: string[] }) => [b.extraAddress, ...(b.moreAddresses ?? [])].filter((x): x is string => !!x?.trim());
+/** M-332: lines typed one per line → the stored fields (blank lines dropped). */
+export function altAddressFields(text: string): { extraAddress?: string; moreAddresses?: string[] } {
+  const l = text.split("\n").map((x) => x.trim()).filter(Boolean);
+  return { extraAddress: l[0], moreAddresses: l.length > 1 ? l.slice(1) : undefined };
+}
 /** Building civic address and parent checks (D-20); null when fine. */
-export function buildingFieldsError(b: { id?: number; province?: unknown; postal?: unknown; extraAddress?: unknown; parentBuildingId?: unknown; beltsIncluded?: unknown; description?: unknown }, parentOf?: (id: number) => number | undefined): string | null {
+export function buildingFieldsError(b: { id?: number; province?: unknown; postal?: unknown; extraAddress?: unknown; moreAddresses?: unknown; parentBuildingId?: unknown; beltsIncluded?: unknown; description?: unknown }, parentOf?: (id: number) => number | undefined): string | null {
   if (b.description != null && !(typeof b.description === "string" && b.description.length <= 1000)) return "Description is up to 1,000 characters";
   if (b.province != null && !(typeof b.province === "string" && PROVINCES.includes(b.province))) return "Pick a province";
   if (b.postal != null && !(typeof b.postal === "string" && postalOk(b.postal, "Canada"))) return "Postal code looks wrong (A1A 1A1)";
   if (b.extraAddress != null && !(typeof b.extraAddress === "string" && b.extraAddress.length <= 200)) return "Extra address is up to 200 characters";
+  if (b.moreAddresses != null && !(Array.isArray(b.moreAddresses) && b.moreAddresses.length <= 10 && b.moreAddresses.every((x) => typeof x === "string" && x.length <= 200))) return "Up to 10 more addresses of up to 200 characters";
   if (b.beltsIncluded != null && typeof b.beltsIncluded !== "boolean") return "Belts included is yes/no";
   if (b.parentBuildingId != null) {
     if (!Number.isInteger(b.parentBuildingId)) return "Pick a parent building";
@@ -1092,4 +1146,13 @@ export function duplicateOrgIds(orgs: { id: number; name: string }[]): Set<numbe
   const key = (n: string) => n.toLowerCase().replace(/\b(ltd|inc|corp|co|limited|the)\b/g, "").replace(/[^a-z0-9]/g, "");
   const by = new Map<string, number[]>(); for (const o of orgs) { const k = key(o.name); if (k) by.set(k, [...(by.get(k) ?? []), o.id]); }
   return new Set([...by.values()].filter((v) => v.length > 1).flat());
+}
+
+/** M-137: every skill a role asks for (the original single skill plus any added ones). */
+export function roleSkills(r: { skill?: string; skills?: string[] }): string[] {
+  return [...new Set([r.skill, ...(r.skills ?? [])].filter((x): x is string => !!x))];
+}
+/** Skills of a role that the person lacks (empty = fits). */
+export function missingSkills(r: { skill?: string; skills?: string[] }, p?: { skills?: string[] }): string[] {
+  return roleSkills(r).filter((k) => !(p?.skills ?? []).includes(k));
 }

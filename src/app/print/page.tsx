@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { FileDown, Printer } from "lucide-react";
 import { apiEnabled, downloadPdf } from "@/lib/api";
 import { useLookups, useStore } from "@/lib/store";
-import { ratesFor, companyForUnit, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd, filtersText, unitFilters } from "@/lib/logic";
+import { invoiceDetailParts, invoicePo, ratesFor, companyForUnit, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd, filtersText, beltsText, unitFilters, orgFamily } from "@/lib/logic";
 import { Logo } from "@/components/shell";
 import { lineDetail, maintenanceTables } from "@/lib/docmodel";
 import type { WorkOrder } from "@/lib/types";
@@ -28,14 +28,14 @@ function Header({ title, no, date, unit }: { title: string; no: string; date: st
   );
 }
 
-function Parties({ w }: { w: WorkOrder }) {
+function Parties({ w, po = w.po }: { w: WorkOrder; po?: string }) {
   const L = useLookups();
   const o = L.org(w.orgId); const b = L.building(w.buildingId); const co = w.coOrgId ? L.org(w.coOrgId) : undefined;
   return (
     <div className="grid grid-cols-2 gap-6 mb-6 text-[13px]">
       <div><div className="label mb-1">Customer</div><div className="font-medium">{o?.name}{co && <> c/o {co.name}</>}</div>
         {co?.address && <div className="text-ink-2">{co.address}</div>}{o?.accountCode && <div className="text-ink-2">Account {o.accountCode}</div>}</div>
-      <div><div className="label mb-1">Site</div><div className="font-medium">{b?.name}</div><div className="text-ink-2">{b?.address}, {b?.city}</div>{w.po && <div className="text-ink-2">PO <span className="font-mono">{w.po}</span></div>}</div>
+      <div><div className="label mb-1">Site</div><div className="font-medium">{b?.name}</div><div className="text-ink-2">{b?.address}, {b?.city}</div>{po && <div className="text-ink-2">PO <span className="font-mono">{po}</span></div>}</div>
     </div>
   );
 }
@@ -63,7 +63,7 @@ function Doc() {
   const BASE = useCompany();
   // Each document's letterhead follows its contract's business unit (T-22); a statement takes ?unit= or its invoices' one unit.
   const unitOfWo = (woId?: number) => L.contract(L.wo(woId)?.contractId)?.businessUnit;
-  const stUnits = doc === "statement" ? [...new Set(s.invoices.filter((i) => i.status === "Sent" && !i.paidByCard).filter((i) => { const o = L.wo(i.woId)?.orgId; const org = s.orgs.find((x) => x.id === o); return o === Number(q.get("org")) || org?.parentId === Number(q.get("org")); }).map((i) => unitOfWo(i.woId)))] : [];
+  const stUnits = doc === "statement" ? [...new Set(s.invoices.filter((i) => i.status === "Sent" && !i.paidByCard).filter((i) => orgFamily(s.orgs, Number(q.get("org"))).has(L.wo(i.woId)?.orgId ?? -1)).map((i) => unitOfWo(i.woId)))] : [];
   const unit = doc === "invoice" ? unitOfWo(s.invoices.find((i) => i.id === id)?.woId) : doc === "statement" ? (q.get("unit") ?? (stUnits.length === 1 ? stUnits[0] : undefined)) : unitOfWo(id);
   const COMPANY = companyForUnit(BASE, s.settings.unitProfiles, unit);
 
@@ -73,16 +73,15 @@ function Doc() {
     const w = L.wo(inv.woId)!;
     const dt = docTextFor(s, COMPANY, "invoice", w, invoiceSubtotal(inv));
     // The contract decides the default; "&detail=1" / "&detail=0" overrides it for this print.
-    const detail = q.get("detail") === "1" || (q.get("detail") == null && !!L.contract(w.contractId)?.invoiceDetail);
-    // Contract may leave out the labour or the materials table (M-413); an explicit "&detail=1" shows both.
-    const showLabour = detail && !(q.get("detail") == null && L.contract(w.contractId)?.invoiceNoLabourDetail);
-    const showParts = detail && !(q.get("detail") == null && L.contract(w.contractId)?.invoiceNoMaterialDetail);
+    // "&detail=1" / "&detail=0" wins for this print; then the invoice's own choice (M-492); then the contract (M-413).
+    const dp = invoiceDetailParts(inv, L.contract(w.contractId), q.get("detail") == null ? undefined : q.get("detail") === "1");
+    const showLabour = dp.labour; const showParts = dp.parts; const detail = showLabour || showParts;
     return (
       <>
         <Header unit={unit} title={inv.credit ? "Credit note" : inv.progress ? "Progress invoice" : "Invoice"} no={String(inv.id)} date={fmtDate(inv.date)} />
         {inv.creditFor && <p className="-mt-4 mb-4 text-[13px] text-ink-2">Issued against invoice #{inv.creditFor}</p>}
         {!w.invoiceOnly && <div className="-mt-3 mb-4 print:hidden"><a className="text-[13px] text-primary underline" href={`/print?doc=invoice&id=${inv.id}&detail=${detail ? "0" : "1"}`}>{detail ? "Hide labour & material detail" : "Include labour & material detail"}</a>{L.contract(w.contractId)?.invoiceDetail && <span className="ml-2 text-[12px] text-ink-3">Detail is on for this contract.</span>}</div>}
-        <Parties w={w} />
+        <Parties w={w} po={invoicePo(inv, w)} />
         <DocSlotText text={dt.intro} />
         <Block label="Work order">#{w.id} {typeCode(L.contract(w.contractId), "WO")}</Block>
         {inv.note?.trim() && <div className="mb-5 whitespace-pre-wrap" aria-label="Invoice note">{inv.note}</div>}
@@ -126,7 +125,8 @@ function Doc() {
     const picked = (q.get("ids") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0);
     const pick = picked.length ? new Set(picked) : null;
     if (doc === "quotestatement") return <QuoteStatement org={org} contractId={ctr?.id} unit={unit} pick={pick} />;
-    const ids = new Set([org.id, ...s.orgs.filter((o) => o.parentId === org.id).map((o) => o.id)]);
+    // M-314: every organization under the account (any depth), the same set the organization card totals.
+    const ids = orgFamily(s.orgs, org.id);
     const today = new Date(); const ageOf = (d: string) => Math.floor((today.getTime() - new Date(d).getTime()) / 864e5);
     const only = q.get("unit");
     // M-491: an invoice paid by credit card is settled — it isn't owing on the statement.
@@ -156,6 +156,7 @@ function Doc() {
 
   if (doc === "building") return <BuildingReport id={id} unit={unit} />;
   if (doc === "equipment") return <EquipmentSheet id={id} />;
+  if (doc === "equiplist") return <CustomerEquipmentList org={Number(q.get("org")) || undefined} building={Number(q.get("building")) || undefined} unit={unit} />;
 
   if (doc === "worksheet") return <Worksheet id={id} />;
   const w = L.wo(id);
@@ -243,7 +244,7 @@ function Doc() {
 /** Open quotes for a customer or one contract (GPP Quote Statement, T-38). */
 function QuoteStatement({ org, contractId, unit, pick }: { org: { id: number; name: string; address?: string; accountCode?: string }; contractId?: number; unit?: string; pick?: Set<number> | null }) {
   const s = useStore(); const L = useLookups();
-  const ids = new Set([org.id, ...s.orgs.filter((o) => o.parentId === org.id).map((o) => o.id)]);
+  const ids = orgFamily(s.orgs, org.id);
   const rows = s.workOrders.filter((w) => w.kind === "QO" && ids.has(w.orgId) && (!contractId || w.contractId === contractId) && (pick ? pick.has(w.id) : !["Approved", "Declined"].includes(w.quoteStatus ?? "")))
     .sort((a, b) => a.id - b.id).map((w) => { const c = L.contract(w.contractId); return { w, amt: c ? economics(w, c, s.people, s.invoices).quote.sell : 0 }; });
   const sum = rows.reduce((a, r) => a + r.amt, 0);
@@ -289,6 +290,29 @@ function BuildingReport({ id, unit }: { id: number; unit?: string }) {
       <table className="w-full text-[13px] border-collapse">
         <thead><tr className="border-b border-ink text-left"><th className="py-1.5">Tag</th><th>Type</th><th>Make / model</th><th>Serial</th><th>Location</th><th>Last inspected</th></tr></thead>
         <tbody>{eq.map((e) => <tr key={e.id} className="border-b border-line"><td className="py-1.5 font-mono">{e.tag}</td><td>{e.type}</td><td>{[e.manufacturer, e.model].filter(Boolean).join(" ")}</td><td className="font-mono">{e.serial ?? ""}</td><td>{e.location ?? ""}</td><td className="num">{e.lastInspected ? fmtDate(e.lastInspected) : ""}</td></tr>)}</tbody>
+      </table>
+    </>
+  );
+}
+
+/** M-367: customer equipment list (GPP Admin › Equipment List) — every active unit at a building, or at all buildings of an
+ *  organization and its sub-organizations, with nameplate, filters and belts. */
+function CustomerEquipmentList({ org, building, unit }: { org?: number; building?: number; unit?: string }) {
+  const s = useStore(); const L = useLookups();
+  const orgIds = org != null ? new Set([org, ...s.orgs.filter((o) => o.parentId === org).map((o) => o.id)]) : null;
+  const bIds = new Set(s.buildings.filter((b) => (building != null ? b.id === building : orgIds?.has(b.orgId))).map((b) => b.id));
+  const who = building != null ? L.building(building)?.name : org != null ? L.org(org)?.name : undefined;
+  if (!who) return <p>Pick a building or an organization.</p>;
+  const eq = s.equipment.filter((e) => bIds.has(e.buildingId) && e.status !== "Inactive")
+    .sort((a, z) => (L.building(a.buildingId)?.name ?? "").localeCompare(L.building(z.buildingId)?.name ?? "") || (a.sort ?? 9999) - (z.sort ?? 9999) || a.tag.localeCompare(z.tag, undefined, { numeric: true }));
+  return (
+    <>
+      <Header unit={unit} title="Equipment list" no={String(building ?? org)} date={fmtDate(ymd(new Date()))} />
+      <div className="mb-4 text-[13px]"><div className="font-medium">{who}</div><div className="text-ink-2">{eq.length} unit{eq.length === 1 ? "" : "s"}{building == null ? ` at ${bIds.size} building${bIds.size === 1 ? "" : "s"}` : ""}</div></div>
+      <table className="w-full text-[12.5px] border-collapse" aria-label="Equipment list">
+        <thead><tr className="border-b border-ink text-left">{building == null && <th className="py-1.5">Building</th>}<th className="py-1.5">Tag</th><th>Type</th><th>Make / model</th><th>Serial</th><th>Location</th><th>Filters</th><th>Belts</th><th>Warranty</th></tr></thead>
+        <tbody>{eq.map((e) => <tr key={e.id} className="border-b border-line align-top">{building == null && <td className="py-1.5 pr-2">{L.building(e.buildingId)?.name}</td>}<td className="py-1.5 font-mono pr-2">{e.tag}</td><td className="pr-2">{e.type}</td><td className="pr-2">{[e.manufacturer, e.model].filter(Boolean).join(" ")}</td><td className="font-mono pr-2">{e.serial}</td><td className="pr-2">{e.location}</td><td className="pr-2">{filtersText(unitFilters(e)) || e.filters}</td><td className="pr-2">{e.beltItems?.length ? beltsText(e.beltItems) : e.belts}</td><td className="whitespace-nowrap">{e.warrantyUntil?.slice(0, 10)}</td></tr>)}
+          {!eq.length && <tr><td colSpan={9} className="py-3 text-ink-2">No active equipment.</td></tr>}</tbody>
       </table>
     </>
   );
@@ -364,7 +388,7 @@ function PdfButton() {
   const doc = q.get("doc"); const kind = doc === "wo" ? "report" : doc;
   if (!apiEnabled || !kind || !["invoice", "quote", "report", "statement", "building"].includes(kind)) return null;
   const id = Number(kind === "statement" ? q.get("org") : q.get("id"));
-  const extra: Record<string, string> = {}; if (q.get("unit")) extra.unit = q.get("unit")!; if (q.get("detail")) extra.detail = q.get("detail")!; if (q.get("from")) extra.from = q.get("from")!;
+  const extra: Record<string, string> = {}; if (q.get("unit")) extra.unit = q.get("unit")!; if (q.get("detail")) extra.detail = q.get("detail")!; if (q.get("from")) extra.from = q.get("from")!; if (q.get("contract")) extra.contract = q.get("contract")!; if (q.get("ids")) extra.ids = q.get("ids")!;
   return <>{err && <span role="alert" className="text-[13px] self-center" style={{ color: "var(--danger)" }}>{err}</span>}
     <button className="btn" onClick={() => { setErr(null); downloadPdf(kind as "invoice", id, extra).catch((e) => setErr((e as Error).message)); }}><FileDown size={15} />Download PDF</button></>;
 }

@@ -8,11 +8,11 @@ import { useState } from "react";
 import { ArrowLeft, Building2, Check, FileText, KeyRound, Pencil, Plus, ScrollText, Tags, Users, Wrench } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
-import { deriveStatus, fmtDate, invoiceSubtotal, money, underWarranty } from "@/lib/logic";
+import { buildingAltAddresses, deriveStatus, fmtDate, invoiceSubtotal, money, underWarranty } from "@/lib/logic";
 import type { Building } from "@/lib/types";
 import { Avatar, Empty, Field, InvoiceStatusBadge, WOStatusBadge } from "@/components/ui";
 import { SiteCodes } from "@/components/site-codes";
-import { SiteZone } from "@/components/building-ui";
+import { AltAddresses, SiteZone } from "@/components/building-ui";
 import { EmailAboutButton } from "@/components/email";
 import { MergeInto } from "@/components/admin-tools";
 import { BuildingPeople } from "@/components/positions";
@@ -49,11 +49,13 @@ export function BuildingCard({ id }: { id: number }) {
             {b.description && <p className="text-[13px] text-ink-2 mt-1 whitespace-pre-wrap">{b.description}</p>}
             <h1 className="text-[22px] font-semibold tracking-tight break-words">{b.name}</h1>
             <p className="text-ink-2">{b.address}{b.city ? `, ${b.city}` : ""}</p>
+            {buildingAltAddresses(b).length > 0 && <p className="text-ink-3 text-[12.5px]">Also: {buildingAltAddresses(b).join("; ")}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
             <Link className="btn btn-primary" href={`/work-orders/new?building=${id}`}><Plus size={14} />New work order</Link>
             {office && !f && <button className="btn" onClick={() => setF(b)}><Pencil size={14} />Edit building</button>}
             <Link className="btn" href={`/print?doc=building&id=${b.id}`}><FileText size={14} />Building report</Link>
+            <Link className="btn" href={`/print?doc=equiplist&building=${b.id}`}><FileText size={14} />Equipment list</Link>
             <EmailAboutButton about={{ type: "building", id: b.id }} />
           </div>
         </div>
@@ -62,7 +64,8 @@ export function BuildingCard({ id }: { id: number }) {
             <Field label="Building name *"><input className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
             <Field label="Customer"><select className="field" value={f.orgId} onChange={(e) => setF({ ...f, orgId: Number(e.target.value) })}>{linkableOrgs(s.orgs, Number(f.orgId) || undefined).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
             <Field label="Street address *"><input className="field" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
-            <Field label="City"><input className="field" value={f.city ?? ""} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
+            <Field label="Other addresses (one per line)" className="sm:col-span-2"><AltAddresses b={f} onChange={(x) => setF({ ...f, ...x })} label="Other addresses" /></Field>
+            <Field label="City"><input className="field" list="plenum-cities" autoComplete="off" value={f.city ?? ""} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
             <Field label="Access notes" className="sm:col-span-2"><textarea className="field min-h-20" value={f.access ?? ""} onChange={(e) => setF({ ...f, access: e.target.value || undefined })} /></Field>
             <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={!!f.keysRequired} onChange={(e) => setF({ ...f, keysRequired: e.target.checked || undefined })} />Keys required</label>
             <div className="flex gap-2 justify-end"><button type="button" className="btn" onClick={() => setF(null)}>Cancel</button><button className="btn btn-primary" disabled={!ok}><Check size={14} />Save</button></div>

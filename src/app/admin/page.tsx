@@ -228,6 +228,8 @@ function GoLive() {
 
 function SecurityPolicy() {
   const s = useStore();
+  // M-704: the policy is saved with company settings, so only someone who may edit settings can change it.
+  const canSave = useCan()("settings.edit");
   const [v, setV] = useState(s.settings.require2fa ?? "none");
   const [ok, setOk] = useState(false);
   return (
@@ -235,10 +237,11 @@ function SecurityPolicy() {
       <h2 className="font-semibold mb-1 flex items-center gap-1.5"><ShieldCheck size={16} />Security policy</h2>
       <p className="text-[12.5px] text-ink-3 mb-3">Require two-step sign-in (password + code from a phone app). People affected set it up at their next sign-in; until then they can&apos;t use the app.</p>
       <div className="flex flex-wrap items-end gap-2">
-        <Field label="Require two-step sign-in for"><select className="field" value={v} onChange={(e) => setV(e.target.value as typeof v)}>
+        <Field label="Require two-step sign-in for"><select className="field" value={v} disabled={!canSave} onChange={(e) => setV(e.target.value as typeof v)}>
           <option value="none">Nobody (optional for everyone)</option><option value="management">Managers and CEO</option><option value="office">All office staff</option><option value="all">Everyone, including techs and customers</option></select></Field>
-        <button className="btn btn-primary" disabled={v === (s.settings.require2fa ?? "none")} onClick={() => { s.setSettings({ ...s.settings, require2fa: v }); setOk(true); setTimeout(() => setOk(false), 2000); }}>Save</button>
+        {canSave && <button className="btn btn-primary" disabled={v === (s.settings.require2fa ?? "none")} onClick={() => { s.setSettings({ ...s.settings, require2fa: v }); setOk(true); setTimeout(() => setOk(false), 2000); }}>Save</button>}
         {ok && <span style={{ color: "var(--ok)" }}>Saved</span>}
+        {!canSave && <span className="text-[12.5px] text-ink-3">Only someone who can edit company settings can change this.</span>}
       </div>
     </section>
   );

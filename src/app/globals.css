@@ -173,3 +173,17 @@ a.text-primary:not(.btn):hover, a.text-primary:not(.btn):focus-visible { text-de
 
 /* T-46: on a phone a wide table scrolls inside its own box instead of widening the page or hiding columns. */
 @media (max-width: 767px) { :has(> .tbl) { overflow-x: auto; } }
+
+/* M-239: on a phone the work order's tables (roles, time, materials, invoices) become stacked cards — each cell on
+   its own line with its column name — instead of scrolling sideways. Labels come from the header (StackLabels). */
+@media (max-width: 639px) {
+  .tbl-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .tbl-stack, .tbl-stack tbody, .tbl-stack tfoot, .tbl-stack tr { display: block; width: 100%; }
+  .tbl-stack tr { border-bottom: 1px solid var(--border); padding: 6px 0; }
+  .tbl-stack tbody tr:last-child { border-bottom: none; }
+  .tbl-stack td { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 8px; border: 0 !important; padding: 3px 12px; text-align: left !important; white-space: normal !important; }
+  .tbl-stack td::before { content: attr(data-label); font-size: 12px; color: var(--text-3); padding-top: 1px; }
+  .tbl-stack td:not([data-label]), .tbl-stack td[data-label=""] { grid-template-columns: minmax(0, 1fr); }
+  .tbl-stack td:not([data-label])::before, .tbl-stack td[data-label=""]::before { content: none; }
+  :has(> .tbl-stack) { overflow-x: visible; }
+}

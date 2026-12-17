@@ -7,8 +7,8 @@ import { useArchive } from "@/lib/archive";
 import { UnitReadings } from "@/components/unit-tasks";
 import { PendingWorkOnUnit } from "@/components/wave6";
 import Link from "next/link";
-import { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Wrench, CalendarClock, Plus } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { deriveStatus, fmtDate, underWarranty } from "@/lib/logic";
@@ -21,12 +21,27 @@ import { ClassicEquipmentCard, ClassicEquipmentSearch } from "./classic";
 
 const M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/** M-351: open a unit by its tag (a GPP sticker scanned, or typed): one match goes straight to it, several are listed. */
+function TagLookup({ tag }: { tag: string }) {
+  const equipment = useStore((s) => s.equipment); const L = useLookups(); const router = useRouter();
+  const t = tag.trim().toLowerCase(); const hits = equipment.filter((e) => e.tag?.trim().toLowerCase() === t);
+  const one = hits.length === 1 ? hits[0].id : null;
+  useEffect(() => { if (one != null) router.replace(`/equipment?id=${one}`); }, [one, router]);
+  if (hits.length === 1) return <Empty>Opening {hits[0].tag}…</Empty>;
+  if (!hits.length) return <Empty>No unit has the tag “{tag}”. <Link className="text-primary" href="/equipment">All equipment</Link></Empty>;
+  return (
+    <section className="card p-4" aria-labelledby="tag-h"><h1 id="tag-h" className="font-semibold mb-2">{hits.length} units have the tag “{tag}”</h1>
+      <ul className="space-y-1 text-[13.5px]">{hits.map((e) => <li key={e.id}><Link className="text-primary" href={`/equipment?id=${e.id}`}>{e.tag} · {e.type}</Link> <span className="text-ink-3">{L.building(e.buildingId)?.name}</span></li>)}</ul></section>
+  );
+}
+
 function EquipmentView() {
-  const id = Number(useSearchParams().get("id"));
+  const sp = useSearchParams(); const id = Number(sp.get("id")); const tag = sp.get("tag");
   const s = useStore(); const L = useLookups();
   const e = L.equip(id);
   const arch = useArchive(id ? { equipmentId: id } : null);
   const [layout, setLayout] = useLayout();
+  if (!id && tag) return <TagLookup tag={tag} />;
   if (layout === "classic") return id ? <ClassicEquipmentCard key={id} id={id} setLayout={setLayout} /> : <ClassicEquipmentSearch setLayout={setLayout} />;
   if (!id) return <><LayoutSwitch layout={layout} setLayout={setLayout} className="float-right ml-3" /><EquipmentList /></>;
   if (!e) return <Empty>Equipment not found. <Link className="text-primary" href="/buildings">Buildings</Link></Empty>;

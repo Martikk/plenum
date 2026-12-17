@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Activity, BookOpen, HardHat, Keyboard, PiggyBank, X } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { partsCount, annualMaintFee, deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, money, offDuring, offOn, relTime, ymd } from "@/lib/logic";
+import { partsCount, annualMaintFee, deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, money, offDuring, offOn, relTime, ymd, backlogHours } from "@/lib/logic";
 import { Avatar } from "@/components/ui";
 import type { Contract, WorkOrder } from "@/lib/types";
 
@@ -87,7 +87,8 @@ export function TechStatus() {
     const off = offDuring(s.timeOff, p.id, today, nowMin, nowMin + 1);
     const st: [string, string] = day && !day.safe ? ["Not safe", "var(--danger)"] : overdue ? ["No check-in", "var(--danger)"] : day ? ["Done", "var(--ok)"] : off ? ["Off", "var(--border-strong)"]
       : onsite ? ["On site", "var(--s-responding)"] : todays.length ? ["Scheduled", "var(--primary)"] : ["Free", "var(--text-3)"];
-    return { p, onsite, todays, next, hours, wip, wipDollars, off, overdue, day, st };
+    const backlog = backlogHours(s.workOrders, p.id);
+    return { p, onsite, todays, next, hours, wip, wipDollars, off, overdue, day, st, backlog };
   });
   const closed = rows.filter((r) => r.day).length;
   return (
@@ -95,14 +96,14 @@ export function TechStatus() {
       <div className="px-4 h-11 flex items-center gap-2 border-b border-line"><HardHat size={15} /><h2 id="ts-h" className="font-semibold">Technicians now</h2>
         <input className="field !h-7 !w-40 ml-auto text-[12.5px]" placeholder="Filter technicians" aria-label="Filter technicians" value={q} onChange={(e) => setQ(e.target.value)} />
         <span className="text-[12.5px] text-ink-3 num">Day done {closed}/{techs.length} closed</span></div>
-      <table className="tbl text-[13px]"><thead><tr><th>Tech</th><th>Status</th><th>Now / next</th><th className="text-right">Today</th><th className="text-right">Hours logged</th><th className="text-right">Open</th><th className="text-right">WIP $</th><th>Day</th></tr></thead>
-        <tbody>{rows.map(({ p, onsite, todays, next, hours, wip, wipDollars, off, overdue, day, st }) => (
+      <table className="tbl text-[13px]"><thead><tr><th>Tech</th><th>Status</th><th>Now / next</th><th className="text-right">Today</th><th className="text-right">Hours logged</th><th className="text-right">Open</th><th className="text-right" title="Quoted hours not yet worked on their open jobs">Hrs load</th><th className="text-right">WIP $</th><th>Day</th></tr></thead>
+        <tbody>{rows.map(({ p, onsite, todays, next, hours, wip, wipDollars, off, overdue, day, st, backlog }) => (
           <tr key={p.id} style={overdue || (day && !day.safe) ? { background: "var(--danger-bg)" } : undefined}>
             <td><span className="inline-flex items-center gap-2"><Avatar initials={p.initials} />{p.name}</span></td>
             <td className="whitespace-nowrap"><span className="inline-flex items-center gap-1.5"><span aria-hidden className="w-2.5 h-2.5 rounded-full" style={{ background: st[1] }} />{st[0]}</span></td>
             <td>{off ? <span className="text-ink-3">Off today{off.kind ? ` · ${off.kind}` : ""}</span> : onsite ? <><Link className="text-primary" href={`/work-orders/view?id=${onsite.w.id}`}>On site #{onsite.w.id}</Link> <span className="text-ink-3">since {onsite.r.start ? new Date(onsite.r.start).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false }) : "—"}</span>{overdue && <span className="ml-1 font-medium" style={{ color: "var(--danger)" }}>no check-in</span>}</>
               : next ? <span className="text-ink-2">Next {fmtDateTime(next.r.start)}</span> : <span className="text-ink-3">Free</span>}</td>
-            <td className="text-right num">{todays.length}</td><td className="text-right num">{hours ? hours.toFixed(1) : "—"}</td><td className="text-right num">{wip}</td><td className="text-right num">{wipDollars ? money(Math.round(wipDollars)) : "—"}</td>
+            <td className="text-right num">{todays.length}</td><td className="text-right num">{hours ? hours.toFixed(1) : "—"}</td><td className="text-right num">{wip}</td><td className="text-right num">{backlog ? backlog.toFixed(1) : "—"}</td><td className="text-right num">{wipDollars ? money(Math.round(wipDollars)) : "—"}</td>
             <td className="whitespace-nowrap">{day ? <span style={{ color: day.safe ? "var(--ok)" : "var(--danger)" }}>{day.safe ? `closed ${new Date(day.at).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}` : "NOT safe"}</span> : <span className="text-ink-3">open</span>}</td>
           </tr>))}</tbody></table>
     </section>
@@ -253,6 +254,11 @@ export function Hotkeys() {
         if (c === "o") { e.preventDefault(); clickButton(/^Copy( To New| to new.*)?$/i); return; }
         if (c === "s") { e.preventDefault(); if (!clickButton(/^Save search$/)) router.push("/search"); return; }
         if (CTRL_ALT[c]) { e.preventDefault(); router.push(CTRL_ALT[c][0]); return; }
+        // M-667: Ctrl+Alt+1..9 opens the saved search given that shortcut (your own first, then shared ones).
+        const dg = /^Digit([1-9])$/.exec(e.code);
+        if (dg) { const st = useStore.getState(); const me = PERSONAS[st.persona]?.personId; const n = Number(dg[1]);
+          const hit = st.savedSearches.find((x) => x.shortcut === n && x.ownerId === me) ?? st.savedSearches.find((x) => x.shortcut === n && x.shared);
+          if (hit) { e.preventDefault(); router.push(`/search?${hit.qs}`); return; } }
       }
       if (e.metaKey || e.ctrlKey || e.altKey || t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t.isContentEditable) return;
       const k = e.key.toLowerCase();
@@ -272,7 +278,7 @@ export function Hotkeys() {
     <div className="fixed inset-0 z-50 bg-black/30 grid place-items-center px-4" onClick={() => setHelp(false)}>
       <div className="card p-5 w-full max-w-sm" role="dialog" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center mb-2"><Keyboard size={16} className="mr-2" /><h2 className="font-semibold flex-1">Keyboard shortcuts</h2><button className="btn btn-ghost btn-sm" onClick={() => setHelp(false)} aria-label="Close"><X size={14} /></button></div>
-        <div className="text-[13px]"><Row k="⌘K or /" l="Search" /><Row k="Ctrl Alt I" l="Make a note on this record" /><Row k="Ctrl Alt O" l="Copy To New (this record)" /><Row k="Ctrl Alt S" l="Save this search / open Advanced search" />{Object.entries(CTRL_ALT).map(([k, [, l]]) => <Row key={`ca${k}`} k={`Ctrl Alt ${k.toUpperCase()}`} l={l} />)}{Object.entries(NEW).map(([k, [, l]]) => <Row key={k} k={`n ${k}`} l={l} />)}{Object.entries(GO).map(([k, [, l]]) => <Row key={k} k={`g ${k}`} l={l} />)}<Row k="?" l="This help" /></div>
+        <div className="text-[13px]"><Row k="⌘K or /" l="Search" /><Row k="Ctrl Alt I" l="Make a note on this record" /><Row k="Ctrl Alt 1–9" l="Open a saved search (set the digit with its edit button)" /><Row k="Ctrl Alt O" l="Copy To New (this record)" /><Row k="Ctrl Alt S" l="Save this search / open Advanced search" />{Object.entries(CTRL_ALT).map(([k, [, l]]) => <Row key={`ca${k}`} k={`Ctrl Alt ${k.toUpperCase()}`} l={l} />)}{Object.entries(NEW).map(([k, [, l]]) => <Row key={k} k={`n ${k}`} l={l} />)}{Object.entries(GO).map(([k, [, l]]) => <Row key={k} k={`g ${k}`} l={l} />)}<Row k="?" l="This help" /></div>
       </div>
     </div>
   );

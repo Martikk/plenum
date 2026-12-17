@@ -18,10 +18,11 @@ const KINDS: [ImportKind, string, string][] = [
   ["contact", "Contacts", "GPP: Find → People → export (customer contacts)"],
   ["contract", "Contracts", "GPP: Find → Contracts → export"],
   ["wo", "Open work orders", "GPP: Find → Work Orders, status not Closed → export (closed history stays in GPP)"],
-  ["price", "Price book", "GPP: Find → Price Book / Parts → export"],
+  ["project", "Projects", "GPP: Find → Projects → export (status Draft / Started / Hold / Complete map to Planning / Active / On hold / Done)"],
+  ["price", "Price book", "GPP: Find → Price Book / Parts → export; Admin › Filter Definitions and belts too (size, media, cost override)"],
 ];
 /** Order matters: later records point at earlier ones (buildings → organizations, work orders → buildings, contracts, staff). */
-const ORDER: ImportKind[] = ["org", "building", "contact", "contract", "equipment", "price", "wo"];
+const ORDER: ImportKind[] = ["org", "building", "contact", "contract", "equipment", "price", "wo", "project"];
 
 export default function Import() {
   const s = useStore();
@@ -37,8 +38,8 @@ export default function Import() {
 
   const headers = table?.[0] ?? [];
   const body = useMemo(() => table?.slice(1) ?? [], [table]);
-  const result = useMemo(() => table ? build(kind, body, map, { orgs: s.orgs, buildings: s.buildings, template: s.contracts[0] ?? FALLBACK_TEMPLATE, contracts: s.contracts, staff: s.people.filter((p) => p.kind === "staff") }) : null, [table, kind, body, map, s.orgs, s.buildings, s.contracts, s.people]);
-  const listOf = (k: ImportKind): { id: number }[] => (k === "org" ? s.orgs : k === "building" ? s.buildings : k === "equipment" ? s.equipment : k === "contact" ? s.people.filter((p) => p.kind === "contact") : k === "contract" ? s.contracts : k === "wo" ? s.workOrders.filter((w) => w.kind === "WO" && !w.closed) : s.priceBook);
+  const result = useMemo(() => table ? build(kind, body, map, { orgs: s.orgs, buildings: s.buildings, template: s.contracts[0] ?? FALLBACK_TEMPLATE, contracts: s.contracts, staff: s.people.filter((p) => p.kind === "staff"), projects: s.projects }) : null, [table, kind, body, map, s.orgs, s.buildings, s.contracts, s.people, s.projects]);
+  const listOf = (k: ImportKind): { id: number }[] => (k === "org" ? s.orgs : k === "building" ? s.buildings : k === "equipment" ? s.equipment : k === "contact" ? s.people.filter((p) => p.kind === "contact") : k === "contract" ? s.contracts : k === "wo" ? s.workOrders.filter((w) => w.kind === "WO" && !w.closed) : k === "project" ? s.projects : s.priceBook);
   const existing = listOf(kind).map((x) => x.id);
   const updates = result?.items.filter((i) => existing.includes(i.id)).length ?? 0;
 
@@ -110,9 +111,9 @@ export default function Import() {
               {done && <p className="mb-3" style={{ color: "var(--ok)" }}>{done}</p>}
               {err && <p className="mb-3" style={{ color: "var(--danger)" }}>{err}</p>}
               {result.errors.length > 0 && (
-                <details className="mb-3"><summary className="cursor-pointer text-ink-2">Skipped rows <button className="btn btn-sm btn-ghost ml-2" onClick={(e) => { e.preventDefault(); downloadCSV(`import-${kind}-skipped`, ["Row", "Problem", ...headers], result.errors.map((er) => [er.row, er.message, ...(body[er.row - 2] ?? [])])); }}>Download skipped rows</button></summary>
+                <div className="mb-3"><div className="flex items-center gap-2"><button className="btn btn-sm btn-ghost" onClick={() => { downloadCSV(`import-${kind}-skipped`, ["Row", "Problem", ...headers], result.errors.map((er) => [er.row, er.message, ...(body[er.row - 2] ?? [])])); }}>Download skipped rows</button></div><details className="mt-1"><summary className="cursor-pointer text-ink-2">Skipped rows</summary>
                   <ul className="mt-2 text-[13px] max-h-48 overflow-auto">{result.errors.slice(0, 200).map((e, i) => <li key={i}><span className="num text-ink-3">Row {e.row}:</span> {e.message}</li>)}</ul>
-                </details>
+                </details></div>
               )}
               <div className="overflow-x-auto">
                 <table className="tbl">

@@ -1,4 +1,5 @@
 "use client";
+import { StackLabels } from "@/components/stack-tables";
 import { AccountIssueBanner, PreAuthNote, WOBillingFields } from "@/components/contract-parties";
 import { BuildingLink } from "@/components/building-ui";
 import { SiteCodes } from "@/components/site-codes";
@@ -18,14 +19,16 @@ import {
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import {
   billing, deriveStatus, economics, ratesFor, fmtDate, fmtDateTime, invoiceSubtotal, materialSell, money, money2, pct, typeCode, MARGIN_THRESHOLD, PST,
-  ymd, underWarranty, customerVisit,
+  ymd, underWarranty, customerVisit, peopleAtBuilding,
 } from "@/lib/logic";
 import { WarrantyBadge } from "@/components/equipment-ui";
 import {
   Avatar, Empty, Field, InvoiceStatusBadge, MarginMeter, QuoteStatusBadge, RoleStatusBadge, UrgencyTag, WOStatusBadge,
 } from "@/components/ui";
 import type { MaterialType, QuoteStatus, RoleStatus, RoleType, TimeType, WorkOrder } from "@/lib/types";
-import { SCHEDULE_COLORS, TECH_ROLES } from "@/lib/types";
+import { SCHEDULE_COLORS, SKILLS, TECH_ROLES } from "@/lib/types";
+import type { Skill } from "@/lib/types";
+import { roleSkills } from "@/lib/logic";
 import { WOFiles } from "@/components/files";
 import { CloseJob } from "@/components/close-job";
 import { EmailButton } from "@/components/email";
@@ -58,7 +61,7 @@ import type { NoteFlag } from "@/lib/types";
 type Tab = "overview" | "roles" | "materials" | "time" | "invoices" | "files" | "history";
 
 export default function Page() {
-  return <Suspense><WODetail /></Suspense>;
+  return <Suspense><StackLabels /><WODetail /></Suspense>;
 }
 
 function WODetail() {
@@ -228,6 +231,7 @@ function WODetail() {
                 {p.email && <div className="text-ink-2 inline-flex items-center gap-1"><Mail size={12} />{p.email}</div>}
               </div>); })}
             {w.roles.every((r) => TECH_ROLES.includes(r.type) || !r.personId) && <p className="text-ink-3 text-[13px]">No contacts on this {isQ ? "quote" : "work order"}.</p>}
+            <BuildingContactsExtra w={w} />
           </div>
         </aside>
       </div>
@@ -277,6 +281,7 @@ function QuoteFlow({ w }: { w: WorkOrder }) {
           <button className="btn" onClick={() => s.setQuoteStatus(w.id, "Approved")}><ThumbsUp size={15} />Record approval (email/phone)</button>
           <DeclineQuote w={w} />
           <ReviseQuote w={w} />
+          <LogFollowUp w={w} />
           <span className="text-[12.5px] text-ink-3">Sent {fmtDateTime(w.quoteSentAt)} · customer can also approve on the portal</span>
           <label className="text-[12.5px] inline-flex items-center gap-1.5" style={w.validUntil && w.validUntil < ymd(new Date()) ? { color: "var(--danger)" } : undefined}>{w.validUntil && w.validUntil < ymd(new Date()) ? "Expired" : "Valid until"}
             <input type="date" className="field !w-auto !py-0.5" value={w.validUntil ?? ""} onChange={(ev) => s.updateWO(w.id, { validUntil: ev.target.value || undefined })} /></label>
@@ -371,7 +376,8 @@ function Overview({ w }: { w: WorkOrder }) {
         <Field label="Pricing">
           <select className="field" value={w.estimate} onChange={up("estimate")}><option>Firm Price</option><option>Estimate</option></select>
         </Field>
-        <Field label="Due date"><input type="date" className="field" value={w.due ?? ""} onChange={up("due")} /></Field>
+        <Field label="Due date"><input type="date" className="field" value={w.due ?? ""} onChange={(e) => s.updateWO(w.id, { due: e.target.value, ...(e.target.value ? {} : { dueTime: undefined }) })} /></Field>
+        <Field label="Due time"><input type="time" className="field" disabled={!w.due} value={w.dueTime ?? ""} onChange={(e) => s.updateWO(w.id, { dueTime: e.target.value || undefined })} /></Field>
         <div className="md:col-span-2" aria-label="Equipment on this work order" role="group">
           <div className="label mb-1">Equipment on this job</div>
           {w.equipmentIds.length ? <div className="flex flex-wrap gap-2">{w.equipmentIds.map((id) => { const q = L.equip(id); return q && (
@@ -391,6 +397,23 @@ function Overview({ w }: { w: WorkOrder }) {
   );
 }
 
+/** M-137: the skills a tech role needs, and whether they are mandatory (only people with all of them can take it). */
+function RoleSkillsEdit({ w, roleId }: { w: WorkOrder; roleId: number }) {
+  const s = useStore(); const r = w.roles.find((x) => x.id === roleId)!; const list = roleSkills(r);
+  const office = hasPerm(s, "office.records");
+  const set = (skills: string[], req = !!r.skillRequired) => s.updateWO(w.id, { roles: w.roles.map((x) => (x.id === roleId ? { ...x, skill: undefined, skills: skills as Skill[], skillRequired: skills.length ? req : undefined } : x)) });
+  if (!office) return list.length ? <div className="text-[12px] text-ink-3 font-normal whitespace-normal">{list.join(", ")}{r.skillRequired ? " · required" : ""}</div> : null;
+  return (
+    <details className="text-[12px] font-normal mt-0.5">
+      <summary className="cursor-pointer text-ink-3 whitespace-normal">{list.length ? `${list.join(", ")}${r.skillRequired ? " · required" : ""}` : "Skills…"}</summary>
+      <fieldset className="mt-1 grid gap-0.5 p-2 rounded-md border border-line bg-surface min-w-[220px]" aria-label={`Skills needed for ${r.type}`}>
+        {SKILLS.map((k) => <label key={k} className="inline-flex items-center gap-1.5"><input type="checkbox" checked={list.includes(k)} onChange={(e) => set(e.target.checked ? [...list, k] : list.filter((x) => x !== k))} />{k}</label>)}
+        <label className="inline-flex items-center gap-1.5 mt-1 pt-1 border-t border-line font-medium"><input type="checkbox" disabled={!list.length} checked={!!r.skillRequired} onChange={(e) => set(list, e.target.checked)} />Mandatory</label>
+      </fieldset>
+    </details>
+  );
+}
+
 function Roles({ w }: { w: WorkOrder }) {
   const s = useStore();
   const L = useLookups();
@@ -405,7 +428,7 @@ function Roles({ w }: { w: WorkOrder }) {
   const staffLabel = useStaffLabel();
   return (
     <div className="card overflow-hidden">
-      <table className="tbl">
+      <table className="tbl tbl-stack">
         <thead><tr><th>Role</th><th>Person</th><th>Scheduled</th><th>Date confirmed</th><th>Status</th><th></th></tr></thead>
         <tbody>
           {w.roles.map((r, idx) => {
@@ -413,7 +436,7 @@ function Roles({ w }: { w: WorkOrder }) {
             const tech = TECH_ROLES.includes(r.type);
             return (
               <tr key={r.id}>
-                <td className="font-medium whitespace-nowrap">{r.type}{r.skill && <div className="text-[12px] text-ink-3 font-normal">{r.skill}{r.skillRequired ? " · required" : ""}</div>}</td>
+                <td className="font-medium whitespace-nowrap">{r.type}{tech && <RoleSkillsEdit w={w} roleId={r.id} />}</td>
                 <td>{p ? <span className="inline-flex items-center gap-2"><Avatar initials={p.initials} />{p.name}</span> : <span className="text-ink-3">Unassigned</span>}
                   <RoleInstruction w={w} roleId={r.id} text={r.instruction} /></td>
                 <td className="num whitespace-nowrap text-ink-2">{r.start ? <>{fmtDateTime(r.start)}<span className="text-ink-3"> – {new Date(r.end!).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}</span></> : tech ? <Link href="/dispatch" className="text-primary">Schedule</Link> : "—"}</td>
@@ -525,7 +548,7 @@ function Materials({ w }: { w: WorkOrder }) {
         return (
           <div key={key} className="card overflow-hidden">
             <div className="px-4 h-11 flex items-center border-b border-line font-semibold">{title}</div>
-            <table className="tbl">
+            <table className="tbl tbl-stack">
               <thead><tr><th>Type</th><th>Item</th>{!quoted && <th>Purchasing</th>}<th className="text-right">Qty</th><th className="text-right">Unit cost</th><th className="text-right">Cost +PST</th><th className="text-right">Sell</th><th></th></tr></thead>
               <tbody>
                 {rows.map((m, idx) => {
@@ -597,17 +620,18 @@ function Time({ w }: { w: WorkOrder }) {
           <div key={key} className="card overflow-hidden">
             <div className="px-4 h-11 flex items-center justify-between border-b border-line"><span className="font-semibold">{title}</span>
               <span className="num text-ink-2">{w[key].reduce((a, t) => a + t.hours, 0).toFixed(1)} h</span></div>
-            <table className="tbl">
-              <thead><tr><th>Who</th><th>Date</th><th>Type</th><th className="text-right">Hours</th><th>Note</th><th></th></tr></thead>
+            <table className="tbl tbl-stack">
+              <thead><tr><th>Who</th><th>Date</th><th>Type</th><th className="text-right">Hours</th><th>Note</th>{key === "time" && <th>Entered by</th>}<th></th></tr></thead>
               <tbody>
                 {w[key].map((t, idx) => { const p = L.person(t.personId)!; return (
                   <tr key={t.id}>
                     <td><span className="inline-flex items-center gap-2"><Avatar initials={p.initials} />{p.name}</span></td>
                     <td className="num text-ink-2">{t.date ? <>{fmtDate(t.date)} <LockMark date={t.date} /></> : <span className="text-ink-3">estimate</span>}</td>
                     <td>{t.type}</td><td className="text-right num">{t.hours.toFixed(1)}</td><td className="text-ink-2">{t.note}</td>
+                    {key === "time" && <td className="text-ink-3 text-[12.5px]">{t.createdById != null ? L.person(t.createdById)?.name ?? "" : ""}</td>}
                     <td className="text-right">{!ro && <button className="btn btn-ghost btn-sm" aria-label="Remove" onClick={() => { s.removeEntry(w.id, t.id, key); offerUndo(`Removed ${t.hours} h for ${p.name}`, () => s.restoreItem(w.id, key, t, idx)); }}><Trash2 size={14} /></button>}</td>
                   </tr>); })}
-                {w[key].length === 0 && <tr><td colSpan={6} className="text-center text-ink-3 py-6">No entries.</td></tr>}
+                {w[key].length === 0 && <tr><td colSpan={key === "time" ? 7 : 6} className="text-center text-ink-3 py-6">No entries.</td></tr>}
               </tbody>
             </table>
             {!ro && !w.invoiceOnly && (
@@ -676,7 +700,7 @@ function Billing({ w }: { w: WorkOrder }) {
       </div>
       <div className="card overflow-hidden">
         {invs.length === 0 ? <Empty>No invoices yet.</Empty> : (
-          <table className="tbl"><thead><tr><th>Invoice</th><th>Date</th><th>Type</th><th className="text-right">Subtotal</th><th>Status</th></tr></thead>
+          <table className="tbl tbl-stack"><thead><tr><th>Invoice</th><th>Date</th><th>Type</th><th className="text-right">Subtotal</th><th>Status</th></tr></thead>
             <tbody>{invs.map((i) => (
               <tr key={i.id} className="cursor-pointer" onClick={() => router.push(`/invoices?open=${i.id}`)}>
                 <td className="num font-semibold text-primary">{i.id}</td><td className="num">{fmtDate(i.date)}</td>
@@ -845,9 +869,11 @@ function ClassicMain({ w, goHistory }: { w: WorkOrder; goHistory: () => void }) 
       <CRow label="Building Contacts" wide>
         {contacts.length ? <ul className="list-disc pl-5 text-[13.5px] pt-1.5 space-y-0.5">{contacts.map(({ r, p }) => (
           <li key={r.id}>{r.type}, <Link className="text-primary" href={`/people?id=${p.id}`}>{p.name}</Link>{p.phone && <>, <a className="text-primary" href={`tel:${p.phone}`}>{p.phone}</a></>}{p.email && <>, <a className="text-primary" href={`mailto:${p.email}`}>{p.email}</a></>}</li>))}</ul>
-          : <p className="text-ink-3 text-[13.5px] pt-2">No contacts on this record (add them under Roles).</p>}</CRow>
+          : <p className="text-ink-3 text-[13.5px] pt-2">No contacts on this record (add them under Roles).</p>}
+        <BuildingContactsExtra w={w} classic /></CRow>
       <CRow label="Bill Type"><select className="field" aria-label="Bill Type" value={w.billType} onChange={up("billType")}>{["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"].map((x) => <option key={x}>{x}</option>)}</select></CRow>
-      <CRow label="Date Due"><input aria-label="Date Due" type="date" className="field" value={w.due ?? ""} onChange={up("due")} /></CRow>
+      <CRow label="Date Due"><span className="flex gap-2"><input aria-label="Date Due" type="date" className="field" value={w.due ?? ""} onChange={(e) => s.updateWO(w.id, { due: e.target.value || undefined, ...(e.target.value ? {} : { dueTime: undefined }) })} />
+        <input aria-label="Time Due" type="time" className="field !w-32" disabled={!w.due} value={w.dueTime ?? ""} onChange={(e) => s.updateWO(w.id, { dueTime: e.target.value || undefined })} /></span></CRow>
       <CRow label="Urgency"><select className="field" aria-label="Urgency" value={w.urgency} onChange={up("urgency")}>{["High", "Medium", "Low"].map((x) => <option key={x}>{x}</option>)}</select></CRow>
       {w.kind === "WO" && <CRow label="Schedule Colour"><span className="inline-flex items-center gap-2"><select className="field" aria-label="Schedule Colour" value={w.scheduleColor ?? ""} onChange={(e) => s.updateWO(w.id, { scheduleColor: (e.target.value || undefined) as WorkOrder["scheduleColor"] })}>
         <option value="">Automatic</option>{SCHEDULE_COLORS.map(([n, t]) => <option key={t} value={t}>{n}</option>)}</select>
@@ -915,6 +941,32 @@ function ClassicFees({ w }: { w: WorkOrder }) {
         </div>
         {(isQ ? e.quote.missingCost : e.actual.missingCost) > 0 && <p className="text-[12.5px] mt-2" style={{ color: "var(--warn)" }}>{isQ ? e.quote.missingCost : e.actual.missingCost} material line(s) without a cost — margin is overstated.</p>}
       </fieldset>
+    </div>
+  );
+}
+
+/** M-127: record a phone/email/visit follow-up on a sent quote; it shows in History and restarts the "needs chasing" clock. */
+function LogFollowUp({ w }: { w: WorkOrder }) {
+  const s = useStore(); const n = w.followUps?.length ?? 0; const last = w.followUps?.[n - 1];
+  return (
+    <span className="inline-flex items-center gap-2">
+      <button className="btn" onClick={() => { const how = window.prompt("Follow-up — how and what was said (e.g. Phoned Dana, deciding next week)"); if (how != null) s.logFollowUp(w.id, how); }}><Phone size={15} />Log follow-up</button>
+      {last && <span className="text-[12.5px] text-ink-3">Followed up {n}× · last {fmtDate(last.at)} by {last.by}</span>}
+    </span>
+  );
+}
+
+/** M-108: people with an active position at the work order's building who aren't already a contact role on it. */
+function BuildingContactsExtra({ w, classic }: { w: WorkOrder; classic?: boolean }) {
+  const people = useStore((s) => s.people);
+  const onWo = new Set(w.roles.map((r) => r.personId));
+  const at = peopleAtBuilding(people, w.buildingId).filter(({ p }) => !onWo.has(p.id) && !p.anonymizedAt);
+  if (!at.length) return null;
+  return (
+    <div className={classic ? "pt-1.5" : "mt-3 pt-2 border-t border-line"}>
+      <div className="label mb-1">At the building</div>
+      <ul className={classic ? "list-disc pl-5 text-[13.5px] space-y-0.5" : "space-y-1.5 text-[13px]"} aria-label="Building contacts">{at.map(({ p, positions }) => (
+        <li key={p.id}>{positions.join(", ")}, <Link className="text-primary" href={`/people?id=${p.id}`}>{p.name}</Link>{p.phone && <>, <a className="text-primary" href={`tel:${p.phone}`}>{p.phone}</a></>}{p.email && <>, <a className="text-primary" href={`mailto:${p.email}`}>{p.email}</a></>}</li>))}</ul>
     </div>
   );
 }

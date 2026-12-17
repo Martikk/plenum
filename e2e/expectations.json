@@ -198,7 +198,7 @@
   "^3 service\\+high: 5 results$",
   "^4 text thermostat: 1,999 results$",
   "^5 PM with unit tasks not all done: 2 results$",
-  "^6 hours by worker groups: 7 \\| total row: Total 10 82 \\| sum of groups matches: true$",
+  "^6 hours by worker groups: 7 \\| total row: Total 10 82 82 79 8 96% \\| sum of groups matches: true$",
   "^7 materials missing cost: 4 results$",
   "^8 unassigned primary tech roles: 3 results$",
   "^9 selection: 14 results → 2 results \\| ids filter in URL: true$",
@@ -365,8 +365,8 @@
   "^1 saved: Erin Walsh \\| png: true \\| size ok: true \\| shown: 1$",
   "^2 non-PNG signature: 403 Signature must be a name, a time and a small PNG image$",
   "^3 print: 1 \\| caption: 1$",
-  "^4 checklist: 1\\. Organizations / 2\\. Buildings / 3\\. Contacts / 4\\. Contracts / 5\\. Equipment / 6\\. Price book / 7\\. Open work orders$",
-  "^5 template: plenum-import-wo-template\\.csv \\| header: WO #,Building,Contract,Customer request,Urgency,Created,PO,Assigned tech,Scheduled$",
+  "^4 checklist: 1\\. Organizations / 2\\. Buildings / 3\\. Contacts / 4\\. Contracts / 5\\. Equipment / 6\\. Price book / 7\\. Open work orders / 8\\. Projects$",
+  "^5 template: plenum-import-wo-template\\.csv \\| header: WO #,Building,Contract,Customer request,Urgency,Created,PO,Assigned tech,Scheduled,Work order name,Location$",
   "^6 preview: 2 ready \\(2 new, 0 update\\) \\| 1 row\\(s\\) skipped$",
   "^7 skipped csv: 4,\"Building not found: \"\"Nowhere Plaza\"\" — import buildings first\",\\d+,Nowhere Plaza,,x,,\\d{4}-\\d{2}-\\d{2}[T\\d:.Z]*,,,$",
   "^8 imported: High PO-9 tech=1 Assigned \\| Low Posted contract=1001 \\| history: Imported from GamePlanPro$",
@@ -666,7 +666,7 @@
   "^4 totals: Today,Yesterday,This week,Last week,This month,Last month \\| day rows \\+ week: 8 \\| can step back: true \\| axe: none$",
   "^5 chips: 2 \\| saved notify: \\[1,2\\] \\| told shown: true \\| mail to tech login: true true \\| list frozen: 403$",
   "^6 attach chip: 1 \\| saved file: loto-procedure\\.pdf application/pdf \\| link on notice: true \\| tech can open: 200 true \\| customer: 403 \\| unknown file refused: true$",
-  "^7 cols: Tech,Status,Now / next,Today,Hours logged,Open,WIP \\$,Day \\| rows: 8 \\| header: true \\| old panel gone: true$",
+  "^7 cols: Tech,Status,Now / next,Today,Hours logged,Open,Hrs load,WIP \\$,Day \\| rows: 8 \\| header: true \\| old panel gone: true$",
   "^8 customer: true \\| person: true \\| equipment: true \\| my: true$"
  ],
  "wave54-parity-r11": [
@@ -681,7 +681,7 @@
  ],
  "wave55-parity-r12": [
   "^1 QuickBooks block before / after open: 0 1 \\| collapsed: false \\| open above the queue: true \\| empty chip: 1 \\| cleared to All: true \\| axe: none$",
-  "^2 win rate tile: true \\| My queues: Quotes open,Work orders unassigned,Work orders assigned,Work orders responding,Work orders incomplete,Work orders complete \\| WO totals add up: true \\| comparison shown once: 1 \\| phone scroll areas: ok ok \\| axe: none$",
+  "^2 win rate tile: true \\| My queues: Quotes open,Quotes not sent after 5 days,Quotes needing follow-up,Date confirmations overdue,Work orders unassigned,Work orders assigned,Work orders responding,Work orders incomplete,Work orders complete,Active work orders · Installation,Active work orders · Maintenance,Active work orders · Service,Invoices · Draft,Invoices · Review Reqd,Invoices · Changes Reqd,Invoices · Approved \\| WO totals add up: true \\| comparison shown once: 1 \\| phone scroll areas: ok ok \\| axe: none$",
   "^3 merge buttons on the list: 0 \\| ⋯ menus: true \\| menu: Merge duplicate… true \\| Escape closes: true \\| merge form opens: 1 \\| tonnage in tons: true$",
   "^4 heading counts quotes: true \\| totals row: Total \\(4\\) \\| Quoted total matches rows: true \\| Invoiced total: true$",
   "^5 bad postal flagged: 1 true \\| saved: Rear entrance, 1520 Cedar Lane BC V7J 1A4 103 true \\| History & Files: 1 \\| refused self / loop / missing / postal: 400 400 400 400 \\| modern shows parent: 1 \\| axe: none$",
@@ -843,5 +843,112 @@
   "^0 unknown role status refused true$",
   "^1 stat day: vacation blocks true true \\| asked true true \\| cancel leaves it true \\| OK books true true \\| axe: clean$",
   "^2 perms: setup 200 200 200 \\| API refuses clerk true \\| owner sees true true \\| clerk sees 0 0 \\| axe: clean$"
+ ],
+ "wave78-parity-r32": [
+  "^1 invoice PO: placeholder shows WO PO true \\| saved PO-INV-7 \\| print true true \\| search true \\| too long refused true \\| axe: clean$",
+  "^2 part filter: true true true \\| axe: clean$",
+  "^3 tasks: creator stamped true \\| others can tick 200 \\| coord deletes owner's 403 \\| own 200 \\| admin deletes any 200 \\| UI delete owner's/own 0/1 \\| axe: clean$"
+ ],
+ "wave79-parity-r33": [
+  "^1 site alerts: panel 2 true \\| bad flag 400 \\| on WO true true true \\| resolved true true true \\| axe: clean$",
+  "^2 history: reminders 1 result true \\| open pending record note true \\| axe: clean$",
+  "^3 saved search: description Morning check \\| shortcut 3 \\| tooltip true \\| bad shortcut 400 \\| Ctrl Alt 3 opens true$"
+ ],
+ "wave80-parity-r34": [
+  "^1 runs: BU filter true \\| rows 2 true true \\| undo South true true true \\| North kept true true true \\| axe: clean$",
+  "^2 stored PDF: true \\| files 1 application/pdf \\| listed true \\| pdf bytes true \\| axe: clean$",
+  "^3 productivity: header true \\| row Theo Tech 4 7 7 5 1 71% \\| axe: clean$"
+ ],
+ "wave81-parity-r35": [
+  "^1 double-book: asked true true \\| cancel leaves it true \\| OK books true true \\| axe: clean$",
+  "^2 confirmations: late 1 result \\| requested 2 results \\| confirmed 1 result \\| axe: clean$",
+  "^3 reconciled: some 1 result true \\| no bought parts 7 results \\| all 0 results \\| time ID column true true \\| axe: clean$",
+  "^4 help: role statuses 7 \\| build stamp true \\| axe: clean$",
+  "^5 my record: url true \\| shows name true \\| axe: clean$",
+  "^6 cities: inputs true \\| BC true \\| existing city true \\| unique true \\| axe: clean$"
+ ],
+ "wave82-parity-r36": [
+  "^1 detail: options Contract default \\(none\\) / None / Labour only / Materials only / Labour & materials \\| bad value refused true \\| saved labour \\| print labour 1 materials 0 \\| &detail=0 hides true \\| axe: clean$",
+  "^2 statement pdf: all 200 application/pdf true \\| contract 200 application/pdf true \\| ids 200 application/pdf true$",
+  "^3 entered by: save 200 \\| first kept true \\| second is the clerk true \\| header true \\| rows true true \\| search 2 true true \\| axe: clean$",
+  "^4 presets in email: chips 2 \\| appended true \\| kept the draft true \\| axe: clean$",
+  "^5 follow-up: chase before 1 result \\| shown true \\| saved 1 Phoned Dana, council decides next week \\| history true \\| chase after 0 results \\| column true 1 \\| axe: clean$"
+ ],
+ "wave83-parity-r37": [
+  "^1 addresses: saved \\[\"Rear entrance, 12 Cedar Lane\",\\[\"Parkade, 44 Cedar Ave\"\\]\\] \\| shown true \\| search 1 result \\| classic \"Rear entrance, 12 Cedar Lane\\\\nParkade, 44 Cedar Ave\" \\| 11 refused true \\| axe: clean$",
+  "^2 complexes: header true \\| total Total 2 4 2 3 \\| axe: clean$",
+  "^3 backlog: column true \\| Theo 4\\.0 \\| axe: clean$",
+  "^4 building contacts: modern Site Contact, Sam Site, 604-555-0160, sam@site\\.example \\| classic Site Contact, Sam Site, 604-555-0160, sam@site\\.example \\| axe: clean$",
+  "^5 time-off email: office request mails 2 not-sent \\| approved Approved Approved \\| emails to Theo 1 Time off approved sent \\| skip flag saved true \\| axe: clean$"
+ ],
+ "wave84-parity-r38": [
+  "^1 complex: Harbour Complex 2 results \\| Cedar alone 1 result \\| roles Others Sara Second \\| Due true \\| axe: clean$",
+  "^2 orgs: short name HH \\| lineage Harbour Holdings › Harbour Strata \\| created true \\| axe: clean$",
+  "^3 people: buildings Harbour Complex, Cedar Court \\| address 500 Main St, Vancouver \\| created true \\| axe: clean$",
+  "^4 profiles: saved 200 \\| server created date true \\| Tech3 Tim Third \\| Filter Change Yes \\| Contract Status Active \\| Start true \\| axe: clean$",
+  "^5 tag lookup: one opens it true \\| two listed true true \\| unknown true \\| axe: clean$"
+ ],
+ "wave85-parity-r39": [
+  "^1 respond: button true \\| status Responding \\| opened WO true \\| axe: clean$",
+  "^2 hours: negative correction 200 \\| 5000 refused true \\| text refused true$",
+  "^3 working days: search 1 result 1 \\| pending list true \\| axe: clean$",
+  "^4 people: all 3 results \\| not staff 1 result \\| operator not \\| Property Contact 1 result \\| Primary Tech 1 result \\| axe: clean$",
+  "^5 filters: size 1 result \\| type 1 result \\| not size 1 result \\| axe: clean$",
+  "^6 profile filter changed: \\w{3} \\d{1,2} \\| axe: clean$",
+  "^7 quote backlog: Not sent after 5 days: 1 PM proposals awaiting a decision: 1 \\| axe: clean$"
+ ],
+ "wave86-parity-r40": [
+  "^1 queues: invoices saved 200 200 \\| rows present true \\| confirm overdue 1 \\| not sent 1 \\| follow-up 1 \\| draft 1 \\| review 1 \\| by type Active work orders · Service 1 \\| axe: clean$",
+  "^  links: confirmations 1 result \\| invoices draft 1 result$",
+  "^2 building: link /print\\?doc=equiplist&building=1 \\| rows RTU-1 \\| columns Tag\\|Type\\|Make / model\\|Serial\\|Location\\|Filters\\|Belts\\|Warranty \\| filters 2 × 20x25x2 MERV 8 \\| belts 1 × A42 \\| warranty \\d{4}-\\d{2}-\\d{2}[T\\d:.Z]* \\| axe: clean$",
+  "^  org: link /print\\?doc=equiplist&org=1 \\| rows Harbour East FC-1,Harbour Tower RTU-1 \\| 2 units at 2 buildings \\| axe: clean$",
+  "^  classic org link true$"
+ ],
+ "wave87-parity-r41": [
+  "^1 org: saves 200 200 200 \\| change rows 2 \\| latest: City: Burnaby → Vancouver; Short name: — → Harbour \\| version 2: Phone: 604-555-0100 → 604-555-0199; Categories: added Strata \\| axe: clean$",
+  "^2 unit: change rows 1 \\| latest: Serial: SN-1 → SN-1A; Filters: 1 added; Warranty until: — → \\d{4}-\\d{2}-\\d{2}[T\\d:.Z]* \\| no version diffs \\| axe: clean$"
+ ],
+ "wave88-parity-r42": [
+  "^1 edit: saved skills \\[\"Gas Fitter A\",\"Backflow Ticket\"\\] \\| mandatory true \\| shown Gas Fitter A, Backflow Ticket · required \\| axe: clean$",
+  "^2 pool: gina 403 This job needs a skill you don't have: Backflow Ticket \\| bo 200 \\| holder 51$",
+  "^3 search: backflow 1 result \\| gas 1 result \\| controls 0 results$"
+ ],
+ "wave89-parity-r43": [
+  "^1 import: orgs 2 ready \\(2 new, 0 update\\) / none skipped \\| parent 501 \\| short/phone/email HG 604-555-0100 office@example\\.com \\| contacts 1 ready \\(1 new, 0 update\\) / 1 row\\(s\\) skipped \\| person Jane Example JE Ms\\. org 502$",
+  "^2 contact form: salutation Ms\\. \\| axe: clean$",
+  "^3 notices csv: company-notices-DATE\\.csv \\| header ID,Note,Alert,Until,By,Date,File \\| rows 2 \\| first 2,Gas leak protocol updated,Yes \\| axe: clean$"
+ ],
+ "wave90-parity-r44": [
+  "^1 card: Time summary · Theo Tech \\| today 2\\.00 h \\| yesterday 1\\.50 h \\| tasks Renew gas ticket \\| added for 50 \\| axe: clean$",
+  "^2 classic: tabs Time Summary,Reminder Notes2 \\| today 2\\.00 h \\| reminder shown true \\| axe: clean$"
+ ],
+ "wave91-parity-r45": [
+  "^1 server: time without date 403 \\| \\d{1,2}:\\d{2} 403 \\| \\d{1,2}:\\d{2} on a date 200$",
+  "^2 modern: shown \\d{1,2}:\\d{2} \\| saved \\d{1,2}:\\d{2} \\| axe: clean$",
+  "^3 classic: shown \\d{1,2}:\\d{2} \\| after clearing the date none none \\| time disabled true \\| axe: clean$"
+ ],
+ "wave92-parity-r46": [
+  "^1 import: hint true \\| 3 ready \\(3 new, 0 update\\) \\| 1 row\\(s\\) skipped \\| saved 9301:filter/20x25x2/MERV 8/9\\.4 9302:filter/16x20x1/MERV 11/4\\.75 9303:belt/A42/-/12 \\| axe: clean$"
+ ],
+ "wave93-parity-r47": [
+  "^1 import: 3 ready \\(3 new, 0 update\\) / 1 row\\(s\\) skipped / axe: clean \\| saved 81:Active/org1/\\d+ 82:Planning/parent81 83:Done$",
+  "^2 re-import: milestone saved 200 \\| 3 ready \\(0 new, 3 update\\) / 1 row\\(s\\) skipped \\| status On hold \\| milestones 1 \\| wiki Site notes$",
+  "^3 list: tower true \\| phase true \\| axe: clean$"
+ ],
+ "wave94-parity-r48": [
+  "^1 phone 375: thead absolute \\| row block \\| person label Person \\| no sideways page scroll true \\| time labels Who/Date/Type \\| axe: clean$",
+  "^2 desktop 1400: thead static \\| row table-row \\| person label Person \\| no sideways page scroll true \\| time labels Who/Date/Type \\| axe: clean$"
+ ],
+ "wave95-parity-r49": [
+  "^1 invoice steps: 200/200/200 \\| statement rows top/mid/leaf: 1/1/1 \\| Balance due \\$420\\.00 \\| axe: clean$",
+  "^2 quote statement row: 1 \\| card: Outstanding invoices \\(before GST\\) \\$400 \\| classic: Outstanding before GST \\$400$",
+  "^3 server statement PDF: 200 application/pdf non-empty$",
+  "^4 user admin: api 403 \\| select disabled true \\| save buttons 0 \\| note 1 \\| owner disabled false \\| owner save 1 \\| axe: clean$"
+ ],
+ "wave96-parity-r50": [
+  "^1 desk before: Notifications \\(3 unread\\) \\| server after opening one: t1-\\d{4}-\\d{2}-\\d{2}[T\\d:.Z]* \\| axe: clean$",
+  "^2 phone before: Notifications \\(2 unread\\) \\| phone after mark all: Notifications \\| desk after reload: Notifications$",
+  "^3 offline read sent up: true \\| phone: Notifications$",
+  "^4 concurrent: true \\| no duplicates: true \\| bad: 400/400/400/400 \\| 100 ok: 200 \\| capped: 500 newest kept true oldest dropped true \\| other login sees it: false$"
  ]
 }

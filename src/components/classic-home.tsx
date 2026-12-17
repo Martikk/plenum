@@ -9,7 +9,7 @@ import { useState, type ReactNode } from "react";
 import { Download, Hand, Maximize2, Plus, Trash2 } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { deriveStatus, fmtDate, fmtDateTime, ymd } from "@/lib/logic";
+import { deriveStatus, fmtDate, fmtDateTime, missingSkills, roleSkills, ymd } from "@/lib/logic";
 import type { Notice, Role, WorkOrder } from "@/lib/types";
 import { NoticeAttach, NoticeFile } from "./notices";
 import { RoleStatusBadge, UrgencyTag, WOStatusBadge } from "@/components/ui";
@@ -117,7 +117,9 @@ function NoticesGrid() {
   const today = ymd(new Date()); const [q, setQ] = useState(""); const [alertsOnly, setAlertsOnly] = useState(false);
   const list = s.notices.filter((n) => (!n.until || n.until >= today) && (!alertsOnly || n.alert) && (!q.trim() || hit(`${n.text} ${n.by} ${n.file?.name ?? ""}`, q))).sort((a, b) => Number(b.alert) - Number(a.alert) || b.createdAt.localeCompare(a.createdAt));
   return (
-    <Grid title="Company Notices" count={list.length} action={<><FilterBox label="Filter notices" q={q} setQ={setQ} /><label className="inline-flex items-center gap-1 text-[12.5px]"><input type="checkbox" checked={alertsOnly} onChange={(e) => setAlertsOnly(e.target.checked)} />Alerts only</label>{office && !f && <button className="btn btn-sm" onClick={() => setF({ text: "", alert: false, until: "" })}><Plus size={13} />New notice</button>}</>}>
+    <Grid title="Company Notices" count={list.length} action={<><FilterBox label="Filter notices" q={q} setQ={setQ} /><label className="inline-flex items-center gap-1 text-[12.5px]"><input type="checkbox" checked={alertsOnly} onChange={(e) => setAlertsOnly(e.target.checked)} />Alerts only</label>
+      <button className="btn btn-sm" disabled={!list.length} onClick={() => downloadCSV("company-notices", ["ID", "Note", "Alert", "Until", "By", "Date", "File"], list.map((n) => [n.id, n.text, n.alert ? "Yes" : "", n.until ?? "", n.by, n.createdAt.slice(0, 10), n.file?.name ?? ""]))}>CSV</button>
+      {office && !f && <button className="btn btn-sm" onClick={() => setF({ text: "", alert: false, until: "" })}><Plus size={13} />New notice</button>}</>}>
       {f && (
         <form className="p-3 space-y-2 border-b border-line" aria-label="New company notice" onSubmit={(e) => { e.preventDefault(); if (!f.text.trim()) return; s.saveNotice({ text: f.text.trim(), alert: f.alert, until: f.until || undefined, ...(f.file ? { file: f.file } : {}) }); setF(null); }}>
           <textarea className="field" aria-label="Note" placeholder="Notice for everyone (on-call schedule, safety bulletin, office closure…)" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
@@ -166,25 +168,25 @@ function WoTable({ items, empty, pool, held, me }: { items: Item[]; empty: strin
             const others = w.roles.filter((x) => x !== r && x.personId && TECH.includes(x.type) && x.type !== "Team Leader").map((x) => L.person(x.personId)?.name).filter(Boolean);
             const lead = L.person(w.roles.find((x) => x.type === "Team Leader")?.personId)?.name;
             const parts = w.materials.filter((m) => m.status && !["Taken from Truck", "Tech Received", "Office Received"].includes(m.status)).length;
-            const fits = !r?.skill || (meP?.skills ?? []).includes(r.skill);
+            const fits = !r || !missingSkills(r, meP).length;
             return (
               <tr key={`${w.id}-${r?.id ?? 0}`}>
                 <td className="whitespace-nowrap"><Link className="num text-primary font-semibold" href={`/work-orders/view?id=${w.id}`}>{w.id}</Link>
                   <div className="mt-1">{r ? <RoleStatusBadge s={r.status} size="sm" /> : <WOStatusBadge s={deriveStatus(w)} size="sm" />}</div>
-                  {r && r.personId === me && r.status === "Assigned" && <Link className="btn btn-sm mt-1" href={`/work-orders/view?id=${w.id}`}>Respond</Link>}
+                  {r && r.personId === me && r.status === "Assigned" && <Link className="btn btn-sm mt-1" href={`/work-orders/view?id=${w.id}`} onClick={() => s.setRoleStatus(w.id, r.id, "Responding")}>Respond</Link>}
                   {pool && s.persona === "tech" && r && <button className="btn btn-sm btn-primary mt-1" disabled={!fits && !!r.skillRequired} onClick={() => s.claimRole(w.id, r.id)}><Hand size={13} />Take it</button>}</td>
                 <td className="min-w-[240px]"><div className="font-medium">{b?.name}</div><div className="text-[12.5px] text-ink-2">Location: {b?.address}</div>
                   <div className="text-[12.5px] text-ink-2 line-clamp-2">Summary: {w.customerRequest}</div>
                   {w.requestedOnline && <div className="text-[12px] text-ink-3">Requested by {w.requestedOnline.by} · {fmtDate(w.requestedOnline.at)}</div>}</td>
                 <td className="num whitespace-nowrap">{r?.start ? fmtDateTime(r.start) : ""}</td>
-                {held && <><td className="num whitespace-nowrap">{r?.end ? fmtDateTime(r.end) : ""}</td><td className="num whitespace-nowrap">{w.due ? fmtDate(w.due.slice(0, 10) + "T12:00") : ""}</td></>}
+                {held && <><td className="num whitespace-nowrap">{r?.end ? fmtDateTime(r.end) : ""}</td><td className="num whitespace-nowrap">{w.due ? `${fmtDate(w.due.slice(0, 10) + "T12:00")}${w.dueTime ? ` ${w.dueTime}` : ""}` : ""}</td></>}
                 <td className="num text-right whitespace-nowrap">{fmtH(est)} / {fmtH(worked)}{est > 0 && <div className="text-[12px] text-ink-3">Left: {fmtH(Math.max(0, est - worked))}</div>}</td>
                 <td className="whitespace-nowrap">{c ? `${c.type}-${c.serviceType}` : ""}<div><UrgencyTag u={w.urgency} /></div></td>
                 <td>{b?.city}</td>
                 <td>{others.join(", ")}</td>
                 <td>{lead}</td>
                 <td className="whitespace-nowrap">{w.onHold ? "On hold" : deriveStatus(w)}{parts > 0 && <div className="text-[12px]" style={{ color: "var(--warn)" }}>{parts} part{parts === 1 ? "" : "s"} pending</div>}<div><PartsCount w={w} /></div></td>
-                <td>{r ? <>{r.type}{r.skill ? <div className="text-[12px] text-ink-3">{r.skill}{r.skillRequired ? " (req.)" : ""}</div> : null}</> : ""}</td>
+                <td>{r ? <>{r.type}{roleSkills(r).length ? <div className="text-[12px] text-ink-3">{roleSkills(r).join(", ")}{r.skillRequired ? " (req.)" : ""}</div> : null}</> : ""}</td>
                 <td className="num whitespace-nowrap">{fmtDate(w.createdAt)}</td>
               </tr>);
           })}

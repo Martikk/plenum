@@ -1,4 +1,6 @@
 "use client";
+import { HoursSummary } from "@/components/hours-summary";
+import { Tasks } from "@/components/tasks";
 import { hasPerm } from "@/lib/perms";
 import { duplicateIds, dupKey, linkableOrgs, normPostal, recordExtrasError } from "@/lib/logic";
 import { MailFields } from "@/components/org-fields";
@@ -103,6 +105,7 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
           <div className="grid sm:grid-cols-3 gap-3">
             <h1 className="sm:col-span-3 text-[18px] font-semibold">{isNew ? "New customer contact" : "Edit contact"}</h1>
             <Field label="Full name *"><input className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+            <Field label="Salutation"><input className="field" value={f.salutation ?? ""} onChange={(e) => setF({ ...f, salutation: e.target.value.trim() ? e.target.value : undefined })} placeholder="Mr., Ms., Dr." maxLength={20} /></Field>
             <Field label="Title"><input className="field" value={f.title ?? ""} onChange={(e) => setF({ ...f, title: e.target.value || undefined })} placeholder="e.g. Strata Manager" /></Field>
             <Field label="Organization"><select className="field" value={f.orgId ?? ""} onChange={(e) => setF({ ...f, orgId: e.target.value ? Number(e.target.value) : undefined })}>
               <option value="">— none —</option>{linkableOrgs(s.orgs, f.orgId).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
@@ -122,6 +125,8 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
         )}
       </div>
       {p && p.kind === "staff" && <BulkHandoff personId={p.id} />}
+      {p && p.kind === "staff" && hasPerm(s, "office.records") && <HoursSummary personId={p.id} title={`Time summary · ${p.name}`} id="person-hours" note="From this person's time entries on the work orders loaded here. Payroll uses the approved timesheet." />}
+      {p && p.kind === "staff" && hasPerm(s, "office.records") && <Tasks forPerson={p.id} title={`Reminders & tasks · ${p.name}`} />}
       {p && p.kind === "contact" && <PositionsPanel p={p} canEdit={canEdit && !p.anonymizedAt} />}
       {p && p.kind === "contact" && <ContractRolesPanel p={p} />}
       {p && p.kind === "contact" && canEdit && !p.anonymizedAt && <HandoverPanel p={p} />}

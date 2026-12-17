@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Trash2, Plus, Check, X, CalendarPlus } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { fmtDate, offWindow, ymd } from "@/lib/logic";
+import { fmtDate, offWindow, timeOffDays, ymd } from "@/lib/logic";
 
 const tm = (v: string) => v || undefined;
 const timesOk = (f: { start: string; end: string; startTime: string; endTime: string }) => !(f.start === f.end && f.startTime && f.endTime && f.endTime <= f.startTime);
@@ -13,7 +13,7 @@ import type { TimeOff } from "@/lib/types";
 
 const KINDS: TimeOff["kind"][] = ["Vacation", "Sick", "Training", "Stat holiday", "Other"];
 const span = (t: TimeOff) => { const a = fmtDate(t.start + "T12:00") + (t.startTime ? ` ${t.startTime}` : ""); const b = (t.start === t.end ? "" : fmtDate(t.end + "T12:00")) + (t.endTime ? ` ${t.endTime}` : ""); return b.trim() ? `${a} – ${b.trim()}` : a; };
-const days = (t: TimeOff) => Math.round((Date.parse(t.end) - Date.parse(t.start)) / 864e5) + 1;
+const days = (t: TimeOff) => timeOffDays(t, useStore.getState().timeOff);
 const STATUS_STYLE: Record<string, React.CSSProperties> = {
   Requested: { background: "var(--warn-bg)", color: "var(--warn)" }, Rejected: { background: "var(--danger-bg)", color: "var(--danger)" }, Withdrawn: { color: "var(--text-3)" },
 };
@@ -29,7 +29,7 @@ export function TimeOffPanel() {
   const staff = s.people.filter((p) => p.kind === "staff" && p.group !== "Office");
   const [f, setF] = useState({ personId: staff[0]?.id ?? 0, kind: "Vacation" as TimeOff["kind"], start: today, end: today, note: "", startTime: "", endTime: "" });
   const [msg, setMsg] = useState<string | null>(null);
-  const [reason, setReason] = useState<Record<number, string>>({});
+  const [reason, setReason] = useState<Record<number, string>>({}); const [skipEmail, setSkipEmail] = useState(false);
   const pending = s.timeOff.filter((t) => t.status === "Requested" && t.end >= today).sort((a, b) => a.start.localeCompare(b.start));
   const upcoming = s.timeOff.filter((t) => t.end >= today && t.status !== "Requested" && t.status !== "Withdrawn").sort((a, b) => a.start.localeCompare(b.start));
   const who = (id: number) => (id === 0 ? "Whole company" : s.people.find((p) => p.id === id)?.name ?? `#${id}`);
@@ -47,7 +47,8 @@ export function TimeOffPanel() {
 
       {pending.length > 0 && (
         <div className="mb-4 rounded-lg border p-3" style={{ borderColor: "var(--warn)" }}>
-          <div className="label mb-1" style={{ color: "var(--warn)" }}>Requests awaiting approval ({pending.length})</div>
+          <div className="flex flex-wrap items-center gap-2 mb-1"><div className="label flex-1" style={{ color: "var(--warn)" }}>Requests awaiting approval ({pending.length})</div>
+            {decide && <label className="text-[12.5px] inline-flex items-center gap-1.5" title="The person is still notified in the app"><input type="checkbox" checked={skipEmail} onChange={(e) => setSkipEmail(e.target.checked)} />Skip email notice</label>}</div>
           <ul className="divide-y divide-[var(--border)]">
             {pending.map((t) => {
               const clash = s.workOrders.flatMap((w) => w.roles.map((r) => ({ w, r }))).filter(({ r }) => { if (r.personId !== t.personId || !r.start) return false;
@@ -56,12 +57,12 @@ export function TimeOffPanel() {
                 const ow = offWindow(t, d); return !!ow && st.getHours() * 60 + st.getMinutes() < ow[1] && (ymd(en) === d ? en.getHours() * 60 + en.getMinutes() : 1440) > ow[0]; });
               return (
                 <li key={t.id} className="py-2 flex flex-wrap items-center gap-2">
-                  <span className="flex-1 min-w-60"><span className="font-medium">{who(t.personId)}</span> · {t.kind} · <span className="num">{span(t)}</span> ({days(t)} day{days(t) === 1 ? "" : "s"}){t.note ? ` · “${t.note}”` : ""}
+                  <span className="flex-1 min-w-60"><span className="font-medium">{who(t.personId)}</span> · {t.kind} · <span className="num">{span(t)}</span> ({days(t)} working day{days(t) === 1 ? "" : "s"}){t.note ? ` · “${t.note}”` : ""}
                     {clash.length > 0 && <span className="block text-[12px]" style={{ color: "var(--warn)" }}>Already scheduled then: {clash.map(({ w }) => `#${w.id}`).join(", ")}</span>}</span>
                   {decide && <>
                     <input className="field !h-8 !w-48 text-[12.5px]" placeholder="Reason (if rejecting)" aria-label={`Reason for ${who(t.personId)}`} value={reason[t.id] ?? ""} onChange={(e) => setReason({ ...reason, [t.id]: e.target.value })} />
-                    <button className="btn btn-sm btn-primary" onClick={() => s.decideTimeOff(t.id, "Approved")}><Check size={13} />Approve</button>
-                    <button className="btn btn-sm" onClick={() => s.decideTimeOff(t.id, "Rejected", reason[t.id])}><X size={13} />Reject</button>
+                    <button className="btn btn-sm btn-primary" onClick={() => s.decideTimeOff(t.id, "Approved", undefined, skipEmail)}><Check size={13} />Approve</button>
+                    <button className="btn btn-sm" onClick={() => s.decideTimeOff(t.id, "Rejected", reason[t.id], skipEmail)}><X size={13} />Reject</button>
                   </>}
                 </li>);
             })}
