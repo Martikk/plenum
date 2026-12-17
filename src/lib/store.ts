@@ -1,6 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { deferredStorage } from "./idbstore";
 import { useEffect, useState } from "react";
 import * as seed from "./seed";
 import type {
@@ -665,6 +666,7 @@ export const useStore = create<State>()(
     },
     {
       name: "plenum-demo-v1",
+      storage: deferredStorage<State>(),
       // Older records loaded on demand stay in memory only, so the device copy stays small.
       partialize: (st) => ({ ...st, workOrders: st.workOrders.filter((w) => !(w as { _archived?: boolean })._archived), invoices: st.invoices.filter((i) => !(i as { _archived?: boolean })._archived) }) as typeof st,
       // Older saved states lack newer collections — fill them from seed.
@@ -677,7 +679,9 @@ export const useStore = create<State>()(
 /** Avoid SSR/localStorage mismatch: render data views only after hydration. */
 export function useHydrated() {
   const [h, setH] = useState(false);
-  useEffect(() => setH(true), []);
+  // A large company's device copy is in IndexedDB and loads asynchronously: wait for it, so a fresh server pull is
+  // never overwritten by the older device copy arriving late.
+  useEffect(() => { if (useStore.persist.hasHydrated()) setH(true); return useStore.persist.onFinishHydration(() => setH(true)); }, []);
   return h;
 }
 
