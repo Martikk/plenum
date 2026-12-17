@@ -957,5 +957,10 @@
   "^3 with internal: Export 2 invoices \\+ 1 credit \\| note: Left out: 1 approved invoice not sent to the customer yet\\.$",
   "^4 file: true false false \\| files: qbo-credit-memos,qbo-invoices \\| stamped: 1,4 \\| next: Export 0 invoices \\| note: Left out: 1 approved invoice not sent to the customer yet · 1 on internal contracts\\.$",
   "^5 after sending #2: Export 1 invoice \\| note: Left out: 1 on internal contracts\\.$"
+ ],
+ "wave98-parity-r53": [
+  "^1 before: \\[\"North\",\"South\"\\] 45 14 15 true true \\| after UI save: \\[\"North\",\"South\"\\] 45 14 15 true true \\| margin: 0\\.33 \\| keys kept: true \\| axe: clean$",
+  "^2 partial save: 200 \\[\"North\",\"South\"\\] 45 14 15 true true \\| margin: 0\\.3 \\| null clears: 200 false \\| zones kept: \\[\"North\",\"South\"\\]$",
+  "^3 closed: true \\| reopened: true \\| zones kept: \\[\"North\",\"South\"\\] \\| payroll kept: 14$"
  ]
 }

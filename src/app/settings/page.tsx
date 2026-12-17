@@ -32,7 +32,8 @@ export default function Settings() {
   });
   const [saved, setSaved] = useState(false);
   const save = () => {
-    s.setSettings({ pst: f.pst / 100, gst: f.gst / 100, marginThreshold: f.margin / 100, labourCost: { Journeyman: f.j, Apprentice: f.a, Office: f.o } });
+    // Keep every other setting: this form owns only taxes, margin and labour cost (saving it used to drop the rest).
+    s.setSettings({ ...s.settings, pst: f.pst / 100, gst: f.gst / 100, marginThreshold: f.margin / 100, labourCost: { Journeyman: f.j, Apprentice: f.a, Office: f.o } });
     setSaved(true); setTimeout(() => setSaved(false), 2500);
   };
   const num = (k: keyof typeof f, label: string, hint: string, suffix: string) => (

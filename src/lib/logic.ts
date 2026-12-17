@@ -40,7 +40,7 @@ export interface CalcSettings {
   /** Assistant features (summaries, drafts) — sends record text to the AI provider, so the company opts in. */
   aiEnabled?: boolean;
   /** Books closed through this date (YYYY-MM-DD): time and invoices dated on or before it can't change. */
-  booksClosedThrough?: string;
+  booksClosedThrough?: string | null;
   /** Dispatch zones (areas of the service territory); each building belongs to one. */
   zones?: string[];
   /** Letterhead and terms printed on quotes, invoices, statements and reports. */
@@ -859,7 +859,7 @@ export const issueOverdue = (i: Issue, today = ymd(new Date())) => ISSUE_OPEN(i)
 /* ---------- Closed accounting period ---------- */
 const d10 = (x?: string) => (x ?? "").slice(0, 10);
 /** Time entries in a closed period can't be added, removed or changed. Returns an error message or null. */
-export function lockedTimeChange(before: WorkOrder | null, after: WorkOrder, lock?: string): string | null {
+export function lockedTimeChange(before: WorkOrder | null, after: WorkOrder, lock?: string | null): string | null {
   if (!lock) return null;
   const key = (t: TimeEntry) => JSON.stringify([t.personId, t.date, t.hours, t.type, t.note ?? ""]);
   const was = new Map((before?.time ?? []).map((t) => [t.id, t])); const now = new Map(after.time.map((t) => [t.id, t]));
@@ -872,7 +872,7 @@ export function lockedTimeChange(before: WorkOrder | null, after: WorkOrder, loc
   return null;
 }
 /** Invoices dated in a closed period: only recording payment (Sent → Paid, or paid by card with its date) is allowed. */
-export function lockedInvoiceChange(before: Invoice | null, after: Invoice, lock?: string): string | null {
+export function lockedInvoiceChange(before: Invoice | null, after: Invoice, lock?: string | null): string | null {
   if (!lock) return null;
   const msg = `Books are closed through ${lock}: invoices dated on or before it can't change (record payment only, or issue a credit note dated later)`;
   if (!before) return d10(after.date) <= lock ? msg : null;
@@ -882,7 +882,7 @@ export function lockedInvoiceChange(before: Invoice | null, after: Invoice, lock
   const onlyPaid = strip(before) === strip(after) && (before.status === after.status || (before.status === "Sent" && after.status === "Paid"));
   return onlyPaid ? null : msg;
 }
-export const isLocked = (date: string | undefined, lock?: string) => !!lock && !!date && d10(date) <= lock;
+export const isLocked = (date: string | undefined, lock?: string | null) => !!lock && !!date && d10(date) <= lock;
 
 export interface DocState { contracts: Contract[]; buildings: Building[]; orgs: Org[]; people: Person[]; docTemplates: DocTemplate[] }
 /** Text blocks for a printed document: the picked or default template per slot, with merge fields filled. */

@@ -8,6 +8,13 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-21", title: "Saving taxes and margin keeps your other settings",
+    items: [
+      "Fixed: saving Settings › Taxes & margin replaced all company settings with just those values, so letterhead, zones, QuickBooks, payroll, automatic emails, access groups and the two-step sign-in policy could be lost. Now only those fields change.",
+      "The server also keeps any setting a save leaves out, so a partial save can't wipe the rest.",
+    ],
+  },
+  {
     date: "2027-02-20", title: "QuickBooks export: only what the customer has",
     items: [
       "The QuickBooks export takes invoices once they're sent (or paid); approved invoices wait until they go to the customer. Approved credit notes still go as credit memos.",
