@@ -1,102 +1,307 @@
 "use client";
 import Link from "next/link";
-import { ClipboardList, TrendingUp, Building2, CalendarClock, Receipt, Gauge, Smartphone, Globe, ShieldCheck, Check } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowRight, Building2, Camera, Check, CircleCheck, Clock, Database, FileCheck2, Gauge, History, Inbox, KeyRound,
+  Lock, MapPin, Receipt, Search, Send, Smartphone, TriangleAlert, Truck, UserCheck, Users, Wrench,
+} from "lucide-react";
 import { Logo } from "@/components/shell";
 
-/** Public capabilities page. Lists only features that are implemented in this build. */
-const SECTIONS: { icon: React.ReactNode; title: string; body: string; points: string[] }[] = [
-  {
-    icon: <ClipboardList size={20} />, title: "Everything starts with the work order",
-    body: "Every job carries its building, contract, equipment, team, time, materials and billing. Your team sees the same record, so handoffs stop depending on phone calls and memory.",
-    points: ["Quotes and work orders in one workflow", "Roles for technicians, coordinators and customer contacts", "Live status from the work happening on each job"],
-  },
-  {
-    icon: <TrendingUp size={20} />, title: "Know the margin before the job is finished",
-    body: "Track estimated and actual labour, materials and costs as work moves forward. Set a margin threshold that flags jobs needing attention before they become write-offs.",
-    points: ["Estimate vs actual on every job", "Contract rates and markups applied automatically", "Price book fills material costs, so quotes don't go out unpriced", "Low-margin alerts for managers"],
-  },
-  {
-    icon: <Building2 size={20} />, title: "Keep every building's history in reach",
-    body: "Connect customers, buildings and equipment so your team can see what is installed, what has been done and what is due next.",
-    points: ["Equipment records with location, make and model", "Full service history per unit, with the next planned maintenance", "Site access notes on every job"],
-  },
-  {
-    icon: <CalendarClock size={20} />, title: "Plan maintenance before it becomes a service call",
-    body: "Build recurring maintenance profiles, generate the month's work in one step and schedule it across your technicians.",
-    points: ["Recurring maintenance plans by month", "Drag-and-drop dispatch board with skill checks", "Booked hours per technician at a glance"],
-  },
-  {
-    icon: <Smartphone size={20} />, title: "Built for the technician's phone",
-    body: "Technicians see today's jobs, site access and contacts, then update status, time, materials and photos from the field.",
-    points: ["One-tap status: on my way, needs return, complete", "Quick time entry and materials from the price book", "Photos resized on the device for fast upload"],
-  },
-  {
-    icon: <Globe size={20} />, title: "A customer portal your clients will use",
-    body: "Customers approve quotes, read service reports with photos and download invoices, without calling the office.",
-    points: ["Online quote approval with name and comment", "Service reports published when work is complete", "Costs and internal notes never leave the office"],
-  },
-  {
-    icon: <Receipt size={20} />, title: "Get from completed work to paid invoice",
-    body: "Move finished work into review and invoicing with fewer manual steps and fewer surprises.",
-    points: ["Invoice status tracking from draft to paid", "Review queue with automatic pre-send checks", "Progress billing with holdback, and invoice PDFs"],
-  },
-  {
-    icon: <Gauge size={20} />, title: "See what needs attention today",
-    body: "Turn daily activity into a clear view of quotes, backlog, invoicing and margin.",
-    points: ["Queues and notifications tailored to each role", "Quote pipeline and win rate", "Margin and workload reports that open the jobs behind the numbers"],
-  },
-  {
-    icon: <ShieldCheck size={20} />, title: "Built to fit how your team works",
-    body: "Consistent screens, fast search, role-based access and complete record history across the business.",
-    points: ["One search box for work orders, buildings, POs and contracts", "Roles and permissions enforced on the server", "Activity log and history on every record", "Import from your current system's CSV exports"],
-  },
+/**
+ * Public sales page. Lists only features that exist in this build.
+ * PLACEHOLDERS to fill before launch: SALES_EMAIL, the pricing block (no prices invented), customer quotes/logos (none shown).
+ */
+const SALES_EMAIL = "hello@example.com"; // PLACEHOLDER: real sales inbox
+const WALKTHROUGH = `mailto:${SALES_EMAIL}?subject=Plenum%20walkthrough`;
+
+type Step = { key: string; icon: React.ReactNode; kicker: string; title: string; body: string };
+const STEPS: Step[] = [
+  { key: "request", icon: <Inbox size={18} />, kicker: "07:42 · Request", title: "The call comes in once, and lands in one place.", body: "A property manager reports a rooftop unit that isn't cooling. The request becomes a work order with its building, contract, equipment and site access notes already attached — nobody retypes it." },
+  { key: "quote", icon: <Send size={18} />, kicker: "09:10 · Quote", title: "The customer approves the quote online.", body: "Labour and parts come from contract rates and your price book, so quotes don't go out unpriced. The customer approves in the portal with a name and a comment, and the work order moves on by itself." },
+  { key: "dispatch", icon: <UserCheck size={18} />, kicker: "09:25 · Dispatch", title: "Drag it onto the right technician.", body: "The dispatch board shows booked hours, skills and conflicts. Drop the job on a tech who is certified for the unit, and they get it on their phone." },
+  { key: "field", icon: <Smartphone size={18} />, kicker: "11:05 · On site", title: "The technician updates the job from the roof.", body: "On my way, on site, needs a return, complete — one tap each. Time, materials from the price book and photos go straight onto the work order, even with a weak signal." },
+  { key: "margin", icon: <Gauge size={18} />, kicker: "14:30 · Margin", title: "Margin shows up before the invoice, not after.", body: "Estimate versus actual is on every job. When it drops under your threshold, or costs are still missing, the manager sees it today — while there is still time to act." },
+  { key: "invoice", icon: <FileCheck2 size={18} />, kicker: "16:00 · Review", title: "Invoices are checked before they're sent.", body: "PO present, work performed written, costs entered, no $0 lines, margin acceptable. Anything that fails goes back with a note instead of going out wrong." },
+  { key: "paid", icon: <CircleCheck size={18} />, kicker: "Next week · Paid", title: "Closed, reported, paid — and on the unit's history.", body: "The customer gets the service report with photos and the invoice in the portal. The visit stays on the equipment record, ready for the next call or the next maintenance round." },
 ];
 
-export default function Features() {
+const ROLES: { icon: React.ReactNode; who: string; gets: string[] }[] = [
+  { icon: <Gauge size={18} />, who: "Owners", gets: ["Margin, backlog and invoicing at a glance", "Reports that open the jobs behind every number", "Low-margin alerts before the write-off"] },
+  { icon: <Users size={18} />, who: "Dispatchers", gets: ["Drag-and-drop board with skill and conflict checks", "Backlog panel next to the schedule", "One search box for WOs, buildings and POs"] },
+  { icon: <Wrench size={18} />, who: "Service managers", gets: ["Recurring maintenance generated by month", "Quote pipeline and win rate", "Review queue with pre-send checks"] },
+  { icon: <Smartphone size={18} />, who: "Technicians", gets: ["Today's jobs, access notes and contacts", "One-tap status, quick time and materials", "Photos resized on the phone for fast upload"] },
+  { icon: <Building2 size={18} />, who: "Your customers", gets: ["Online quote approval", "Service reports with photos", "Invoices to download — costs and notes stay internal"] },
+];
+
+/** The pinned work order that changes as the story scrolls. Fictional data. */
+function WorkOrderMock({ step }: { step: number }) {
+  const s = STEPS[step].key;
+  const at = (k: string) => STEPS.findIndex((x) => x.key === k) <= step;
+  const status =
+    s === "request" || s === "quote" ? { label: "Unassigned", tone: "holding", icon: <Clock size={13} /> } :
+    s === "dispatch" ? { label: "Assigned", tone: "assigned", icon: <UserCheck size={13} /> } :
+    s === "field" || s === "margin" ? { label: "Responding", tone: "responding", icon: <Truck size={13} /> } :
+    { label: "Complete", tone: "complete", icon: <Check size={13} /> };
+  const margin = s === "margin" ? 17 : at("invoice") ? 31 : at("field") ? 24 : 34;
+  const low = margin < 20;
   return (
-    <div className="min-h-screen bg-bg">
-      <header className="bg-surface border-b border-line">
-        <div className="max-w-6xl mx-auto px-4 h-14 flex items-center gap-2.5">
-          <Logo size={26} /><span className="text-[17px] font-semibold tracking-tight">Plenum</span>
+    <div className="card p-0 overflow-hidden shadow-[var(--shadow-pop)]" aria-hidden>
+      <div className="px-4 py-3 border-b border-line flex items-center gap-2">
+        <span className="font-mono text-[12.5px] text-ink-3">WO 20418 (S-H-WO)</span>
+        <span className="flex-1" />
+        <span className="inline-flex items-center gap-1 px-2 h-6 rounded-full text-[12px] font-medium transition-colors duration-500" style={{ color: `var(--s-${status.tone})`, background: `var(--s-${status.tone}-bg)` }}>{status.icon}{status.label}</span>
+      </div>
+      <div className="p-4 space-y-3">
+        <div>
+          <div className="font-semibold text-[15px]">RTU-3 not cooling</div>
+          <div className="text-ink-2 text-[13px] flex items-center gap-1"><MapPin size={13} />Harbourview Tower · Roof, east side</div>
+        </div>
+        <ul className="space-y-1.5 text-[13px]">
+          <Row on={at("quote")} label="Quote Q-7731 approved by J. Patel" />
+          <Row on={at("dispatch")} label="Assigned to M. Okafor · today 10:30–13:30" />
+          <Row on={at("field")} label="3.5 h · compressor contactor · 6 photos" />
+          <Row on={at("invoice")} label="Pre-send checks: PO, work performed, costs" />
+          <Row on={at("paid")} label="Invoice paid · report shared with customer" />
+        </ul>
+        <div>
+          <div className="flex justify-between text-[12px] text-ink-2"><span>Margin</span><span className="num" style={{ color: low ? "var(--warn)" : "var(--ok)" }}>{low && <TriangleAlert size={12} className="inline -mt-0.5 mr-1" />}{margin}%</span></div>
+          <div className="relative h-2 rounded-full bg-sunken mt-1">
+            <div className="h-2 rounded-full transition-all duration-700" style={{ width: `${margin * 2}%`, background: low ? "var(--warn)" : "var(--ok)" }} />
+            <div className="absolute top-[-3px] h-[14px] w-px bg-ink-3" style={{ left: "40%" }} title="20% threshold" />
+          </div>
+          {low && <p className="text-[12px] mt-1.5" style={{ color: "var(--warn)" }}>Under the 20% threshold — parts cost still missing.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+function Row({ on, label }: { on: boolean; label: string }) {
+  return (
+    <li className={`flex gap-2 items-start transition-opacity duration-500 ${on ? "opacity-100" : "opacity-30"}`}>
+      <span className="mt-0.5 grid place-items-center w-4 h-4 rounded-full shrink-0" style={{ background: on ? "var(--ok-bg)" : "var(--sunken)", color: "var(--ok)" }}>{on && <Check size={11} />}</span>
+      {label}
+    </li>
+  );
+}
+
+/** Hero art: three flows (request, field, billing) meeting in one chamber — the plenum. */
+function Flows() {
+  return (
+    <svg viewBox="0 0 520 260" className="w-full h-auto" role="img" aria-label="Requests, field work and billing flowing into one system">
+      <defs>
+        <linearGradient id="pl-ch" x1="0" x2="1"><stop offset="0" stopColor="var(--primary-soft)" /><stop offset="1" stopColor="var(--primary-soft)" stopOpacity=".4" /></linearGradient>
+      </defs>
+      {[
+        { d: "M10 40 C 140 40, 170 112, 250 112", c: "var(--s-assigned)", t: "Requests", y: 30 },
+        { d: "M10 130 C 140 130, 170 130, 250 130", c: "var(--s-responding)", t: "Field work", y: 120 },
+        { d: "M10 220 C 140 220, 170 148, 250 148", c: "var(--s-complete)", t: "Billing", y: 238 },
+      ].map((f, i) => (
+        <g key={f.t}>
+          <path d={f.d} stroke="var(--border-strong)" strokeWidth="14" fill="none" strokeLinecap="round" />
+          <path d={f.d} stroke={f.c} strokeWidth="4" fill="none" strokeLinecap="round" className="pl-flow" style={{ animationDelay: `${i * 0.25}s` }} />
+          <text x="14" y={f.y} fontSize="13" fill="var(--text-2)" className="font-medium">{f.t}</text>
+        </g>
+      ))}
+      <rect x="250" y="88" width="150" height="84" rx="18" fill="url(#pl-ch)" stroke="var(--primary)" strokeWidth="2" />
+      <text x="325" y="136" textAnchor="middle" fontSize="18" fontWeight="600" fill="var(--primary)">Plenum</text>
+      <path d="M400 130 H 505" stroke="var(--primary)" strokeWidth="14" strokeLinecap="round" />
+      <path d="M400 130 H 505" stroke="var(--primary-fg)" strokeWidth="3" strokeLinecap="round" className="pl-flow" style={{ animationDelay: "0.9s" }} />
+    </svg>
+  );
+}
+
+function useReveal() {
+  useEffect(() => {
+    const els = document.querySelectorAll<HTMLElement>("[data-reveal]");
+    if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) { els.forEach((e) => e.classList.add("pl-in")); return; }
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("pl-in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -10% 0px" });
+    els.forEach((e) => io.observe(e));
+    return () => io.disconnect();
+  }, []);
+}
+
+export default function Features() {
+  const [step, setStep] = useState(0);
+  const refs = useRef<(HTMLElement | null)[]>([]);
+  useReveal();
+  useEffect(() => {
+    if (!("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) setStep(Number((e.target as HTMLElement).dataset.step)); }), { rootMargin: "-45% 0px -45% 0px" });
+    refs.current.forEach((r) => r && io.observe(r));
+    return () => io.disconnect();
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-bg text-ink">
+      <style>{`
+        .pl-flow { stroke-dasharray: 18 14; animation: pl-dash 1.6s linear infinite; }
+        @keyframes pl-dash { to { stroke-dashoffset: -64; } }
+        [data-reveal] { opacity: 0; transform: translateY(14px); transition: opacity .6s ease, transform .6s ease; }
+        [data-reveal].pl-in { opacity: 1; transform: none; }
+        @media (prefers-reduced-motion: reduce) { .pl-flow { animation: none; } [data-reveal] { opacity: 1; transform: none; transition: none; } }
+      `}</style>
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 btn btn-primary">Skip to content</a>
+      <header className="sticky top-0 z-40 bg-surface/90 backdrop-blur border-b border-line">
+        <nav className="max-w-6xl mx-auto px-4 h-14 flex items-center gap-2" aria-label="Main">
+          <Link href="/features" className="flex items-center gap-2.5 mr-2"><Logo size={26} /><span className="text-[17px] font-semibold tracking-tight">Plenum</span></Link>
+          <div className="hidden md:flex items-center gap-1 text-[13.5px]">
+            <a href="#story" className="btn btn-ghost">How it works</a>
+            <a href="#roles" className="btn btn-ghost">Who it&apos;s for</a>
+            <a href="#switch" className="btn btn-ghost">Switching</a>
+            <a href="#pricing" className="btn btn-ghost">Pricing</a>
+          </div>
           <div className="flex-1" />
           <Link href="/login" className="btn btn-ghost">Sign in</Link>
-          <a href="mailto:hello@example.com?subject=Plenum%20walkthrough" className="btn btn-primary">Book a walkthrough</a>
-        </div>
+          <Link href="/signup" className="btn btn-primary">Start free trial</Link>
+        </nav>
       </header>
 
-      <section className="max-w-6xl mx-auto px-4 pt-16 pb-12">
-        <p className="label uppercase tracking-wide">Field service for commercial HVAC & plumbing</p>
-        <h1 className="text-[34px] sm:text-[44px] leading-[1.08] font-semibold tracking-tight max-w-3xl mt-3">Run commercial mechanical service from one connected system.</h1>
-        <p className="text-[17px] text-ink-2 max-w-2xl mt-4">Plenum gives service, maintenance and installation teams one place to manage customers, equipment, work orders, quotes, schedules and invoices, without losing the details between the field and the office.</p>
-        <div className="flex flex-wrap gap-2 mt-6">
-          <a href="mailto:hello@example.com?subject=Plenum%20walkthrough" className="btn btn-primary !h-10 !px-4">Book a walkthrough</a>
-          <Link href="/login" className="btn !h-10 !px-4">Try the demo</Link>
-        </div>
-      </section>
-
-      <section className="max-w-6xl mx-auto px-4 pb-16 grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {SECTIONS.map((s) => (
-          <article key={s.title} className="card p-5">
-            <span className="grid place-items-center w-9 h-9 rounded-lg bg-primary-soft text-primary">{s.icon}</span>
-            <h2 className="text-[17px] font-semibold mt-3 leading-snug">{s.title}</h2>
-            <p className="text-ink-2 mt-2">{s.body}</p>
-            <ul className="mt-3 space-y-1.5">
-              {s.points.map((p) => <li key={p} className="flex gap-2 text-[13.5px]"><Check size={15} className="mt-0.5 shrink-0" style={{ color: "var(--ok)" }} />{p}</li>)}
-            </ul>
-          </article>
-        ))}
-      </section>
-
-      <section className="bg-surface border-t border-line">
-        <div className="max-w-6xl mx-auto px-4 py-12 flex flex-wrap items-center gap-4">
-          <div className="flex-1 min-w-64">
-            <h2 className="text-[22px] font-semibold tracking-tight">See how Plenum fits your operation.</h2>
-            <p className="text-ink-2 mt-1">Book a walkthrough with your current workflow.</p>
+      <main id="main">
+        <section className="max-w-6xl mx-auto px-4 pt-14 pb-16 grid lg:grid-cols-[1.05fr_1fr] gap-10 items-center">
+          <div>
+            <p className="label uppercase tracking-wide">Field service for commercial HVAC &amp; plumbing</p>
+            <h1 className="text-[36px] sm:text-[50px] leading-[1.04] font-semibold tracking-tight mt-3">Every job meets here.</h1>
+            <p className="text-[17px] sm:text-[18px] text-ink-2 max-w-xl mt-4">Requests, quotes, dispatch, field work and invoices in one system — so the details stop getting lost between the office, the roof and accounting.</p>
+            <div className="flex flex-wrap gap-2 mt-7">
+              <Link href="/signup" className="btn btn-primary !h-11 !px-5 text-[15px]">Start your 14-day free trial <ArrowRight size={16} /></Link>
+              <a href={WALKTHROUGH} className="btn !h-11 !px-5 text-[15px]">Book a walkthrough</a>
+            </div>
+            <p className="text-[13px] text-ink-3 mt-3">No credit card to start. Built in Vancouver, BC.</p>
           </div>
-          <a href="mailto:hello@example.com?subject=Plenum%20walkthrough" className="btn btn-primary !h-10 !px-4">Book a walkthrough</a>
-        </div>
-      </section>
-      <footer className="max-w-6xl mx-auto px-4 py-6 text-[12.5px] text-ink-3">© {new Date().getFullYear()} Plenum · Made in Vancouver, BC</footer>
+          <div data-reveal className="card p-5"><Flows /></div>
+        </section>
+
+        <section className="bg-surface border-y border-line">
+          <div className="max-w-6xl mx-auto px-4 py-16">
+            <h2 data-reveal className="text-[26px] sm:text-[32px] font-semibold tracking-tight max-w-2xl">Older service software keeps the records. Your team still carries the job.</h2>
+            <div className="grid md:grid-cols-3 gap-4 mt-8">
+              {[
+                { icon: <Search size={18} />, t: "Forty-field search screens", b: "Finding one job means a form. In Plenum one box finds a work order, address, PO or contract." },
+                { icon: <Users size={18} />, t: "Handoffs by phone", b: "The office calls the tech, the tech calls back. In Plenum status, time and photos come from the field into the record." },
+                { icon: <Receipt size={18} />, t: "Margin found after the invoice", b: "A low-margin job is a filter you run later. In Plenum it's a warning on the job while you can still fix it." },
+              ].map((p) => (
+                <article key={p.t} data-reveal className="card p-5">
+                  <span className="grid place-items-center w-9 h-9 rounded-lg bg-primary-soft text-primary">{p.icon}</span>
+                  <h3 className="font-semibold text-[16px] mt-3">{p.t}</h3>
+                  <p className="text-ink-2 mt-1.5">{p.b}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="story" className="max-w-6xl mx-auto px-4 py-16 scroll-mt-16">
+          <p className="label uppercase tracking-wide">How it works</p>
+          <h2 className="text-[26px] sm:text-[32px] font-semibold tracking-tight mt-2 max-w-2xl">One work order, from the first call to paid.</h2>
+          <div className="grid lg:grid-cols-[1fr_400px] gap-10 mt-10">
+            <ol className="space-y-6 lg:space-y-[18vh] lg:pb-[16vh]">
+              {STEPS.map((s, i) => (
+                <li key={s.key} ref={(el) => { refs.current[i] = el; }} data-step={i} className={`card p-5 transition-colors duration-300 ${step === i ? "border-primary" : ""}`}>
+                  <div className="flex items-center gap-2 text-[12.5px] text-ink-3"><span className="grid place-items-center w-7 h-7 rounded-lg bg-primary-soft text-primary">{s.icon}</span>{s.kicker}</div>
+                  <h3 className="text-[19px] font-semibold mt-3 leading-snug">{s.title}</h3>
+                  <p className="text-ink-2 mt-2">{s.body}</p>
+                  <div className="lg:hidden mt-4"><WorkOrderMock step={i} /></div>
+                </li>
+              ))}
+            </ol>
+            <div className="hidden lg:block">
+              <div className="sticky top-24">
+                <WorkOrderMock step={step} />
+                <p className="text-[12px] text-ink-3 mt-2 text-center">Example work order — fictional data.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="roles" className="bg-surface border-y border-line scroll-mt-16">
+          <div className="max-w-6xl mx-auto px-4 py-16">
+            <p className="label uppercase tracking-wide">Who it&apos;s for</p>
+            <h2 className="text-[26px] sm:text-[32px] font-semibold tracking-tight mt-2">Each person sees their part of the job.</h2>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4 mt-8">
+              {ROLES.map((r) => (
+                <article key={r.who} data-reveal className="card p-4">
+                  <span className="grid place-items-center w-9 h-9 rounded-lg bg-primary-soft text-primary">{r.icon}</span>
+                  <h3 className="font-semibold mt-3">{r.who}</h3>
+                  <ul className="mt-2 space-y-1.5">{r.gets.map((g) => <li key={g} className="flex gap-2 text-[13.5px] text-ink-2"><Check size={15} className="mt-0.5 shrink-0" style={{ color: "var(--ok)" }} />{g}</li>)}</ul>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="switch" className="max-w-6xl mx-auto px-4 py-16 grid lg:grid-cols-2 gap-10 scroll-mt-16">
+          <div data-reveal>
+            <p className="label uppercase tracking-wide">Switching</p>
+            <h2 className="text-[26px] sm:text-[32px] font-semibold tracking-tight mt-2">Bring your history with you.</h2>
+            <p className="text-ink-2 mt-3 text-[16px]">Your customers, buildings, equipment, contracts and years of work orders come across from your current system&apos;s exports. Open work stays open; closed jobs stay searchable on each building and unit.</p>
+          </div>
+          <ul data-reveal className="card p-5 space-y-3">
+            {[
+              { icon: <Database size={17} />, t: "Import from your current system's exports", b: "Organizations, buildings, people, equipment, contracts, maintenance plans, work orders and invoices." },
+              { icon: <History size={17} />, t: "Closed jobs kept as history", b: "Old work orders open by number and show on the equipment record without slowing down today's screens." },
+              { icon: <Receipt size={17} />, t: "No double posting to QuickBooks", b: "Invoices already sent or paid in your old system are marked as exported." },
+            ].map((x) => (
+              <li key={x.t} className="flex gap-3"><span className="grid place-items-center w-8 h-8 rounded-lg bg-primary-soft text-primary shrink-0">{x.icon}</span><div><div className="font-semibold">{x.t}</div><div className="text-ink-2 text-[13.5px]">{x.b}</div></div></li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="bg-surface border-y border-line">
+          <div className="max-w-6xl mx-auto px-4 py-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { icon: <Lock size={17} />, t: "Permissions on the server", b: "Roles decide what each person can see and change — enforced by the server, not just hidden buttons." },
+              { icon: <KeyRound size={17} />, t: "Two-step sign-in", b: "Authenticator app codes with recovery codes; managers can require it." },
+              { icon: <History size={17} />, t: "History on every record", b: "Who changed what and when, on every work order, quote and invoice." },
+              { icon: <Camera size={17} />, t: "Works in the field", b: "Phone-first screens for technicians; changes made offline are sent when the signal returns." },
+            ].map((x) => (
+              <article key={x.t} data-reveal className="p-1">
+                <span className="grid place-items-center w-8 h-8 rounded-lg bg-primary-soft text-primary">{x.icon}</span>
+                <h3 className="font-semibold mt-2.5">{x.t}</h3>
+                <p className="text-ink-2 text-[13.5px] mt-1">{x.b}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section id="pricing" className="max-w-6xl mx-auto px-4 py-16 scroll-mt-16">
+          <p className="label uppercase tracking-wide">Pricing</p>
+          <h2 className="text-[26px] sm:text-[32px] font-semibold tracking-tight mt-2">Try it with your own jobs first.</h2>
+          <div className="grid md:grid-cols-2 gap-4 mt-8">
+            <article data-reveal className="card p-6">
+              <h3 className="font-semibold text-[17px]">14-day free trial</h3>
+              <p className="text-ink-2 mt-1">Your company, your data, every feature. No credit card to start.</p>
+              <Link href="/signup" className="btn btn-primary !h-10 !px-4 mt-4">Start free trial</Link>
+            </article>
+            {/* PLACEHOLDER: pricing not set. Replace with real plans (CAD) — do not publish invented prices. */}
+            <article data-reveal data-placeholder="pricing" className="rounded-xl border-2 border-dashed border-line-strong p-6">
+              <h3 className="font-semibold text-[17px]">Plans and prices</h3>
+              <p className="text-ink-2 mt-1">[Placeholder — pricing to be added]</p>
+              <a href={WALKTHROUGH} className="btn !h-10 !px-4 mt-4">Ask about pricing</a>
+            </article>
+          </div>
+        </section>
+
+        <section className="bg-primary text-primary-fg">
+          <div className="max-w-6xl mx-auto px-4 py-14 flex flex-wrap items-center gap-6">
+            <div className="flex-1 min-w-64">
+              <h2 className="text-[26px] sm:text-[30px] font-semibold tracking-tight">See your own work orders in Plenum.</h2>
+              <p className="opacity-85 mt-1">Start a trial today, or book a walkthrough with your current workflow.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/signup" className="btn !h-11 !px-5 !bg-[var(--primary-fg)] !text-[var(--primary)] !border-transparent">Start free trial</Link>
+              <a href={WALKTHROUGH} className="btn !h-11 !px-5 !bg-transparent !text-[var(--primary-fg)] !border-[color-mix(in_srgb,var(--primary-fg)_50%,transparent)]">Book a walkthrough</a>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="max-w-6xl mx-auto px-4 py-6 text-[12.5px] text-ink-3 flex flex-wrap gap-x-4 gap-y-1">
+        <span>© {new Date().getFullYear()} Plenum · Made in Vancouver, BC</span>
+        <span className="flex-1" />
+        <Link href="/legal/terms" className="hover:underline">Terms</Link>
+        <Link href="/legal/privacy" className="hover:underline">Privacy</Link>
+        <Link href="/login" className="hover:underline">Sign in</Link>
+      </footer>
     </div>
   );
 }

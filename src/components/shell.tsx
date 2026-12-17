@@ -286,6 +286,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const isCustomer = sync.user?.role === "customer";
   useEffect(() => { if (isCustomer && path !== "/portal" && path !== "/login" && !isPublic) router.replace("/portal"); }, [isCustomer, path, router, isPublic]);
   if (isPublic) return <>{children}</>;
+  // Sign-in is a full page of its own: no app menu before you are signed in.
+  if (isLogin) return <>{children}</>;
   if (sync.user?.mustChange && !isLogin) return <ForcePassword />;
   if (sync.must2fa && !isLogin) return <Force2FA />;
   if (path === "/print" || path === "/labels" || path === "/portal" || isCustomer) return ready ? <>{children}</> : <div className="p-6 text-ink-3">Loading…</div>;
