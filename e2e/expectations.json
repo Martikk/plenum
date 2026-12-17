@@ -979,5 +979,11 @@
   "^4 settings fields: 40 / 25 / \"\" placeholder 40 \\| axe: clean$",
   "^5 saved: 0\\.4 \\{\"Maintenance\":0\\.35\\} \\| company kept: true$",
   "^6 work order threshold — installation / maintenance / service: 40 / 35 / 40$"
+ ],
+ "wave101-gpp-migration": [
+  "^1 loaded: 200,200,200,200,200,200,200,200 \\| bootstrap work orders: 5002 \\| old closed one on request: true 30 \\| staff: staff \\| profile: 1 \\| time off: 1$",
+  "^2 staff without migrate: 403 \\| plain WO import closed: false \\| dispatcher migrate: 403$",
+  "^3 bootstrap encoding: gzip$",
+  "^4 device copy: __idb__ \\| work orders after reload: true \\| quota error shown: 0 \\| page errors: 0$"
  ]
 }

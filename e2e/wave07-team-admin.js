@@ -34,7 +34,7 @@ const go = async (p, u) => { await p.goto(B + u); await p.waitForTimeout(2200); 
   await go(m, '/reports'); await m.click('button:has-text("This month")'); console.log('7 month rows:', await m.locator('section:has-text("Hours by employee") tbody tr').count());
   // bulk handoff: Marco (id 3?) find a tech with open roles
   const d = await signin(b, 'dispatch@plenum.demo');
-  const pid = await d.evaluate(() => { const s = JSON.parse(localStorage.getItem('plenum-demo-v1')).state; const c = {}; for (const w of s.workOrders) if (!w.closed) for (const r of w.roles) if (r.personId && r.personId < 20 && !['Complete', 'Declined'].includes(r.status)) c[r.personId] = (c[r.personId] || 0) + 1; return Number(Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]); });
+  const pid = await d.evaluate(() => { const s = (dispatchEvent(new Event('pagehide')), JSON.parse(localStorage.getItem('plenum-demo-v1'))).state; const c = {}; for (const w of s.workOrders) if (!w.closed) for (const r of w.roles) if (r.personId && r.personId < 20 && !['Complete', 'Declined'].includes(r.status)) c[r.personId] = (c[r.personId] || 0) + 1; return Number(Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]); });
   await go(d, '/people?id=' + pid); const btn = d.locator('section:has-text("Hand off open work") button:has-text("Move")');
   const label = await btn.innerText(); await d.locator('section:has-text("Hand off open work") select').selectOption({ index: 1 });
   await d.locator('section:has-text("Hand off open work") input').nth(1).fill('sick'); await btn.click(); await d.waitForTimeout(2500);

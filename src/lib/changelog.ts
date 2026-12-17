@@ -8,6 +8,13 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-24", title: "Ready for a company's full history",
+    items: [
+      "Companies moving from GamePlanPro can bring their full history: closed work orders stay closed, with their time, materials, roles, notes and invoices.",
+      "A company with years of records opens faster: data comes compressed, and the copy kept on the device moves to the browser's larger storage when it no longer fits.",
+    ], for: ["office", "management"],
+  },
+  {
     date: "2027-02-23", title: "Site contacts confirm visits from the reminder email",
     items: [
       "The day-before visit reminder now has a link: the property or key contact confirms the time, or asks for another one with a note — no account needed.",
