@@ -774,7 +774,7 @@ Status: ✅ same · ≈ different but covers the need · ◐ partial · ✗ miss
 | M-647 | Plenum-only › Automatic emails: visit reminder, status emails, unassigned-work alert, wee… | rule | ➕ | P2 | Settings › Automatic emails: src/components/email.tsx `AutoEmailSettings`; api automail.ts; GET /api/mail/aut… | VALIDATION GAP: PUT /api/settings (server.ts ~l.537) validates only quoteFollowUp/visitReminder/weeklyReport booleans and weeklyTo; statusEmails, staleAlert, s… | — |
 | M-648 | Plenum-only › Mail log, daily send limit, provider status | output | ➕ | P3 | Settings › Email log: src/components/email.tsx; GET /api/mail/status, /api/mail/log; mailer.ts | — | — |
 | M-649 | Plenum-only › Web push notifications and This device | rule | ➕ | P3 | api push.ts, notify.ts; src/components/device.tsx; /api/me/push | iOS requires Home Screen install. | — |
-| M-650 | Plenum-only › In-app notification bell | output | ➕ | P3 | src/components/notifications.tsx | Computed per browser; read state not synced across devices — store server-side later (M). | — |
+| M-650 | Plenum-only › In-app notification bell | output | ➕ | P3 | src/components/notifications.tsx | Computed per browser; read state not synced across devices — store server-side later (M). | — | ✔ aligned in R50
 | M-651 | Plenum-only › Personal calendar feed (ICS) | output | ➕ | P3 | Settings › This device › My visits in my calendar: src/components/device.tsx; GET /api/calendar/:token | — | — |
 
 ## Settings
