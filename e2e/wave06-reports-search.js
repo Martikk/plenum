@@ -31,7 +31,7 @@ const go = async (p, u) => { await p.goto(B + u); await p.waitForTimeout(2200); 
   // coordinator: watch, note template, pending work, quick date, quote validity
   const c = await signin(b, 'coordinator@plenum.demo');
   await go(c, '/equipment?id=506'); await c.fill('input[placeholder*="next PM"]', 'Replace belt A42 at next PM'); await c.click('section:has-text("Next visit") button:has-text("Add")'); await c.waitForTimeout(1500);
-  const eqWo = await c.evaluate(() => { const s = JSON.parse(localStorage.getItem('plenum-demo-v1')).state; return s.workOrders.find((w) => w.equipmentIds.includes(506) && w.kind === 'WO')?.id; });
+  const eqWo = await c.evaluate(() => { const s = (dispatchEvent(new Event('pagehide')), JSON.parse(localStorage.getItem('plenum-demo-v1'))).state; return s.workOrders.find((w) => w.equipmentIds.includes(506) && w.kind === 'WO')?.id; });
   await go(c, '/work-orders/view?id=' + eqWo); console.log('6 pending on WO', eqWo, ':', await c.getByText('Replace belt A42 at next PM').count());
   await c.click('button:has-text("Watch")'); await c.waitForTimeout(1200);
   await c.click('button:has-text("History")'); await c.click('button:has-text("Parts ordered")'); console.log('7 template filled:', await c.locator('input[placeholder*="ote"]').inputValue());
