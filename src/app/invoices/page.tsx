@@ -6,6 +6,7 @@ import { LockMark } from "@/components/period-lock";
 import { apiEnabled, storePdf, whenSaved } from "@/lib/api";
 import { InvoiceEmail } from "@/components/email";
 import { QboExport, QboStatus } from "@/components/qbo";
+import { qboStampable } from "@/lib/qbo";
 import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -231,7 +232,7 @@ function InvoicesInner() {
   useEffect(() => { const o = params.get("open"); if (o) { setSel(Number(o)); setF("all"); } }, [params]);
 
   const inQueue = (i: Invoice) => ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved"].includes(i.status);
-  const list = s.invoices.filter((i) => (f === "all" ? true : f === "queue" ? inQueue(i) : i.status === f) && (!coOnly || !!L.wo(i.woId)?.coOrgId) && (!card || !!i.paidByCard) && (!notQbo || (["Approved", "Sent", "Paid"].includes(i.status) && (!i.qboExportedAt || !!i.qboReexport)))).sort((a, b) => b.id - a.id);
+  const list = s.invoices.filter((i) => (f === "all" ? true : f === "queue" ? inQueue(i) : i.status === f) && (!coOnly || !!L.wo(i.woId)?.coOrgId) && (!card || !!i.paidByCard) && (!notQbo || (qboStampable(i) && !L.contract(L.wo(i.woId)?.contractId)?.internal && (!i.qboExportedAt || !!i.qboReexport)))).sort((a, b) => b.id - a.id);
   const current = s.invoices.find((i) => i.id === sel) ?? list[0];
 
   return (

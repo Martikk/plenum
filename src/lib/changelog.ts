@@ -8,6 +8,13 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-20", title: "QuickBooks export: only what the customer has",
+    items: [
+      "The QuickBooks export takes invoices once they're sent (or paid); approved invoices wait until they go to the customer. Approved credit notes still go as credit memos.",
+      "Work on internal contracts stays out of the export unless you tick \"Include internal contracts\". The export says what it left out and why.",
+    ],
+  },
+  {
     date: "2027-02-19", title: "Organization balance says it's before GST",
     items: [
       "The outstanding amount on an organization card is now labelled \"before GST\", so it isn't mistaken for the statement's balance due, which includes GST.",

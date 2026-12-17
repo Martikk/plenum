@@ -588,9 +588,9 @@
  ],
  "wave46-parity-r5": [
   "^1 invoice date: true \\| inline closed-books error: 1 \\| server: 403 \\| axe: clean$",
-  "^2 not in QBO: true true \\| draft hidden: true$",
+  "^2 not in QBO: true true \\| draft hidden: true \\| approved waited: true \\| sent: Sent$",
   "^3 export: Export 3 invoices \\| true true true \\| stamped: true \\| next: Export 0 invoices true$",
-  "^4 frozen: 403 This invoice is already in QuickBooks: prepare it for re-export before changing its lines \\| stamp kept: 200 true$",
+  "^4 frozen: 403 Lines of a sent invoice cannot be changed — issue a credit instead \\| stamp kept: 200 true$",
   "^5 re-export: true true \\| export now: Export 1 invoice \\| dispatcher: 403 \\| axe: clean$",
   "^6 payroll: Time ID,Person ID,Emp #,Person,Work Date,WO,Contract,Hours,Rate,Earning,Type,Note,Bus Unit,Site \\| true \\| only this worker: true \\| dup emp #: 400 \\| bad period: 400 \\| axe: clean$",
   "^7 supplier: Supplier Andrew Sheret Ltd\\. \\(Vancouver\\) \\| offered: 1 \\| linked: true \\| bill supplier: Andrew Sheret Ltd\\. \\(Vancouver\\) \\| axe: clean$"
@@ -950,5 +950,12 @@
   "^2 phone before: Notifications \\(2 unread\\) \\| phone after mark all: Notifications \\| desk after reload: Notifications$",
   "^3 offline read sent up: true \\| phone: Notifications$",
   "^4 concurrent: true \\| no duplicates: true \\| bad: 400/400/400/400 \\| 100 ok: 200 \\| capped: 500 newest kept true oldest dropped true \\| other login sees it: false$"
+ ],
+ "wave97-parity-r52": [
+  "^1 statuses: Sent/Approved/Sent/Approved \\| server stamps approved-unsent: 0$",
+  "^2 export: Export 1 invoice \\+ 1 credit \\| note: Left out: 1 approved invoice not sent to the customer yet · 1 on internal contracts\\. \\| axe: clean$",
+  "^3 with internal: Export 2 invoices \\+ 1 credit \\| note: Left out: 1 approved invoice not sent to the customer yet\\.$",
+  "^4 file: true false false \\| files: qbo-credit-memos,qbo-invoices \\| stamped: 1,4 \\| next: Export 0 invoices \\| note: Left out: 1 approved invoice not sent to the customer yet · 1 on internal contracts\\.$",
+  "^5 after sending #2: Export 1 invoice \\| note: Left out: 1 on internal contracts\\.$"
  ]
 }
