@@ -962,5 +962,22 @@
   "^1 before: \\[\"North\",\"South\"\\] 45 14 15 true true \\| after UI save: \\[\"North\",\"South\"\\] 45 14 15 true true \\| margin: 0\\.33 \\| keys kept: true \\| axe: clean$",
   "^2 partial save: 200 \\[\"North\",\"South\"\\] 45 14 15 true true \\| margin: 0\\.3 \\| null clears: 200 false \\| zones kept: \\[\"North\",\"South\"\\]$",
   "^3 closed: true \\| reopened: true \\| zones kept: \\[\"North\",\"South\"\\] \\| payroll kept: 14$"
+ ],
+ "wave100-parity-r55": [
+  "^1 reminders: 2 \\| to: paula@mock\\.example \\| link line: true \\| links: true \\| link as a session: 401$",
+  "^2 page: true true true \\| call: true \\| no sign-in asked: true \\| axe: clean$",
+  "^3 confirmed: Visit confirmed — thank you\\. We'll see you then\\. \\| role: true \\| history: Site contact \\(email link\\) - Customer confirmed the visit on <t>$",
+  "^4 reopened link: Visit confirmed — thank you\\. We'll see you then\\. \\| buttons: 0$",
+  "^5 change: Thanks — we've let our dispatcher know you need another time\\. They'll call you to book it\\. \\| note: Mornings next week please \\| by: Site contact \\(email link\\) \\| sideways scroll: false$",
+  "^6 work orders: Customer confirmed \\| Customer asks to move: Mornings next week please$",
+  "^7 moved: This visit has been moved since this email was sent\\. Please use the link in the newer email, or call us\\. \\| answer after move: 400 \\| page: true \\| tampered: 410 This link isn't valid\\. Please use the link from the latest email, or call us\\.$"
+ ],
+ "wave99-parity-r54": [
+  "^1 new company: 0\\.4 \\{\"Installation\":0\\.25\\} \\| demo: 0\\.2 null$",
+  "^2 refused: 400 Margin thresholds: a percentage under 100 per contract type \\| 400$",
+  "^3 work order threshold — installation / maintenance / service: 25 / 40 / 40$",
+  "^4 settings fields: 40 / 25 / \"\" placeholder 40 \\| axe: clean$",
+  "^5 saved: 0\\.4 \\{\"Maintenance\":0\\.35\\} \\| company kept: true$",
+  "^6 work order threshold — installation / maintenance / service: 40 / 35 / 40$"
  ]
 }

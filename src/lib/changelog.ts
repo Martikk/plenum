@@ -8,6 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-23", title: "Site contacts confirm visits from the reminder email",
+    items: [
+      "The day-before visit reminder now has a link: the property or key contact confirms the time, or asks for another one with a note — no account needed.",
+      "Their answer shows on the work order (Roles) and the dispatch board like a portal answer, is logged in the history as \"Site contact (email link)\", and the office gets a notification.",
+      "The link only works for that visit: once the visit is moved, or an hour after it, it stops answering.",
+    ], for: ["office", "management"],
+  },
+  {
     date: "2027-02-22", title: "Margin threshold per contract type",
     items: [
       "Settings › Taxes & margin has separate GP% thresholds for installation and maintenance contracts; blank uses the general one. Margin alerts, the low-margin filter, invoice checks, reports and the morning email use the threshold of the job's contract type.",

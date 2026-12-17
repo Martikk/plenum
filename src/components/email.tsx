@@ -255,7 +255,7 @@ export function AutoEmailSettings() {
       {box("invoiceReminder", "Unpaid-invoice reminders", `To the invoice contact (or the customer's email) when a sent invoice is past its payment terms (${s.settings.qbo?.termsDays ?? 30} days), then again every ${a.invoiceReminderDays ?? 14} days until it's paid. Customers can be opted out on their organization.`)}
       {a.invoiceReminder && <label className="block pl-6"><span className="label block mb-1">Remind again every (days)</span>
         <input className="field !w-24" type="number" min={3} max={90} value={a.invoiceReminderDays ?? 14} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 3 && n <= 90) save({ invoiceReminderDays: n }); }} /></label>}
-      {box("visitReminder", "Visit reminder", "To the property or key contact the day before a scheduled visit.")}
+      {box("visitReminder", "Visit reminder", "To the property or key contact the day before a scheduled visit, with a link to confirm it or ask for another time — the answer shows on the work order and dispatch board.")}
       {box("statusEmails", "Status emails to the customer", "To the property or key contact when a work order is scheduled and when the work is done. Only for work orders opened after you turn this on.")}
       {box("staleAlert", "Unassigned work alert", `Every morning to the office: work orders nobody is assigned to after ${a.staleDays ?? 2} days.`)}
       {a.staleAlert && <div className="grid sm:grid-cols-[1fr_auto] gap-3">
