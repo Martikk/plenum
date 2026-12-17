@@ -805,7 +805,7 @@ Status: ✅ same · ≈ different but covers the need · ◐ partial · ✗ miss
 | M-673 | WO / Invoice › PST / GST | rule | ✅ | P1 | Settings › PST on purchased materials (7%), GST on invoices (5%); material pstExempt: src/app/settings/page.t… | PST rule and exemptions still open (spec-notes #2) — confirm before go-live. | — |
 | M-674 | Not inspected › Save Search, Configure Your Screen, Clear Parameters persistence | action | not inspected | P3 | src/app/search/page.tsx | — | — |
 | M-675 | Not inspected › Documents / Doc Templates, Wiki and Mind Map contents | output | not inspected | P2 | Document templates (src/components/doc-templates.tsx); Knowledge base (src/app/knowledge/page.tsx) | Ask Allied whether GPP doc templates or wiki hold content that must be migrated. | — |
-| M-676 | Plenum-only › Closed accounting period (Close books / Reopen) | rule | ➕ | P3 | src/components/period-lock.tsx; PUT /api/settings | — | — |
+| M-676 | Plenum-only › Closed accounting period (Close books / Reopen) | rule | ➕ | P3 | src/components/period-lock.tsx; PUT /api/settings | — | — | ✔ fixed in R53
 | M-677 | Plenum-only › Document templates (per BU / contract type) | field | ➕ | P3 | src/components/doc-templates.tsx; PUT /api/simple/doctemplates/:id | — | — |
 | M-678 | Plenum-only › QuickBooks Online export settings | field | ➕ | P3 | src/components/qbo.tsx `QboSettings` | Compare with GPP QuickBooks exports in Import/export matrix. | — |
 | M-679 | Plenum-only › Internal labour cost, quote validity, quote chase, safety check hours | field | ➕ | P3 | src/app/settings/page.tsx; src/components/wave6.tsx `OfficeDefaults` | quoteValidDays not used by portal footnote (see quote visibility row). | — |
