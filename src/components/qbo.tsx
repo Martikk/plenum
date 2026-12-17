@@ -7,7 +7,7 @@ import { fmtDateTime, unitCode } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { Field } from "@/components/ui";
 import { apiEnabled, qboPrepareReexport, qboStamp } from "@/lib/api";
-import { DEFAULT_QBO, fmtQboDate, qboCardPaymentRows, qboCreditRows, qboCustomer, qboDue, qboInvoiceRows, QBO_CREDIT_HEADERS, QBO_INVOICE_HEADERS, QBO_PAYMENT_HEADERS, type QboCfg } from "@/lib/qbo";
+import { DEFAULT_QBO, fmtQboDate, qboCardPaymentRows, qboCreditRows, qboCustomer, qboDue, qboHeldBack, qboInvoiceRows, QBO_CREDIT_HEADERS, QBO_INVOICE_HEADERS, QBO_PAYMENT_HEADERS, type QboCfg } from "@/lib/qbo";
 import type { Invoice, WorkOrder } from "@/lib/types";
 
 type Qbo = QboCfg;
@@ -19,11 +19,14 @@ export { fmtQboDate };
 export function QboExport({ collapsible = false }: { collapsible?: boolean } = {}) {
   const s = useStore(); const L = useLookups(); const can = useCan();
   const q = { ...DEFAULT_QBO, ...(s.settings.qbo ?? {}) };
-  const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [again, setAgain] = useState(false);
+  const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [again, setAgain] = useState(false); const [withInternal, setWithInternal] = useState(false);
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(!collapsible);
   if (!can("invoices.approve")) return null;
-  const invs = qboDue(s.invoices, { from, to, includeExported: again });
+  const internal = (i: Invoice) => !!L.contract(L.wo(i.woId)?.contractId)?.internal;
+  const filter = { from, to, includeExported: again, internal, includeInternal: withInternal };
+  const invs = qboDue(s.invoices, filter);
+  const held = qboHeldBack(s.invoices, filter);
   const credits = invs.filter((i) => i.credit).length;
   // D-15: on the review page the export sits behind one button so the queue comes first.
   if (!open) return <button className="btn btn-sm" aria-expanded={false} onClick={() => setOpen(true)}><Download size={13} />QuickBooks Online ({invs.length}) <ChevronDown size={13} aria-hidden /></button>;
@@ -47,14 +50,16 @@ export function QboExport({ collapsible = false }: { collapsible?: boolean } = {
     <section className="card p-3 mb-3 w-full" aria-label="QuickBooks Online export">
       <div className="flex flex-wrap items-end gap-2">
         {collapsible && <button className="btn btn-sm order-last ml-auto" aria-expanded={true} onClick={() => setOpen(false)}>Hide <ChevronUp size={13} aria-hidden /></button>}
-        <div className="mr-2"><div className="font-semibold">QuickBooks Online</div><div className="text-[12px] text-ink-3">Approved, sent and paid invoices not yet in QuickBooks; credit notes as credit memos. Import customers first.</div></div>
+        <div className="mr-2"><div className="font-semibold">QuickBooks Online</div><div className="text-[12px] text-ink-3">Sent and paid invoices not yet in QuickBooks; approved credit notes as credit memos. Internal-contract work stays out. Import customers first.</div></div>
         <Field label="From"><input type="date" className="field !py-1" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="To"><input type="date" className="field !py-1" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
         <label className="inline-flex items-center gap-1.5 text-[12.5px] pb-1.5"><input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} />Include already exported</label>
+        <label className="inline-flex items-center gap-1.5 text-[12.5px] pb-1.5"><input type="checkbox" checked={withInternal} onChange={(e) => setWithInternal(e.target.checked)} />Include internal contracts</label>
         <button className="btn btn-sm" disabled={!invs.length} onClick={customersCsv}><Download size={13} />Customers</button>
         <button className="btn btn-sm btn-primary" disabled={!invs.length || busy} onClick={exportFiles}><Download size={13} />Export {invs.length - credits} invoice{invs.length - credits === 1 ? "" : "s"}{credits ? ` + ${credits} credit${credits === 1 ? "" : "s"}` : ""}</button>
       </div>
       {again && <p className="text-[12px] mt-2" style={{ color: "var(--warn)" }}>Includes invoices already in QuickBooks — importing them again creates duplicates.</p>}
+      {(held.unsent > 0 || held.internal > 0) && <p className="text-[12px] mt-2 text-ink-3" aria-label="Left out of this export">Left out: {[held.unsent ? `${held.unsent} approved invoice${held.unsent === 1 ? "" : "s"} not sent to the customer yet` : "", held.internal ? `${held.internal} on internal contracts` : ""].filter(Boolean).join(" · ")}.</p>}
       {msg && <p role="status" className="text-[12.5px] mt-2 text-ink-2">{msg}</p>}
     </section>
   );

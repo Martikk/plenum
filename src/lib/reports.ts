@@ -3,7 +3,7 @@
  * (API mode, over the full history including the archive), so both always agree.
  * Synchronous on purpose: the server applies the company's settings and computes without yielding.
  */
-import { backfillMilestones, deriveStatus, economics, invoicedAt, invoiceSubtotal, MARGIN_THRESHOLD, round2 } from "./logic";
+import { backfillMilestones, deriveStatus, economics, invoicedAt, invoiceSubtotal, MARGIN_THRESHOLD, marginThresholdFor, round2 } from "./logic";
 import type { Building, Contract, ContractType, Invoice, Org, Person, WorkOrder } from "./types";
 
 export interface ReportInput { workOrders: WorkOrder[]; invoices: Invoice[]; contracts: Contract[]; people: Person[]; buildings: Building[]; orgs: Org[] }
@@ -15,7 +15,8 @@ export interface ReportSummary {
 export interface ReportData {
   from: string; to: string; days: number; generatedAt: string; source: "server" | "browser"; marginThreshold: number;
   summary: ReportSummary; prev: ReportSummary;
-  byType: { type: ContractType; n: number; sell: number; gm: number | null }[];
+  /** threshold: that type's GP% alert threshold (absent from older servers: use marginThreshold). */
+  byType: { type: ContractType; n: number; sell: number; gm: number | null; threshold?: number }[];
   byCustomer: { orgId: number; name: string; n: number; revenue: number; gm: number | null }[];
   lowJobs: { id: number; building: string; sell: number; margin: number }[];
   callbacks: { id: number; building: string; request: string; techs: string }[];
@@ -81,7 +82,7 @@ export function computeReport(src: ReportInput, from: string, to: string, source
   const byType = (["Service", "Maintenance", "Installation"] as ContractType[]).map((type) => {
     const rs = bill.filter((w) => contract.get(w.contractId)?.type === type);
     const sell = rs.reduce((x, w) => x + actual(w)!.sell, 0), cst = rs.reduce((x, w) => x + actual(w)!.totalCostPst, 0);
-    return { type, n: rs.length, sell, gm: ratio(sell - cst, sell) };
+    return { type, n: rs.length, sell, gm: ratio(sell - cst, sell), threshold: marginThresholdFor(type) };
   });
   const cust = new Map<number, { n: number; revenue: number; cost: number }>();
   for (const w of period) {
@@ -91,8 +92,8 @@ export function computeReport(src: ReportInput, from: string, to: string, source
   }
   const byCustomer = [...cust.entries()].map(([orgId, c]) => ({ orgId, name: org.get(orgId)?.name ?? `#${orgId}`, n: c.n, revenue: c.revenue, gm: ratio(c.revenue - c.cost, c.revenue) }))
     .sort((a, b) => b.revenue - a.revenue || b.n - a.n).slice(0, 25);
-  const lowJobs = bill.map((w) => ({ id: w.id, building: building.get(w.buildingId)?.name ?? "", sell: actual(w)!.sell, margin: actual(w)!.margin ?? 0 }))
-    .filter((x) => x.margin < MARGIN_THRESHOLD).sort((a, b) => a.margin - b.margin).slice(0, 20);
+  const lowJobs = bill.map((w) => ({ id: w.id, building: building.get(w.buildingId)?.name ?? "", sell: actual(w)!.sell, margin: actual(w)!.margin ?? 0, type: contract.get(w.contractId)?.type }))
+    .filter((x) => x.margin < marginThresholdFor(x.type)).sort((a, b) => a.margin - b.margin).slice(0, 20);
   const techInitials = (w: WorkOrder) => w.roles.filter((r) => r.personId && (r.type === "Primary Tech" || r.type === "Secondary Tech")).map((r) => person.get(r.personId!)?.initials ?? "").filter(Boolean).join(", ");
   const callbacks = period.filter((w) => w.callback).map((w) => ({ id: w.id, building: building.get(w.buildingId)?.name ?? "", request: (w.customerRequest ?? "").slice(0, 200), techs: techInitials(w) }));
 

@@ -116,6 +116,13 @@ export const passwordReset = {
   request: (email: string) => call<{ ok: true; message: string }>("/api/auth/forgot", { method: "POST", body: JSON.stringify({ email }) }),
   confirm: (token: string, password: string) => call<{ ok: true }>("/api/auth/reset", { method: "POST", body: JSON.stringify({ token, password }) }),
 };
+/** Confirm a visit from the reminder email's link (M-139); public, the token is the credential. */
+export interface VisitLinkData { company: { name: string; phone: string }; gone?: string;
+  visit?: { woId: number; building: string; address: string; start: string; request: string; answered: "confirmed" | "change" | null; started: boolean } }
+export const visitLink = {
+  get: (t: string) => call<VisitLinkData>(`/api/visit/${encodeURIComponent(t)}`),
+  answer: (t: string, answer: "confirm" | "change", note?: string) => call<{ ok: true }>(`/api/visit/${encodeURIComponent(t)}`, { method: "POST", body: JSON.stringify({ answer, ...(note?.trim() ? { note: note.trim() } : {}) }) }),
+};
 /** Access groups are saved with users.manage (not settings.edit), then reloaded. */
 export async function saveAccessGroups(accessGroups: import("./logic").AccessGroup[]) {
   await call<{ ok: true }>("/api/access-groups", { method: "PUT", body: JSON.stringify({ accessGroups }) });

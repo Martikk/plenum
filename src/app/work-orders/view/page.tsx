@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import {
-  billing, deriveStatus, economics, ratesFor, fmtDate, fmtDateTime, invoiceSubtotal, materialSell, money, money2, pct, typeCode, MARGIN_THRESHOLD, PST,
+  billing, deriveStatus, economics, ratesFor, fmtDate, fmtDateTime, invoiceSubtotal, materialSell, money, money2, pct, typeCode, marginThresholdFor, PST,
   ymd, underWarranty, customerVisit, peopleAtBuilding,
 } from "@/lib/logic";
 import { WarrantyBadge } from "@/components/equipment-ui";
@@ -159,8 +159,8 @@ function WODetail() {
           ))}
           <div className="bg-surface p-3 col-span-2 md:col-span-1">
             <div className="label">Gross margin</div>
-            <div className="mt-1.5"><MarginMeter margin={isQ ? e.quote.margin : w.billType === "Billable" ? e.actual.margin : null} uncertain={(isQ ? e.quote.missingCost : e.actual.missingCost) > 0} /></div>
-            <div className="text-[12px] text-ink-3 mt-1">{isQ ? "expected" : `quoted ${pct(e.quote.margin)}`} · threshold {MARGIN_THRESHOLD * 100}%</div>
+            <div className="mt-1.5"><MarginMeter margin={isQ ? e.quote.margin : w.billType === "Billable" ? e.actual.margin : null} type={c.type} uncertain={(isQ ? e.quote.missingCost : e.actual.missingCost) > 0} /></div>
+            <div className="text-[12px] text-ink-3 mt-1">{isQ ? "expected" : `quoted ${pct(e.quote.margin)}`} · threshold {Math.round(marginThresholdFor(c.type) * 100)}%</div>
           </div>
         </div>
         {(isQ ? e.quote.missingCost : e.actual.missingCost) > 0 && (
@@ -936,7 +936,7 @@ function ClassicFees({ w }: { w: WorkOrder }) {
             <div key={k + "l"} className="text-right text-ink-2">{k}:</div>,
             <div key={k + "q"} className={box}>{fmt(k, q)}</div>,
             <div key={k + "a"} className={box}>{fmt(k, a)}</div>,
-            <div key={k + "m"} className={box} style={mg != null && mg < MARGIN_THRESHOLD ? { background: "var(--danger-bg)", color: "var(--danger)", borderColor: "var(--danger)" } : undefined}>{mg == null ? "" : pct(mg)}</div>,
+            <div key={k + "m"} className={box} style={mg != null && mg < marginThresholdFor(c.type) ? { background: "var(--danger-bg)", color: "var(--danger)", borderColor: "var(--danger)" } : undefined}>{mg == null ? "" : pct(mg)}</div>,
           ])}
         </div>
         {(isQ ? e.quote.missingCost : e.actual.missingCost) > 0 && <p className="text-[12.5px] mt-2" style={{ color: "var(--warn)" }}>{isQ ? e.quote.missingCost : e.actual.missingCost} material line(s) without a cost — margin is overstated.</p>}

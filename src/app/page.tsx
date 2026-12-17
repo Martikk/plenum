@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { ArrowRight, CalendarClock, Calculator, Eye, Inbox, Send, Truck } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { deriveStatus, economics, fmtDateTime, invoiceSubtotal, money, relTime, MARGIN_THRESHOLD } from "@/lib/logic";
+import { deriveStatus, economics, fmtDateTime, invoiceSubtotal, money, relTime, MARGIN_THRESHOLD, marginThresholdFor } from "@/lib/logic";
 import { Notices } from "@/components/notices";
 import { Tasks } from "@/components/tasks";
 import { PendingNotes } from "@/components/wo-extra";
@@ -62,7 +62,7 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
     const lowMargin = wos.filter((w) => {
       const c = L.contract(w.contractId); if (!c || w.billType !== "Billable") return false;
       const e = economics(w, c, s.people, s.invoices);
-      return (e.actual.margin ?? 1) < MARGIN_THRESHOLD && e.actual.sell > 0;
+      return (e.actual.margin ?? 1) < marginThresholdFor(c.type) && e.actual.sell > 0;
     });
     const today = new Date().toDateString();
     const todays = wos.flatMap((w) => w.roles.filter((r) => r.start && new Date(r.start).toDateString() === today && r.personId).map((r) => ({ w, r })))
@@ -150,7 +150,7 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
       <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_1fr] gap-5 items-start">
         <div className="space-y-5">
           {queues[persona === "ceo" ? "manager" : persona]}
-          <Section title="Margin alerts" action={<span className="text-[12px] text-ink-3">GP below {MARGIN_THRESHOLD * 100}%</span>}>
+          <Section title="Margin alerts" action={<span className="text-[12px] text-ink-3">GP below {Math.round(MARGIN_THRESHOLD * 100)}%{marginThresholdFor("Installation") !== MARGIN_THRESHOLD ? ` (installations ${Math.round(marginThresholdFor("Installation") * 100)}%)` : ""}</span>}>
             {d.lowMargin.length === 0 ? <p className="p-4 text-ink-3">All billable jobs at or above threshold.</p> :
               d.lowMargin.map((w) => {
                 const e = economics(w, L.contract(w.contractId)!, s.people, s.invoices);

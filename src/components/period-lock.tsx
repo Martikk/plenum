@@ -20,7 +20,7 @@ export function PeriodLock() {
       <div className="flex flex-wrap items-end gap-2">
         <label><span className="label block mb-1">Close through</span><input type="date" className="field !w-44" max={today} value={d} onChange={(e) => setD(e.target.value)} /></label>
         <button className="btn btn-primary" disabled={!d || d > today || d === lock} onClick={() => { if (confirm(`Close the books through ${d}? Time and invoices on or before that date will be locked for everyone.`)) s.setSettings({ ...s.settings, booksClosedThrough: d }); }}><Lock size={14} />Close books</button>
-        {lock && <button className="btn" onClick={() => { if (confirm("Reopen all closed periods? Use this only to correct a mistake; the change is recorded in the activity log.")) s.setSettings({ ...s.settings, booksClosedThrough: undefined }); }}><LockOpen size={14} />Reopen</button>}
+        {lock && <button className="btn" onClick={() => { if (confirm("Reopen all closed periods? Use this only to correct a mistake; the change is recorded in the activity log.")) s.setSettings({ ...s.settings, booksClosedThrough: null }); }}><LockOpen size={14} />Reopen</button>}
       </div>
     </section>
   );

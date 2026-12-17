@@ -588,9 +588,9 @@
  ],
  "wave46-parity-r5": [
   "^1 invoice date: true \\| inline closed-books error: 1 \\| server: 403 \\| axe: clean$",
-  "^2 not in QBO: true true \\| draft hidden: true$",
+  "^2 not in QBO: true true \\| draft hidden: true \\| approved waited: true \\| sent: Sent$",
   "^3 export: Export 3 invoices \\| true true true \\| stamped: true \\| next: Export 0 invoices true$",
-  "^4 frozen: 403 This invoice is already in QuickBooks: prepare it for re-export before changing its lines \\| stamp kept: 200 true$",
+  "^4 frozen: 403 Lines of a sent invoice cannot be changed — issue a credit instead \\| stamp kept: 200 true$",
   "^5 re-export: true true \\| export now: Export 1 invoice \\| dispatcher: 403 \\| axe: clean$",
   "^6 payroll: Time ID,Person ID,Emp #,Person,Work Date,WO,Contract,Hours,Rate,Earning,Type,Note,Bus Unit,Site \\| true \\| only this worker: true \\| dup emp #: 400 \\| bad period: 400 \\| axe: clean$",
   "^7 supplier: Supplier Andrew Sheret Ltd\\. \\(Vancouver\\) \\| offered: 1 \\| linked: true \\| bill supplier: Andrew Sheret Ltd\\. \\(Vancouver\\) \\| axe: clean$"
@@ -950,5 +950,34 @@
   "^2 phone before: Notifications \\(2 unread\\) \\| phone after mark all: Notifications \\| desk after reload: Notifications$",
   "^3 offline read sent up: true \\| phone: Notifications$",
   "^4 concurrent: true \\| no duplicates: true \\| bad: 400/400/400/400 \\| 100 ok: 200 \\| capped: 500 newest kept true oldest dropped true \\| other login sees it: false$"
+ ],
+ "wave97-parity-r52": [
+  "^1 statuses: Sent/Approved/Sent/Approved \\| server stamps approved-unsent: 0$",
+  "^2 export: Export 1 invoice \\+ 1 credit \\| note: Left out: 1 approved invoice not sent to the customer yet · 1 on internal contracts\\. \\| axe: clean$",
+  "^3 with internal: Export 2 invoices \\+ 1 credit \\| note: Left out: 1 approved invoice not sent to the customer yet\\.$",
+  "^4 file: true false false \\| files: qbo-credit-memos,qbo-invoices \\| stamped: 1,4 \\| next: Export 0 invoices \\| note: Left out: 1 approved invoice not sent to the customer yet · 1 on internal contracts\\.$",
+  "^5 after sending #2: Export 1 invoice \\| note: Left out: 1 on internal contracts\\.$"
+ ],
+ "wave98-parity-r53": [
+  "^1 before: \\[\"North\",\"South\"\\] 45 14 15 true true \\| after UI save: \\[\"North\",\"South\"\\] 45 14 15 true true \\| margin: 0\\.33 \\| keys kept: true \\| axe: clean$",
+  "^2 partial save: 200 \\[\"North\",\"South\"\\] 45 14 15 true true \\| margin: 0\\.3 \\| null clears: 200 false \\| zones kept: \\[\"North\",\"South\"\\]$",
+  "^3 closed: true \\| reopened: true \\| zones kept: \\[\"North\",\"South\"\\] \\| payroll kept: 14$"
+ ],
+ "wave100-parity-r55": [
+  "^1 reminders: 2 \\| to: paula@mock\\.example \\| link line: true \\| links: true \\| link as a session: 401$",
+  "^2 page: true true true \\| call: true \\| no sign-in asked: true \\| axe: clean$",
+  "^3 confirmed: Visit confirmed — thank you\\. We'll see you then\\. \\| role: true \\| history: Site contact \\(email link\\) - Customer confirmed the visit on <t>$",
+  "^4 reopened link: Visit confirmed — thank you\\. We'll see you then\\. \\| buttons: 0$",
+  "^5 change: Thanks — we've let our dispatcher know you need another time\\. They'll call you to book it\\. \\| note: Mornings next week please \\| by: Site contact \\(email link\\) \\| sideways scroll: false$",
+  "^6 work orders: Customer confirmed \\| Customer asks to move: Mornings next week please$",
+  "^7 moved: This visit has been moved since this email was sent\\. Please use the link in the newer email, or call us\\. \\| answer after move: 400 \\| page: true \\| tampered: 410 This link isn't valid\\. Please use the link from the latest email, or call us\\.$"
+ ],
+ "wave99-parity-r54": [
+  "^1 new company: 0\\.4 \\{\"Installation\":0\\.25\\} \\| demo: 0\\.2 null$",
+  "^2 refused: 400 Margin thresholds: a percentage under 100 per contract type \\| 400$",
+  "^3 work order threshold — installation / maintenance / service: 25 / 40 / 40$",
+  "^4 settings fields: 40 / 25 / \"\" placeholder 40 \\| axe: clean$",
+  "^5 saved: 0\\.4 \\{\"Maintenance\":0\\.35\\} \\| company kept: true$",
+  "^6 work order threshold — installation / maintenance / service: 40 / 35 / 40$"
  ]
 }

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { Bell, ThumbsUp, ThumbsDown, Calculator, XCircle, Eye, AlertTriangle, CalendarPlus } from "lucide-react";
 import { PERSONAS, useStore } from "@/lib/store";
-import { deriveStatus, economics, relTime, MARGIN_THRESHOLD, quoteFollowUp, ymd } from "@/lib/logic";
+import { deriveStatus, economics, relTime, marginThresholdFor, quoteFollowUp, ymd } from "@/lib/logic";
 import { apiEnabled, seenNotes } from "@/lib/api";
 
 interface Note { id: string; at: string; icon: React.ReactNode; tone: string; text: string; href: string }
@@ -104,7 +104,7 @@ export function Notifications() {
       }
       if ((persona === "manager" || persona === "ceo") && w.kind === "WO" && w.billType === "Billable" && deriveStatus(w) !== "Closed") {
         const c = s.contracts.find((c) => c.id === w.contractId);
-        if (c) { const e = economics(w, c, s.people, s.invoices); if (e.actual.sell > 0 && (e.actual.margin ?? 1) < MARGIN_THRESHOLD) out.push({ id: `m${w.id}`, at: w.createdAt, icon: <AlertTriangle size={14} />, tone: "responding", text: `GP ${((e.actual.margin ?? 0) * 100).toFixed(1)}% on #${w.id} · ${bname(w.buildingId)}`, href }); }
+        if (c) { const e = economics(w, c, s.people, s.invoices); if (e.actual.sell > 0 && (e.actual.margin ?? 1) < marginThresholdFor(c.type)) out.push({ id: `m${w.id}`, at: w.createdAt, icon: <AlertTriangle size={14} />, tone: "responding", text: `GP ${((e.actual.margin ?? 0) * 100).toFixed(1)}% on #${w.id} · ${bname(w.buildingId)}`, href }); }
       }
     }
     if (persona === "manager" || persona === "ceo") for (const c of s.contracts) if (c.budget) {

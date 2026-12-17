@@ -37,13 +37,18 @@ const download = async (p, click) => { const [d] = await Promise.all([p.waitForE
   console.log('1 invoice date:', (await invOf(31010)).date === day(-3), '| inline closed-books error:', inline, '| server:', srv.status, '| axe:', (await axe(m)).join(',') || 'clean');
   await fetch(API + '/api/settings', { method: 'PUT', headers: H(tok), body: JSON.stringify({ ...(await boot()).settings, booksClosedThrough: null }) });
 
-  // 2 approve 31010; "Not yet in QuickBooks" lists it and the sent 31002
+  // 2 approve 31010: it waits (M-712); once sent, "Not yet in QuickBooks" lists it and the sent 31002
   await fetch(API + '/api/invoices/31010', { method: 'PUT', headers: H(tok), body: JSON.stringify({ ...(await invOf(31010)), status: 'Approved' }) });
   await m.goto(B + '/invoices'); await m.waitForTimeout(2000);
   await m.getByLabel('Not yet in QuickBooks').check(); await m.waitForTimeout(600);
   const listed = async () => (await m.locator('main').innerText()).match(/\b310\d\d\b/g) ?? [];
+  const approvedOnly = await listed();
+  // M-712 (R52): an approved invoice waits until it's sent to the customer
+  await fetch(API + '/api/invoices/31010', { method: 'PUT', headers: H(tok), body: JSON.stringify({ ...(await invOf(31010)), status: 'Sent' }) });
+  await m.goto(B + '/invoices'); await m.waitForTimeout(2000);
+  await m.getByLabel('Not yet in QuickBooks').check(); await m.waitForTimeout(600);
   const before = await listed();
-  console.log('2 not in QBO:', before.includes('31010'), before.includes('31002'), '| draft hidden:', !before.includes('31012'));
+  console.log('2 not in QBO:', before.includes('31010'), before.includes('31002'), '| draft hidden:', !before.includes('31012'), '| approved waited:', !approvedOnly.includes('31010'), '| sent:', (await invOf(31010)).status);
 
   // 3 export: the file has both, the server stamps them, the next export is empty
   { const qb = m.getByRole('button', { name: /^QuickBooks Online \(/ }); if (await qb.count()) { await qb.click(); await m.waitForTimeout(300); } }

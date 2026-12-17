@@ -9,7 +9,7 @@ import { LayoutSwitch, useLayout } from "@/components/classic";
 import { ClassicWoSearch } from "@/components/classic-wo-search";
 import { PartsCount } from "@/components/wave8";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { deriveStatus, economics, fmtDate, money, typeCode, MARGIN_THRESHOLD } from "@/lib/logic";
+import { deriveStatus, economics, fmtDate, money, typeCode, marginThresholdFor } from "@/lib/logic";
 import { Avatar, Chip, MarginMeter, PageHeader, UrgencyTag, WOStatusBadge, Empty } from "@/components/ui";
 import type { WOStatus, WorkOrder } from "@/lib/types";
 
@@ -54,7 +54,7 @@ function WorkOrders() {
     Unassigned: (r) => r.st === "Unassigned",
     active: (r) => ["Assigned", "Responding", "Incomplete"].includes(r.st),
     Complete: (r) => r.st === "Complete",
-    low: (r) => r.w.billType === "Billable" && r.e.actual.sell > 0 && (r.e.actual.margin ?? 1) < MARGIN_THRESHOLD,
+    low: (r) => r.w.billType === "Billable" && r.e.actual.sell > 0 && (r.e.actual.margin ?? 1) < marginThresholdFor(r.c?.type),
     hold: (r) => !!r.w.onHold,
     Closed: (r) => r.st === "Closed",
     all: () => true,
@@ -126,7 +126,7 @@ function WorkOrders() {
                     <td><UrgencyTag u={w.urgency} /></td>
                     <td className="text-right num">{e.quote.sell ? money(e.quote.sell) : "—"}</td>
                     <td className="text-right num">{e.actual.totalCostPst ? money(e.actual.totalCostPst) : "—"}</td>
-                    <td>{w.billType !== "Billable" ? <span className="text-[12px] text-ink-3">Non-billable</span> : <MarginMeter margin={e.actual.margin} />}</td>
+                    <td>{w.billType !== "Billable" ? <span className="text-[12px] text-ink-3">Non-billable</span> : <MarginMeter margin={e.actual.margin} type={c?.type} />}</td>
                     <td className="num text-ink-2 whitespace-nowrap">{fmtDate(w.createdAt)}</td>
                   </tr>
                 );

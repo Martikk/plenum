@@ -55,7 +55,7 @@ function Quotes() {
                     <td>{tech && <span className="inline-flex items-center gap-1.5"><Avatar initials={tech.initials} />{tech.name.split(" ")[0]}</span>}</td>
                     <td><UrgencyTag u={q.urgency} /></td>
                     <td className="text-right num">{money(e.quote.sell)}</td>
-                    <td><MarginMeter margin={e.quote.margin} uncertain={e.quote.missingCost > 0} /></td>
+                    <td><MarginMeter margin={e.quote.margin} type={c.type} uncertain={e.quote.missingCost > 0} /></td>
                     <td className="text-ink-2 num whitespace-nowrap" title={fmtDate(q.createdAt)}>{relTime(q.createdAt)}{(() => { const fu = quoteFollowUp(q, fuDays); return fu ? <div className="text-[11.5px] font-medium" style={{ color: fu === "expired" ? "var(--danger)" : "var(--warn)" }}>{{ chase: "follow up", expiring: "expiring", expired: "expired", "stale-draft": "stuck" }[fu]}</div> : null; })()}</td>
                   </tr>
                 );

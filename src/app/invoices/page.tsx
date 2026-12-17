@@ -6,6 +6,7 @@ import { LockMark } from "@/components/period-lock";
 import { apiEnabled, storePdf, whenSaved } from "@/lib/api";
 import { InvoiceEmail } from "@/components/email";
 import { QboExport, QboStatus } from "@/components/qbo";
+import { qboStampable } from "@/lib/qbo";
 import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -15,7 +16,7 @@ import { Receipt, Download, FileDown, CheckCircle2, XCircle, Send, Undo2, UserRo
 import { useLookups, useStore } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
 import { INVOICE_STATUS_FILTERS, invoiceStatusKeys } from "@/lib/search-defs";
-import { invoicePo, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, lineAmount, money2, GST, MARGIN_THRESHOLD, round2, unitCode, ymd } from "@/lib/logic";
+import { invoicePo, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, lineAmount, money2, GST, marginThresholdFor, round2, unitCode, ymd } from "@/lib/logic";
 import { Chip, Empty, InvoiceStatusBadge, MarginMeter, PageHeader } from "@/components/ui";
 import type { Invoice, InvoiceLine, InvoiceStatus } from "@/lib/types";
 import { ClassicCard, ClassicSearch, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
@@ -97,7 +98,7 @@ function Review({ inv }: { inv: Invoice }) {
     { ok: !!w.workPerformed?.trim(), t: w.workPerformed?.trim() ? "Work performed is written" : "Work performed is empty" },
     { ok: e.actual.missingCost === 0, t: e.actual.missingCost === 0 ? "All material costs entered" : `${e.actual.missingCost} material line(s) without cost` },
     { ok: sub > 0, t: sub > 0 ? "Invoice has a non-zero amount" : "Invoice amount is $0" },
-    { ok: (thisMargin ?? 0) >= MARGIN_THRESHOLD, t: `GP on this invoice ${(thisMargin == null ? 0 : thisMargin * 100).toFixed(1)}% (threshold ${MARGIN_THRESHOLD * 100}%)` },
+    { ok: (thisMargin ?? 0) >= marginThresholdFor(c.type), t: `GP on this invoice ${(thisMargin == null ? 0 : thisMargin * 100).toFixed(1)}% (threshold ${Math.round(marginThresholdFor(c.type) * 100)}%${c.type === "Installation" && marginThresholdFor(c.type) !== marginThresholdFor() ? " for installations" : ""})` },
   ];
   const failing = checks.filter((x) => !x.ok).length;
   // Approving with failing checks asks first, listing them (T-49).
@@ -169,7 +170,7 @@ function Review({ inv }: { inv: Invoice }) {
             <div className="font-semibold mb-2">Pre-send checks</div>
             <ul className="space-y-1.5 text-[13px]">{checks.map((x) => <Check key={x.t} ok={x.ok}>{x.t}</Check>)}</ul>
           </div>
-          <div><div className="label mb-1">Margin on this invoice</div><MarginMeter margin={thisMargin} /></div>
+          <div><div className="label mb-1">Margin on this invoice</div><MarginMeter margin={thisMargin} type={c.type} /></div>
           {!inv.credit && !w.invoiceOnly && <label className="block text-[13px]"><span className="label">Detail on the PDF</span><select className="field" aria-label="Detail on the PDF" value={inv.detail ?? ""} disabled={!can("invoices.edit")} onChange={(ev) => s.updateInvoice(inv.id, { detail: (ev.target.value || undefined) as Invoice["detail"] })}>
             <option value="">Contract default ({c.invoiceDetail ? [!c.invoiceNoLabourDetail && "labour", !c.invoiceNoMaterialDetail && "materials"].filter(Boolean).join(" & ") || "none" : "none"})</option><option value="none">None</option><option value="labour">Labour only</option><option value="materials">Materials only</option><option value="both">Labour &amp; materials</option></select></label>}
           {!inv.credit && <label className="block text-[13px]"><span className="label">PO # on this invoice</span><input className="field font-mono" aria-label="Invoice PO #" placeholder={w.po ? `Work order PO: ${w.po}` : "Same as the work order"} value={inv.po ?? ""} disabled={!can("invoices.edit")} onChange={(ev) => s.updateInvoice(inv.id, { po: ev.target.value || undefined })} /></label>}
@@ -231,7 +232,7 @@ function InvoicesInner() {
   useEffect(() => { const o = params.get("open"); if (o) { setSel(Number(o)); setF("all"); } }, [params]);
 
   const inQueue = (i: Invoice) => ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved"].includes(i.status);
-  const list = s.invoices.filter((i) => (f === "all" ? true : f === "queue" ? inQueue(i) : i.status === f) && (!coOnly || !!L.wo(i.woId)?.coOrgId) && (!card || !!i.paidByCard) && (!notQbo || (["Approved", "Sent", "Paid"].includes(i.status) && (!i.qboExportedAt || !!i.qboReexport)))).sort((a, b) => b.id - a.id);
+  const list = s.invoices.filter((i) => (f === "all" ? true : f === "queue" ? inQueue(i) : i.status === f) && (!coOnly || !!L.wo(i.woId)?.coOrgId) && (!card || !!i.paidByCard) && (!notQbo || (qboStampable(i) && !L.contract(L.wo(i.woId)?.contractId)?.internal && (!i.qboExportedAt || !!i.qboReexport)))).sort((a, b) => b.id - a.id);
   const current = s.invoices.find((i) => i.id === sel) ?? list[0];
 
   return (
