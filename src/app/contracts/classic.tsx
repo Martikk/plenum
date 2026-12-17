@@ -63,7 +63,7 @@ export function ClassicContractCard({ c, setLayout }: { c: Contract; setLayout: 
   const gm = totals.sell > 0 ? (totals.sell - totals.cost) / totals.sell : null;
   return <ClassicCard icon={FileSignature} id={c.id} title={`${c.type}-${c.serviceType} | ${o?.name ?? ""}`} sub={`[${c.buildingIds.map((b) => L.building(b)?.name).join(" · ")}]`}
     back={{ href: "/contracts", label: "Contracts" }} sections="Contract sections" setLayout={setLayout}
-    badges={<><span className="text-[12.5px] px-2 py-0.5 rounded-full bg-sunken">{c.active ? "Active" : "Inactive"}</span><span className="text-[12.5px] text-ink-2">Revenue <span className="num">{money(totals.sell)}</span></span><MarginMeter margin={gm} /></>}
+    badges={<><span className="text-[12.5px] px-2 py-0.5 rounded-full bg-sunken">{c.active ? "Active" : "Inactive"}</span><span className="text-[12.5px] text-ink-2">Revenue <span className="num">{money(totals.sell)}</span></span><MarginMeter margin={gm} type={c.type} /></>}
     tabs={[
       { key: "main", label: "Main", render: () => <><AccountIssueBanner c={c} /><CardWarning c={c} /><ContractForm key={JSON.stringify(c)} c={c} part="main" /><div className="mt-4 flex flex-wrap items-start gap-2"><CopyContract c={c} className="btn btn-sm" /><EntityWatchButton kind="contract" id={c.id} watchers={c.watchers} /><MergeInto kind="contract" keepId={c.id} /></div></> },
       { key: "fees", label: "Fees", render: () => <div className="space-y-4"><ContractForm key={JSON.stringify(c)} c={c} part="fees" /><AnnualFee c={c} /><BudgetBar c={c} /><RateLog c={c} /></div> },

@@ -1,5 +1,5 @@
 import type {
-  Building, Project, ContractRole, Role, DocKind, DocSlot, DocTemplate, Issue, Contract, Equipment as EQ, MaterialEntry, MaterialStatus, Person, PriceItem as PI, RoleStatus, TimeEntry, TimeType, WOStatus, WorkOrder, Invoice, Org, Procedure, UnitCheck, WoMilestone, Stamp,
+  Building, Project, ContractRole, ContractType, Role, DocKind, DocSlot, DocTemplate, Issue, Contract, Equipment as EQ, MaterialEntry, MaterialStatus, Person, PriceItem as PI, RoleStatus, TimeEntry, TimeType, WOStatus, WorkOrder, Invoice, Org, Procedure, UnitCheck, WoMilestone, Stamp,
 } from "./types";
 type ME = MaterialEntry;
 import { TECH_ROLES } from "./types";
@@ -11,6 +11,8 @@ import { TECH_ROLES } from "./types";
  */
 export interface CalcSettings {
   pst: number; gst: number; marginThreshold: number;
+  /** M-075/M-672: GP% alert threshold per contract type; a type not set uses marginThreshold. */
+  marginThresholds?: Partial<Record<ContractType, number>>;
   labourCost: { Journeyman: number; Apprentice: number; Office: number };
   /** Saved messages for the email composer; {contact}, {site}, {wo} and {company} are filled in (T-23). */
   emailPresets?: EmailPreset[];
@@ -104,10 +106,16 @@ export const DEFAULT_SETTINGS: CalcSettings = {
 export let PST = DEFAULT_SETTINGS.pst;
 export let GST = DEFAULT_SETTINGS.gst;
 export let MARGIN_THRESHOLD = DEFAULT_SETTINGS.marginThreshold;
+let MARGIN_BY_TYPE: Partial<Record<ContractType, number>> = {};
+/** The GP% below which a job on this contract type is flagged (per-type setting, else the general one). */
+export const marginThresholdFor = (type?: ContractType) => (type && MARGIN_BY_TYPE[type] != null ? MARGIN_BY_TYPE[type]! : MARGIN_THRESHOLD);
+/** Recommended thresholds a new company starts with (HVAC norms 2026: service and maintenance ~40%+, installations
+ *  ~25–30% on fully loaded cost). The demo keeps DEFAULT_SETTINGS so its numbers stay the same everywhere. */
+export const RECOMMENDED_MARGINS: Pick<CalcSettings, "marginThreshold" | "marginThresholds"> = { marginThreshold: 0.4, marginThresholds: { Installation: 0.25 } };
 export let LABOUR_COST = { ...DEFAULT_SETTINGS.labourCost };
 export function applySettings(s: CalcSettings | undefined) {
   if (!s) return;
-  PST = s.pst; GST = s.gst; MARGIN_THRESHOLD = s.marginThreshold; LABOUR_COST = { ...s.labourCost };
+  PST = s.pst; GST = s.gst; MARGIN_THRESHOLD = s.marginThreshold; MARGIN_BY_TYPE = { ...(s.marginThresholds ?? {}) }; LABOUR_COST = { ...s.labourCost };
 }
 
 const TIME_MULT: Record<TimeType, number> = {

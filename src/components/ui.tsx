@@ -5,7 +5,8 @@ import {
   FileEdit, Calculator, Send, ThumbsUp, ThumbsDown, AlertTriangle, Eye, Clock, Banknote, Ban, FileWarning,
   ArrowUp, ArrowRight, ArrowDown,
 } from "lucide-react";
-import type { InvoiceStatus, QuoteStatus, RoleStatus, Urgency, WOStatus } from "@/lib/types";
+import type { ContractType, InvoiceStatus, QuoteStatus, RoleStatus, Urgency, WOStatus } from "@/lib/types";
+import { marginThresholdFor } from "@/lib/logic";
 import type { ReactNode } from "react";
 
 type Tone = "holding" | "posted" | "assigned" | "responding" | "incomplete" | "declined" | "complete";
@@ -103,7 +104,7 @@ export function Avatar({ initials: given, size = 24, title }: { initials?: strin
   );
 }
 
-export function MarginMeter({ margin, threshold = 0.2, uncertain }: { margin: number | null; threshold?: number; uncertain?: boolean }) {
+export function MarginMeter({ margin, type, threshold = marginThresholdFor(type), uncertain }: { margin: number | null; type?: ContractType; threshold?: number; uncertain?: boolean }) {
   if (margin == null) return <span className="text-ink-3">—</span>;
   const low = margin < threshold || !!uncertain;
   const neg = margin < 0;

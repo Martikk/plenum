@@ -8,6 +8,14 @@ export interface Release { date: string; title: string; items: string[]; for?: A
 
 export const CHANGELOG: Release[] = [
   {
+    date: "2027-02-22", title: "Margin threshold per contract type",
+    items: [
+      "Settings › Taxes & margin has separate GP% thresholds for installation and maintenance contracts; blank uses the general one. Margin alerts, the low-margin filter, invoice checks, reports and the morning email use the threshold of the job's contract type.",
+      "New companies start with 40% (service and maintenance) and 25% (installation).",
+      "The margin bar on lists now follows your threshold instead of a fixed 20%.",
+    ],
+  },
+  {
     date: "2027-02-21", title: "Saving taxes and margin keeps your other settings",
     items: [
       "Fixed: saving Settings › Taxes & margin replaced all company settings with just those values, so letterhead, zones, QuickBooks, payroll, automatic emails, access groups and the two-step sign-in policy could be lost. Now only those fields change.",

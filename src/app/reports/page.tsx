@@ -144,10 +144,10 @@ function Overview({ tabs }: { tabs: React.ReactNode }) {
       <HoursMix monthly={d.monthly} />
 
       <div className="grid lg:grid-cols-2 gap-4">
-        <Panel title="Gross margin by contract type" sub={`Line marks the ${(d.marginThreshold * 100).toFixed(0)}% threshold`}>
+        <Panel title="Gross margin by contract type" sub={d.byType.some((x) => x.threshold != null && x.threshold !== d.marginThreshold) ? "Line marks each type's threshold" : `Line marks the ${(d.marginThreshold * 100).toFixed(0)}% threshold`}>
           {d.byType.map((x) => (
-            <Bar key={x.type} label={`${x.type} (${x.n})`} value={x.gm ?? 0} max={maxType} threshold={d.marginThreshold}
-              display={x.gm == null ? "—" : `${(x.gm * 100).toFixed(1)}%`} warn={x.gm != null && x.gm < d.marginThreshold}
+            <Bar key={x.type} label={`${x.type} (${x.n})`} value={x.gm ?? 0} max={maxType} threshold={x.threshold ?? d.marginThreshold}
+              display={x.gm == null ? "—" : `${(x.gm * 100).toFixed(1)}%`} warn={x.gm != null && x.gm < (x.threshold ?? d.marginThreshold)}
               title={`${x.type}: ${money(x.sell)} revenue, GP ${x.gm == null ? "n/a" : (x.gm * 100).toFixed(1) + "%"}`} />
           ))}
         </Panel>

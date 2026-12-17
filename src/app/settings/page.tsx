@@ -28,12 +28,14 @@ export default function Settings() {
   const canEdit = can("settings.edit");
   const [f, setF] = useState({
     pst: pctIn(s.settings.pst), gst: pctIn(s.settings.gst), margin: pctIn(s.settings.marginThreshold),
+    mInst: s.settings.marginThresholds?.Installation != null ? String(pctIn(s.settings.marginThresholds.Installation)) : "", mMaint: s.settings.marginThresholds?.Maintenance != null ? String(pctIn(s.settings.marginThresholds.Maintenance)) : "",
     j: s.settings.labourCost.Journeyman, a: s.settings.labourCost.Apprentice, o: s.settings.labourCost.Office,
   });
   const [saved, setSaved] = useState(false);
   const save = () => {
     // Keep every other setting: this form owns only taxes, margin and labour cost (saving it used to drop the rest).
-    s.setSettings({ ...s.settings, pst: f.pst / 100, gst: f.gst / 100, marginThreshold: f.margin / 100, labourCost: { Journeyman: f.j, Apprentice: f.a, Office: f.o } });
+    const byType = { ...(f.mInst.trim() ? { Installation: Number(f.mInst) / 100 } : {}), ...(f.mMaint.trim() ? { Maintenance: Number(f.mMaint) / 100 } : {}) };
+    s.setSettings({ ...s.settings, pst: f.pst / 100, gst: f.gst / 100, marginThreshold: f.margin / 100, marginThresholds: byType, labourCost: { Journeyman: f.j, Apprentice: f.a, Office: f.o } });
     setSaved(true); setTimeout(() => setSaved(false), 2500);
   };
   const num = (k: keyof typeof f, label: string, hint: string, suffix: string) => (
@@ -56,6 +58,16 @@ export default function Settings() {
           {num("gst", "GST on invoices", "Shown on invoices and PDFs", "%")}
           {num("margin", "GP% alert threshold", "Below this the job is flagged", "%")}
         </div>
+        <div className="grid sm:grid-cols-3 gap-4 mt-4">
+          {([["mInst", "GP% threshold — installation contracts", "Recommended 25–30%. Blank: same as above"], ["mMaint", "GP% threshold — maintenance contracts", "Recommended about 40%. Blank: same as above"]] as const).map(([k, label, hint]) => (
+            <Field key={k} label={label} hint={hint}>
+              <div className="relative">
+                <input type="number" step="0.1" className="field num !pr-10" disabled={!canEdit} value={f[k]} placeholder={String(f.margin)} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-3 text-[12.5px]">%</span>
+              </div>
+            </Field>))}
+        </div>
+        <p className="text-[12px] text-ink-3 mt-3">Common HVAC targets on fully loaded cost: service and repair 45–60%, maintenance 35–50%, installation 25–35%. The general threshold applies to service contracts.</p>
       </section>
       <section className="card p-5">
         <h2 className="font-semibold mb-1">Internal labour cost</h2>
