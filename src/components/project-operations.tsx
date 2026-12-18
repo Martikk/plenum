@@ -1,4 +1,5 @@
 "use client";
+import { ProjectFeed } from "./project-feed";
 import { ProjectRegister, ProjectTimeline } from "./project-controls";
 import Link from "next/link";
 import { useState } from "react";
@@ -18,6 +19,9 @@ export function ProjectOperations({
 }) {
   const s = useStore();
   const L = useLookups();
+  const [draft, setDraft] = useState<{ text: string; id?: number }>({
+    text: "",
+  });
   const [view, setView] = useState("Schedule");
   const [offset, setOffset] = useState(0);
   const visits = jobs
@@ -55,20 +59,23 @@ export function ProjectOperations({
   return (
     <section className="card p-4 space-y-3" aria-label="Project operations">
       <div className="flex flex-wrap items-center gap-2">
-        {["Schedule", "Timeline", "Procurement", "Tasks", "Register"].map(
-          (name) => (
-            <button
-              key={name}
-              className={
-                view === name ? "btn btn-sm btn-primary" : "btn btn-sm"
-              }
-              aria-pressed={view === name}
-              onClick={() => setView(name)}
-            >
-              {name}
-            </button>
-          ),
-        )}
+        {[
+          "Schedule",
+          "Timeline",
+          "Procurement",
+          "Tasks",
+          "Register",
+          ...(edit ? ["Activity", "Documents"] : []),
+        ].map((name) => (
+          <button
+            key={name}
+            className={view === name ? "btn btn-sm btn-primary" : "btn btn-sm"}
+            aria-pressed={view === name}
+            onClick={() => setView(name)}
+          >
+            {name}
+          </button>
+        ))}
         <Link
           className="ml-auto text-primary"
           href={`/dispatch?project=${project.id}&date=${days[0]}`}
@@ -81,6 +88,18 @@ export function ProjectOperations({
           Some linked records are outside the loaded work history. Totals may be
           incomplete.
         </p>
+      )}
+      {edit && (view === "Activity" || view === "Documents") && (
+        <ProjectFeed
+          key={project.id}
+          project={project}
+          jobs={jobs}
+          documents={view === "Documents"}
+          followUp={(text, id) => {
+            setDraft({ text: text.slice(0, 200), id });
+            setView("Tasks");
+          }}
+        />
       )}
       {view === "Timeline" && <ProjectTimeline project={project} edit={edit} />}
       {view === "Register" && <ProjectRegister project={project} edit={edit} />}
@@ -238,11 +257,14 @@ export function ProjectOperations({
                   due: String(form.get("due")) || undefined,
                   done: false,
                 });
+                setDraft({ text: "" });
                 e.currentTarget.reset();
               }}
             >
               <input
                 name="task"
+                value={draft.text}
+                onChange={(e) => setDraft({ ...draft, text: e.target.value })}
                 className="field !w-56"
                 aria-label="Task description"
                 placeholder="New task"
@@ -251,6 +273,10 @@ export function ProjectOperations({
               />
               <select
                 name="job"
+                value={draft.id ?? jobs[0]?.id}
+                onChange={(e) =>
+                  setDraft({ ...draft, id: Number(e.target.value) })
+                }
                 className="field !w-32"
                 aria-label="Task work order"
               >

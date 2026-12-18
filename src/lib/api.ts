@@ -469,7 +469,7 @@ const VKIND: Record<RecordKind, string> = { org: "org", building: "building", eq
 export interface HistoryNote { id: number; kind: RecordKind; entityId: number; text: string; at: string; by: string | null; flag?: "alert" | "pending" | null; resolvedAt?: string | null }
 export interface HistoryFile { id: number; ownerKind: RecordKind | null; ownerId: number | null; woId: number; name: string; mime: string; public: boolean; at: string; by: string | null }
 export interface RecordHistory { notes: HistoryNote[]; files: HistoryFile[] }
-export const historySearch = (p: { q?: string; file?: string; from?: string; to?: string; limit?: number } = {}) => {
+export const historySearch = (p: { project?: number; q?: string; file?: string; from?: string; to?: string; limit?: number } = {}) => {
   const u = new URLSearchParams(); for (const [k, v] of Object.entries(p)) if (v != null && v !== "") u.set(k, String(v));
   return call<RecordHistory>(`/api/history-search${u.toString() ? `?${u}` : ""}`);
 };

@@ -44,6 +44,16 @@ const assert = require("node:assert/strict");
         .innerText()
         .then((t) => t.includes("#" + id)),
     );
+    await ops.getByText("Documents", {exact:true}).click();
+    await ops.getByText(/Project notes and attachments require/).waitFor();
+    await ops.getByText("Activity", {exact:true}).click();
+    const search = ops.getByLabel("Search project feed");
+    await search.fill("no-such-event-xyz");
+    await ops.getByText(/0 results/).waitFor();
+    await search.fill("");
+    await ops.getByText("Create task", {exact:true}).first().click();
+    assert(await ops.getByLabel("Task description").inputValue());
+    assert.equal(await ops.getByLabel("Task work order").inputValue(), id);
     await ops.getByText("Register", { exact: true }).click();
     await ops.getByLabel("Register description").fill("Add second pump");
     await ops.getByLabel("Amount ($)").fill("135.25");

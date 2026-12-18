@@ -28,3 +28,9 @@ The browser checks cover the static demo. They do not exercise server persistenc
 - Field and AI — integrated dictation, nameplate recognition, additional scanning, personal device testing, automated quote drafts and forecasting. Existing features should be validated before building replacements.
 - Reliability — large-data profiling, further server paging, concurrency checks, offline conflict regression, full end-to-end suite and restore drills.
 - Launch — legal text, sales routing, live form receipt and production rollout. No deployment or merge has been performed.
+
+## Project feed update
+
+In the modern project workspace, office users can switch between Activity and Documents. Search across linked records or select one source. Create task copies up to 200 characters into an editable draft. Choose an owner and confirm the work order before saving. Private and encrypted notes stay on the source record. The project file index references original files, without copying them or changing customer visibility.
+
+The local static demo exercises work order activity and task creation. Attachments and project notes require the API. On a disposable local seeded API, run node scripts/check-project-feed.mjs with PORT and DEMO_PASSWORD set. It adds fictional files and a note, checks that unrelated documents stay out of the project, and checks that global search still finds all three files. The project index returns up to 5,000 recent files and 5,000 notes. Drawing revisions, annotation and threaded conversations remain outstanding.
