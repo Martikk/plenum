@@ -29,7 +29,7 @@ export function ProjectOperations({
   });
   const param = useSearchParams().get("view");
   const [view, setView] = useState(
-    edit ? (param === "Financials" ? "Financials" : "Overview") : "Schedule",
+    param === "Register" ? "Register" : edit ? (param === "Financials" ? "Financials" : "Overview") : "Schedule",
   );
   const profiles = s.profiles.filter((x) =>
     x.handoverKey?.startsWith(project.id + "-"),

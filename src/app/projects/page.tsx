@@ -217,7 +217,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
               </div>
             ) : p.wiki.trim() ? <div className="whitespace-pre-wrap text-[14px] leading-relaxed">{p.wiki}</div> : <p className="text-ink-3 text-[13px]">Empty. Keep scope, site rules, contacts and decisions here.</p>}
           </section>);
-  if (classic && p && !editing) return <ClassicCard initial={initialView==="Financials"?"operations":"main"} icon={FolderKanban} id={p.id} title={p.name} sub={L.org(p.orgId)?.name} back={{ href: "/projects", label: "Projects" }} sections="Project sections" setLayout={classic}
+  if (classic && p && !editing) return <ClassicCard initial={(initialView==="Financials"||initialView==="Register")?"operations":"main"} icon={FolderKanban} id={p.id} title={p.name} sub={L.org(p.orgId)?.name} back={{ href: "/projects", label: "Projects" }} sections="Project sections" setLayout={classic}
     badges={<><ProjectBadge s={p.status} />{r.overdue && <span className="text-[12.5px]" style={{ color: "var(--danger)" }}>overdue</span>}</>}
     actions={edit ? <><button className="btn btn-sm" onClick={() => {setD({...cur});setEditing(true)}}><Pencil size={13} />Edit</button>
       <button className="btn btn-sm" onClick={copy}><Copy size={13} />Copy To New</button>
