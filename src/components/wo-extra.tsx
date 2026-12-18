@@ -7,7 +7,7 @@ import { useStore } from "@/lib/store";
 import { fmtDateTime, money } from "@/lib/logic";
 import { Field } from "@/components/ui";
 import type { HistoryItem, NoteFlag, WorkOrder } from "@/lib/types";
-import { apiEnabled, readEncryptedNote, recordFiles, type RecordAlert } from "@/lib/api";
+import { apiEnabled, useSync, readEncryptedNote, recordFiles, type RecordAlert } from "@/lib/api";
 
 export const FLAG_STYLE: Record<NoteFlag, { bg: string; fg: string; label: string }> = {
   Public: { bg: "var(--primary-soft)", fg: "var(--primary)", label: "Public · customer sees it" },
@@ -96,15 +96,19 @@ export function PendingNotes() {
 const SEEN_KEY = "plenum-seen-v1";
 /** Returns the time this persona last opened the record (before this visit) and records now. */
 export function useLastSeen(woId: number, persona: string): string | null {
+  const tenant=useSync(x=>x.tenant?.id)
+  const user=useSync(x=>x.user?.email)
+  const preview=useSync(x=>x.previewAt)
   const [prev, setPrev] = useState<string | null>(null);
   useEffect(() => {
+    if(!woId||preview)return;
     let map: Record<string, string> = {};
     try { map = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "{}"); } catch {}
-    const k = `${persona}:${woId}`;
+    const k = [tenant??"demo",user??persona,woId].join(":");
     setPrev(map[k] ?? null);
     map[k] = new Date().toISOString();
     try { localStorage.setItem(SEEN_KEY, JSON.stringify(map)); } catch {}
-  }, [woId, persona]);
+  }, [woId, persona,tenant,user,preview]);
   return prev;
 }
 

@@ -1,4 +1,5 @@
 "use client";
+import {checkPriority} from "@/lib/contact-actions";
 import {Sheet} from "@/components/sheet";
 import { hasPerm } from "@/lib/perms";
 import { BuildingLink } from "@/components/building-ui";
@@ -133,7 +134,7 @@ function WorkOrders() {
                     </td>
                     <td><WOStatusBadge s={st} size="sm" />{w.onHold && <div className="text-[11.5px] mt-1" style={{ color: "var(--warn)" }}>On hold</div>}<div><PartsCount w={w} /></div></td>
                     <td><div className="flex -space-x-1.5">{techs(w).map((p) => <Avatar key={p.id} initials={p.initials} title={p.name} />)}</div></td>
-                    <td><UrgencyTag u={w.urgency} /></td>
+                    <td><UrgencyTag u={w.urgency} />{checkPriority(w)&&<strong className="text-xs" style={{color:"var(--danger)"}}> Check priority</strong>}</td>
                     <td className="text-right num">{e.quote.sell ? money(e.quote.sell) : "—"}</td>
                     <td className="text-right num">{e.actual.totalCostPst ? money(e.actual.totalCostPst) : "—"}</td>
                     <td>{w.billType !== "Billable" ? <span className="text-[12px] text-ink-3">Non-billable</span> : <MarginMeter margin={e.actual.margin} type={c?.type} />}</td>

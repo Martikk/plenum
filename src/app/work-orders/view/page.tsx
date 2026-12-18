@@ -1,4 +1,5 @@
 "use client";
+import {checkPriority} from "@/lib/contact-actions";
 import {QuoteHint} from "@/components/advice";
 import { StackLabels } from "@/components/stack-tables";
 import { AccountIssueBanner, PreAuthNote, WOBillingFields } from "@/components/contract-parties";
@@ -84,7 +85,7 @@ function WODetail() {
   const [tab, setTab] = useState<Tab>(params.get("tab") === "files" ? "files" : params.get("tab") === "materials" ? "materials" : "overview");
   const canNote = useCan();
   const [layout, setLayout] = useLayout();
-  const since = useLastSeen(Number(id), s.persona);
+  const since = useLastSeen(w?.id ?? 0, s.persona);
 
   if (!w && arch.loading) return <Empty>Loading work order {id}…</Empty>;
   if (!w) return <Empty>Work order {id} not found. <Link className="text-primary" href="/work-orders">Back to list</Link></Empty>;
@@ -108,13 +109,14 @@ function WODetail() {
     {request.phone && <a className="text-primary underline" href={`tel:${request.phone.replace(/[^+0-9]/g, "")}`}>{request.phone}</a>}
     {request.preferred && <span className="break-words min-w-0">Preferred time / access · {request.preferred}</span>}
   </section>;
-  if (layout === "classic") return <>{portalInfo}<ClassicWO w={w} since={since} setLayout={setLayout} /></>;
+  const priorityCheck=checkPriority(w)&&<div className="card p-3 mb-3" role="status" style={{borderColor:"var(--danger)"}}><strong style={{color:"var(--danger)"}}>Check priority</strong> · The request mentions “emergency”. The recorded priority is {w.urgency}. Confirm the response with dispatch.</div>
+  if (layout === "classic") return <>{priorityCheck}{portalInfo}<WhatsNew w={w} since={since} me={L.person(PERSONAS[s.persona]?.personId)?.name}/><ClassicWO w={w} since={since} setLayout={setLayout} /></>;
   return (
     <div>
       <LayoutSwitch layout={layout} setLayout={setLayout} label="Work order layout" />
       <Link href={isQ ? "/quotes" : "/work-orders"} className="inline-flex items-center gap-1 text-ink-2 hover:text-ink mb-3"><ArrowLeft size={15} /> {isQ ? "Quotes" : "Work orders"}</Link>
 
-      {portalInfo}
+      {priorityCheck}{portalInfo}
       <VoidedBanner w={w} />
       <AlertBanner w={w} />
       <WhatsNew w={w} since={since} me={L.person(PERSONAS[s.persona]?.personId)?.name} />

@@ -1,4 +1,5 @@
 "use client";
+import {checkPriority} from "@/lib/contact-actions";
 import {MatchTech} from "@/components/advice";
 import { AccountIssueBanner } from "@/components/contract-parties";
 import { useCan } from "@/lib/perms";
@@ -252,7 +253,7 @@ export default function Dispatch() {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <Link href={`/work-orders/view?id=${w.id}`} className="num font-semibold text-primary">#{w.id}</Link>
-            <UrgencyTag u={w.urgency} />
+            <UrgencyTag u={w.urgency} />{checkPriority(w)&&<strong className="text-xs" style={{color:"var(--danger)"}}> Check priority</strong>}
             <span className="ml-auto"><RoleStatusBadge s={r.status} size="sm" /></span>
           </div>
           {projectsByJob.has(w.id) && <div className="text-xs text-primary truncate">{projectsByJob.get(w.id)?.join(", ")}</div>}
@@ -406,7 +407,7 @@ export default function Dispatch() {
                                 title={`${L.building(w.buildingId)?.name} — ${w.customerRequest}`}
                                 className="block rounded px-1.5 py-0.5 mb-1 text-[11.5px] border-l-[3px] truncate"
                                 style={{ background: `var(--s-${st}-bg)`, borderColor: `var(--s-${st})` }}>
-                                <span className="num">{new Date(r.start!).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}</span> #{w.id}
+                                <span className="num">{new Date(r.start!).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}</span> {checkPriority(w)&&"⚠ Emergency · "}#{w.id}
                               </Link>);
                           })}
                           {hrs > 0 && <div className="text-[10.5px] text-ink-3 num">{hrs.toFixed(1)} h</div>}
@@ -483,9 +484,9 @@ export default function Dispatch() {
                               className={clsx("absolute rounded-md px-2 overflow-hidden", compact ? "top-1 bottom-1 py-0.5" : "top-1.5 bottom-1.5 py-1", " z-[1] border-l-[3px] hover:brightness-[.97]", conflict && "ring-2 ring-[var(--danger)]")}
                               style={{ left: `${l}%`, width: `${Math.max(wd, 2)}%`, background: `var(--s-${st}-bg)`, borderColor: `var(--s-${st})` }}>
                               {classic ? <div className="text-[12px] font-semibold truncate flex items-center gap-1" style={{ color: `var(--s-${st})` }}>
-                                {conflict && <AlertTriangle size={11} />}{w.id} {w.name} - {b?.address} - {w.customerRequest}
+                                {checkPriority(w)&&<strong>⚠ Emergency · </strong>}{conflict && <AlertTriangle size={11} />}{w.id} {w.name} - {b?.address} - {w.customerRequest}
                               </div> : <div className="text-[12px] font-semibold truncate flex items-center gap-1" style={{ color: `var(--s-${st})` }}>
-                                {conflict && <AlertTriangle size={11} />}#{w.id} · {compact ? b?.name : r.status}
+                                {checkPriority(w)&&<strong>⚠ Emergency · </strong>}{conflict && <AlertTriangle size={11} />}#{w.id} · {compact ? b?.name : r.status}
                               </div>}
                               {!compact && <div className="text-[12px] truncate text-ink flex items-center gap-1">{r.confirmedAt && <CheckCircle2 size={11} style={{ color: "var(--ok)" }} />}{customerVisit(r)?.kind === "change" && <span className="font-semibold" style={{ color: "var(--danger)" }} title="Customer asked for another time">↻</span>}{b?.name}</div>}
                               {!readOnly && (!selfOnly || p.id === me.id) && (

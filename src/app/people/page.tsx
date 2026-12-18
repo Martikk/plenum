@@ -1,4 +1,5 @@
 "use client";
+import {ContactVideo} from "@/components/contact-video";
 import {RecordSheet} from "@/components/record-sheet";
 import { HoursSummary } from "@/components/hours-summary";
 import { Tasks } from "@/components/tasks";
@@ -100,6 +101,7 @@ function PersonCard({ id, isNew, orgPreset }: { id: number; isNew: boolean; orgP
               {p.notes && <p className="mt-2 text-[13px] rounded-md bg-sunken p-2">{p.notes}</p>}
             </div>
             {canEdit && <button className="btn" onClick={() => { setF(p); setEdit(true); }}><Pencil size={14} />Edit</button>}
+            {!p.anonymizedAt&&<ContactVideo email={p.email}/>}
             {p.kind === "contact" && p.email && !p.anonymizedAt && <EmailAboutButton about={{ type: "person", id: p.id }} />}
           </div>
         )}
