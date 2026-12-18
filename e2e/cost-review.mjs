@@ -12,3 +12,12 @@ test("only independent single project matches can prompt a transfer", () => {
   assert.equal(classify(15, 14), "Unresolved link");
   assert.equal(classify(13, 10), "Transfer");
 });
+
+import { relatedDecisions } from "../src/lib/cost-review.ts";
+test("a previous decision requires a complete reference in the same project", () => {
+  const entry = { id: 1, state: "Closed", text: "Excluded #456. See #9011." };
+  const p = { id: 5, woIds: [33], register: [entry] };
+  assert.equal(relatedDecisions([p], 33, "#33 / 456 and #2 / 898").length, 1);
+  assert.equal(relatedDecisions([p], 33, "Reference to #901").length, 0);
+  assert.equal(relatedDecisions([p], 22, "Reference to #456").length, 0);
+});

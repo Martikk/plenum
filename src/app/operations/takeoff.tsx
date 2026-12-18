@@ -1,3 +1,4 @@
+import { apiEnabled, files, type FileRow } from "@/lib/api";
 import { useState, useRef, useEffect } from "react";
 import { downloadCSV } from "@/lib/csv";
 import { useStore } from "@/lib/store";
@@ -23,6 +24,46 @@ export default function Takeoff() {
     [busy, lock] = useState(false),
     [error, fail] = useState("");
   const fileName = useRef("");
+  const [practice, setPractice] = useState(false),
+    [job, enterJob] = useState(""),
+    [available, list] = useState<FileRow[]>([]);
+  async function findFiles() {
+    lock(true);
+    fail("");
+    list([]);
+    try {
+      const rows = (await files.list(+job)).filter((f) =>
+        ["application/pdf", "image/jpeg", "image/png"].includes(f.mime),
+      );
+      list(rows);
+      if (!rows.length)
+        fail("No PDF, JPEG or PNG attachments stored in Plenum for this job.");
+    } catch {
+      fail("Job files unavailable. Check job number and access.");
+    } finally {
+      lock(false);
+    }
+  }
+  async function openStored(file?: FileRow) {
+    lock(true);
+    fail("");
+    try {
+      const response = await fetch(
+        file ? await files.url(file.id) : "/takeoff-calibration.pdf",
+      );
+      if (!response.ok) throw Error();
+      await open(
+        new File([await response.blob()], file?.name ?? "Practice.pdf", {
+          type: file?.mime ?? "application/pdf",
+        }),
+        !file,
+      );
+    } catch {
+      fail("Could not load drawing.");
+    } finally {
+      lock(false);
+    }
+  }
   const [marks, mark] = useState<Mark[]>([]),
     [fingerprint, identify] = useState(""),
     [target, choose] = useState(0);
@@ -137,7 +178,7 @@ export default function Takeoff() {
     reset("Scale");
     sheet.cleanup();
   }
-  async function open(file: File) {
+  async function open(file: File, training = false) {
     if (
       items.length &&
       !confirm(
@@ -201,6 +242,7 @@ export default function Takeoff() {
       }
       save([]);
       mark([]);
+      setPractice(training);
       identify(hash);
       choose(0);
     } catch (e) {
@@ -256,6 +298,54 @@ export default function Takeoff() {
           if (f) void open(f);
         }}
       />
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          className="btn btn-sm"
+          disabled={busy}
+          onClick={() => void openStored()}
+        >
+          Practice on a sample PDF
+        </button>
+        {apiEnabled && (
+          <>
+            <input
+              className="field !w-40"
+              placeholder="WO or quote #"
+              aria-label="WO or quote number"
+              disabled={busy}
+              value={job}
+              inputMode="numeric"
+              onChange={(e) => {
+                enterJob(e.target.value);
+                list([]);
+              }}
+            />
+            <button
+              className="btn btn-sm"
+              disabled={busy || !/^\d{1,9}$/.test(job) || !+job}
+              onClick={() => void findFiles()}
+            >
+              Find job files
+            </button>
+          </>
+        )}
+        {available.map((f) => (
+          <button
+            className="btn btn-sm"
+            disabled={busy}
+            key={f.id}
+            onClick={() => void openStored(f)}
+          >
+            {f.name}
+          </button>
+        ))}
+      </div>
+      {practice && (
+        <p className="od-note">
+          Practice only · Adding these measurements to customer quotes is
+          disabled.
+        </p>
+      )}
       {busy && <p role="status">Rendering drawing…</p>}
       {error && <p role="alert">{error}</p>}
       {pdf && (
@@ -442,7 +532,7 @@ export default function Takeoff() {
               />
             </label>
           </div>
-          {items.length > 0 && can("office.records") && (
+          {items.length > 0 && !practice && can("office.records") && (
             <div className="flex gap-2 flex-wrap items-center">
               <select
                 aria-label="Draft quote"

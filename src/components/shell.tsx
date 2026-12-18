@@ -109,7 +109,9 @@ function PersonaSwitch() {
   const can = useCan();
   const { persona, setPersona, people } = useStore();
   const [open, setOpen] = useState(false);
-  const p = people.find((x) => x.id === PERSONAS[persona]?.personId);
+  const accountReady = useSync((state) => state.ready);
+  const p = accountReady ? people.find((x) => x.id === PERSONAS[persona]?.personId) : undefined;
+  if (apiEnabled && !accountReady) return <span className="text-sm text-ink-3">Loading account…</span>;
   return (
     <div className="relative">
       <button className="btn btn-ghost !h-9 !pl-1.5" onClick={() => setOpen(!open)}>

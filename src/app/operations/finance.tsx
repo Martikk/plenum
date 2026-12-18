@@ -1,4 +1,4 @@
-import { projectLinks } from "@/lib/cost-review";
+import { projectLinks, relatedDecisions } from "@/lib/cost-review";
 import Link from "next/link";
 import { useState, useMemo, useEffect } from "react";
 import { useStore } from "@/lib/store";
@@ -27,8 +27,13 @@ const cents = (v: number) => Math.round(v * 100);
 const dollars = (n: number) => money2(n / 100);
 type Store = ReturnType<typeof useStore.getState>;
 function analyse(s: Store, rows: Entry[], rates: Entry[], day: string) {
-  const flags: { kind: string; id: number; text: string; project: string }[] =
-    [];
+  const flags: {
+    kind: string;
+    id: number;
+    text: string;
+    project: string;
+    notes: ReturnType<typeof relatedDecisions>;
+  }[] = [];
   const seen = new Map<string, string>(),
     owners = new Map<number, string>();
   const classify = projectLinks(s.projects);
@@ -112,7 +117,15 @@ function analyse(s: Store, rows: Entry[], rates: Entry[], day: string) {
   for (const w of s.workOrders) {
     if (w.kind !== "WO") continue;
     const add = (kind: string, text: string) =>
-      flags.push({ kind, id: w.id, text, project: owners.get(w.id) || w.name });
+      flags.push({
+        kind,
+        id: w.id,
+        text,
+        notes: ["Transfer", "Duplicate", "Billing"].includes(kind)
+          ? relatedDecisions(s.projects, w.id, text)
+          : [],
+        project: owners.get(w.id) || w.name,
+      });
     if ((linked.get(w.id) || 0) > 1)
       add("Shared", "Linked to multiple projects");
     if (w.closed && w.billType === "Billable" && !issued.has(w.id))
@@ -530,9 +543,34 @@ export default function Finance({
                     {f.project}
                     <br />
                     <small>{f.text}</small>
+                    {f.notes.length > 0 && (
+                      <details className="my-2">
+                        <summary className="cursor-pointer text-primary">
+                          Check prior project notes ({f.notes.length})
+                        </summary>
+                        {f.notes.map((note) => (
+                          <p
+                            key={note.projectId + "-" + note.id}
+                            className="max-w-lg whitespace-normal break-words my-2"
+                          >
+                            <Link
+                              className="underline"
+                              href={
+                                "/projects?id=" +
+                                note.projectId +
+                                "&view=Register"
+                              }
+                            >
+                              Register #{note.id} · {note.state}
+                            </Link>{" "}
+                            · {note.text}
+                          </p>
+                        ))}
+                      </details>
+                    )}
                   </td>
                   <td>
-                    {f.kind === "Transfer" && (
+                    {f.kind === "Transfer" && !f.notes.length && (
                       <button
                         className="btn btn-sm"
                         onClick={() =>
