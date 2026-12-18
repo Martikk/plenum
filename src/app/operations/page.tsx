@@ -344,7 +344,7 @@ function Workspace({ area }: { area: Section }) {
     WorkOrder: s.workOrders
       .filter((w) => w.kind === "WO")
       .map((w) => [String(w.id), "#" + w.id + " " + w.name]),
-    Contract: s.contracts.map((c) => [
+    Contract: s.contracts.filter((c) => c.active && c.type === "Maintenance").map((c) => [
       String(c.id),
       "#" +
         c.id +
@@ -866,12 +866,14 @@ function Summary({ area, rows, choose, save, busy }: Props) {
             "Revenue",
             "Cost",
             "Margin",
+            "Renewal stage",
             "Next step",
           ]}
           rows={s.contracts
             .filter((c) => c.active && c.type === "Maintenance")
             .sort((a, b) => (a.end || "z").localeCompare(b.end || "z"))
             .map((c) => {
+              const renewal = rows.filter(r => r.fields.Contract === String(c.id)).at(-1)?.fields;
               const jobs = s.workOrders.filter(
                 (w) => w.kind === "WO" && w.contractId === c.id,
               );
@@ -899,11 +901,13 @@ function Summary({ area, rows, choose, save, busy }: Props) {
                 unknown || !rev
                   ? "—"
                   : (((rev - cost) / rev) * 100).toFixed(1) + "%",
+                renewal ? renewal.Stage + " · " + renewal.Owner + " · " + due(renewal.Due) : "—",
                 edit("Renewal", {
                   Contract: String(c.id),
                   Due: c.end || day,
                   Stage: "New",
                   Amount: unknown || !cost ? "" : (cost / (1-target)).toFixed(2),
+                  ...renewal,
                 }),
               ];
             })}
