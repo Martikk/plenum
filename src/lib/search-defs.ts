@@ -287,6 +287,7 @@ const material: Entity<MatRow> = {
   key: "material", label: "Material entries", gpp: "Material Entries", history: true, sort: "wo", desc: true,
   rows: (c) => c.workOrders.flatMap((w) => [...w.materials.map((m) => ({ w, m, est: false })), ...w.quotedMaterials.map((m) => ({ w, m, est: true }))]), id: (x) => `${x.w.id}-${x.est ? "q" : "a"}-${x.m.id}`,
   fields: [
+    { key: "currentKind", label: "Current order type", type: "select", options: () => [["WO","Work order"],["QO","Quote"]], get: (x) => x.w.kind },
     { key: "materialIds", label: "Material ID(s)", type: "ids", get: (x) => x.m.id },
     { key: "leader", label: "Team leader", type: "select", options: staffOpts, get: (x) => x.w.roles.filter((r) => r.type === "Team Leader").map((r) => String(r.personId)) },
     { key: "extSell", label: "Extended sell price $", type: "num", get: (x,c) => { const k = c.contract(x.w.contractId); return k ? Math.round(materialSell(x.m,k)*100)/100 : null; } },

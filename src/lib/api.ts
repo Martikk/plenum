@@ -878,3 +878,5 @@ export type PurchaseHistoryRow = {
 export function purchaseHistory(params:URLSearchParams, signal:AbortSignal){
  return call<{total:number;rows:PurchaseHistoryRow[]}>("/api/purchase-history?"+params.toString(),{signal})
 }
+export type PendingEquipment = { id:number;reason:string;type:string;ref:string;location:string;area:string;maker:string;model:string }
+export const unassignedImports = () => call<PendingEquipment[]>("/api/equipment/unassigned-imports");

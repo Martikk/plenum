@@ -1,4 +1,5 @@
 "use client";
+import {UnassignedImports} from "@/components/unassigned-imports";
 import { hasPerm } from "@/lib/perms";
 import { BuildingLink } from "@/components/building-ui";
 import { CopyEquipment } from "@/components/copy-record";
@@ -42,8 +43,9 @@ function EquipmentView() {
   const arch = useArchive(id ? { equipmentId: id } : null);
   const [layout, setLayout] = useLayout();
   if (!id && tag) return <TagLookup tag={tag} />;
-  if (layout === "classic") return id ? <ClassicEquipmentCard key={id} id={id} setLayout={setLayout} /> : <ClassicEquipmentSearch setLayout={setLayout} />;
-  if (!id) return <><LayoutSwitch layout={layout} setLayout={setLayout} className="float-right ml-3" /><EquipmentList /></>;
+  if(id&&!e)return <UnassignedImports id={id}/>;
+  if (layout === "classic") return id ? <ClassicEquipmentCard key={id} id={id} setLayout={setLayout} /> : <><UnassignedImports/><ClassicEquipmentSearch setLayout={setLayout} /></>;
+  if (!id) return <><UnassignedImports/><LayoutSwitch layout={layout} setLayout={setLayout} className="float-right ml-3" /><EquipmentList /></>;
   if (!e) return <Empty>Equipment not found. <Link className="text-primary" href="/buildings">Buildings</Link></Empty>;
   const b = L.building(e.buildingId)!;
   const history = s.workOrders.filter((w) => w.equipmentIds.includes(id)).sort((a, z) => z.createdAt.localeCompare(a.createdAt));
