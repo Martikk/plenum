@@ -1,5 +1,8 @@
 "use client";
 import { useSearchParams } from "next/navigation";
+import { Brief,FollowUps } from "./project-follow-ups";
+import { Trades } from "./project-trades";
+import { ProjectPDF } from "./project-pdf";
 import { Resources } from "./resources";
 import { ProjectInsights } from "./project-insights";
 import { Financials } from "./financials";
@@ -8,7 +11,7 @@ import { Handover } from "./handover";
 import { ProjectFeed } from "./project-feed";
 import { ProjectRegister, ProjectTimeline } from "./project-controls";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLookups, useStore } from "@/lib/store";
 import { etaLate, fmtDateTime, materialStage, ymd } from "@/lib/logic";
 import { orderQueue } from "@/lib/purchasing";
@@ -30,8 +33,9 @@ export function ProjectOperations({
   });
   const param = useSearchParams().get("view");
   const [view, setView] = useState(
-    param === "Register" ? "Register" : edit ? (param === "Financials" ? "Financials" : "Overview") : "Schedule",
+    param === "Register" ? "Register" : edit ? (param && ["Financials","Subtrades","Follow-ups","O&M","Timeline","Schedule"].includes(param) ? param : "Overview") : "Schedule",
   );
+  useEffect(()=>{if(param==="Register") setView("Register")},[param]);
   const profiles = s.profiles.filter((x) =>
     x.handoverKey?.startsWith(project.id + "-"),
   );
@@ -81,7 +85,7 @@ export function ProjectOperations({
     <section className="card p-4 space-y-3" aria-label="Project operations">
       <div className="project-tabs">
         {[
-          ...(edit ? ["Overview"] : []),
+          ...(edit ? ["Overview","Follow-ups","Subtrades","O&M"] : []),
           "Schedule",
           "Timeline",
           "Resources",
@@ -125,6 +129,7 @@ export function ProjectOperations({
               </Link>
             )}
           </div>
+          <Brief project={project} jobs={jobs} open={setView}/>
           <ProjectInsights project={project} open={setView} />
           <div className="divide-y divide-line">
             {[
@@ -215,6 +220,9 @@ export function ProjectOperations({
       {edit && view === "Discussion" && (
         <SharedOffice scope={"Project " + project.id} />
       )}
+      {edit && view==="Subtrades"&&<Trades project={project} jobs={jobs}/>}
+      {edit && (view==="Follow-ups"||view==="O&M")&&<FollowUps key={view} project={project} jobs={jobs} om={view==="O&M"}/>}
+      {edit && (view==="Timeline"||view==="Schedule")&&<ProjectPDF project={project} visits={visits}/>}
       {view === "Timeline" && <ProjectTimeline project={project} edit={edit} />}
       {view === "Register" && <ProjectRegister project={project} edit={edit} />}
       {view === "Schedule" && (

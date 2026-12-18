@@ -462,6 +462,8 @@ export interface ImportedJobCost {
   zeroHours: number; zeroItems: number;
 }
 export interface Project {
+  trades?: import("./trades").Trade[];
+  followUps?: import("./follow-ups").FollowUp[];
   importedCosts?: Record<number,ImportedJobCost>;
   allocations?:Reservation[];
   forecast?:CostPlan[];

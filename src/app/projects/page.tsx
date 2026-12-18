@@ -4,6 +4,7 @@ import { checkedRollup } from "@/lib/project-insight";
 import {ProjectAgenda} from "@/components/project-agenda";
 import {Sheet,validDay,validMoney} from "@/components/sheet";
 import {revisedValue} from "@/lib/planning";
+import {PortfolioActions} from "@/components/project-follow-ups";
 import { ProjectOperations } from "@/components/project-operations";
 import { RecordFiles } from "@/components/record-files";
 import { linkableOrgs } from "@/lib/logic";
@@ -40,7 +41,7 @@ function Projects() {
     if (!isNew && !p) return <Empty>Project not found. <Link className="text-primary" href="/projects">All projects</Link></Empty>;
     return <ProjectView key={id || "new"} p={p} edit={edit} classic={layout === "classic" ? setLayout : undefined} onSaved={(nid) => router.replace(`/projects?id=${nid}`)} onDeleted={() => router.replace("/projects")} />;
   }
-  if (layout === "classic") return <><ProjectAgenda/><ClassicSearch title="Projects" setLayout={setLayout} rows={[...s.projects].sort((a, b) => b.id - a.id)} rowKey={(p) => p.id} href={(p) => `/projects?id=${p.id}`}
+  if (layout === "classic") return <><ProjectAgenda/>{edit&&<PortfolioActions/>}<ClassicSearch title="Projects" setLayout={setLayout} rows={[...s.projects].sort((a, b) => b.id - a.id)} rowKey={(p) => p.id} href={(p) => `/projects?id=${p.id}`}
     actions={edit ? <Link className="btn btn-sm btn-primary" href="/projects?new=1"><Plus size={14} />New project</Link> : undefined}
     fields={[
       { label: "Project ID", kind: "text", get: (p) => String(p.id) },
@@ -80,7 +81,7 @@ function Projects() {
     <div className="space-y-4">
       <PageHeader title="Projects" sub="Compare billing, costs and schedule risks. Open a project to review individual jobs."
         actions={<><LayoutSwitch layout={layout} setLayout={setLayout} className="" />{edit && <Link className="btn btn-primary" href="/projects?new=1"><Plus size={15} />New project</Link>}</>} />
-      <ProjectAgenda/>
+      <ProjectAgenda/>{edit&&<PortfolioActions/>}
       <div className="flex flex-wrap gap-1.5">
         <Chip active={st === "open"} onClick={() => setSt("open")}>Open</Chip>
         {STATUSES.map((x) => <Chip key={x} active={st === x} onClick={() => setSt(x)} count={s.projects.filter((p) => p.status === x).length}>{x}</Chip>)}

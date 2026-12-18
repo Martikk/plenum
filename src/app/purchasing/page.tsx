@@ -13,9 +13,10 @@ import { Empty, Field, PageHeader } from "@/components/ui";
 import type { MaterialEntry, Org, WorkOrder } from "@/lib/types";
 
 type Row = { w: WorkOrder; m: MaterialEntry };
-type Tab = "returns" | "quantity" | "order" | "onorder" | "pickup" | "invoice" | "qb" | "exported";
+type Tab = "verify" | "returns" | "quantity" | "order" | "onorder" | "pickup" | "invoice" | "qb" | "exported";
 const TABS: [Tab, string, (r: Row) => boolean][] = [
   ["order", "To order", ({ m }) => orderQueue(m) === "order"],
+  ["verify", "Verify before reorder", ({m}) => orderQueue(m) === "verify"],
   ["returns", "Returns to review", ({ m }) => orderQueue(m) === "returns"],
   ["quantity", "Check quantity", ({ m }) => orderQueue(m) === "quantity"],
   ["onorder", "On order", ({ m }) => materialStage(m) === "ordered"],
@@ -33,6 +34,7 @@ export default function Purchasing() {
   const [filters, setFilters] = useState({ search: "", project: "", tech: "", supplier: "", owner: "", cost: "" });
   useEffect(() => {
     const project = new URLSearchParams(window.location.search).get("project");
+    if (new URLSearchParams(window.location.search).get("tab")==="verify") setTab("verify");
     if (project) setFilters(prev => ({ ...prev, project }));
   }, []);
   const [limit, setLimit] = useState(100);
@@ -106,6 +108,7 @@ export default function Purchasing() {
         })}
       </div>
 
+      {tab==="verify" && <p className="text-ink-2">These lines still say “To order” but have invoice, receipt or payment evidence. Open the work order and confirm delivery or correct the record before buying again.</p>}
       {["order","onorder"].includes(tab)&&<Sheet name="Edit purchases" columns={["ETA","Order reference"]} rows={rows.filter(r=>!r.w.closed).map(r=>({id:key(r),label:"#"+r.w.id+" "+r.m.item,cells:[r.m.eta||"",r.m.orderRef||""]}))} validate={([date,ref])=>!validDay(date)?"Use YYYY-MM-DD":ref.length>100?"Reference too long":""} save={items=>items.forEach(({id,cells})=>{const [woId,matId]=id.split(":").map(Number);s.updateMaterials([{woId,matId}],{eta:cells[0]||undefined,orderRef:cells[1]||undefined})})}/>}
       {chosen.length > 0 && (
         <section className="card p-3 flex flex-wrap items-end gap-2" aria-label="Actions on selected lines">
@@ -144,7 +147,7 @@ export default function Purchasing() {
             <thead><tr>
               <th className="w-8"><input type="checkbox" aria-label={`Select all ${rows.length} matching lines`} title={`Select all ${rows.length} matching lines`} checked={rows.every((r) => sel.has(key(r)))} onChange={(e) => setSel(e.target.checked ? new Set(rows.map(key)) : new Set())} /></th>
               <th>WO</th><th>Site</th><th>Material</th><th className="text-right">Qty</th><th>Status</th><th>Supplier</th>{(tab === "onorder" || tab === "order") && <th>ETA</th>}
-              {["invoice", "qb", "exported"].includes(tab) && <th>Supplier inv.</th>}<th className="text-right">Unit cost</th><th className="text-right">Ext.</th><th>Tech</th>
+              {["verify", "invoice", "qb", "exported"].includes(tab) && <th>Supplier inv.</th>}<th className="text-right">Unit cost</th><th className="text-right">Ext.</th><th>Tech</th>
             </tr></thead>
             <tbody>{rows.slice(0, limit).map((r) => { const late = etaLate(r.m); return (
               <tr key={key(r)} className={clsx(sel.has(key(r)) && "bg-primary-soft/40")}>
@@ -156,7 +159,7 @@ export default function Purchasing() {
                 <td className="whitespace-nowrap">{r.m.status ?? (r.m.received ? "Received" : "—")}</td>
                 <td>{r.m.vendor ?? <span className="text-ink-3">—</span>}</td>
                 {(tab === "onorder" || tab === "order") && <td className="num whitespace-nowrap" style={late ? { color: "var(--danger)", fontWeight: 600 } : undefined}>{r.m.eta ? <>{late && <AlertTriangle size={12} className="inline mr-1 -mt-0.5" aria-label="late" />}{fmtDate(r.m.eta + "T12:00:00")}</> : "—"}</td>}
-                {["invoice", "qb", "exported"].includes(tab) && <td className="font-mono">{r.m.vendorInvoice ?? "—"}{r.m.vendorInvoiceDate && <div className="text-[11.5px] text-ink-3 font-sans">{fmtDate(r.m.vendorInvoiceDate + "T12:00:00")}</div>}</td>}
+                {["verify", "invoice", "qb", "exported"].includes(tab) && <td className="font-mono">{r.m.vendorInvoice ?? "—"}{r.m.vendorInvoiceDate && <div className="text-[11.5px] text-ink-3 font-sans">{fmtDate(r.m.vendorInvoiceDate + "T12:00:00")}</div>}</td>}
                 <td className="text-right num" style={r.m.unitCost == null ? { color: "var(--warn)" } : undefined}>{r.m.unitCost == null ? "missing" : money(r.m.unitCost)}</td>
                 <td className="text-right num">{r.m.unitCost == null ? "" : money(r.m.unitCost * r.m.qty)}</td>
                 <td>{L.person(r.m.personId)?.initials ?? ""}</td>
