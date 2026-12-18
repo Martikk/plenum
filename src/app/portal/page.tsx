@@ -10,9 +10,10 @@ import { useStore } from "@/lib/store";
 import { fmtDate, money2 } from "@/lib/logic";
 import { Logo } from "@/components/shell";
 import { Empty } from "@/components/ui";
-import { Thumb } from "@/components/files";
+import { SharedDocument } from "./document";
+import "./portal.css";
 
-type Tab = "requests" | "quotes" | "reports" | "invoices" | "equipment";
+type Tab = "documents" | "requests" | "quotes" | "reports" | "invoices" | "equipment";
 
 function Pill({ tone, children }: { tone: string; children: React.ReactNode }) {
   return <span className="text-[12px] font-medium rounded-full px-2 py-0.5" style={{ color: `var(--s-${tone})`, background: `var(--s-${tone}-bg)` }}>{children}</span>;
@@ -42,6 +43,7 @@ function Totals({ sub, gst, gstAmount }: { sub: number; gst: number; gstAmount?:
 
 function QuoteCard({ q, gst, canDecide, onDone }: { q: PortalData["quotes"][number]; gst: number; canDecide: boolean; onDone: () => void }) {
   const [name, setName] = useState("");
+  const [decision,review]=useState<"approve"|"decline"|null>(null);
   const [comment, setComment] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,12 +52,13 @@ function QuoteCard({ q, gst, canDecide, onDone }: { q: PortalData["quotes"][numb
     setBusy(true); setErr(null);
     try { await portal.decide(q.id, d, name, comment, d === "decline" ? reason : undefined); onDone(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
-  const tone = q.status === "Sent" ? "responding" : q.status === "Approved" ? "complete" : "declined";
+  const adjustment = Math.round((q.subtotal-q.lines.reduce((sum,l)=>sum+l.amount,0))*100)/100;
+  const tone = q.status === "Sent" ? (q.expired?"declined":"responding") : q.status === "Approved" ? "complete" : "declined";
   return (
     <article id={`q${q.id}`} className="card p-5 bg-surface">
       <div className="flex items-start gap-3 flex-wrap">
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2"><span className="num text-ink-3">Quote #{q.id}</span><Pill tone={tone}>{q.status === "Sent" ? "Awaiting your decision" : q.status}</Pill></div>
+          <div className="flex items-center gap-2"><span className="num text-ink-3">Quote #{q.id}</span><Pill tone={tone}>{q.status === "Sent" ? (q.expired?"Expired":"Awaiting your decision") : q.status}</Pill></div>
           <h3 className="text-[17px] font-semibold mt-1">{q.building}</h3>
           <div className="text-ink-2 text-[13px]">{q.address}{q.sentAt ? ` · sent ${fmtDate(q.sentAt)}` : ""}{q.validUntil && q.status === "Sent" ? <span style={q.expired ? { color: "var(--danger)" } : undefined}> · {q.expired ? "expired" : "valid until"} {fmtDate(q.validUntil)}</span> : null}</div>
         </div>
@@ -68,21 +71,28 @@ function QuoteCard({ q, gst, canDecide, onDone }: { q: PortalData["quotes"][numb
       {q.equipment.length > 0 && <p className="text-[13px] text-ink-2 mb-3">Equipment: {q.equipment.join(", ")}</p>}
       <table className="w-full text-[13.5px] mb-2"><tbody>
         {q.lines.map((l, i) => <tr key={i} className="border-b border-line"><td className="py-1.5">{l.description}</td><td className="text-right num">{money2(l.amount)}</td></tr>)}
+        {adjustment!==0&&<tr className="border-b border-line"><td>Quoted price adjustment</td><td className="text-right num">{money2(adjustment)}</td></tr>}
       </tbody></table>
       <Totals sub={q.subtotal} gst={gst} />
       <p className="text-[12px] text-ink-3 mt-2">{q.estimate ? "Estimate: final price based on time and materials." : "Firm price for the scope above."}{q.validUntil ? ` Valid until ${fmtDate(q.validUntil)}.` : ""}</p>
       {q.status === "Sent" && canDecide && (
-        <div className="mt-4 pt-4 border-t border-line grid sm:grid-cols-[1fr_1fr_1fr_auto] gap-2 items-end no-print">
+        <div className="mt-4 pt-4 border-t border-line grid md:grid-cols-[1fr_1fr_1fr_auto] gap-2 items-end no-print">
+          {q.expired&&<p className="md:col-span-4 text-ink-2">This quote has expired. Contact the service team for updated pricing.</p>}
           <label><span className="label">Your full name</span><input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></label>
           <label><span className="label">Comment (optional)</span><input className="field mt-1" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="e.g. access via loading dock" /></label>
           <label><span className="label">If declining, why? (optional)</span><select className="field mt-1" value={reason} onChange={(e) => setReason(e.target.value)}>
             <option value="">—</option>{DECLINE_REASONS.filter((r) => r !== "No response from customer").map((r) => <option key={r}>{r}</option>)}</select></label>
           <div className="flex gap-2">
-            <button className="btn" disabled={busy || name.trim().length < 2} onClick={() => decide("decline")}><ThumbsDown size={15} />Decline</button>
-            <button className="btn btn-primary" disabled={busy || name.trim().length < 2 || !!q.expired} title={q.expired ? "This quote has expired — contact us for an updated price" : undefined} onClick={() => decide("approve")}><ThumbsUp size={15} />Approve</button>
+            <button className="btn" disabled={busy || name.trim().length < 2} onClick={() => review("decline")}><ThumbsDown size={15} />Decline</button>
+            <button className="btn btn-primary" disabled={busy || name.trim().length < 2 || !!q.expired} title={q.expired ? "This quote has expired — contact us for an updated price" : undefined} onClick={() => review("approve")}><ThumbsUp size={15} />Approve</button>
           </div>
-          {err && <p className="sm:col-span-4 text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
-          <p className="sm:col-span-4 text-[12px] text-ink-3">Typing your name and pressing Approve authorizes the work at the price above. You can also reply by email or phone.</p>
+          {err && <p role="alert" className="md:col-span-4 text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
+          {decision?<div className="md:col-span-4 portal-confirm" role="group" aria-label="Confirm quote decision">
+            <div><strong>{decision==="approve"?"Authorize work":"Decline quote"} · #{q.id}</strong>
+            <p>{q.building} · {money2(q.subtotal+Math.round(q.subtotal*gst*100)/100)} CAD including GST · {name}</p></div>
+            <button className="btn" disabled={busy} onClick={()=>review(null)}>Cancel</button>
+            <button className="btn btn-primary" disabled={busy||name.trim().length<2||(decision==="approve"&&q.expired)} onClick={()=>decide(decision)}>{decision==="approve"?"Confirm approval":"Confirm decline"}</button>
+          </div>:<p className="md:col-span-4 text-[12px] text-ink-2">You’ll review your decision before it’s sent. Confirming approval authorizes the work described above.</p>}
         </div>
       )}
     </article>
@@ -121,30 +131,34 @@ export default function Portal() {
 
   if (!apiEnabled) return <div className="p-8"><Empty>The customer portal needs the API backend (set NEXT_PUBLIC_API_URL).</Empty></div>;
 
-  const pending = data?.quotes.filter((q) => q.status === "Sent").length ?? 0;
+  const pending = data?.quotes.filter(q => q.status==="Sent"&&!q.expired).length??0;
+  const documents=data?.reports.flatMap(r=>(r.files??[]).map(file=>({file,r})))??[];
+  const awaiting=documents.filter(d=>!d.file.approved).length;
+  const documentRow=(file:typeof documents[number]["file"])=><SharedDocument key={file.id} file={file} customer={isCustomer} done={()=>{setFlash(file.name+" approved.");load()}}/>;
   const tabs: [Tab, string, React.ReactNode, number][] = [
     ["requests", "Service requests", <Wrench key="i" size={16} />, data?.requests.length ?? 0],
     ["quotes", "Quotes", <FileText key="i" size={16} />, data?.quotes.length ?? 0],
     ["reports", "Service reports", <ClipboardCheck key="i" size={16} />, data?.reports.length ?? 0],
+    ["documents","Documents",<FileText key="d" size={16}/>,documents.length],
     ["invoices", "Invoices", <Receipt key="i" size={16} />, data?.invoices.length ?? 0],
     ["equipment", "Equipment", <Cog key="i" size={16} />, data?.equipment?.length ?? 0],
   ];
 
   return (
-    <div className="min-h-screen bg-bg">
+    <div className="portal-page min-h-screen bg-bg">
       <header className="bg-surface border-b border-line no-print">
-        <div className="max-w-4xl mx-auto px-4 min-h-14 py-2 flex items-center gap-3">
+        <div className="max-w-6xl mx-auto px-4 min-h-14 py-2 flex items-center gap-3">
           <Logo size={26} /><span className="font-semibold min-w-0 [overflow-wrap:anywhere]">{data?.company?.name ?? ""}</span><span className="text-ink-3 hidden sm:inline">· Customer portal</span>
           <div className="flex-1" />
           {isCustomer ? <><button className="btn btn-ghost" aria-label="Download my data" onClick={() => void downloadMyData().catch((e) => alert((e as Error).message))}><Download size={15} /><span className="hidden sm:inline">My data</span></button><button className="btn btn-ghost" onClick={logout}><LogOut size={15} />Sign out</button></>
             : <Link href="/" className="btn btn-ghost"><ArrowLeft size={15} />Back to Plenum</Link>}
         </div>
       </header>
-      <main className="max-w-4xl mx-auto px-4 py-6 space-y-4 [overflow-wrap:anywhere] [&_article]:max-sm:p-3 [&_article_.flex-1]:min-w-0">
+      <main className="max-w-6xl mx-auto px-4 py-6 space-y-4 [overflow-wrap:anywhere] [&_article]:max-sm:p-3 [&_article_.flex-1]:min-w-0">
         {!isCustomer && (
           <div className="card p-3 grid sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 text-[13px] no-print" style={{ background: "var(--s-posted-bg)" }}>
             <span className="font-medium" style={{ color: "var(--s-posted)" }}>Staff preview</span>
-            <select aria-label="Preview organization" className="field min-w-0 w-full max-w-full" value={org??""} disabled={!organizations.length} onChange={(e) => {invalidate();setData(null);setErr(null);setOrg(Number(e.target.value))}}>{organizations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+            <select aria-label="Preview organization" className="field min-w-0 w-full max-w-full" value={org??""} disabled={!organizations.length} onChange={(e) => {invalidate();setData(null);setErr(null);setFlash(null);setOrg(Number(e.target.value))}}>{organizations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
             <span className="text-ink-2">Exactly what this customer sees. Only customers can approve.</span>
           </div>
         )}
@@ -152,22 +166,38 @@ export default function Portal() {
         {!data&&!err&&<p role="status">{isCustomer||org?"Loading portal…":"No customer organizations available."}</p>}
         {data && (isCustomer||data.org.id===org) && (
           <>
-            <div>
-              <h1 className="text-[22px] font-semibold tracking-tight">{data.org.name}</h1>
-              <p className="text-ink-2">{pending ? `${pending} quote${pending > 1 ? "s" : ""} waiting for your decision.` : "Nothing waiting for you right now."}</p>
-            </div>
+            <section className="portal-mast no-print">
+              <div><h1>{data.org.name}</h1>
+              <p>{pending||awaiting?"Ready for review":"No approvals pending"}</p>
+              <div className="portal-actions">
+              {pending>0&&<button onClick={()=>{setTab("quotes");setFlash(null)}}>{pending} {pending===1?"quote":"quotes"} →</button>}
+              {awaiting>0&&<button onClick={()=>{setTab("documents");setFlash(null)}}>{awaiting} {awaiting===1?"document":"documents"} →</button>}
+              </div></div>
+              <svg viewBox="0 0 350 150" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round">
+              <path d="M4 146h342M25 146V93h61v53m-52-43h41v43m-41-32h41m-41 11h41m-41 11h41M86 146V53l75-18 79 18v93M86 53l75 17 79-17M161 70v76M240 146V82h78v64M252 146V96h54v50m-27-50v50M86 66l75 17 79-17M86 97l75 17 79-17M86 128l75 17 79-17"/>
+              <path d="M123 48V25l32-9 38 9v23l-32 8zM123 25l38 9 32-9m-32 9v22m-33-24 27 6m-27 0 27 6m-27 0 27 6M175 20v-9l8-3 9 3v12M254 82V63h43v19M262 63V50h28v13"/>
+              {[0,1].map(y=><g key={y} transform={"translate(0 "+y*31+")"}>{[0,1,2,3,4].map(x=><path key={x} transform={"translate("+x*12+" "+x*2.7+")"} d="M95 73l7 2v15l-7-2z"/>)}
+              {[0,1,2,3,4].map(x=><path key={x} transform={"translate("+x*13+" "+(-x*2.8)+")"} d="M169 87l8-2v15l-8 2z"/>)}</g>)}
+              <path strokeDasharray="3 4" opacity=".6" d="M10 53h330M86 4v142M240 5v141M12 82h320"/>
+              </svg>
+            </section>
             {flash && <div role="status" className="card p-3 flex items-center gap-2" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}><Check size={16} />{flash}</div>}
             {!!data.visits?.length && <Visits visits={data.visits} canAnswer={isCustomer} onDone={(m) => { setFlash(m); load(); }} />}
+            <div className="portal-workspace">
             <nav aria-label="Customer portal" className="flex flex-wrap gap-1 border-b border-line no-print">
               {tabs.map(([k, l, i, n]) => (
-                <button key={k} aria-pressed={tab===k} onClick={() => setTab(k)} className={clsx("px-3 max-sm:px-2 min-h-11 -mb-px border-b-2 font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0", tab === k ? "border-primary text-primary" : "border-transparent text-ink-2")}>
+                <button key={k} aria-pressed={tab===k} onClick={() => {setTab(k);setFlash(null)}} className={clsx("px-3 max-sm:px-2 min-h-11 -mb-px border-b-2 font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0", tab === k ? "border-primary text-primary" : "border-transparent text-ink-2")}>
                   {i}{l}<span className="num text-[12px] text-ink-3">{n}</span>
                 </button>
               ))}
             </nav>
+            <div className="portal-detail space-y-4">
+            <h2 className="portal-title no-print">{tabs.find(t=>t[0]===tab)?.[1]}</h2>
+            {tab==="documents"&&(documents.length?documents.map(({r,file})=><article key={file.id} className="card p-4">
+              <div className="text-ink-2 text-sm mb-2">{r.building} · WO #{r.id} · {fmtDate(r.completedAt)}</div>{documentRow(file)}</article>):<Empty>No documents shared yet.</Empty>)}
             {tab === "equipment" && <PortalEquipment data={data} />}
             {tab === "requests" && data && <Requests data={data} canRequest={isCustomer} onDone={(id) => { setFlash(`Request #${id} received. Our dispatcher will confirm a time.`); load(); }} />}
-            {tab === "quotes" && (data.quotes.length ? data.quotes.map((q) => <QuoteCard key={q.id} q={q} gst={data.gst} canDecide={isCustomer} onDone={() => { setFlash(`Thanks — your decision on quote #${q.id} was sent to our office.`); load(); }} />) : <Empty>No quotes.</Empty>)}
+            {tab === "quotes" && (data.quotes.length ? data.quotes.slice().sort((a,b)=>Number(b.status==="Sent"&&!b.expired)-Number(a.status==="Sent"&&!a.expired)).map((q) => <QuoteCard key={q.id} q={q} gst={data.gst} canDecide={isCustomer} onDone={() => { setFlash(`Thanks — your decision on quote #${q.id} was sent to our office.`); load(); }} />) : <Empty>No quotes.</Empty>)}
             {tab === "reports" && (data.reports.length ? data.reports.map((r) => (
               <article key={r.id} id={`r${r.id}`} className="card p-5 bg-surface">
                 <div className="flex items-start gap-3">
@@ -179,7 +209,7 @@ export default function Portal() {
                   <div><div className="label mb-0.5">Work performed</div><p className="whitespace-pre-wrap">{r.workPerformed}</p></div>
                   {r.signature && <div><div className="label mb-0.5">Signed on site</div> <img src={r.signature.image} alt={`Signature of ${r.signature.name}`} className="h-14 bg-white rounded" /><p className="text-[12.5px] text-ink-3">{r.signature.name} · {new Date(r.signature.at).toLocaleDateString("en-CA")}</p></div>}
                   {r.notes && r.notes.length > 0 && <div><div className="label mb-0.5">Notes from our team</div><ul className="space-y-1">{r.notes.map((n, i) => <li key={i}>{n.text} <span className="text-[12px] text-ink-3">{fmtDate(n.at)}</span></li>)}</ul></div>}
-                  {r.files && r.files.length > 0 && <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">{r.files.map((f) => <div key={f.id}><Thumb id={f.id} mime={f.mime} name={f.name} portal className="w-full aspect-square" />{f.approved?<p>✓ Approved</p>:isCustomer&&<button className="btn btn-sm" onClick={async()=>{if(window.confirm("Approve "+f.name+"?"))try{await portal.approveFile(f.id);load()}catch(e){setErr((e as Error).message)}}}>Approve file</button>}</div>)}</div>}
+                  {!!r.files?.length&&<div className="space-y-2">{r.files.map(documentRow)}</div>}
                   <div className="text-ink-2 text-[13px]">{r.techs.length ? `Technician${r.techs.length > 1 ? "s" : ""}: ${r.techs.join(", ")} · ` : ""}{r.hours ? `${r.hours.toFixed(1)} h on site` : ""}{r.equipment.length ? ` · ${r.equipment.join(", ")}` : ""}</div>
                 </div>
               </article>
@@ -197,6 +227,7 @@ export default function Portal() {
                 <Totals sub={i.subtotal} gst={data.gst} gstAmount={i.gstAmount} />
               </article>
             )) : <Empty>No invoices.</Empty>)}
+            </div></div>
           </>
         )}
       </main>
@@ -273,7 +304,7 @@ function Requests({ data, canRequest, onDone }: { data: PortalData; canRequest: 
           <label className="sm:col-span-2"><span className="label">Building</span>
             <select className="field mt-1" value={f.buildingId} onChange={(e) => setF({ ...f, buildingId: Number(e.target.value) })}>{data.buildings.map((b) => <option key={b.id} value={b.id}>{b.name} — {b.address}</option>)}</select></label>
           <label className="sm:col-span-2"><span className="label">What's the problem?</span>
-            <textarea className="field mt-1" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="e.g. No heat on floors 3–5 since this morning; boiler room alarm is on" /></label>
+            <textarea className="field mt-1" maxLength={2000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="e.g. No heat on floors 3–5 since this morning; boiler room alarm is on" /></label>
           <label><span className="label">How urgent?</span>
             <select className="field mt-1" value={f.urgency} onChange={(e) => setF({ ...f, urgency: e.target.value })}>
               <option value="High">Urgent: no heat, no water, leak</option><option value="Medium">Soon: this week</option><option value="Low">Whenever convenient</option></select></label>
@@ -283,7 +314,7 @@ function Requests({ data, canRequest, onDone }: { data: PortalData; canRequest: 
           {err && <p className="sm:col-span-2 text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
           <div className="sm:col-span-2 flex justify-end gap-2">
             <button className="btn" onClick={() => setOpen(false)}>Cancel</button>
-            <button className="btn btn-primary" disabled={busy || f.description.trim().length < 5 || f.name.trim().length < 2} onClick={submit}>{busy ? "Sending…" : "Send request"}</button>
+            <button className="btn btn-primary" disabled={!f.buildingId || busy || f.description.trim().length < 5 || f.name.trim().length < 2} onClick={submit}>{busy ? "Sending…" : "Send request"}</button>
           </div>
           <p className="sm:col-span-2 text-[12px] text-ink-3">For emergencies (flooding, gas smell) call us as well.</p>
         </div>
