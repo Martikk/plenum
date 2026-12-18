@@ -22,6 +22,7 @@ export function MatchTech({
   pick: (pid: string, date: string, time: string) => void;
 }) {
   const s = useStore();
+  const [travel, buffer] = useState(0);
   const top = candidates(
     role,
     staff,
@@ -30,6 +31,8 @@ export function MatchTech({
     s.projects,
     date,
     hours,
+    new Date(),
+    travel,
   );
   return (
     <div className="col-span-2 space-y-1">
@@ -38,28 +41,50 @@ export function MatchTech({
         Skills and earliest day first. Past assignments can break ties. Choose
         to fill the form.
       </p>
-      {top.map(({ p, day, time, matched, missing, load, experience }, i) => (
-        <button
-          key={p.id}
-          type="button"
-          className="text-left w-full p-2 rounded-md bg-sunken hover:bg-primary-soft"
-          onClick={() => pick(String(p.id), day, time)}
+      <label className="text-xs">
+        Travel buffer between visits{" "}
+        <select
+          className="field !w-auto"
+          value={travel}
+          onChange={(e) => buffer(+e.target.value)}
         >
-          <span className="font-semibold">
-            {i + 1}. {p.name}
-          </span>{" "}
-          · {day.slice(5)} {time}
-          <span className="block text-ink-2">
-            {experience > 0 && (
-              <span className="block text-primary">
-                Historical match · trained on {experience} completed assignments
-              </span>
-            )}
-            {matched.join(", ") || "Availability"} · {load.toFixed(1)}h booked
-            {missing.length ? " · Missing " + missing.join(", ") : ""}
-          </span>
-        </button>
-      ))}
+          {[0, 15, 30, 45, 60, 90].map((n) => (
+            <option key={n} value={n}>
+              {n} min
+            </option>
+          ))}
+        </select>
+      </label>
+      {top.map(
+        ({ p, day, time, matched, missing, load, experience, familiar }, i) => (
+          <button
+            key={p.id}
+            type="button"
+            className="text-left w-full p-2 rounded-md bg-sunken hover:bg-primary-soft"
+            onClick={() => pick(String(p.id), day, time)}
+          >
+            <span className="font-semibold">
+              {i + 1}. {p.name}
+            </span>{" "}
+            · {day.slice(5)} {time}
+            <span className="block text-ink-2">
+              {familiar > 0 && (
+                <span className="block">
+                  {familiar} previous jobs on this equipment
+                </span>
+              )}
+              {experience > 0 && (
+                <span className="block text-primary">
+                  Historical match · trained on {experience} completed
+                  assignments
+                </span>
+              )}
+              {matched.join(", ") || "Availability"} · {load.toFixed(1)}h booked
+              {missing.length ? " · Missing " + missing.join(", ") : ""}
+            </span>
+          </button>
+        ),
+      )}
       {!top.length && (
         <p>
           No eligible opening in the next seven days, weekdays 08:00–16:00.
@@ -149,7 +174,32 @@ export function QuoteHint({
       </p>
       {(priceModel || hoursModel) && (
         <div className="border-t border-line pt-2 text-xs">
-          {[["Price",priceModel],["Hours",hoursModel]].map(([label,m])=>m&&typeof m==="object"&&m.baseline>0?<p key={String(label)} className="font-medium">{String(label)} · {Math.abs(100*(1-m.error/m.baseline)).toFixed(1)}% {m.error<=m.baseline?"lower":"higher"} test error than the median. {m.heldOut<10?"Small test sample. Verify manually.":""}</p>:null)}
+          {[
+            ["Price", priceModel],
+            ["Hours", hoursModel],
+          ].map(([label, m]) =>
+            m && typeof m === "object" && m.baseline > 0 ? (
+              <p key={String(label)} className="font-medium">
+                {String(label)} ·{" "}
+                {Math.abs(100 * (1 - m.error / m.baseline)).toFixed(1)}%{" "}
+                {m.error <= m.baseline ? "lower" : "higher"} test error than the
+                median.{" "}
+                {m.heldOut < 10 ? "Small test sample. Verify manually." : ""}
+              </p>
+            ) : null,
+          )}
+          {priceModel?.low != null && (
+            <p>
+              Price range {money2(priceModel.low)} – {money2(priceModel.high)} ·
+              based on the 80th percentile of past absolute errors
+            </p>
+          )}
+          {hoursModel?.low != null && (
+            <p>
+              Hours range {hoursModel.low.toFixed(1)} –{" "}
+              {hoursModel.high.toFixed(1)}
+            </p>
+          )}
           {priceModel && (
             <p>
               Price model · {priceModel.count} records · Average error on{" "}

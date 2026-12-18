@@ -1,4 +1,5 @@
 export const sections = [
+  "Finance",
   "Supply",
   "Fleet",
   "Sales",
@@ -22,11 +23,20 @@ export type Entry = {
   at: string;
 };
 export const flows: Record<Section, Record<string, string>> = {
+  Finance: {
+    "Move cost": "Project Target Amount Date Reference Notes",
+    "Move revenue": "Project Target Amount Date Reference Notes",
+    Overhead: "Project Amount Date Reference Notes",
+    Reverse: "EntryID Date Notes",
+    "Close through": "Date Notes",
+  },
   Supply: {
     Request: "RFQ SKU Quantity Destination Due Owner",
     Bid: "RFQ Supplier UnitCost Expected",
-    Order: "PO Supplier SKU Quantity UnitCost Destination Expected? RFQ?",
+    Order:
+      "PO Supplier SKU Quantity UnitCost Destination Expected? RFQ? Group?",
     Receive: "PO Quantity",
+    "Supplier return": "PO Quantity Source SKU Reference Notes",
     "Match bill": "PO Bill Quantity Subtotal",
     "Opening stock": "SKU Quantity Destination",
     Transfer: "SKU Quantity Source Destination",
@@ -35,6 +45,7 @@ export const flows: Record<Section, Record<string, string>> = {
     Minimum: "SKU Source Minimum",
   },
   Fleet: {
+    Fuel: "Vehicle Odometer Cost Litres Driver?",
     Service: "Vehicle Odometer Cost NextKm Due Work Driver?",
     Expense: "Vehicle Odometer Cost Work Driver?",
   },
@@ -43,16 +54,31 @@ export const flows: Record<Section, Record<string, string>> = {
     Plan: "Equipment Condition Year Amount Proposal Warranty? Acquisition? Life? Publish",
   },
   Projects: {
+    "Schedule baseline": "Project Code Date Due Amount",
+    Holdback: "Project Code Amount Due Notes",
+    Release: "Project Code Amount Date Notes",
+    Subcontract: "Project Code Supplier Amount Due Notes",
+    Commissioning: "Project Code Result Owner Date Notes",
+    Deficiency: "Project Code Owner Due Notes",
+    Resolve: "Project Code Date Notes",
     "Site log": "Project Code Work Hours Cost Due? Owner?",
     Commitment: "Project Code Supplier Amount Due Notes?",
   },
-  Maintenance: { Renewal: "Contract Owner Due Stage Amount Notes?" },
+  Maintenance: {
+    "Fixed fee": "Contract Date Due Amount Months Notes",
+    Renewal: "Contract Owner Due Stage Amount Notes?",
+  },
   Documents: {
     Submit: "Document Revision File Owner",
+    Acknowledge: "Document Revision Recipient",
+    Recall: "Document Revision Notes",
     Approve: "Document Revision",
     Issue: "Document Revision Recipient",
   },
   Time: {
+    "Set rate": "Employee Date Rate Cost Burden Notes",
+    "Pay statement": "Employee Date Due Gross Deductions Net Reference",
+    "Close through": "Date Notes",
     Approve: "WorkOrder TimeID Employee Hours Date Type Rate",
     Revoke: "WorkOrder TimeID",
   },
@@ -78,9 +104,14 @@ export function remaining(rows: Entry[], sku: string, site: string) {
     if (
       !order ||
       order.SKU !== sku ||
-      !["Receive", "Transfer", "Issue", "Return", "Opening stock"].includes(
-        e.action,
-      )
+      ![
+        "Receive",
+        "Transfer",
+        "Issue",
+        "Return",
+        "Opening stock",
+        "Supplier return",
+      ].includes(e.action)
     )
       return sum;
     return (
@@ -101,6 +132,10 @@ export function validate(
   if (typeof spec !== "string") throw Error("Unknown action");
   if (
     (area === "Time" ||
+      area === "Finance" ||
+      action === "Recall" ||
+      action === "Release" ||
+      action === "Supplier return" ||
       action === "Approve" ||
       action === "Match bill" ||
       (area === "Assets" && input.Publish === "Yes")) &&
@@ -125,6 +160,8 @@ export function validate(
         "SKU",
         "PO",
         "Bill",
+        "Group",
+        "Reference",
         "RFQ",
         "Vehicle",
         "Source",
@@ -148,12 +185,20 @@ export function validate(
         "Hours",
         "Rate",
         "Markup",
+        "Burden",
+        "Litres",
+        "Net",
+        "Gross",
+        "Deductions",
+        "Months",
       ].includes(key) &&
       (!/^\d{1,8}(\.\d{1,2})?$/.test(v) || (key === "Quantity" && +v <= 0))
     )
       throw Error("Check " + key);
     if (
       [
+        "Target",
+        "EntryID",
         "TimeID",
         "WorkOrder",
         "Equipment",
@@ -186,6 +231,118 @@ export function validate(
       .Publish === "Yes"
   )
     throw Error("Approval permission required to change a published plan");
+  if (
+    action === "Fixed fee" &&
+    (!["1", "2", "3", "4", "6", "12"].includes(f.Months) ||
+      f.Date > f.Due ||
+      !+f.Amount)
+  )
+    throw Error("Check fee, term and billing interval");
+  if (action === "Pay statement") {
+    if (
+      f.Date > f.Due ||
+      !+f.Gross ||
+      Math.round(+f.Gross * 100) !==
+        Math.round(+f.Net * 100) + Math.round(+f.Deductions * 100)
+    )
+      throw Error("Gross must equal net plus deductions");
+    if (
+      rows.some(
+        (e) =>
+          e.action === action &&
+          (e.fields.Reference === f.Reference ||
+            (e.fields.Employee === f.Employee &&
+              e.fields.Due >= f.Date &&
+              e.fields.Date <= f.Due)),
+      )
+    )
+      throw Error("Check provider reference or overlapping pay period");
+  }
+  if (area === "Finance" || area === "Time") {
+    const closed = rows.filter((e) => e.action === "Close through").at(-1)
+      ?.fields.Date;
+    if (action === "Revoke") {
+      const prev = rows
+        .filter(
+          (e) =>
+            e.fields.WorkOrder === f.WorkOrder && e.fields.TimeID === f.TimeID,
+        )
+        .at(-1);
+      if (prev?.action !== "Approve") throw Error("No approved entry");
+      f.Date = prev.fields.Date;
+    }
+    if (closed && f.Date <= closed)
+      throw Error("Period closed through " + closed);
+    if (
+      action === "Set rate" &&
+      (!+f.Rate ||
+        !+f.Cost ||
+        +f.Burden > 100 ||
+        rows.some(
+          (e) =>
+            e.action === action &&
+            e.fields.Employee === f.Employee &&
+            e.fields.Date === f.Date,
+        ))
+    )
+      throw Error(
+        "Use positive wage and cost, 0–100% burden and a new effective date",
+      );
+    if (action === "Approve") {
+      const prior = rows
+        .filter(
+          (e) =>
+            e.fields.WorkOrder === f.WorkOrder && e.fields.TimeID === f.TimeID,
+        )
+        .at(-1);
+      if (prior?.action === "Approve")
+        throw Error("Revoke the previous approval first");
+      const rate = effectiveRate(rows, f.Employee, f.Date);
+      if (rate && +rate.Rate !== +f.Rate)
+        throw Error("Use the effective wage for this date");
+    }
+    if (area === "Finance") {
+      if (f.Target === f.Project && f.Project)
+        throw Error("Select two different projects");
+      if (f.Amount && !+f.Amount) throw Error("Amount must be positive");
+      if (f.Reference && rows.some((e) => e.fields.Reference === f.Reference))
+        throw Error("Reference already posted");
+      if (action === "Reverse") {
+        const source = rows.find((e) => e.id === +f.EntryID);
+        if (
+          !source?.fields.Amount ||
+          source.fields.Date > f.Date ||
+          rows.some((e) => e.fields.EntryID === f.EntryID)
+        )
+          throw Error("Choose an unreversed entry on or before this date");
+      }
+    }
+  }
+  if (area === "Projects") {
+    const group = rows.filter(
+      (e) => e.fields.Project === f.Project && e.fields.Code === f.Code,
+    );
+    if (action === "Schedule baseline" && f.Date > f.Due)
+      throw Error("Finish precedes start");
+    if (
+      action === "Release" &&
+      Math.round(+f.Amount * 100) >
+        group.reduce(
+          (n, e) =>
+            n +
+            (e.action === "Holdback" ? 1 : e.action === "Release" ? -1 : 0) *
+              Math.round(Number(e.fields.Amount || 0) * 100),
+          0,
+        )
+    )
+      throw Error("Release exceeds held amount");
+    if (
+      action === "Resolve" &&
+      group.filter((e) => ["Deficiency", "Resolve"].includes(e.action)).at(-1)
+        ?.action !== "Deficiency"
+    )
+      throw Error("No open deficiency");
+  }
   if (area === "Time" && action === "Approve" && (!+f.Rate || !+f.Hours))
     throw Error("Check rate and hours");
   if (f.Life && !/^[1-9]\d?$/.test(f.Life))
@@ -195,6 +352,7 @@ export function validate(
   if (area === "Sales" && f.Stage === "Lost" && !f.Notes)
     throw Error("Record why this opportunity was lost in Notes");
   if (area === "Fleet") {
+    if (action === "Fuel" && !+f.Litres) throw Error("Enter fuel volume");
     const last = rows
       .filter((e) => e.area === area && e.fields.Vehicle === f.Vehicle)
       .at(-1);
@@ -230,6 +388,37 @@ export function validate(
     }
     const po = rows.filter((e) => e.area === area && e.fields.PO === f.PO),
       order = po.find((e) => e.action === "Order")?.fields;
+    if (
+      action === "Order" &&
+      f.Group &&
+      rows.some(
+        (e) => e.fields.Group === f.Group && e.fields.Supplier !== f.Supplier,
+      )
+    )
+      throw Error("Use one supplier per group");
+    if (action === "Supplier return") {
+      if (
+        !order ||
+        order.SKU !== f.SKU ||
+        remaining(rows, f.SKU, f.Source) < +f.Quantity ||
+        rows.some((e) => e.fields.Reference === f.Reference)
+      )
+        throw Error("Check PO, stock and return reference");
+      if (
+        po.reduce(
+          (s, e) =>
+            s +
+            (e.action === "Receive"
+              ? 1
+              : e.action === "Supplier return"
+                ? -1
+                : 0) *
+              Math.round(+e.fields.Quantity * 100),
+          0,
+        ) < Math.round(+f.Quantity * 100)
+      )
+        throw Error("Return exceeds receipts");
+    }
     if (action === "Order" && order) throw Error("PO already exists");
     if (action === "Receive" || action === "Match bill") {
       if (!order) throw Error("Order not found");
@@ -247,14 +436,25 @@ export function validate(
         throw Error("Receipt exceeds order");
       if (
         action === "Match bill" &&
-        (received !== Math.round(+order.Quantity * 100) ||
-          +f.Quantity !== +order.Quantity ||
+        (received <
+          Math.round(+f.Quantity * 100) +
+            po
+              .filter((e) => e.action === "Match bill")
+              .reduce((n, e) => n + Math.round(+e.fields.Quantity * 100), 0) ||
           Math.round(+f.Subtotal * 100) !==
-            Math.round(+order.Quantity * +order.UnitCost * 100) ||
+            Math.round(+f.Quantity * +order.UnitCost * 100) ||
           rows.some(
             (e) =>
               e.action === "Match bill" &&
-              (e.fields.Bill === f.Bill || e.fields.PO === f.PO),
+              billKey(e.fields.Bill) === billKey(f.Bill) &&
+              (e.fields.PO === f.PO ||
+                !order.Group ||
+                !rows.some(
+                  (x) =>
+                    x.action === "Order" &&
+                    x.fields.Group === order.Group &&
+                    x.fields.PO === e.fields.PO,
+                )),
           ))
       )
         throw Error("Check quantity, receipts, price and duplicate bills");
@@ -295,6 +495,22 @@ export function validate(
     const approved = doc.some(
       (e) => e.fields.Revision === f.Revision && e.action === "Approve",
     );
+    const events = doc.filter((e) => e.fields.Revision === f.Revision);
+    if (events.some((e) => e.action === "Recall"))
+      throw Error("Revision recalled");
+    if (
+      action === "Acknowledge" &&
+      (!events.some(
+        (e) => e.action === "Issue" && e.fields.Recipient === f.Recipient,
+      ) ||
+        events.some(
+          (e) =>
+            e.action === "Acknowledge" && e.fields.Recipient === f.Recipient,
+        ))
+    )
+      throw Error("Check recipient and previous acknowledgements");
+    if (action === "Recall" && !approved)
+      throw Error("Only approved revisions can be recalled");
     if ((action === "Approve" && approved) || (action === "Issue" && !approved))
       throw Error("Check approval status");
   }
@@ -311,4 +527,95 @@ export function latest(rows: Entry[], key: string) {
       seen.add(v);
       return true;
     });
+}
+
+export function effectiveRate(rows: Entry[], employee: string, date: string) {
+  return rows
+    .filter(
+      (e) =>
+        e.area === "Time" &&
+        e.action === "Set rate" &&
+        e.fields.Employee === employee &&
+        e.fields.Date <= date,
+    )
+    .sort((a, b) => b.fields.Date.localeCompare(a.fields.Date))[0]?.fields;
+}
+export const billKey = (s: string) =>
+  s
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .replace(/^INV(OICE)?(?=\d)/, "");
+export function allocation(rows: Entry[], project: number) {
+  let cost = 0,
+    revenue = 0,
+    overhead = 0;
+  const reversed = new Set(
+    rows.filter((e) => e.action === "Reverse").map((e) => +e.fields.EntryID),
+  );
+  for (const e of rows) {
+    if (reversed.has(e.id) || e.area !== "Finance" || !e.fields.Amount)
+      continue;
+    const f = e.fields,
+      amount = Math.round(+f.Amount * 100),
+      delta =
+        amount *
+        (Number(+f.Target === project) - Number(+f.Project === project));
+    if (e.action === "Move cost") cost += delta;
+    if (e.action === "Move revenue") revenue += delta;
+    if (e.action === "Overhead" && +f.Project === project) overhead += amount;
+  }
+  return { cost: cost / 100, revenue: revenue / 100, overhead: overhead / 100 };
+}
+
+export function feeSchedule(f: Fields, asOf: string) {
+  const [year, month, day] = f.Date.split("-").map(Number);
+  const due: string[] = [];
+  for (let offset = 0; offset <= 1200; offset += Number(f.Months)) {
+    const m = month - 1 + offset,
+      d = Math.min(day, new Date(Date.UTC(year, m + 1, 0)).getUTCDate());
+    const date = new Date(Date.UTC(year, m, d)).toISOString().slice(0, 10);
+    if (date > f.Due || date > asOf) break;
+    due.push(date);
+  }
+  return due;
+}
+
+/** Match the decision against the current hours, not just the line id. */
+export function pendingPayroll(
+  rows: Entry[],
+  jobs: {
+    id: number;
+    time: {
+      id: number;
+      date?: string;
+      personId: number;
+      hours: number;
+      type: string;
+    }[];
+  }[],
+  through: string,
+) {
+  const decisions = new Map<string, Entry>();
+  let closed = "";
+  for (const row of rows) {
+    if (row.action === "Close through") closed = row.fields.Date;
+    if (row.fields.TimeID)
+      decisions.set(row.fields.WorkOrder + "/" + row.fields.TimeID, row);
+  }
+  const pending: string[] = [];
+  for (const w of jobs)
+    for (const t of w.time) {
+      if (!t.hours || !t.date || t.date <= closed || t.date > through) continue;
+      const key = w.id + "/" + t.id;
+      const entry = decisions.get(key);
+      if (
+        entry?.action !== "Approve" ||
+        entry.fields.Date !== t.date ||
+        +entry.fields.Employee !== t.personId ||
+        +entry.fields.Hours !== t.hours ||
+        entry.fields.Type !== t.type
+      )
+        pending.push(key);
+    }
+  return pending;
 }

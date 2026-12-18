@@ -288,6 +288,10 @@ function push(kind: PushKind, item: WorkOrder | Invoice | MaintProfile | object,
     const sig = JSON.stringify(content);
     if (lastSent.get(key) === sig && !readOutbox()[key]) return;
     const res = await call<{ _v?: number } & Record<string, unknown>>(kind === "settings" ? "/api/settings" : `/api/${kind}/${id}`, { method: "PUT", body: JSON.stringify(coll ? { ...content, _v } : content) });
+    if(kind==="simple/projects"&&Array.isArray(res?.profiles)){
+      const synced=res.profiles as MaintProfile[];
+      applyFromServer(()=>useStore.setState(st=>({profiles:[...st.profiles.filter(x=>!synced.some(y=>x.id===y.id)),...synced]})));
+    }
     lastSent.set(key, sig);
     if (coll && typeof res?._v === "number") {
       serverCopies.set(key, { ...content, _v: res._v });
@@ -540,7 +544,7 @@ export function passwordChanged() {
 }
 
 /* ---------- Older records on demand ---------- */
-export interface ArchiveQuery { id?: number; from?: string; to?: string; buildingId?: number; equipmentId?: number; orgId?: number; q?: string; limit?: number }
+export interface ArchiveQuery { ids?:string; id?: number; from?: string; to?: string; buildingId?: number; equipmentId?: number; orgId?: number; q?: string; limit?: number }
 const archiveDone = new Map<string, Promise<{ added: number; truncated: boolean }>>();
 /** Load older work orders matching the query into memory (once per query per session). */
 export function ensureArchive(q: ArchiveQuery): Promise<{ added: number; truncated: boolean }> {
@@ -651,6 +655,9 @@ export const archiveEstimate=(id:number)=>call<ReturnType<typeof import("./advic
 
 import type { Entry, Section, Fields } from './operations';
 export const operations = {
+ payrollJobs:(from:string,to:string)=>call<number[]>('/api/payroll/jobs?'+new URLSearchParams({from,to})),
  load:(area:Section)=>call<Entry[]>('/api/operations/'+area),
  save:(area:Section,version:number,action:string,fields:Fields)=>call<Entry>('/api/operations/'+area,{method:'POST',body:JSON.stringify({action,version,fields})})
 };
+
+export const authorizeQbo=(data:{start:true}|{code:string;state:string;realmId:string})=>call<{url?:string;ok?:boolean}>("/api/qbo/connect",{method:"POST",body:JSON.stringify(data)});

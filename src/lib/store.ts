@@ -56,6 +56,7 @@ interface State extends Data {
   addTime: (woId: number, e: Omit<TimeEntry, "id">, quoted: boolean) => void;
   /** Hours worked on a date, split into Regular / OT / Call Out by what's already logged that day, weekends and company holidays. */
   addTimeAuto: (woId: number, personId: number, date: string, hours: number, note?: string) => { type: string; hours: number }[];
+  addTakeoff: (woId:number, lines:Omit<MaterialEntry,"id">[])=>void;
   addMaterial: (woId: number, e: Omit<MaterialEntry, "id">, quoted: boolean) => void;
   setMaterialCost: (woId: number, matId: number, cost: number, quoted: boolean) => void;
   /** Purchasing fields on actual material lines (status stamps order/receipt dates; reconciledAt stamps who). */
@@ -243,6 +244,8 @@ export const useStore = create<State>()(
         addTime: (woId, e, quoted) => patchWO(woId, (w) => quoted
           ? { ...w, quotedTime: [...w.quotedTime, { ...e, id: nid() }] }
           : { ...w, time: [...w.time, { ...e, id: nid() }] }),
+        addTakeoff: (woId, lines) => patchWO(woId,w=>w.kind==="QO" && w.quoteStatus==="Draft" && !w.closed
+          ? {...w,quotedMaterials:[...w.quotedMaterials,...lines.map(line=>({...line,id:nid(),createdAt:new Date().toISOString()}))]} : w),
         addMaterial: (woId, e, quoted) => patchWO(woId, (w) => quoted
           ? { ...w, quotedMaterials: [...w.quotedMaterials, { ...e, id: nid(), createdAt: new Date().toISOString() }] }
           : { ...w, materials: [...w.materials, { ...e, id: nid(), createdAt: new Date().toISOString() }] }),
@@ -576,7 +579,7 @@ export const useStore = create<State>()(
           const create=item.status==="Done"&&h&&contract&&jobs.length===item.woIds.length&&
             (prev?.status!=="Done"||prev.handover!==h);
           let last=Math.max(700,...st.profiles.map(x=>x.id));
-          const newProfiles=create?handoverRows(item,jobs).filter(row=>contract.buildingIds.includes(row.buildingId)&&jobs.some(w=>w.buildingId===row.buildingId)&&!st.profiles.some(x=>x.handoverKey===row.handoverKey)).map(row=>({...row,id:++last,generated:[]})):[];
+          const newProfiles=create&&!process.env.NEXT_PUBLIC_API_URL?handoverRows(item,jobs).filter(row=>contract.buildingIds.includes(row.buildingId)&&jobs.some(w=>w.buildingId===row.buildingId)&&!st.profiles.some(x=>x.handoverKey===row.handoverKey)).map(row=>({...row,id:++last,generated:[]})):[];
           set((s) => ({ profiles:newProfiles.length?[...s.profiles,...newProfiles]:s.profiles, projects: s.projects.some((x) => x.id === id) ? s.projects.map((x) => (x.id === id ? item : x)) : [...s.projects, item] }));
           return id;
         },

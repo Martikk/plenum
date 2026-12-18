@@ -1,0 +1,531 @@
+import Link from "next/link";
+import { useState, useMemo, useEffect } from "react";
+import { useStore } from "@/lib/store";
+import {
+  apiEnabled,
+  ensureArchive,
+  operations,
+  authorizeQbo,
+  useSync,
+} from "@/lib/api";
+import { allocation, billKey, type Entry, type Fields } from "@/lib/operations";
+import {
+  invoiceSubtotal,
+  money2,
+  projectRollup,
+  ymd,
+  LABOUR_COST,
+} from "@/lib/logic";
+import { PAY_RATE } from "@/lib/payroll";
+import { daysBetween } from "@/lib/planning";
+import { downloadCSV } from "@/lib/csv";
+
+const safeText = (text: string) =>
+  /^\s*[=+@-]/.test(text) ? "'" + text : text;
+const cents = (v: number) => Math.round(v * 100);
+const dollars = (n: number) => money2(n / 100);
+type Store = ReturnType<typeof useStore.getState>;
+function analyse(s: Store, rows: Entry[], rates: Entry[], day: string) {
+  const flags: { kind: string; id: number; text: string; project: string }[] =
+    [];
+  const seen = new Map<string, string>(),
+    owners = new Map<number, string>();
+  const byId = new Map(s.workOrders.map((w) => [w.id, w]));
+  const people = new Map(s.people.map((p) => [p.id, p]));
+  const issued = new Set(
+    s.invoices
+      .filter((i) => ["Sent", "Paid"].includes(i.status))
+      .map((i) => i.woId),
+  );
+  const times = new Map<string, Fields[]>();
+  for (const e of rates)
+    if (e.action === "Set rate") {
+      const a = times.get(e.fields.Employee) || [];
+      a.push(e.fields);
+      times.set(e.fields.Employee, a);
+    }
+  for (const a of times.values())
+    a.sort((a, b) => b.Date.localeCompare(a.Date));
+  const linked = new Map<number, number>();
+  for (const p of s.projects)
+    for (const id of p.woIds) linked.set(id, (linked.get(id) || 0) + 1);
+  const projects = s.projects.map((p) => {
+    const r = projectRollup(p, s, day),
+      adj = allocation(rows, p.id);
+    let change = 0;
+    const shared = p.woIds.some((id) => (linked.get(id) || 0) > 1);
+    for (const w of r.jobs) {
+      if (owners.has(w.id)) {
+        owners.set(w.id, owners.get(w.id) + " / " + p.name);
+        continue;
+      }
+      owners.set(w.id, p.name);
+      const ledger = p.importedCosts?.[w.id];
+      for (const t of w.time) {
+        if (!t.date || (ledger && Object.hasOwn(ledger.time, t.id))) continue;
+        const rate = times
+          .get(String(t.personId))
+          ?.find((f) => f.Date <= t.date!);
+        if (rate) {
+          const group = people.get(t.personId)?.group ?? "Journeyman";
+          change += cents(
+            (+rate.Cost * (1 + +rate.Burden / 100) - LABOUR_COST[group]) *
+              t.hours *
+              PAY_RATE[t.type],
+          );
+        }
+      }
+    }
+    const revenue = cents(r.invoiced) + cents(adj.revenue),
+      cost = cents(r.cost) + change + cents(adj.cost);
+    const gross = r.profit == null || shared ? null : revenue - cost,
+      net = gross == null ? null : gross - cents(adj.overhead);
+    const remaining = cents(
+      p.forecast?.length
+        ? p.forecast.reduce((n, x) => n + x.remaining + x.committed, 0)
+        : r.outstanding + r.planned,
+    );
+    return {
+      id: p.id,
+      name: p.name,
+      revenue,
+      cost,
+      gross,
+      net,
+      change,
+      shared,
+      overhead: cents(adj.overhead),
+      remaining,
+      paid: cents(r.collected),
+      adjusted: cents(adj.cost),
+      moved: cents(adj.revenue),
+    };
+  });
+  const shared = [...linked.values()].some((v) => v > 1);
+  const ledger = new Map(
+    s.projects.flatMap((p) =>
+      Object.entries(p.importedCosts ?? {}).map(([id, v]) => [+id, v] as const),
+    ),
+  );
+  for (const w of s.workOrders) {
+    if (w.kind !== "WO") continue;
+    const add = (kind: string, text: string) =>
+      flags.push({ kind, id: w.id, text, project: owners.get(w.id) || w.name });
+    if ((linked.get(w.id) || 0) > 1)
+      add("Shared", "Linked to multiple projects");
+    if (w.closed && w.billType === "Billable" && !issued.has(w.id))
+      add(
+        "Billing",
+        "Closed without issued invoice · check drafts and progress claims",
+      );
+    const h = ledger.get(w.id)?.zeroHours;
+    if (h) add("Labour", h + " imported hours with zero recorded cost");
+    for (const m of w.materials) {
+      const ref = "#" + w.id + " / " + m.id;
+      if (m.qty && !m.unitCost)
+        add(
+          "Materials",
+          m.id +
+            " · " +
+            m.item +
+            " · " +
+            (m.qty < 0 ? "check credit" : "check cost"),
+        );
+      const bill = billKey(m.vendorInvoice || ""),
+        vendor = m.vendorOrgId || m.vendor?.trim().toUpperCase();
+      if (vendor && bill && m.qty && m.unitCost) {
+        const k = JSON.stringify([vendor, bill, cents(m.qty * m.unitCost)]);
+        const prev = seen.get(k);
+        if (prev)
+          add(
+            "Duplicate",
+            ref +
+              " and " +
+              prev +
+              " · " +
+              bill +
+              " · " +
+              dollars(cents(m.qty * m.unitCost)),
+          );
+        else seen.set(k, ref);
+      }
+    }
+    for (const t of w.time) {
+      if (!t.date || !t.hours) continue;
+      const k = JSON.stringify([
+        "time",
+        t.personId,
+        t.date,
+        t.hours,
+        t.type,
+        t.note?.trim().toLowerCase(),
+      ]);
+      const prev = seen.get(k);
+      if (prev && t.note?.trim())
+        add("Duplicate", "Time " + t.id + " and " + prev + " · " + t.date);
+      else seen.set(k, "#" + w.id + " / " + t.id);
+    }
+    const refs = new Set<number>();
+    for (const text of [
+      w.internalInstructions,
+      ...w.time.map((t) => t.note),
+      ...w.materials.map((m) => m.note),
+    ]) {
+      if (
+        !text ||
+        !/(transfer|moved?|from|cost|billed|billing|under)/i.test(text)
+      )
+        continue;
+      for (const match of text.matchAll(
+        /\b(?:WO|work order)\s*#?\s*(\d+)\b/gi,
+      )) {
+        const id = +match[1];
+        if (id !== w.id && byId.has(id)) refs.add(id);
+      }
+    }
+    for (const n of refs)
+      add(
+        "Transfer",
+        "Reference to #" + n + " · " + (owners.get(n) || byId.get(n)?.name),
+      );
+  }
+  const ageing = [0, 0, 0, 0];
+  for (const i of s.invoices)
+    if (i.status === "Sent" && owners.has(i.woId)) {
+      const d = daysBetween(i.date, day);
+      ageing[d <= 30 ? 0 : d <= 60 ? 1 : d <= 90 ? 2 : 3] += cents(
+        invoiceSubtotal(i),
+      );
+    }
+  return { projects, flags, ageing, shared };
+}
+export default function Finance({
+  rows,
+  payroll,
+  choose,
+}: {
+  rows: Entry[];
+  payroll: boolean;
+  choose: (v: string, f?: Fields) => void;
+}) {
+  const user = useSync((x) => x.user),
+    [connection, status] = useState("");
+  const s = useStore(),
+    [kind, select] = useState("All"),
+    [query, filter] = useState(""),
+    [limit, more] = useState(40),
+    [rates, set] = useState<Entry[] | null>(null),
+    [failed, fail] = useState(false);
+  useEffect(() => {
+    let live = true;
+    if (payroll)
+      Promise.resolve()
+        .then(() =>
+          apiEnabled
+            ? operations.load("Time")
+            : JSON.parse(
+                localStorage.getItem("plenum-office-demo-Time") || "[]",
+              ),
+        )
+        .then((x) => {
+          if (live) set(x);
+        })
+        .catch(() => {
+          if (live) fail(true);
+        });
+    return () => {
+      live = false;
+    };
+  }, [payroll, rows]);
+  const [fetching, fetchingNow] = useState(false),
+    [archiveError, archiveFail] = useState("");
+  const absent = useMemo(() => {
+    const have = new Set(s.workOrders.map((w) => w.id));
+    return Array.from(
+      new Set(s.projects.flatMap((p) => p.woIds.filter((id) => !have.has(id)))),
+    );
+  }, [s.workOrders, s.projects]);
+  async function loadMissing() {
+    fetchingNow(true);
+    archiveFail("");
+    try {
+      for (let i = 0; i < absent.length; i += 200)
+        await ensureArchive({ ids: absent.slice(i, i + 200).join(",") });
+      const have = new Set(useStore.getState().workOrders.map((w) => w.id));
+      if (absent.some((id) => !have.has(id)))
+        archiveFail(
+          "Some links are unavailable. Check voided jobs and access.",
+        );
+    } catch {
+      archiveFail("Archive unavailable. Retry or check your connection.");
+    } finally {
+      fetchingNow(false);
+    }
+  }
+  const day = ymd(new Date()),
+    [apply, toggle] = useState(false);
+  const { projects, flags, ageing, shared } = useMemo(
+    () => analyse(s, rows, apply && payroll && rates ? rates : [], day),
+    [s, rows, apply, payroll, rates, day],
+  );
+  const matches = flags.filter(
+    (f) =>
+      (kind === "All" || f.kind === kind) &&
+      [f.text, f.project, f.id]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  const total = projects.reduce((a, p) => a + (p.net ?? 0), 0);
+  const valid = !shared && projects.every((p) => p.net !== null);
+  const labels = [
+    "Project",
+    "Revenue",
+    "Direct cost",
+    "Overhead",
+    "After overhead",
+    "Cost to finish",
+    "Cost at completion",
+    "Labour change",
+    "Cost moved",
+    "Revenue moved",
+  ];
+  const values = (p: (typeof projects)[number]) => [
+    p.shared ? null : p.revenue,
+    p.gross === null ? null : p.cost,
+    p.overhead,
+    p.net,
+    p.remaining,
+    p.gross === null ? null : p.cost + p.remaining,
+    p.change,
+    p.adjusted,
+    p.moved,
+  ];
+  return (
+    <>
+      <section className="card p-4 space-y-3">
+        <div className="fc-line">
+          <h3>Project result after allocated overhead</h3>
+          <strong className="text-xl">
+            {valid ? dollars(total) : "Check shared or incomplete jobs"}
+          </strong>
+        </div>
+        <p className="od-note">
+          Management view · CAD before GST. Transfers affect this view only.
+          Reversals retain the audit trail. Check imported costs and exceptions
+          before relying on totals.
+        </p>
+        {apiEnabled && absent.length > 0 && (
+          <div className="fc-line">
+            <button className="btn" disabled={fetching} onClick={loadMissing}>
+              {fetching
+                ? "Loading…"
+                : "Load linked jobs from archive · " + absent.length}
+            </button>
+            {archiveError && <span role="alert">{archiveError}</span>}
+          </div>
+        )}
+        {payroll && (
+          <label className="text-sm">
+            <input
+              type="checkbox"
+              disabled={!rates}
+              checked={apply}
+              onChange={(e) => toggle(e.target.checked)}
+            />{" "}
+            Preview dated labour costs with burden for non-imported time{" "}
+            {failed && "· Rates unavailable"}
+          </label>
+        )}
+        {apiEnabled && user && ["manager", "ceo"].includes(user.role) && (
+          <div className="fc-line">
+            <Link className="text-primary" href="/reconcile">
+              Review payments
+            </Link>
+            <button
+              className="btn btn-sm"
+              onClick={async () => {
+                try {
+                  const { url } = await authorizeQbo({ start: true });
+                  if (
+                    url &&
+                    new URL(url).origin === "https://appcenter.intuit.com"
+                  )
+                    location.assign(url);
+                } catch (e) {
+                  status((e as Error).message);
+                }
+              }}
+            >
+              Connect QuickBooks
+            </button>
+            {connection && <p role="alert">{connection}</p>}
+          </div>
+        )}
+        <div className="fc-line">
+          <h3>Receivables by invoice age</h3>
+          <button
+            className="btn btn-sm"
+            disabled={!valid}
+            onClick={() =>
+              downloadCSV(
+                "project-control",
+                labels,
+                projects.map((p) => [
+                  safeText(p.name),
+                  ...values(p).map((n) =>
+                    n == null ? "" : (n / 100).toFixed(2),
+                  ),
+                ]),
+              )
+            }
+          >
+            Export projects
+          </button>
+        </div>
+        <div className="fc-age">
+          {ageing.map((v, i) => (
+            <div key={i}>
+              <small>{["0–30", "31–60", "61–90", "91+"][i]} days</small>
+              <b>{dollars(v)}</b>
+            </div>
+          ))}
+        </div>
+        <div className="fc-scroll">
+          <table className="od-table">
+            <thead>
+              <tr>
+                {labels.map((x) => (
+                  <th key={x}>{x}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {projects.map((p) => (
+                <tr key={p.id}>
+                  <td>
+                    <Link
+                      className="text-primary"
+                      href={"/projects?id=" + p.id + "&view=Financials"}
+                    >
+                      {p.name}
+                    </Link>
+                  </td>
+                  {values(p).map((v, i) => (
+                    <td
+                      key={i}
+                      className={v != null && v < 0 ? "text-danger" : ""}
+                    >
+                      {v === null ? "Review" : dollars(v)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section className="card p-4 space-y-3">
+        <div className="fc-line">
+          <h3>Review queue · {matches.length}</h3>
+          <button
+            className="btn btn-sm"
+            onClick={() =>
+              downloadCSV(
+                "review-queue",
+                ["Reason", "WO", "Context", "Evidence"],
+                matches.map((f) => [
+                  f.kind,
+                  f.id,
+                  safeText(f.project),
+                  safeText(f.text),
+                ]),
+              )
+            }
+          >
+            Export queue
+          </button>
+        </div>
+        <p className="od-note">
+          All loaded jobs. Matches are suggestions. Verify the source before
+          moving money.
+        </p>
+        <div className="fc-line">
+          <select
+            className="field"
+            aria-label="Reason"
+            value={kind}
+            onChange={(e) => {
+              select(e.target.value);
+              more(40);
+            }}
+          >
+            {["All", ...new Set(flags.map((f) => f.kind))].map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </select>
+          <input
+            className="field"
+            placeholder="Find a job, supplier bill or project"
+            aria-label="Find exception"
+            value={query}
+            onChange={(e) => {
+              filter(e.target.value);
+              more(40);
+            }}
+          />
+        </div>
+        <div className="fc-scroll">
+          <table className="od-table">
+            <tbody>
+              {matches.slice(0, limit).map((f, i) => (
+                <tr key={i}>
+                  <td>
+                    <Link
+                      className="text-primary"
+                      href={"/work-orders/view?id=" + f.id}
+                    >
+                      #{f.id}
+                    </Link>
+                    <br />
+                    {f.kind}
+                  </td>
+                  <td>
+                    {f.project}
+                    <br />
+                    <small>{f.text}</small>
+                  </td>
+                  <td>
+                    {f.kind === "Transfer" && (
+                      <button
+                        className="btn btn-sm"
+                        onClick={() =>
+                          choose("Move cost", {
+                            Date: day,
+                            Notes: f.text.slice(0, 240),
+                            Project: String(
+                              s.projects.find((p) => p.woIds.includes(f.id))
+                                ?.id || "",
+                            ),
+                          })
+                        }
+                      >
+                        Review transfer
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {matches.length > limit && (
+          <button className="btn" onClick={() => more(limit + 80)}>
+            Show more
+          </button>
+        )}
+        {!matches.length && <p>No matching exceptions</p>}
+      </section>
+    </>
+  );
+}

@@ -72,3 +72,59 @@
     white-space: nowrap;
   }
 }
+.fc-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.fc-line .field {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 10rem;
+}
+.fc-age {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 0.7rem;
+  padding-block: 0.75rem;
+  border-block: 1px solid var(--border);
+}
+.fc-age b {
+  display: block;
+}
+.fc-age small,
+.fc-scroll small {
+  color: var(--text-2);
+}
+.fc-scroll {
+  max-height: 46vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.fc-scroll thead + tbody td:not(:first-child) {
+  white-space: nowrap;
+  text-align: right;
+}
+.fc-scroll thead + tbody td:first-child {
+  min-width: 12rem;
+}
+.fc-scroll tr > :first-child {
+  position: sticky;
+  left: 0;
+  background: var(--sunken);
+}
+.fc-scroll thead tr > :first-child {
+  z-index: 2;
+}
+.od nav {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 0.45rem;
+}
+.od nav button {
+  white-space: nowrap;
+}

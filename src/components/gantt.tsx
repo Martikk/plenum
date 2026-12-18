@@ -1,6 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import { datePlus, daysBetween } from "@/lib/planning";
+import { criticalChain, datePlus, daysBetween } from "@/lib/planning";
 import { ymd } from "@/lib/logic";
 import type { Milestone } from "@/lib/types";
 export function Gantt({
@@ -12,6 +12,8 @@ export function Gantt({
   edit: boolean;
   update: (id: number, patch: Partial<Milestone>) => void;
 }) {
+  const [critical, highlight] = useState(false);
+  const chain = criticalChain(items);
   const [zoom, setZoom] = useState(18);
   const [drag, setDrag] = useState<{
     id: number;
@@ -69,6 +71,16 @@ export function Gantt({
     <div className="space-y-2">
       <div className="flex flex-wrap justify-between items-center gap-2">
         <strong>Milestone plan</strong>
+        {chain.ids.size > 0 && (
+          <button
+            className="btn btn-sm"
+            aria-pressed={critical}
+            title="Longest dependency chain in calendar days without idle gaps"
+            onClick={() => highlight(!critical)}
+          >
+            {critical ? "Hide" : "Show"} critical path · {chain.days} days
+          </button>
+        )}
         <select
           className="field !w-36"
           aria-label="Gantt scale"
@@ -167,6 +179,10 @@ export function Gantt({
                         (1 + daysBetween(a, b) + (drag?.resize ? delta : 0)) *
                           px,
                       ),
+                      outline:
+                        critical && chain.ids.has(m.id)
+                          ? "3px solid var(--warn)"
+                          : "",
                       background: m.done ? "#167458" : "#2468ae",
                     }}
                     onKeyDown={(e) => {

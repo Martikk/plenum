@@ -72,3 +72,37 @@ export function handoverRows(p: Project, jobs: WorkOrder[]) {
     active: true,
   }));
 }
+
+// Calendar-day CPM under the single finish-to-start dependency model.
+// Explicit gaps are not effort. Highlight all branches tied for longest duration.
+export function criticalChain(items: Milestone[]) {
+  const map = new Map(items.map((m) => [m.id, m])),
+    length = new Map<number, number>();
+  const visit = (m: Milestone, path: Set<number>): number => {
+    if (length.has(m.id)) return length.get(m.id)!;
+    if (path.has(m.id)) return NaN;
+    const a = m.start || m.due,
+      b = m.due || m.start;
+    if (!a || !b || a > b) return NaN;
+    path.add(m.id);
+    const parent = m.afterId ? map.get(m.afterId) : undefined;
+    const n =
+      daysBetween(a, b) +
+      1 +
+      (parent ? visit(parent, path) : m.afterId ? NaN : 0);
+    length.set(m.id, n);
+    return n;
+  };
+  const days = Math.max(0, ...items.map((m) => visit(m, new Set())));
+  const ids = new Set<number>();
+  if (Number.isFinite(days))
+    for (const m of items)
+      if (length.get(m.id) === days) {
+        let step: Milestone | undefined = m;
+        while (step && !ids.has(step.id)) {
+          ids.add(step.id);
+          step = map.get(step.afterId ?? -1);
+        }
+      }
+  return { days, ids };
+}

@@ -27,6 +27,7 @@ export function candidates(
   date: string,
   hours: number,
   now = new Date(),
+  travelMinutes = 0,
 ) {
   const first = new Date(date + "T00:00");
   if (!Number.isFinite(+first) || hours <= 0 || hours > 8) return [];
@@ -54,15 +55,51 @@ export function candidates(
   // Imported staff may carry a default trade group even for non-field accounts.
   const field = new Set<number>();
   for (const job of jobs) {
-    if(job.kind !== "WO" || job.voided) continue;
+    if (job.kind !== "WO" || job.voided) continue;
     for (const r of job.roles) {
-      if(r.personId && ["Primary Tech","Secondary Tech","Team Leader"].includes(r.type)
-        && ["Complete","Responding","Incomplete"].includes(r.status)) field.add(r.personId);
+      if (
+        r.personId &&
+        ["Primary Tech", "Secondary Tech", "Team Leader"].includes(r.type) &&
+        ["Complete", "Responding", "Incomplete"].includes(r.status)
+      )
+        field.add(r.personId);
     }
   }
-  const eligible = staff.filter(p => !p.anonymizedAt && p.group!=="Office"
-    && !/\b(accounting|reception|payroll|bookkeeping|office admin|dispatcher)\b/i.test(p.name+" "+(p.title??""))
-    && (field.has(p.id) || !!p.skills?.length || !!p.teamLeaderId || p.group==="Apprentice"));
+  const eligible = staff.filter(
+    (p) =>
+      !p.anonymizedAt &&
+      p.group !== "Office" &&
+      !/\b(accounting|reception|payroll|bookkeeping|office admin|dispatcher)\b/i.test(
+        p.name + " " + (p.title ?? ""),
+      ) &&
+      (field.has(p.id) ||
+        !!p.skills?.length ||
+        !!p.teamLeaderId ||
+        p.group === "Apprentice"),
+  );
+  const target = jobs.find((w) => w.roles.includes(role));
+  const known = new Map<number, Set<number>>();
+  if (target)
+    for (const job of jobs) {
+      if (
+        job.id === target.id ||
+        job.kind !== "WO" ||
+        job.voided ||
+        !job.equipmentIds.some((id) => target.equipmentIds.includes(id))
+      )
+        continue;
+      for (const r of job.roles)
+        if (
+          r.personId &&
+          r.status === "Complete" &&
+          (!r.end || Date.parse(r.end) <= +now)
+        ) {
+          const set = known.get(r.personId) ?? new Set<number>();
+          set.add(job.id);
+          known.set(r.personId, set);
+        }
+    }
+  const buffer = Math.min(120, Math.max(0, travelMinutes)) * 60000;
   const learned = dispatchModel(role, eligible, jobs, now);
   return eligible
     .flatMap((p) => {
@@ -93,7 +130,10 @@ export function candidates(
           if (
             start < +now ||
             offDuring(off, p.id, day, m, m + hours * 60) ||
-            visits.some(([a, b]) => a < start + hours * 36e5 && b > start)
+            visits.some(
+              ([a, b]) =>
+                a < start + hours * 36e5 + buffer && b > start - buffer,
+            )
           )
             continue;
           return [
@@ -103,6 +143,7 @@ export function candidates(
               start,
               time: new Date(start).toTimeString().slice(0, 5),
               experience: learned?.id === p.id ? learned.count : 0,
+              familiar: known.get(p.id)?.size ?? 0,
               load: booked + held,
               matched: skills.filter((k) => !missing.includes(k)),
               missing,
@@ -116,6 +157,7 @@ export function candidates(
       (a, b) =>
         a.missing.length - b.missing.length ||
         a.day.localeCompare(b.day) ||
+        b.familiar - a.familiar ||
         b.experience - a.experience ||
         a.start - b.start ||
         a.load - b.load ||

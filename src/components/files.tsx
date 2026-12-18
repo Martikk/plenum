@@ -1,4 +1,5 @@
 "use client";
+import OfflineFiles from "./offline-files";
 import { useCan } from "@/lib/perms";
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
@@ -39,7 +40,7 @@ export function WOFiles({ woId, compact, linkedId }: { woId: number; compact?: b
   useEffect(() => { if (apiEnabled) load(); }, [load]);
 
   if (!apiEnabled) return <p className="text-ink-3 text-[13px]">Photo and file upload needs the API backend.</p>;
-  if (offline) return <p className="text-[13px]" style={{ color: "var(--warn)" }}>Photos and files need a connection — take them now with your camera app and add them here when you&apos;re back online.</p>;
+  if (offline) return <OfflineFiles woId={woId} refresh={load} />;
 
   const upload = async (list: FileList | null) => {
     if (!list?.length) return;
@@ -51,6 +52,7 @@ export function WOFiles({ woId, compact, linkedId }: { woId: number; compact?: b
 
   return (
     <div className={clsx(!compact && "card p-4")}>
+      <OfflineFiles woId={woId} refresh={load}/>
       {office && archive?.id === woId && archive.rows.length > 0 && (
         <details className="mb-3 text-[13px]">
           <summary className="cursor-pointer font-medium">Archived files ({archive.rows.length}) · Office only</summary>

@@ -76,10 +76,16 @@ export function predict(
     baseline = mae(() => base);
   if (!(error < baseline * 0.95)) return null;
   const value = fit(rows, label)(features);
+  const residuals = test
+    .map((r) => Math.abs(model(r.features) - r[label]))
+    .sort((a, b) => a - b);
+  const spread = residuals[Math.ceil(residuals.length * 0.8) - 1];
   return {
     value: Math.round(value * 100) / 100,
     count: rows.length,
     heldOut: test.length,
+    low: Math.max(0, value - spread),
+    high: value + spread,
     error,
     baseline,
   };

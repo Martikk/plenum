@@ -9,7 +9,13 @@ import {
 } from "react";
 import { PERSONAS, useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
-import { apiEnabled, operations, files } from "@/lib/api";
+import {
+  apiEnabled,
+  ensureArchive,
+  operations,
+  files,
+  authorizeQbo,
+} from "@/lib/api";
 import {
   money2,
   ymd,
@@ -32,11 +38,14 @@ import { payPeriod, PAY_RATE, DEFAULT_PAY_CODES } from "@/lib/payroll";
 import { downloadCSV } from "@/lib/csv";
 import { daysBetween } from "@/lib/planning";
 import { RefreshCw, ArrowUpRight, CheckCircle2 } from "lucide-react";
+import Finance from "./finance";
+import { pendingPayroll, effectiveRate, feeSchedule } from "@/lib/operations";
 import Routes from "./routes";
 import Takeoff from "./takeoff";
 import "./style.css";
 type View = Section | "Routes" | "Overview" | "Takeoff";
 const title: Record<View, string> = {
+  Finance: "Financial Control Center",
   Overview: "Today’s exceptions",
   Supply: "Purchasing & inventory",
   Fleet: "Fleet service",
@@ -60,7 +69,7 @@ const wo = (id: number) => (
   </Link>
 );
 const numberFields =
-  "Quantity UnitCost Subtotal Odometer Cost NextKm Minimum Amount Hours Rate Markup Year File Charge Life Acquisition".split(
+  "Quantity UnitCost Subtotal Odometer Cost NextKm Minimum Amount Hours Rate Markup Year File Charge Life Acquisition Burden Litres Net Gross Deductions Months".split(
     " ",
   );
 const dates = "Date Due Warranty Expected".split(" ");
@@ -87,6 +96,13 @@ const options: Record<string, string[]> = {
   ],
 };
 const names: Record<string, string> = {
+  Months: "Interval in months",
+  Gross: "Provider gross · CAD",
+  Net: "Provider net · CAD",
+  Group: "Multi-line order reference",
+  Target: "Destination project",
+  EntryID: "Journal entry to reverse",
+  Burden: "Employer burden %",
   Life: "Useful life · years",
   Acquisition: "Installed cost · CAD",
   RFQ: "Request reference",
@@ -114,10 +130,12 @@ function Table({
   rows: ReactNode[][];
   empty?: string;
 }) {
+  const [hidden, hide] = useState<string[]>([]);
+  const [sort, order] = useState({ index: -1, sign: 1 });
   const [filter, set] = useState("");
   const [page, go] = useState(0);
   const size = 50;
-  const shown = !filter
+  const matching = !filter
     ? rows
     : rows.filter(
         (row) =>
@@ -127,10 +145,51 @@ function Table({
               String(x).toLowerCase().includes(filter.toLowerCase()),
           ) || !filter,
       );
+  const readCell = (cell: ReactNode) =>
+    typeof cell === "string" || typeof cell === "number" ? String(cell) : "";
+  const shown =
+    sort.index < 0
+      ? matching
+      : [...matching].sort((a, b) => {
+          const x = readCell(a[sort.index]),
+            y = readCell(b[sort.index]);
+          const n = (s: string) => Number(s.replace(/[$,%]/g, ""));
+          return (
+            sort.sign *
+            (x && y && Number.isFinite(n(x)) && Number.isFinite(n(y))
+              ? n(x) - n(y)
+              : x.localeCompare(y, "en", { numeric: true }))
+          );
+        });
   const start =
     Math.min(page, Math.max(0, Math.ceil(shown.length / size) - 1)) * size;
   return (
     <div className="card overflow-hidden">
+      {heads.length > 4 && (
+        <details className="px-3 py-2 text-sm">
+          <summary className="cursor-pointer">
+            Columns · {heads.length - hidden.length} / {heads.length}
+          </summary>
+          <div className="flex flex-wrap gap-3 py-2">
+            {heads.slice(1).map((h) => (
+              <label key={h}>
+                <input
+                  type="checkbox"
+                  checked={!hidden.includes(h)}
+                  onChange={() =>
+                    hide(
+                      hidden.includes(h)
+                        ? hidden.filter((x) => x !== h)
+                        : [...hidden, h],
+                    )
+                  }
+                />{" "}
+                {h}
+              </label>
+            ))}
+          </div>
+        </details>
+      )}
       {rows.length > 5 && (
         <div className="px-3 py-2">
           <input
@@ -174,17 +233,51 @@ function Table({
         <table className="od-table">
           <thead>
             <tr>
-              {heads.map((h) => (
-                <th key={h}>{h}</th>
-              ))}
+              {heads.map(
+                (h, i) =>
+                  !hidden.includes(h) && (
+                    <th
+                      key={h}
+                      aria-sort={
+                        sort.index === i
+                          ? sort.sign === 1
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                    >
+                      {rows.some((r) => readCell(r[i])) ? (
+                        <button
+                          className="cursor-pointer"
+                          onClick={() => {
+                            order({
+                              index: i,
+                              sign: sort.index === i ? -sort.sign : 1,
+                            });
+                            go(0);
+                          }}
+                        >
+                          {h}
+                          {sort.index === i
+                            ? sort.sign === 1
+                              ? " ↑"
+                              : " ↓"
+                            : ""}
+                        </button>
+                      ) : (
+                        h
+                      )}
+                    </th>
+                  ),
+              )}
             </tr>
           </thead>
           <tbody>
             {shown.slice(start, start + size).map((r, i) => (
               <tr key={i}>
-                {r.map((x, j) => (
-                  <td key={j}>{x}</td>
-                ))}
+                {r.map(
+                  (x, j) => !hidden.includes(heads[j]) && <td key={j}>{x}</td>,
+                )}
               </tr>
             ))}
           </tbody>
@@ -200,11 +293,37 @@ function Table({
 }
 export default function Desk() {
   const can = useCan(),
+    [connection, status] = useState(""),
     [view, set] = useState<View>("Overview");
   useEffect(() => {
-    const a = new URLSearchParams(location.search).get("area") as Section;
-    if (sections.includes(a) && a !== "Time") set(a);
+    const params = new URLSearchParams(location.search);
+    if (
+      apiEnabled &&
+      params.has("state") &&
+      (params.has("code") || params.has("error"))
+    ) {
+      history.replaceState(null, "", location.pathname + "?area=Finance");
+      set("Finance");
+      status("Checking QuickBooks authorization…");
+      if (!params.has("code")) status("Authorization cancelled");
+      else
+        void authorizeQbo({
+          code: params.get("code")!,
+          realmId: params.get("realmId") || "",
+          state: params.get("state")!,
+        })
+          .then(() => status("QuickBooks connected"))
+          .catch((e) => status(e.message));
+      return;
+    }
+    const a = params.get("area") as Section;
+    if (sections.includes(a)) set(a);
   }, []);
+  if (
+    (view === "Finance" && !can("invoices.approve")) ||
+    (view === "Time" && !can("payroll.approve"))
+  )
+    return <Link href="/operations">Restricted view · Back to operations</Link>;
   if (!can("office.records")) return <p>Office access required.</p>;
   return (
     <div className="od p-4 md:p-6">
@@ -217,13 +336,26 @@ export default function Desk() {
       </div>
       <nav aria-label="Operations tools" className="flex flex-wrap gap-1 mb-5">
         {(["Overview", "Routes", ...sections, "Takeoff"] as View[])
-          .filter((k) => k !== "Time" || can("payroll.approve"))
+          .filter(
+            (k) =>
+              (k !== "Time" || can("payroll.approve")) &&
+              (k !== "Finance" || can("invoices.approve")),
+          )
           .map((k) => (
             <button
               key={k}
               className="od-tab"
               aria-pressed={view === k}
-              onClick={() => set(k)}
+              onClick={() => {
+                set(k);
+                history.replaceState(
+                  null,
+                  "",
+                  sections.includes(k as Section)
+                    ? "?area=" + k
+                    : location.pathname,
+                );
+              }}
             >
               {k === "Supply"
                 ? "Inventory & POs"
@@ -233,6 +365,11 @@ export default function Desk() {
             </button>
           ))}
       </nav>
+      {connection && (
+        <p role="status" className="my-2">
+          {connection}
+        </p>
+      )}
       {view === "Routes" ? (
         <Routes />
       ) : view === "Takeoff" ? (
@@ -411,6 +548,15 @@ function Workspace({ area }: { area: Section }) {
       )
         throw Error("Self approval is unavailable");
       const f = validate(rows, area, verb, values, manager);
+      if (area === "Time" && verb === "Close through") {
+        const pending = pendingPayroll(rows, s.workOrders, f.Date);
+        if (pending.length)
+          throw Error(
+            pending.length +
+              " unapproved time entries. Check WO / line " +
+              pending.slice(0, 5).join(", "),
+          );
+      }
       const entry = apiEnabled
         ? await operations.save(area, rows.length, verb, f)
         : {
@@ -433,9 +579,20 @@ function Workspace({ area }: { area: Section }) {
     }
   }
   const choices = useMemo<Record<string, string[][]>>(() => {
+    const employeeIds = new Set(
+      area === "Time"
+        ? s.workOrders.flatMap((w) => w.time.map((t) => t.personId))
+        : [],
+    );
     const sites = new Map(s.buildings.map((b) => [b.id, b.name]));
     const clients = new Map(s.orgs.map((o) => [o.id, o.name]));
     return {
+      Employee: s.people
+        .filter(
+          (p) => area === "Time" && (p.employeeNo || employeeIds.has(p.id)),
+        )
+        .map((p) => [String(p.id), p.name]),
+      Target: s.projects.map((p) => [String(p.id), p.name]),
       Equipment: (area === "Assets" || area === "Inspections"
         ? s.equipment
         : []
@@ -458,6 +615,7 @@ function Workspace({ area }: { area: Section }) {
   }, [
     area,
     s.buildings,
+    s.people,
     s.orgs,
     s.equipment,
     s.projects,
@@ -470,7 +628,7 @@ function Workspace({ area }: { area: Section }) {
     fail("");
     note("");
   }
-  const editor = area !== "Time" && (
+  const editor = (
     <aside className="card p-4 self-start space-y-3">
       <h3 className="font-semibold">Record activity</h3>
       <select
@@ -480,7 +638,18 @@ function Workspace({ area }: { area: Section }) {
         onChange={(e) => choose(e.target.value)}
       >
         {Object.keys(flows[area])
-          .filter((k) => manager || !["Approve", "Match bill"].includes(k))
+          .filter((k) => area !== "Time" || !["Approve", "Revoke"].includes(k))
+          .filter(
+            (k) =>
+              manager ||
+              ![
+                "Approve",
+                "Match bill",
+                "Supplier return",
+                "Release",
+                "Recall",
+              ].includes(k),
+          )
           .map((k) => (
             <option key={k}>{k}</option>
           ))}
@@ -489,6 +658,15 @@ function Workspace({ area }: { area: Section }) {
         className="grid gap-3"
         onSubmit={(e) => {
           e.preventDefault();
+          if (
+            action === "Close through" &&
+            !confirm(
+              "Lock this journal through " +
+                fields.Date +
+                "? Earlier entries cannot be added or revoked.",
+            )
+          )
+            return;
           void save(action, fields);
         }}
       >
@@ -516,7 +694,9 @@ function Workspace({ area }: { area: Section }) {
           return (
             <label key={name}>
               <span className="label block mb-1">
-                {names[name] || name}
+                {action === "Set rate" && name === "Cost"
+                  ? "Direct cost per hour before burden"
+                  : names[name] || name}
                 {!props.required ? " (optional)" : ""}
               </span>
               {list ? (
@@ -550,6 +730,18 @@ function Workspace({ area }: { area: Section }) {
             </label>
           );
         })}
+        {action === "Pay statement" && (
+          <p className="od-note">
+            Use Date and Due for the first and last day of the pay period. Enter
+            the amounts from the payroll provider. No payout is initiated.
+          </p>
+        )}
+        {action === "Fixed fee" && (
+          <p className="od-note">
+            Enter the first charge date, final billing date and pre-tax amount
+            per cycle. Schedules are for review and never issue invoices.
+          </p>
+        )}
         {action === "Assembly" && (
           <strong>
             Before tax ·{" "}
@@ -600,7 +792,7 @@ function Workspace({ area }: { area: Section }) {
       <div className={editor ? "od-layout" : ""}>
         <div className="min-w-0 space-y-4">
           {ready && <Summary {...{ area, rows, save, choose, busy }} />}
-          {area !== "Time" && ready && (
+          {ready && (
             <>
               <h3 className="font-semibold mt-4">Activity · {rows.length}</h3>
               <Table
@@ -609,7 +801,7 @@ function Workspace({ area }: { area: Section }) {
                   .slice()
                   .reverse()
                   .map((e) => [
-                    e.action,
+                    "#" + e.id + " · " + e.action,
                     Object.entries(e.fields)
                       .map(([k, v]) => k + " " + v)
                       .join(" · "),
@@ -637,6 +829,8 @@ function Summary({ area, rows, choose, save, busy }: Props) {
   const s = useStore(),
     day = today(),
     [offset, shift] = useState(0),
+    [checking, check] = useState(false),
+    [coverage, report] = useState({ from: "", text: "" }),
     [rates, rate] = useState<Fields>({}),
     [problem, warn] = useState("");
   const can = useCan();
@@ -654,6 +848,10 @@ function Summary({ area, rows, choose, save, busy }: Props) {
         ? "Today"
         : date + " · " + diff + " days";
   };
+  if (area === "Finance")
+    return (
+      <Finance rows={rows} choose={choose} payroll={can("payroll.approve")} />
+    );
   if (area === "Supply") {
     const bins = new Map<string, Fields>();
     for (const { fields: f } of rows)
@@ -662,8 +860,9 @@ function Summary({ area, rows, choose, save, busy }: Props) {
     return (
       <>
         <p className="od-note">
-          Use one PO per line. Receiving adds stock. Issues track movement only.
-          Record job costing in Work Orders.
+          Assign each line a unique PO and reuse the group for one supplier.
+          Match partial receipts by quantity. Issues track movement only. Record
+          job costing in Work Orders.
         </p>
         <h3>Supplier comparison</h3>
         <Table
@@ -772,13 +971,16 @@ function Summary({ area, rows, choose, save, busy }: Props) {
                       0,
                     ) / 100;
               const amount = Math.round(+f.Quantity * +f.UnitCost * 100) / 100;
+              const billed = po
+                .filter((e) => e.action === "Match bill")
+                .reduce((n, e) => n + Number(e.fields.Quantity), 0);
               return [
-                f.PO,
+                [f.Group, f.PO].filter(Boolean).join(" / "),
                 f.Supplier,
                 f.SKU,
                 qty + " / " + f.Quantity,
                 cash(amount),
-                po.some((e) => e.action === "Match bill")
+                billed + 1e-8 >= +f.Quantity
                   ? "Matched"
                   : qty < +f.Quantity
                     ? edit("Receive", {
@@ -788,8 +990,11 @@ function Summary({ area, rows, choose, save, busy }: Props) {
                     : can("invoices.approve")
                       ? edit("Match bill", {
                           PO: f.PO,
-                          Quantity: f.Quantity,
-                          Subtotal: String(amount),
+                          Quantity: (+f.Quantity - billed).toFixed(2),
+                          Subtotal: (
+                            (+f.Quantity - billed) *
+                            +f.UnitCost
+                          ).toFixed(2),
                         })
                       : "Awaiting review",
               ];
@@ -805,6 +1010,8 @@ function Summary({ area, rows, choose, save, busy }: Props) {
           "Vehicle",
           "Last km",
           "Recorded costs",
+          "Fuel · L",
+          "Cost / km since first log",
           "Next service",
           "Due",
           "Action",
@@ -819,6 +1026,17 @@ function Summary({ area, rows, choose, save, busy }: Props) {
             f.Vehicle,
             f.Odometer,
             cash(history.reduce((sum, e) => sum + Number(e.fields.Cost), 0)),
+            history
+              .reduce((v, e) => v + Number(e.fields.Litres || 0), 0)
+              .toFixed(1),
+            +f.Odometer > +history[0].fields.Odometer
+              ? cash(
+                  history
+                    .slice(1)
+                    .reduce((v, e) => v + Number(e.fields.Cost), 0) /
+                    (+f.Odometer - +history[0].fields.Odometer),
+                )
+              : "—",
             km == null
               ? "Set interval"
               : km <= 0
@@ -895,6 +1113,7 @@ function Summary({ area, rows, choose, save, busy }: Props) {
             "Service jobs",
             "Direct cost",
             "Plan",
+            "Warranty",
             "Review",
           ]}
           rows={s.equipment.map((e) => {
@@ -927,6 +1146,7 @@ function Summary({ area, rows, choose, save, busy }: Props) {
                 ? "Check costs"
                 : cash(amounts.reduce<number>((n, v) => n + (v ?? 0), 0)),
               f ? f.Year + " · " + cash(+f.Amount) + " · " + f.Condition : "—",
+              due(f?.Warranty),
               edit("Plan", { Equipment: String(e.id), ...f, Publish: "No" }),
             ];
           })}
@@ -946,16 +1166,45 @@ function Summary({ area, rows, choose, save, busy }: Props) {
             "Project",
             "Issued",
             "Direct cost",
+            "Held",
+            "Subcontracts",
+            "Open defects",
+            "Baseline finish",
             "Cost to finish",
             "Overdue items",
             "Plan",
           ]}
           rows={s.projects.map((p) => {
             const r = projectRollup(p, s);
+            const log = rows.filter((e) => +e.fields.Project === p.id);
+            const held = log.reduce(
+              (v, e) =>
+                v +
+                (e.action === "Holdback"
+                  ? 1
+                  : e.action === "Release"
+                    ? -1
+                    : 0) *
+                  Number(e.fields.Amount || 0),
+              0,
+            );
+
             return [
               p.name,
               cash(r.invoiced),
               r.incomplete || r.missing ? "Check costs" : cash(r.cost),
+              cash(held),
+              cash(
+                log
+                  .filter((e) => e.action === "Subcontract")
+                  .reduce((n, e) => n + Number(e.fields.Amount), 0),
+              ),
+              latest(
+                log.filter((e) => ["Deficiency", "Resolve"].includes(e.action)),
+                "Code",
+              ).filter((e) => e.action === "Deficiency").length,
+              log.filter((e) => e.action === "Schedule baseline").at(-1)?.fields
+                .Due || "—",
               p.forecast?.length
                 ? cash(
                     p.forecast.reduce(
@@ -996,6 +1245,7 @@ function Summary({ area, rows, choose, save, busy }: Props) {
             "Revenue",
             "Cost",
             "Margin",
+            "Scheduled fees to date",
             "Renewal stage",
             "Next step",
           ]}
@@ -1004,7 +1254,17 @@ function Summary({ area, rows, choose, save, busy }: Props) {
             .sort((a, b) => (a.end || "z").localeCompare(b.end || "z"))
             .map((c) => {
               const renewal = rows
-                .filter((r) => r.fields.Contract === String(c.id))
+                .filter(
+                  (r) =>
+                    r.action === "Renewal" &&
+                    r.fields.Contract === String(c.id),
+                )
+                .at(-1)?.fields;
+              const fee = rows
+                .filter(
+                  (r) =>
+                    r.action === "Fixed fee" && +r.fields.Contract === c.id,
+                )
                 .at(-1)?.fields;
               const jobs = s.workOrders.filter(
                 (w) => w.kind === "WO" && w.contractId === c.id,
@@ -1033,6 +1293,14 @@ function Summary({ area, rows, choose, save, busy }: Props) {
                 unknown || !rev
                   ? "—"
                   : (((rev - cost) / rev) * 100).toFixed(1) + "%",
+                fee
+                  ? cash(feeSchedule(fee, day).length * +fee.Amount)
+                  : edit("Fixed fee", {
+                      Contract: String(c.id),
+                      Date: c.start,
+                      Due: c.end || day,
+                      Months: "1",
+                    }),
                 renewal
                   ? renewal.Stage +
                     " · " +
@@ -1077,11 +1345,15 @@ function Summary({ area, rows, choose, save, busy }: Props) {
               f.Document,
               f.Revision,
               f.Owner,
-              related.at(-1)?.action === "Issue"
-                ? "Issued"
-                : approved
-                  ? "Approved"
-                  : "Pending",
+              related.at(-1)?.action === "Recall"
+                ? "Recalled"
+                : related.at(-1)?.action === "Acknowledge"
+                  ? "Acknowledged"
+                  : related.at(-1)?.action === "Issue"
+                    ? "Issued"
+                    : approved
+                      ? "Approved"
+                      : "Pending",
               <button
                 key={f.File}
                 className="btn"
@@ -1134,16 +1406,109 @@ function Summary({ area, rows, choose, save, busy }: Props) {
           const valid =
             last?.action === "Approve" &&
             Object.entries(input).every(([k, v]) => last.fields[k] === v);
-          const base = valid ? last.fields.Rate : rates[input.Employee] || "";
+          const dated = effectiveRate(rows, input.Employee, input.Date);
+          const base = valid
+            ? last.fields.Rate
+            : (dated?.Rate ?? rates[w.id + "-" + t.id] ?? "");
           const gross =
             Math.round(Number(base) * PAY_RATE[t.type] * t.hours * 100) / 100;
           return { p, t, w, input, base, gross, valid, last };
         }),
     );
     const approved = lines.filter((l) => l.valid);
+    const grossByEmployee = new Map<string, number>();
+    for (const l of approved)
+      grossByEmployee.set(
+        l.input.Employee,
+        (grossByEmployee.get(l.input.Employee) || 0) +
+          Math.round(l.gross * 100),
+      );
+    const statements = rows.filter(
+      (e) =>
+        e.action === "Pay statement" &&
+        e.fields.Date === from &&
+        e.fields.Due === to,
+    );
+    const employees = [
+      ...new Set([
+        ...grossByEmployee.keys(),
+        ...statements.map((e) => e.fields.Employee),
+      ]),
+    ];
+    const closed = rows.filter((e) => e.action === "Close through").at(-1)
+      ?.fields.Date;
     return (
       <>
         <div className="flex flex-wrap gap-3 items-center">
+          <input
+            aria-label="Pay period containing"
+            type="date"
+            className="field !w-auto"
+            value={from}
+            onChange={(e) => {
+              if (e.target.value)
+                shift(
+                  Math.floor(
+                    daysBetween(
+                      payPeriod(day, s.settings.payroll)[0],
+                      e.target.value,
+                    ) /
+                      (daysBetween(from, to) + 1),
+                  ),
+                );
+            }}
+          />
+          {apiEnabled && (
+            <>
+              <button
+                className="btn"
+                disabled={checking}
+                onClick={async () => {
+                  check(true);
+                  try {
+                    const ids = await operations.payrollJobs(from, to);
+                    const loaded = new Set(
+                      useStore.getState().workOrders.map((w) => w.id),
+                    );
+                    const missing = ids.filter((id) => !loaded.has(id));
+                    for (let i = 0; i < missing.length; i += 200)
+                      await ensureArchive({
+                        ids: missing.slice(i, i + 200).join(","),
+                      });
+                    const current = new Set(
+                      useStore.getState().workOrders.map((w) => w.id),
+                    );
+                    const count = ids.filter((id) => !current.has(id)).length;
+                    report({
+                      from,
+                      text: count
+                        ? count + " jobs unavailable. Check voided jobs."
+                        : ids.length + " jobs in period · all loaded",
+                    });
+                  } catch {
+                    report({
+                      from,
+                      text: "Cannot verify archived jobs. Retry before exporting.",
+                    });
+                  } finally {
+                    check(false);
+                  }
+                }}
+              >
+                {checking ? "Checking…" : "Check archive for period"}
+              </button>
+              <span role="status">
+                {coverage.from === from ? coverage.text : "Loaded jobs only"}
+              </span>
+            </>
+          )}
+          <p className="w-full od-note">
+            Approved gross {cash(approved.reduce((n, l) => n + l.gross, 0))} ·{" "}
+            {approved.length} of {lines.length} lines ·{" "}
+            {lines.filter((l) => !l.base).length} without wages.{" "}
+            {closed && "Locked through " + closed} Wage history supplies
+            unapproved lines. Approved wages stay fixed.
+          </p>
           <button className="btn" onClick={() => shift(offset - 1)}>
             Previous
           </button>
@@ -1196,6 +1561,39 @@ function Summary({ area, rows, choose, save, busy }: Props) {
             Export approved
           </button>
         </div>
+        {employees.length > 0 && (
+          <Table
+            heads={[
+              "Employee",
+              "Approved gross",
+              "Provider gross",
+              "Deductions",
+              "Net",
+              "Variance",
+            ]}
+            rows={employees.map((id) => {
+              const v = statements.find(
+                  (e) => e.fields.Employee === id,
+                )?.fields,
+                amount = (grossByEmployee.get(id) || 0) / 100;
+              return [
+                s.people.find((p) => p.id === +id)?.name || id,
+                cash(amount),
+                v ? cash(+v.Gross) : "—",
+                v ? cash(+v.Deductions) : "—",
+                v ? cash(+v.Net) : "—",
+                v
+                  ? cash(+v.Gross - amount)
+                  : edit("Pay statement", {
+                      Employee: id,
+                      Date: from,
+                      Due: to,
+                      Gross: amount.toFixed(2),
+                    }),
+              ];
+            })}
+          />
+        )}
         <p className="od-note">
           {approved.length} approved ·{" "}
           {cash(approved.reduce((n, l) => n + l.gross, 0))} gross before
@@ -1229,9 +1627,10 @@ function Summary({ area, rows, choose, save, busy }: Props) {
                 min="0"
                 step=".01"
                 aria-label={"Hourly pay for " + p?.name + " on " + t.date}
+                readOnly={!!effectiveRate(rows, input.Employee, input.Date)}
                 value={base}
                 onChange={(e) =>
-                  rate({ ...rates, [t.personId]: e.target.value })
+                  rate({ ...rates, [w.id + "-" + t.id]: e.target.value })
                 }
               />
             ),
@@ -1239,12 +1638,23 @@ function Summary({ area, rows, choose, save, busy }: Props) {
             <button
               key={t.id}
               className="btn btn-sm"
-              disabled={busy || !(+base > 0)}
+              disabled={
+                busy ||
+                (last?.action !== "Approve" && !(+base > 0)) ||
+                !!(closed && input.Date <= closed)
+              }
               onClick={() =>
-                save(valid ? "Revoke" : "Approve", { ...input, Rate: base })
+                save(last?.action === "Approve" ? "Revoke" : "Approve", {
+                  ...input,
+                  Rate: base,
+                })
               }
             >
-              {valid ? "Revoke · " + last?.by : "Approve"}
+              {valid
+                ? "Revoke · " + last?.by
+                : last?.action === "Approve"
+                  ? "Revoke outdated approval"
+                  : "Approve"}
             </button>,
           ])}
         />
