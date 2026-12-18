@@ -147,6 +147,51 @@ export function ProjectRegister({ project, edit }: Props) {
                 " · Overdue"}
             </span>
           </div>
+          {edit && (
+            <form
+              className="flex flex-wrap gap-2 items-center"
+              key={[x.id, x.ownerId, x.due].join("-")}
+              onSubmit={(e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                save(
+                  entries.map((item) =>
+                    item.id === x.id
+                      ? {
+                          ...item,
+                          ownerId: Number(f.get("owner")) || undefined,
+                          due: String(f.get("due")) || undefined,
+                        }
+                      : item,
+                  ),
+                );
+              }}
+            >
+              <select
+                name="owner"
+                aria-label={"Entry " + x.id + " owner"}
+                defaultValue={x.ownerId || ""}
+                className="field !w-40"
+              >
+                <option value="">Unassigned</option>
+                {s.people
+                  .filter((y) => y.kind === "staff" || y.id === x.ownerId)
+                  .map((y) => (
+                    <option value={y.id} key={y.id}>
+                      {y.name}
+                    </option>
+                  ))}
+              </select>
+              <input
+                type="date"
+                aria-label={"Entry " + x.id + " due"}
+                name="due"
+                className="field !w-40"
+                defaultValue={x.due}
+              />
+              <button className="btn btn-sm">Assign</button>
+            </form>
+          )}
           {x.amountCents != null && (
             <span className="num">{money2(x.amountCents / 100)}</span>
           )}

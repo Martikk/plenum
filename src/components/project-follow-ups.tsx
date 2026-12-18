@@ -16,7 +16,7 @@ import {
 } from "@/lib/follow-ups";
 import { orderQueue } from "@/lib/purchasing";
 import type { Project, WorkOrder } from "@/lib/types";
-import { tradeTotals } from "@/lib/trades";
+import { tradeTotals, sourceTrades } from "@/lib/trades";
 import { Manual } from "./project-pdf";
 
 type Props = { project: Project; jobs: WorkOrder[] };
@@ -32,6 +32,7 @@ export function Brief({
       .flatMap((w) => w.materials)
       .filter((m) => orderQueue(m) === "verify").length;
   const L = useLookups(),
+    linked = sourceTrades(jobs),
     t = tradeTotals(p.trades || []);
   const r = (p.register || [])
     .filter((x) => ["Open", "Submitted"].includes(x.state))
@@ -69,8 +70,12 @@ export function Brief({
           ],
           [
             "Subtrades",
-            money2(t.committed) + " awarded",
-            money2(t.billed) + " billed · " + t.flags + " alerts",
+            p.trades?.length
+              ? money2(t.committed) + " awarded"
+              : linked.length + " linked lines",
+            p.trades?.length
+              ? money2(t.billed) + " billed · " + t.flags + " alerts"
+              : linked.filter((x) => !x.m.unitCost).length + " without price",
           ],
           [
             "O&M",

@@ -85,3 +85,14 @@ export function docError(rows: Trade[], t: Trade, d: TradeDoc) {
     return "This vendor reference is already recorded in this project.";
   return "";
 }
+
+export function sourceTrades(jobs: import("./types").WorkOrder[]) {
+  return jobs.flatMap((w) => [
+    ...w.materials
+      .filter((m) => m.type === "Subtrade")
+      .map((m) => ({ wo: w.id, m, quote: w.kind === "QO" })),
+    ...(w.quotedMaterials || [])
+      .filter((m) => m.type === "Subtrade")
+      .map((m) => ({ wo: w.id, m, quote: true })),
+  ]);
+}

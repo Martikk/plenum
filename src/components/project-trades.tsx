@@ -4,6 +4,7 @@ import { files, recordFiles, apiEnabled } from "@/lib/api";
 import { useStore, useLookups } from "@/lib/store";
 import { money2, ymd } from "@/lib/logic";
 import {
+  sourceTrades,
   docError,
   tradeBalance,
   key,
@@ -27,6 +28,13 @@ export function Trades({
     [busy, set] = useState(false),
     [error, fail] = useState(""),
     [q, find] = useState("");
+  const source = sourceTrades(jobs);
+  const filtered = source.filter(({ wo, m }) =>
+    [wo, m.item, m.vendor, m.vendorInvoice, m.orderRef]
+      .join(" ")
+      .toLowerCase()
+      .includes(q.trim().toLowerCase()),
+  );
   function save(t: Trade) {
     const current = useStore.getState().projects.find((x) => x.id === p.id);
     if (!current || current.updatedAt !== p.updatedAt) {
@@ -45,7 +53,9 @@ export function Trades({
   return (
     <div className="space-y-3">
       <div className="flex justify-between flex-wrap gap-2">
-        <h2 className="font-semibold">Subtrades · {rows.length} packages</h2>
+        <h2 id="trade-start" className="font-semibold">
+          Subtrades · {rows.length} packages
+        </h2>
         {!form && (
           <button className="btn btn-primary" onClick={() => edit({})}>
             + Add subtrade
@@ -172,6 +182,84 @@ export function Trades({
         value={q}
         onChange={(e) => find(e.target.value)}
       />
+      {source.length > 0 && (
+        <details open={!rows.length} className="rounded-lg p-3 bg-sunken">
+          <summary className="cursor-pointer font-medium">
+            Linked work & quote lines · {filtered.length} ·{" "}
+            {filtered.filter((x) => !x.m.unitCost).length} without price
+          </summary>
+          <p className="text-ink-2 py-2">
+            Original line amounts before tax. One bill can cover several lines.
+            Package totals above or below exclude these references to prevent
+            double counting.
+          </p>
+          <div className="max-h-96 overflow-auto divide-y divide-line">
+            {filtered.map(({ wo, m, quote }, i) => (
+              <div
+                className="grid gap-2 sm:grid-cols-3 py-2 break-words"
+                key={i}
+              >
+                <div>
+                  <Link
+                    className="text-primary"
+                    href={"/work-orders/view?id=" + wo}
+                  >
+                    #{wo} · {quote ? "Estimate" : "Work order"} →
+                  </Link>
+                  <strong className="block">
+                    {m.vendor || "Unknown vendor"}
+                  </strong>
+                  {m.item}
+                </div>
+                <div>
+                  {m.orderRef && <p>PO {m.orderRef}</p>}
+                  {!quote && (
+                    <p>
+                      {m.vendorInvoice
+                        ? "Bill " + m.vendorInvoice
+                        : "No bill reference"}{" "}
+                      {m.vendorInvoiceDate}
+                    </p>
+                  )}
+                  {m.reconciledAt
+                    ? "Cost checked"
+                    : m.vendorInvoice
+                      ? "Check cost"
+                      : m.status}
+                </div>
+                <div>
+                  <strong>
+                    {m.unitCost ? money2(m.qty * m.unitCost) : "Check price"}
+                  </strong>
+                  {!form && !busy && (
+                    <button
+                      className="btn btn-sm block mt-1"
+                      onClick={() => {
+                        edit({
+                          vendor: m.vendor,
+                          scope: m.item.slice(0, 240),
+                          wo:
+                            jobs.find((w) => w.id === wo)?.kind === "WO"
+                              ? wo
+                              : undefined,
+                          next: quote
+                            ? "Confirm award"
+                            : "Verify supplier bill " + (m.vendorInvoice || ""),
+                        });
+                        document
+                          .getElementById("trade-start")
+                          ?.scrollIntoView({ block: "center" });
+                      }}
+                    >
+                      Start package
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
       {rows
         .filter((t) =>
           [t.vendor, t.scope, t.wo, ...t.docs.map((x) => x.ref)]
