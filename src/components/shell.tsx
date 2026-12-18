@@ -45,6 +45,7 @@ const TECH_NAV = ["/my", "/map", "/dispatch", "/knowledge", "/help"];
 const NAV = [
   { href: "/", label: "Today", icon: LayoutDashboard },
   { href: "/my", label: "My jobs", icon: Smartphone },
+  {href:"/operations",label:"Operations desk",icon:ClipboardCheck,perm:"office.records" as const},
   {href:"/inbox",label:"Inbox",icon:MessageSquare,perm:"office.records" as const},
   {href:"/documents",label:"Documents",icon:FolderKanban,perm:"office.records" as const},
   { href: "/dispatch", label: "Dispatch", icon: CalendarRange },
@@ -316,7 +317,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </Link>
         <nav className="p-2 flex-1 space-y-0.5 overflow-y-auto">
           {[
-            ["Workspace", ["/", "/inbox", "/documents", "/my", "/search"]],
+            ["Workspace", ["/", "/operations", "/inbox", "/documents", "/my", "/search"]],
             ["Operations", ["/dispatch", "/map", "/work-orders", "/projects", "/maintenance", "/issues"]],
             ["Customers", ["/orgs", "/people", "/buildings", "/equipment", "/portal"]],
             ["Commercial", ["/quotes", "/contracts", "/purchasing", "/invoices", "/pricebook", "/reconcile", "/exports"]],

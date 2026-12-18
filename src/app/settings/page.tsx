@@ -31,11 +31,14 @@ export default function Settings() {
     mInst: s.settings.marginThresholds?.Installation != null ? String(pctIn(s.settings.marginThresholds.Installation)) : "", mMaint: s.settings.marginThresholds?.Maintenance != null ? String(pctIn(s.settings.marginThresholds.Maintenance)) : "",
     j: s.settings.labourCost.Journeyman, a: s.settings.labourCost.Apprentice, o: s.settings.labourCost.Office,
   });
+  const [target, setTarget] = useState(String(pctIn(s.settings.renewalMargin ?? 0.30)));
+  const [push, setPush] = useState(s.settings.operationsPush);
+  const invalidTarget = !/^\d{1,2}(\.\d)?$/.test(target);
   const [saved, setSaved] = useState(false);
   const save = () => {
     // Keep every other setting: this form owns only taxes, margin and labour cost (saving it used to drop the rest).
     const byType = { ...(f.mInst.trim() ? { Installation: Number(f.mInst) / 100 } : {}), ...(f.mMaint.trim() ? { Maintenance: Number(f.mMaint) / 100 } : {}) };
-    s.setSettings({ ...s.settings, pst: f.pst / 100, gst: f.gst / 100, marginThreshold: f.margin / 100, marginThresholds: byType, labourCost: { Journeyman: f.j, Apprentice: f.a, Office: f.o } });
+    s.setSettings({ ...s.settings, renewalMargin: Number(target)/100, operationsPush: push, pst: f.pst / 100, gst: f.gst / 100, marginThreshold: f.margin / 100, marginThresholds: byType, labourCost: { Journeyman: f.j, Apprentice: f.a, Office: f.o } });
     setSaved(true); setTimeout(() => setSaved(false), 2500);
   };
   const num = (k: keyof typeof f, label: string, hint: string, suffix: string) => (
@@ -78,9 +81,20 @@ export default function Settings() {
           {num("o", "Office", `Default ${DEFAULT_SETTINGS.labourCost.Office}`, "$/h")}
         </div>
       </section>
+      <section className="card p-4 space-y-3">
+        <h2 className="font-semibold">Service operations</h2>
+        <p className="text-ink-2 text-sm">British Columbia, Canada · CAD · Vancouver time for route planning and reminders</p>
+        <label className="block text-sm">Renewal gross margin (%)
+          <input className="field num mt-1 max-w-40 block" type="number" min="0" max="99.9" step="0.1" disabled={!canEdit} value={target} aria-invalid={invalidTarget} onChange={e=>{setTarget(e.target.value);setSaved(false)}} />
+        </label>
+        {invalidTarget ? <p role="alert">Enter 0 to 99.9 with up to one decimal place.</p> :
+          <p className="text-sm text-ink-2">For $1,000 in direct costs, suggest {(1000/(1-Number(target)/100)).toLocaleString("en-CA",{style:"currency",currency:"CAD"})} before GST. Existing offers stay unchanged.</p>}
+        <label className="flex gap-2 items-center text-sm"><input type="checkbox" disabled={!canEdit} checked={push??false} onChange={e=>{setPush(e.target.checked);setSaved(false)}}/>Push reminders for renewals, fleet service and safety reviews</label>
+        <p className="text-sm text-ink-2">Office staff must also enable notifications on their devices. Reminders run only in live companies.</p>
+      </section>
       {canEdit && (
         <div className="flex items-center gap-3">
-          <button className="btn btn-primary" onClick={save}>Save settings</button>
+          <button className="btn btn-primary" disabled={invalidTarget} onClick={save}>Save settings</button>
           {saved && <span className="inline-flex items-center gap-1" style={{ color: "var(--ok)" }}><Check size={15} />Saved</span>}
         </div>
       )}

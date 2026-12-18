@@ -1,4 +1,6 @@
 "use client";
+import { directions, stopLocation } from "@/lib/bc-routes";
+import { ScanPart } from "@/components/scan-part";
 import { FieldLog } from "@/components/field-log";
 import { HoursSummary } from "@/components/hours-summary";
 import { PreAuthNote } from "@/components/contract-parties";
@@ -59,7 +61,7 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
             {w.requestedOnline.preferred && <p>Preferred time / access · {w.requestedOnline.preferred}</p>}
           </div>}
           <div className="grid grid-cols-2 gap-2">
-            <a className="btn justify-center !h-11" href={`https://maps.google.com/?q=${encodeURIComponent(`${b.address}, ${b.city}`)}`} target="_blank" rel="noreferrer"><MapPin size={16} />Map</a>
+            <a className="btn justify-center !h-11" href={directions([stopLocation(b)])[0]} target="_blank" rel="noreferrer"><MapPin size={16} />Google Maps</a>
             {contact ? <a className="btn justify-center !h-11" href={`tel:${contact.phone}`}><Phone size={16} />{contact.name.split(" ")[0]}</a>
               : <Link className="btn justify-center !h-11" href={`/work-orders/view?id=${w.id}`}><FileText size={16} />Full WO</Link>}
           </div>
@@ -127,11 +129,12 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
                 {m.status === "Ordered-Tech" && <button className="btn btn-sm !h-8" onClick={() => s.updateMaterials([{ woId: w.id, matId: m.id }], { status: "Tech Received" })}>Received</button>}
               </li>); })}</ul>}
             <div className="flex flex-wrap gap-2">
+              <ScanPart onScan={item=>setMat(prev=>({...prev,item}))}/>
               <input className="field !h-10 flex-1 min-w-40" list="pricebook-my" placeholder="Part / material" value={mat.item} onChange={(e) => setMat({ ...mat, item: e.target.value })} />
               <input type="number" inputMode="numeric" className="field !h-10 !w-16 num" aria-label="Quantity" value={mat.qty} onChange={(e) => setMat({ ...mat, qty: Number(e.target.value) })} />
               <select className="field !h-10 !w-auto" aria-label="Where it comes from" value={src} onChange={(e) => setSrc(e.target.value as typeof src)}>
                 <option value="Taken from Truck">From my truck</option><option value="Tech to Order">I&apos;ll order it</option><option value="Office to Order">Office to order</option></select>
-              <button className="btn !h-10" disabled={!mat.item} onClick={() => { const hit = findPrice(s.priceBook, mat.item); s.addMaterial(w.id, withStatus({ id: 0, type: hit?.type ?? "Parts", item: hit?.name ?? mat.item, qty: mat.qty, unitCost: hit?.unitCost ?? null, vendor: hit?.vendor, personId: me }, src), false); setMat({ item: "", qty: 1 }); }}>Add</button>
+              <button className="btn !h-10" disabled={!mat.item.trim() || !(mat.qty>0)} onClick={() => { const hit = findPrice(s.priceBook, mat.item); s.addMaterial(w.id, withStatus({ id: 0, type: hit?.type ?? "Parts", item: hit?.name ?? mat.item, qty: mat.qty, unitCost: hit?.unitCost ?? null, vendor: hit?.vendor, personId: me }, src), false); setMat({ item: "", qty: 1 }); }}>Add</button>
             </div>
             <datalist id="pricebook-my">{s.priceBook.map((p) => <option key={p.id} value={p.name} />)}</datalist>
             <p className="text-[12px] text-ink-3 mt-1">Pick from the list to use the price book cost; anything else the office prices from the supplier invoice.</p>

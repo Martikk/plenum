@@ -13,7 +13,7 @@ import { Empty } from "@/components/ui";
 import { SharedDocument } from "./document";
 import "./portal.css";
 
-type Tab = "documents" | "requests" | "quotes" | "reports" | "invoices" | "equipment";
+type Tab = "budget" | "documents" | "requests" | "quotes" | "reports" | "invoices" | "equipment";
 
 function Pill({ tone, children }: { tone: string; children: React.ReactNode }) {
   return <span className="text-[12px] font-medium rounded-full px-2 py-0.5" style={{ color: `var(--s-${tone})`, background: `var(--s-${tone}-bg)` }}>{children}</span>;
@@ -141,6 +141,7 @@ export default function Portal() {
     ["reports", "Service reports", <ClipboardCheck key="i" size={16} />, data?.reports.length ?? 0],
     ["documents","Documents",<FileText key="d" size={16}/>,documents.length],
     ["invoices", "Invoices", <Receipt key="i" size={16} />, data?.invoices.length ?? 0],
+    ["budget","Capital plan",<ClipboardCheck key="budget" size={16}/>,data?.plans?.length??0],
     ["equipment", "Equipment", <Cog key="i" size={16} />, data?.equipment?.length ?? 0],
   ];
 
@@ -195,6 +196,14 @@ export default function Portal() {
             <h2 className="portal-title no-print">{tabs.find(t=>t[0]===tab)?.[1]}</h2>
             {tab==="documents"&&(documents.length?documents.map(({r,file})=><article key={file.id} className="card p-4">
               <div className="text-ink-2 text-sm mb-2">{r.building} · WO #{r.id} · {fmtDate(r.completedAt)}</div>{documentRow(file)}</article>):<Empty>No documents shared yet.</Empty>)}
+            {tab === "budget" && <div className="space-y-4">
+              {!data.plans?.length && <Empty>No published proposals yet.</Empty>}
+              {[...new Set(data.plans?.map(p=>p.year))].sort().map(year=>{
+                const plans=data.plans!.filter(p=>p.year===year);
+                return <section className="card p-4" key={year}><h3 className="font-semibold">{year} · {money2(plans.reduce((sum,p)=>sum+p.amount,0))} CAD planned</h3>
+                {plans.map((p,i)=><div key={i} className="py-3 border-b border-line"><strong>{p.building} · {p.unit}</strong><p>{p.proposal} · {money2(p.amount)}</p></div>)}</section>
+              })}
+            </div>}
             {tab === "equipment" && <PortalEquipment data={data} />}
             {tab === "requests" && data && <Requests data={data} canRequest={isCustomer} onDone={(id) => { setFlash(`Request #${id} received. Our dispatcher will confirm a time.`); load(); }} />}
             {tab === "quotes" && (data.quotes.length ? data.quotes.slice().sort((a,b)=>Number(b.status==="Sent"&&!b.expired)-Number(a.status==="Sent"&&!a.expired)).map((q) => <QuoteCard key={q.id} q={q} gst={data.gst} canDecide={isCustomer} onDone={() => { setFlash(`Thanks — your decision on quote #${q.id} was sent to our office.`); load(); }} />) : <Empty>No quotes.</Empty>)}

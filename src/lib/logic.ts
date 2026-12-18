@@ -11,6 +11,8 @@ import { TECH_ROLES } from "./types";
  */
 export interface CalcSettings {
   pst: number; gst: number; marginThreshold: number;
+  renewalMargin?: number;
+  operationsPush?: boolean;
   /** M-075/M-672: GP% alert threshold per contract type; a type not set uses marginThreshold. */
   marginThresholds?: Partial<Record<ContractType, number>>;
   labourCost: { Journeyman: number; Apprentice: number; Office: number };
@@ -477,6 +479,7 @@ export function cardState(c?: { expires: string }, now = new Date()): "expired" 
 export const PERMS = [
   ["invoices.edit", "Create and edit draft invoices"],
   ["invoices.approve", "Approve, send and close invoices"],
+  ["payroll.approve", "View pay rates, approve hours and export gross payroll"],
   ["invoices.credit", "Raise credit notes"],
   ["quotes.send", "Send quotes to customers"],
   ["schedule.others", "Schedule and reassign anyone"],

@@ -149,6 +149,7 @@ export function QuoteHint({
       </p>
       {(priceModel || hoursModel) && (
         <div className="border-t border-line pt-2 text-xs">
+          {[["Price",priceModel],["Hours",hoursModel]].map(([label,m])=>m&&typeof m==="object"&&m.baseline>0?<p key={String(label)} className="font-medium">{String(label)} · {Math.abs(100*(1-m.error/m.baseline)).toFixed(1)}% {m.error<=m.baseline?"lower":"higher"} test error than the median. {m.heldOut<10?"Small test sample. Verify manually.":""}</p>:null)}
           {priceModel && (
             <p>
               Price model · {priceModel.count} records · Average error on{" "}
