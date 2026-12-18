@@ -177,7 +177,10 @@ export async function pull(background = false, startup = false): Promise<void> {
   try {
     const cached=useStore.getState().deviceSync
     const reuse=(startup||background)&&cached?.revision&&cached.archive&&cached.email===storedUser()?.email&&cached.tenant===deviceTenant()?.id&&!outboxSize()
-    data = await call<Record<string, unknown>>("/api/bootstrap"+(reuse?"?revision="+encodeURIComponent(cached!.revision!):""));
+    const timeout=typeof AbortSignal.timeout==="function"?AbortSignal.timeout(45000):undefined
+    data = await call<Record<string, unknown>>("/api/bootstrap"+(reuse?"?revision="+encodeURIComponent(cached!.revision!):""),{signal:timeout});
+    if (!data.me || !data.tenant || (!data.unchanged && !Array.isArray(data.workOrders)))
+      throw new ApiError(502,"Incomplete workspace response. Retry to load your records.");
     if(data.unchanged){
       if(!cached||cached!==useStore.getState().deviceSync||cached.email!==storedUser()?.email||seq!==saveSeq){
         if(background)return

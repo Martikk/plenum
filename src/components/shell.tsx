@@ -267,6 +267,17 @@ function CommandSearch({nav}:{nav:typeof NAV}) {
   );
 }
 
+function WorkspaceLoading({hydrated,error}:{hydrated:boolean;error:string|null}){
+ const [slow,setSlow]=useState(false)
+ useEffect(()=>{const t=setTimeout(()=>setSlow(true),9000);return()=>clearTimeout(t)},[])
+ return <div className="p-5 max-w-lg mx-auto card space-y-3" role="status">
+ <div className="font-medium">{error?"Unable to open the workspace":hydrated?"Checking your account and syncing records…":"Opening saved records…"}</div>
+ {error&&<p className="text-ink-2">{error}</p>}
+ {(slow||error)&&<><p className="text-ink-2">Check your connection. Retrying keeps the local queue on this device.</p>
+ <button className="btn btn-primary" onClick={()=>window.location.reload()}>Retry opening workspace</button></>}
+ </div>
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const hydrated = useHydrated();
@@ -300,7 +311,7 @@ export function Shell({ children }: { children: ReactNode }) {
   if (isLogin) return <>{children}</>;
   if (sync.user?.mustChange && !isLogin) return <ForcePassword />;
   if (sync.must2fa && !isLogin) return <Force2FA />;
-  if (path === "/print" || path === "/labels" || path === "/portal" || isCustomer) return ready ? <>{children}</> : <div className="p-6 text-ink-3">Loading…</div>;
+  if (path === "/print" || path === "/labels" || path === "/portal" || isCustomer) return ready ? <>{children}</> : <WorkspaceLoading hydrated={hydrated} error={sync.error}/>;
   return (
     <div className="min-h-screen flex">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 btn btn-primary">Skip to content</a>
@@ -371,7 +382,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         )}
         {sync.tenant?.testCopy && <div role="note" className="px-4 py-1.5 text-[13px] font-medium text-center" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Test copy of {sync.tenant.name.replace(/ \(test copy\)$/, "")} — changes here don&apos;t touch live work. Emails and phone notifications are switched off.</div>}
-        <main id="main" tabIndex={-1} className={clsx("flex-1 p-4 md:p-6 max-w-[1600px] w-full mx-auto focus:outline-none", isTech && "max-md:pb-24")}>{ready ? children : <div className="text-ink-3">Loading…</div>}</main>
+        <main id="main" tabIndex={-1} className={clsx("flex-1 p-4 md:p-6 max-w-[1600px] w-full mx-auto focus:outline-none", isTech && "max-md:pb-24")}>{ready ? children : <WorkspaceLoading hydrated={hydrated} error={sync.error}/>}</main>
         {sync.notice && !sync.error && (
           <div className="fixed bottom-5 right-5 z-50 card shadow-pop px-4 py-3 flex items-start gap-2 max-w-md" role="status" style={{ background: "var(--ok-bg)", color: "var(--ok)", borderColor: "var(--ok)" }}>
             <span className="font-medium flex-1">{sync.notice}</span>
