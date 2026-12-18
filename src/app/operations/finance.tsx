@@ -1,3 +1,4 @@
+import { projectLinks } from "@/lib/cost-review";
 import Link from "next/link";
 import { useState, useMemo, useEffect } from "react";
 import { useStore } from "@/lib/store";
@@ -30,6 +31,7 @@ function analyse(s: Store, rows: Entry[], rates: Entry[], day: string) {
     [];
   const seen = new Map<string, string>(),
     owners = new Map<number, string>();
+  const classify = projectLinks(s.projects);
   const byId = new Map(s.workOrders.map((w) => [w.id, w]));
   const people = new Map(s.people.map((p) => [p.id, p]));
   const issued = new Set(
@@ -185,7 +187,7 @@ function analyse(s: Store, rows: Entry[], rates: Entry[], day: string) {
     }
     for (const n of refs)
       add(
-        "Transfer",
+        classify(w.id, n),
         "Reference to #" + n + " · " + (owners.get(n) || byId.get(n)?.name),
       );
   }
@@ -208,9 +210,11 @@ export default function Finance({
   payroll: boolean;
   choose: (v: string, f?: Fields) => void;
 }) {
+  const qbo = useSync((x) => x.qboMode);
   const user = useSync((x) => x.user),
     [connection, status] = useState("");
   const s = useStore(),
+    [scope, scopeTo] = useState("projects"),
     [kind, select] = useState("All"),
     [query, filter] = useState(""),
     [limit, more] = useState(40),
@@ -268,8 +272,14 @@ export default function Finance({
     () => analyse(s, rows, apply && payroll && rates ? rates : [], day),
     [s, rows, apply, payroll, rates, day],
   );
+  const projectJobs = useMemo(
+    () => new Set(s.projects.flatMap((p) => p.woIds)),
+    [s.projects],
+  );
+  const dated = rates?.some((e) => e.action === "Set rate");
   const matches = flags.filter(
     (f) =>
+      (scope === "all" || projectJobs.has(f.id)) &&
       (kind === "All" || f.kind === kind) &&
       [f.text, f.project, f.id]
         .join(" ")
@@ -305,7 +315,10 @@ export default function Finance({
     <>
       <section className="card p-4 space-y-3">
         <div className="fc-line">
-          <h3>Project result after allocated overhead</h3>
+          <h3>
+            Project result after allocated overhead
+            {s.projects.some((p) => p.importedCosts) && " · Provisional"}
+          </h3>
           <strong className="text-xl">
             {valid ? dollars(total) : "Check shared or incomplete jobs"}
           </strong>
@@ -329,12 +342,16 @@ export default function Finance({
           <label className="text-sm">
             <input
               type="checkbox"
-              disabled={!rates}
+              disabled={!dated}
               checked={apply}
               onChange={(e) => toggle(e.target.checked)}
             />{" "}
             Preview dated labour costs with burden for non-imported time{" "}
-            {failed && "· Rates unavailable"}
+            {failed
+              ? "· Rates unavailable"
+              : rates && !dated
+                ? "· No dated rates in Payroll"
+                : ""}
           </label>
         )}
         {apiEnabled && user && ["manager", "ceo"].includes(user.role) && (
@@ -342,23 +359,30 @@ export default function Finance({
             <Link className="text-primary" href="/reconcile">
               Review payments
             </Link>
-            <button
-              className="btn btn-sm"
-              onClick={async () => {
-                try {
-                  const { url } = await authorizeQbo({ start: true });
-                  if (
-                    url &&
-                    new URL(url).origin === "https://appcenter.intuit.com"
-                  )
-                    location.assign(url);
-                } catch (e) {
-                  status((e as Error).message);
-                }
-              }}
-            >
-              Connect QuickBooks
-            </button>
+            {qbo === "off" ? (
+              <span className="od-note">
+                QuickBooks unavailable · Check server setup, customer mapping
+                and invoice permissions.
+              </span>
+            ) : (
+              <button
+                className="btn btn-sm"
+                onClick={async () => {
+                  try {
+                    const { url } = await authorizeQbo({ start: true });
+                    if (
+                      url &&
+                      new URL(url).origin === "https://appcenter.intuit.com"
+                    )
+                      location.assign(url);
+                  } catch (e) {
+                    status((e as Error).message);
+                  }
+                }}
+              >
+                Connect QuickBooks
+              </button>
+            )}
             {connection && <p role="alert">{connection}</p>}
           </div>
         )}
@@ -447,10 +471,22 @@ export default function Finance({
           </button>
         </div>
         <p className="od-note">
-          All loaded jobs. Matches are suggestions. Verify the source before
-          moving money.
+          Same-project and unresolved links are listed separately. Matches are
+          suggestions. Verify the source before moving money.
         </p>
         <div className="fc-line">
+          <select
+            className="field"
+            aria-label="Review scope"
+            value={scope}
+            onChange={(e) => {
+              scopeTo(e.target.value);
+              more(40);
+            }}
+          >
+            <option value="projects">Project jobs only</option>
+            <option value="all">All loaded jobs</option>
+          </select>
           <select
             className="field"
             aria-label="Reason"

@@ -317,7 +317,12 @@ export default function Desk() {
       return;
     }
     const a = params.get("area") as Section;
-    if (sections.includes(a)) set(a);
+    if (
+      sections.includes(a) ||
+      params.get("area") === "Takeoff" ||
+      params.get("area") === "Routes"
+    )
+      set(a);
   }, []);
   if (
     (view === "Finance" && !can("invoices.approve")) ||
@@ -351,9 +356,7 @@ export default function Desk() {
                 history.replaceState(
                   null,
                   "",
-                  sections.includes(k as Section)
-                    ? "?area=" + k
-                    : location.pathname,
+                  k !== "Overview" ? "?area=" + k : location.pathname,
                 );
               }}
             >
@@ -1503,9 +1506,14 @@ function Summary({ area, rows, choose, save, busy }: Props) {
             </>
           )}
           <p className="w-full od-note">
-            Approved gross {cash(approved.reduce((n, l) => n + l.gross, 0))} ·{" "}
-            {approved.length} of {lines.length} lines ·{" "}
+            Approved gross{" "}
+            {approved.length
+              ? cash(approved.reduce((n, l) => n + l.gross, 0))
+              : "—"}{" "}
+            · {approved.length} of {lines.length} lines ·{" "}
             {lines.filter((l) => !l.base).length} without wages.{" "}
+            {lines.some((l) => !l.base) &&
+              "Set effective wages before approval."}{" "}
             {closed && "Locked through " + closed} Wage history supplies
             unapproved lines. Approved wages stay fixed.
           </p>
