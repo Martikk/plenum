@@ -111,7 +111,31 @@ export async function clientPdf(
     rows.slice(i * 13, i * 13 + 13).forEach((r, j) => {
       const y = 208 + 41 * j;
       box(44, y, 1012, 41, j % 2 ? "#f2f6fa" : "#fcfdfe");
-      text(r.label, 58, y + 25, 14, navy, true, books ? 850 : 320);
+      const width = books ? 850 : 320;
+      const label = r.label.replace(/\s+/g, " ").trim();
+      ctx.font = "bold 14px Arial, sans-serif";
+      if (ctx.measureText(label).width <= width)
+        text(label, 58, y + 25, 14, navy, true, width);
+      else {
+        let fit = false;
+        for (const size of [13, 12, 11]) {
+          ctx.font = "bold " + size + "px Arial, sans-serif";
+          const words = label.split(" ");
+          for (let k = 1; k < words.length; k++) {
+            const one = words.slice(0, k).join(" "),
+              two = words.slice(k).join(" ");
+            if (ctx.measureText(one).width > width) break;
+            if (ctx.measureText(two).width > width) continue;
+            text(one, 58, y + 17, size, navy, true, width);
+            text(two, 58, y + 32, size, navy, true, width);
+            fit = true;
+            break;
+          }
+          if (fit) break;
+        }
+        if (!fit)
+          throw Error("Shorten this client label: " + label.slice(0, 38));
+      }
       if (books) {
         text(r.state, 935, y + 25);
         return;
