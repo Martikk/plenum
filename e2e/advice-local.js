@@ -75,3 +75,91 @@ assert.deepEqual(
   ["2026-01-01", "B-34", "1300.00", "ABC", "PO-9", "CAD"],
 );
 console.log("Ranking, median, insufficient history and bill extraction passed");
+
+// Deliberately teach two distinct scopes, then reverse the relationship.
+const query = {
+  ...target,
+  id: 999,
+  kind: "WO",
+  customerRequest: "circulator pump industrial",
+  roles: [role],
+  buildingId: 5,
+  contractId: 1,
+};
+const examples = Array.from({ length: 40 }, (_, i) => ({
+  ...query,
+  id: 100 + i,
+  createdAt: new Date(Date.UTC(2025, 0, 1 + i)).toISOString(),
+  closed: true,
+  billType: "Billable",
+  customerRequest: "circulator pump " + (i % 2 ? "industrial" : "domestic"),
+  roles: [{ ...role, personId: i % 2 ? 3 : 2, status: "Complete" }],
+  time: [{ hours: i % 2 ? 8 : 2 }],
+}));
+const ledger = {
+  workOrders: examples,
+  contracts: [{ id: 1 }],
+  people: [],
+  invoices: examples.map((w, i) => ({
+    woId: w.id,
+    status: "Paid",
+    lines: [{ amount: i % 2 ? 800 : 200 }],
+  })),
+};
+const trained = estimate(query, ledger);
+assert.equal(trained.priceModel.count, 40);
+assert.equal(trained.priceModel.heldOut, 8);
+assert.ok(trained.price > 650 && trained.hours > 6.5);
+const changed = estimate(query, {
+  ...ledger,
+  invoices: ledger.invoices.map((i) => ({
+    ...i,
+    lines: [{ amount: 1000 - i.lines[0].amount }],
+  })),
+});
+assert.ok(changed.price < 300);
+const constant = estimate(query, {
+  ...ledger,
+  invoices: ledger.invoices.map((i) => ({ ...i, lines: [{ amount: 320 }] })),
+});
+assert.equal(constant.priceModel, null);
+assert.equal(constant.price, 320);
+const future = estimate({ ...query, createdAt: "2025-01-10" }, ledger);
+assert.equal(future.priceModel, null);
+const pick = (jobs, crew = staff) =>
+  candidates(
+    role,
+    crew,
+    [query, ...jobs],
+    [],
+    [],
+    day,
+    2,
+    new Date("2029-01-01"),
+  );
+assert.equal(pick(examples)[0].p.id, 3);
+assert.equal(pick(examples)[0].experience, 40);
+assert.equal(pick(examples.slice(0, 10))[0].p.id, 2);
+assert.equal(
+  pick(
+    examples,
+    staff.map((p) => (p.id === 3 ? { ...p, skills: [] } : p)),
+  )[0].p.id,
+  2,
+);
+assert.equal(
+  pick([
+    ...examples,
+    {
+      id: 500,
+      kind: "WO",
+      roles: [{ personId: 3, start: day + "T08:00", end: day + "T16:00" }],
+    },
+  ])[0].p.id,
+  2,
+);
+console.log(
+  "Synthetic temporal holdout",
+  trained.priceModel,
+  trained.hoursModel,
+);

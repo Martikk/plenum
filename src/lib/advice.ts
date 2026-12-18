@@ -1,3 +1,4 @@
+import { predict } from "./learn";
 import {
   missingSkills,
   roleSkills,
@@ -50,6 +51,7 @@ export function candidates(
     ["Done", "Cancelled"].includes(p.status) ? [] : (p.allocations ?? []),
   );
   const skills = roleSkills(role);
+  const learned = dispatchModel(role, staff, jobs, now);
   return staff
     .flatMap((p) => {
       const missing = missingSkills(role, p);
@@ -88,6 +90,7 @@ export function candidates(
               day,
               start,
               time: new Date(start).toTimeString().slice(0, 5),
+              experience: learned?.id === p.id ? learned.count : 0,
               load: booked + held,
               matched: skills.filter((k) => !missing.includes(k)),
               missing,
@@ -100,6 +103,8 @@ export function candidates(
     .sort(
       (a, b) =>
         a.missing.length - b.missing.length ||
+        a.day.localeCompare(b.day) ||
+        b.experience - a.experience ||
         a.start - b.start ||
         a.load - b.load ||
         a.p.name.localeCompare(b.p.name),
@@ -129,6 +134,16 @@ const tokens = (s: string) =>
         ].includes(t),
     ),
   );
+function scope(w: WorkOrder) {
+  return [...tokens(w.customerRequest + " " + (w.workRecommended ?? ""))]
+    .slice(0, 40)
+    .concat([
+      "site:" + w.buildingId,
+      "contract:" + w.contractId,
+      "units:" + w.equipmentIds.length,
+      ...w.equipmentIds.slice(0, 8).map((id) => "unit:" + id),
+    ]);
+}
 export function estimate(
   target: WorkOrder,
   s: {
@@ -158,70 +173,177 @@ export function estimate(
       )
       .map((w) => w.quoteId),
   );
-  const matches = s.workOrders
-    .flatMap((w) => {
-      if (
-        w.id === target.id ||
-        billedQuotes.has(w.id) ||
-        w.voided ||
-        w.billType !== "Billable" ||
-        w.createdAt > target.createdAt
-      )
-        return [];
-      const completed =
-        w.kind === "WO" && (w.closed || deriveStatus(w) === "Complete");
-      if (!completed && !(w.kind === "QO" && w.quoteStatus === "Approved"))
-        return [];
-      const same = w.equipmentIds.some((id) =>
-        target.equipmentIds.includes(id),
-      );
-      const words = tokens(
-        w.customerRequest +
-          " " +
-          (w.workRecommended ?? "") +
-          " " +
-          (w.workPerformed ?? ""),
-      );
-      const common = [...terms].filter((t) => words.has(t));
-      if (!common.length || (!same && common.length < 2)) return [];
-      const c = contracts.get(w.contractId);
-      if (!c || c.internal) return [];
-      const price = completed
-        ? paid.get(w.id)
-        : economics(w, c, s.people, []).quote.sell;
-      if (!price || price <= 0 || !Number.isFinite(price)) return [];
-      const score =
-        common.length / Math.sqrt(terms.size * words.size) +
-        (same ? 0.45 : 0) +
-        (w.buildingId === target.buildingId ? 0.1 : 0);
-      return [
-        {
-          id: w.id,
-          price,
-          score,
-          common,
-          completed,
-          hours: (completed ? w.time : w.quotedTime).reduce(
-            (n, t) => n + t.hours,
-            0,
-          ),
-        },
-      ];
-    })
+  const history = s.workOrders.flatMap((w) => {
+    if (
+      w.id === target.id ||
+      billedQuotes.has(w.id) ||
+      w.voided ||
+      w.billType !== "Billable" ||
+      w.createdAt > target.createdAt
+    )
+      return [];
+    const completed =
+      w.kind === "WO" && (w.closed || deriveStatus(w) === "Complete");
+    if (!completed && !(w.kind === "QO" && w.quoteStatus === "Approved"))
+      return [];
+    const same = w.equipmentIds.some((id) => target.equipmentIds.includes(id));
+    const words = tokens(
+      w.customerRequest +
+        " " +
+        (w.workRecommended ?? "") +
+        " " +
+        (w.workPerformed ?? ""),
+    );
+    const common = [...terms].filter((t) => words.has(t));
+    if (!common.length || (!same && common.length < 2)) return [];
+    const c = contracts.get(w.contractId);
+    if (!c || c.internal) return [];
+    const price = completed
+      ? paid.get(w.id)
+      : economics(w, c, s.people, []).quote.sell;
+    if (!price || price <= 0 || !Number.isFinite(price)) return [];
+    const score =
+      common.length / Math.sqrt(terms.size * words.size) +
+      (same ? 0.45 : 0) +
+      (w.buildingId === target.buildingId ? 0.1 : 0);
+    return [
+      {
+        features: scope(w),
+        date: w.createdAt,
+        id: w.id,
+        price,
+        score,
+        common,
+        completed,
+        hours: (completed ? w.time : w.quotedTime).reduce(
+          (n, t) => n + t.hours,
+          0,
+        ),
+      },
+    ];
+  });
+  const matches = history
+    .slice()
     .sort((a, b) => b.score - a.score || b.id - a.id)
-    .slice(0, 9);
+    .slice(0, 9)
+    .map(({ id, price, hours, score, common, completed }) => ({
+      id,
+      price,
+      hours,
+      score,
+      common,
+      completed,
+    }));
   const median = (values: number[]) => {
     values.sort((a, b) => a - b);
     const m = Math.floor(values.length / 2);
     return values.length % 2 ? values[m] : (values[m] + values[m - 1]) / 2;
   };
   const hours = matches.map((x) => x.hours).filter(Boolean);
+  const priceModel = predict(history, scope(target), "price"),
+    hoursModel = predict(history, scope(target), "hours");
   return {
     matches,
+    priceModel,
+    hoursModel,
     price:
-      matches.length >= 3
+      priceModel?.value ??
+      (matches.length >= 3
         ? Math.round(median(matches.map((x) => x.price)) * 100) / 100
-        : null,
-    hours: hours.length >= 3 ? median(hours) : null,
+        : null),
+    hours: hoursModel?.value ?? (hours.length >= 3 ? median(hours) : null),
   };
+}
+
+// Bernoulli naive Bayes on completed assignments, one vote per job and person.
+// Learn assignment patterns, never infer performance or override eligibility.
+function dispatchModel(
+  role: Role,
+  staff: Person[],
+  jobs: WorkOrder[],
+  now: Date,
+) {
+  const current = jobs.find((w) => w.roles.includes(role));
+  if (!current) return null;
+  const active = new Set(staff.map((p) => p.id));
+  const features = (w: WorkOrder, r: Role) =>
+    new Set([...scope(w), ...roleSkills(r).map((k) => "skill:" + k)]);
+  const rows = jobs
+    .filter(
+      (w) =>
+        w.id !== current.id &&
+        !w.voided &&
+        w.kind === "WO" &&
+        Date.parse(w.createdAt) < +now,
+    )
+    .flatMap((w) => {
+      const seen = new Set<number>();
+      return w.roles.flatMap((r) => {
+        const id = r.personId;
+        if (
+          !id ||
+          !active.has(id) ||
+          seen.has(id) ||
+          r.type !== role.type ||
+          r.status !== "Complete" ||
+          (r.end && Date.parse(r.end) > +now)
+        )
+          return [];
+        seen.add(id);
+        return [{ id, date: w.createdAt, x: features(w, r) }];
+      });
+    })
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-600);
+  if (rows.length < 24) return null;
+  function train(data: typeof rows) {
+    const counts = new Map<number, number>(),
+      freq = new Map<string, Map<number, number>>();
+    for (const { id, x } of data) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+      for (const k of x) {
+        const m = freq.get(k) ?? new Map<number, number>();
+        m.set(id, (m.get(id) ?? 0) + 1);
+        freq.set(k, m);
+      }
+    }
+    const ids = [...counts.keys()]
+      .filter((id) => counts.get(id)! >= 3)
+      .sort((a, b) => counts.get(b)! - counts.get(a)!);
+    const keys = [...freq].filter(([, m]) => {
+      const n = [...m.values()].reduce((a, b) => a + b, 0);
+      return n >= 3 && n < data.length;
+    });
+    function rank(x: Set<string>) {
+      if (!keys.some(([k]) => x.has(k))) return [];
+      return ids
+        .map((id) => {
+          const n = counts.get(id)!;
+          let score = 0;
+          for (const [key, m] of keys) {
+            const p = ((m.get(id) ?? 0) + 1) / (n + 2);
+            score += Math.log(x.has(key) ? p : 1 - p);
+          }
+          return { id, score };
+        })
+        .sort((a, b) => b.score - a.score);
+    }
+    return { rank, ids };
+  }
+  const split = rows[Math.floor(rows.length * 0.8)].date,
+    training = rows.filter((r) => r.date < split),
+    test = rows.slice(training.length);
+  if (training.length < 18 || test.length < 5) return null;
+  const { ids, rank } = train(training);
+  if (ids.length < 2) return null;
+  const hits = test.filter((r) => rank(r.x)[0]?.id === r.id).length;
+  if (
+    hits <= test.filter((r) => r.id === ids[0]).length ||
+    hits < test.length * 0.5
+  )
+    return null;
+  const order = train(rows).rank(features(current, role));
+  if (order.length < 2 || order[0].score - order[1].score < Math.log(2))
+    return null;
+  return { id: order[0].id, count: rows.length };
 }

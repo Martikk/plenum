@@ -35,10 +35,10 @@ export function MatchTech({
     <div className="col-span-2 space-y-1">
       <strong>Suggested technicians</strong>
       <p className="label">
-        Skills first, then earliest opening and day load. Choose to fill the
-        form.
+        Skills and earliest day first. Past assignments can break ties. Choose
+        to fill the form.
       </p>
-      {top.map(({ p, day, time, matched, missing, load }, i) => (
+      {top.map(({ p, day, time, matched, missing, load, experience }, i) => (
         <button
           key={p.id}
           type="button"
@@ -50,6 +50,11 @@ export function MatchTech({
           </span>{" "}
           · {day.slice(5)} {time}
           <span className="block text-ink-2">
+            {experience > 0 && (
+              <span className="block text-primary">
+                Historical match · trained on {experience} completed assignments
+              </span>
+            )}
             {matched.join(", ") || "Availability"} · {load.toFixed(1)}h booked
             {missing.length ? " · Missing " + missing.join(", ") : ""}
           </span>
@@ -103,7 +108,7 @@ export function QuoteHint({
     };
   }, [w.id, enabled, key]);
   const full = enabled && archive?.key === key ? archive.result : undefined;
-  const { matches, price, hours } = useMemo(
+  const { matches, price, hours, priceModel, hoursModel } = useMemo(
     () => full ?? estimate(w, s),
     [full, w, s],
   );
@@ -137,10 +142,29 @@ export function QuoteHint({
           : money2(Math.min(...amounts)) +
             " – " +
             money2(Math.max(...amounts)) +
-            " before tax · Median of " +
+            " before tax · " +
+            (priceModel ? "Closest examples · " : "Median of ") +
             matches.length +
             " similar records. Check scope and current rates."}
       </p>
+      {(priceModel || hoursModel) && (
+        <div className="border-t border-line pt-2 text-xs">
+          {priceModel && (
+            <p>
+              Price model · {priceModel.count} records · Average error on{" "}
+              {priceModel.heldOut} newer examples {money2(priceModel.error)} vs{" "}
+              {money2(priceModel.baseline)} using the training median.
+            </p>
+          )}
+          {hoursModel && (
+            <p>
+              Hours model · {hoursModel.count} records · Average error on{" "}
+              {hoursModel.heldOut} newer examples {hoursModel.error.toFixed(1)}{" "}
+              h vs {hoursModel.baseline.toFixed(1)} h using the training median.
+            </p>
+          )}
+        </div>
+      )}
       {!!matches.length && (
         <details>
           <summary className="cursor-pointer">
