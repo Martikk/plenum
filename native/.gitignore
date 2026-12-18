@@ -1,0 +1,7 @@
+.gradle/
+build/
+local.properties
+DerivedData/
+*.xcodeproj/
+*.apk
+*.ipa
