@@ -240,6 +240,7 @@ export interface TimeEntry {
 export const MATERIAL_STATUSES = ["Taken from Truck", "Tech to Order", "Office to Order", "Ordered-Tech", "Ordered-Office", "Tech to Pickup", "Tech Received", "Office Received"] as const;
 export type MaterialStatus = (typeof MATERIAL_STATUSES)[number];
 export interface MaterialEntry {
+  stockSource?: string;
   id: number; type: MaterialType; item: string; qty: number;
   unitCost: number | null; // purchase cost pre-tax; null = missing
   sellPrice?: number;      // manual sell price per unit; otherwise derived

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { JobFlow } from "./job-flow";
 import { Logo } from "@/components/shell";
 import { Field } from "@/components/ui";
-import { apiEnabled, login, login2fa, passwordReset, storedUser, tenantBySlug } from "@/lib/api";
+import { apiEnabled, login, login2fa, passwordReset, tenantBySlug } from "@/lib/api";
 
 /** Sign-in layout: the form, and on wide screens a short product panel beside it. */
 function Frame({ children }: { children: React.ReactNode }) {
@@ -48,8 +48,6 @@ export default function Login() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
     try {
-      // A different account on this device: drop the previous company's cached data first.
-      const prev = storedUser(); if (prev && prev.email !== email.toLowerCase()) { try { localStorage.removeItem("plenum-demo-v1"); localStorage.removeItem("plenum-outbox"); } catch {} }
       const r = await login(email, password, remember);
       if ("twoFactor" in r) { setTicket(r.ticket); return; }
       const u = r; const next = new URLSearchParams(window.location.search).get("next"); window.location.href = u.role === "customer" ? "/portal" : next && next.startsWith("/") && !next.startsWith("//") ? next : u.role === "tech" ? "/my" : "/"; }

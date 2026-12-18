@@ -1,6 +1,6 @@
 // Writes out/precache.json: every page (as its clean URL), its RSC payload, and the hashed build assets.
 // The service worker caches these at install so the app opens with no connection.
-import { readdirSync, statSync, writeFileSync } from "node:fs";
+import {readFileSync,readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const OUT = "out";
@@ -17,5 +17,9 @@ const walk = (dir) => {
 };
 walk(OUT);
 files.push("/takeoff-calibration.pdf", "/favicon.ico", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/badge-96.png", "/icons/apple-touch-icon.png");
-writeFileSync(join(OUT, "precache.json"), JSON.stringify({ version: Date.now(), files }));
+const version=Date.now();
+// Updating the worker itself triggers a new install when route bundles change.
+const worker=join(OUT,"sw.js");
+writeFileSync(worker,readFileSync("public/sw.js","utf8").replace("plenum-sw-3","plenum-sw-"+version));
+writeFileSync(join(OUT,"precache.json"),JSON.stringify({version,files}));
 console.log(`precache.json: ${files.length} files`);

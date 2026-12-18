@@ -4,16 +4,18 @@
  * - Hashed build assets: cache first.
  * - API calls are never cached here; offline data lives in the app's own storage and outbox. */
 const VERSION = "plenum-sw-3";
-let CACHE = VERSION;
+const CACHE = VERSION;
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const res = await fetch("/precache.json", { cache: "no-store" });
-    const { version, files } = await res.json();
-    CACHE = `${VERSION}-${version}`;
+    const { files } = await res.json();
     const cache = await caches.open(CACHE);
     // Add in small batches so one missing file doesn't fail the whole install.
     for (let i = 0; i < files.length; i += 20) await Promise.all(files.slice(i, i + 20).map((f) => cache.add(f).catch(() => {})));
+    const critical=files.filter(p=>p==="/my"||p==="/my.txt"||p.startsWith("/_next/static/chunks/")||p.endsWith(".css"));
+    const missing=await Promise.all(critical.map(async p=>(await cache.match(p))?null:p));
+    if(missing.some(Boolean))throw Error("Incomplete offline build");
     await self.skipWaiting();
   })());
 });
@@ -21,8 +23,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    const res = await fetch("/precache.json", { cache: "no-store" }).catch(() => null);
-    const current = res ? `${VERSION}-${(await res.json()).version}` : null;
+    const current = CACHE;
     if (current) await Promise.all(keys.filter((k) => k.startsWith("plenum-sw") && k !== current).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());

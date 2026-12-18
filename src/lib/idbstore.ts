@@ -17,7 +17,7 @@ function open(): Promise<IDBDatabase> {
 async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await open();
   try {
-    return await new Promise<T>((ok, fail) => { const r = fn(db.transaction(STORE, mode).objectStore(STORE)); r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error); });
+    return await new Promise<T>((ok, fail) => { const transaction=db.transaction(STORE,mode); const r = fn(transaction.objectStore(STORE)); transaction.oncomplete = () => ok(r.result); transaction.onabort = () => fail(transaction.error); });
   } finally { db.close(); }
 }
 const idbGet = (k: string) => tx<string | undefined>("readonly", (s) => s.get(k) as IDBRequest<string | undefined>).then((v) => v ?? null).catch(() => null);
@@ -55,4 +55,9 @@ export function deferredStorage<S>(): PersistStorage<S> {
     setItem: (name, value) => { pending = { name, value }; if (!timer) timer = setTimeout(flush, 1500); },
     removeItem: (name) => { pending = null; if (timer) clearTimeout(timer); timer = null; return deviceStorage.removeItem(name); },
   };
+}
+
+export const queueStorage={
+ load:(name:string)=>tx<string|undefined>("readonly",s=>s.get(name)),
+ save:idbSet
 }

@@ -22,6 +22,7 @@ async function login(user) {
     })
   ).token;
 }
+const ceo = await login("ceo");
 const manager = await login("manager"),
   tech = await login("tech");
 assert.ok(manager && tech);
@@ -104,10 +105,17 @@ assert.equal(
   (await Promise.all([post(), post()])).filter((x) => x.id).length,
   1,
 );
+const decide = (v) =>
+  request("operations/Finance", ceo, {
+    action: "Approve change",
+    version: v,
+    fields: { RequestID: String(v), Date: "2026-02-11", Notes: "Reviewed" },
+  });
+assert.equal((await decide(version + 1)).id, version + 2);
 assert.equal(
   (
     await request("operations/Finance", manager, {
-      version: version + 1,
+      version: version + 2,
       action: "Reverse",
       fields: {
         EntryID: String(version + 1),
@@ -116,10 +124,14 @@ assert.equal(
       },
     })
   ).id,
-  version + 2,
+  version + 3,
 );
+assert.equal((await decide(version + 3)).id, version + 4);
 const batch = await request("archive?ids=" + w.id, manager);
-assert.deepEqual(batch.workOrders.map((job) => job.id), [w.id]);
+assert.deepEqual(
+  batch.workOrders.map((job) => job.id),
+  [w.id],
+);
 assert.ok((await request("archive?ids=0,1", manager)).error);
 const time = await request("operations/Time", manager);
 const locked = await request("operations/Time", manager, {

@@ -38,6 +38,9 @@ import { payPeriod, PAY_RATE, DEFAULT_PAY_CODES } from "@/lib/payroll";
 import { downloadCSV } from "@/lib/csv";
 import { daysBetween } from "@/lib/planning";
 import { RefreshCw, ArrowUpRight, CheckCircle2 } from "lucide-react";
+import { needsDecision, openChanges, splitAmounts } from "@/lib/operations";
+import { PayImport, SupplierMatch } from "./controls";
+import { replacementYear } from "@/lib/control-model";
 import Finance from "./finance";
 import { pendingPayroll, effectiveRate, feeSchedule } from "@/lib/operations";
 import Routes from "./routes";
@@ -69,10 +72,10 @@ const wo = (id: number) => (
   </Link>
 );
 const numberFields =
-  "Quantity UnitCost Subtotal Odometer Cost NextKm Minimum Amount Hours Rate Markup Year File Charge Life Acquisition Burden Litres Net Gross Deductions Months".split(
+  "Quantity UnitCost Subtotal Odometer Cost NextKm Minimum Amount Hours Rate Markup Year File Charge Life Acquisition Burden Litres Net Gross Deductions Tax EmployerCost Months".split(
     " ",
   );
-const dates = "Date Due Warranty Expected".split(" ");
+const dates = "Date WorkDate Due Warranty Expected".split(" ");
 const options: Record<string, string[]> = {
   Publish: ["No", "Yes"],
   Condition: ["Good", "Monitor", "Repair", "Replace"],
@@ -96,6 +99,10 @@ const options: Record<string, string[]> = {
   ],
 };
 const names: Record<string, string> = {
+  Shares: "Destination IDs and percentages",
+  RequestID: "Request number",
+  Tax: "Tax included in deductions · CAD",
+  EmployerCost: "Additional employer contributions · CAD",
   Months: "Interval in months",
   Gross: "Provider gross · CAD",
   Net: "Provider net · CAD",
@@ -551,6 +558,20 @@ function Workspace({ area }: { area: Section }) {
       )
         throw Error("Self approval is unavailable");
       const f = validate(rows, area, verb, values, manager);
+      if (
+        !apiEnabled &&
+        f.RequestID &&
+        rows.find((e) => e.id === +f.RequestID)?.by === s.persona
+      )
+        throw Error("Another approver must decide this request");
+      if (
+        f.Shares &&
+        [...splitAmounts(f).keys()].some(
+          (id) => !s.projects.some((p) => p.id === id),
+        )
+      )
+        throw Error("Unknown project");
+
       if (area === "Time" && verb === "Close through") {
         const pending = pendingPayroll(rows, s.workOrders, f.Date);
         if (pending.length)
@@ -561,9 +582,15 @@ function Workspace({ area }: { area: Section }) {
           );
       }
       const entry = apiEnabled
-        ? await operations.save(area, rows.length, verb, f)
+        ? await operations.save(
+            area,
+            rows.filter((e) => e.id > 0).length,
+            verb,
+            f,
+          )
         : {
             area,
+            pending: needsDecision(area, verb),
             id: rows.length + 1,
             action: verb,
             fields: f,
@@ -574,7 +601,13 @@ function Workspace({ area }: { area: Section }) {
       if (!apiEnabled) localStorage.setItem(key, JSON.stringify(next));
       load(next);
       set({});
-      note(verb + " recorded · #" + entry.id);
+      note(
+        verb +
+          (entry.pending
+            ? " awaiting independent approval · #"
+            : " recorded · #") +
+          entry.id,
+      );
     } catch (e) {
       fail((e as Error).message);
     } finally {
@@ -595,7 +628,10 @@ function Workspace({ area }: { area: Section }) {
           (p) => area === "Time" && (p.employeeNo || employeeIds.has(p.id)),
         )
         .map((p) => [String(p.id), p.name]),
-      Target: s.projects.map((p) => [String(p.id), p.name]),
+      Target: s.projects.map((p) => [
+        String(p.id),
+        "#" + p.id + " · " + p.name,
+      ]),
       Equipment: (area === "Assets" || area === "Inspections"
         ? s.equipment
         : []
@@ -604,7 +640,10 @@ function Workspace({ area }: { area: Section }) {
         e.tag + " · " + (sites.get(e.buildingId) || e.type),
       ]),
       Customer: s.orgs.map((o) => [String(o.id), o.name]),
-      Project: s.projects.map((p) => [String(p.id), p.name]),
+      Project: s.projects.map((p) => [
+        String(p.id),
+        "#" + p.id + " · " + p.name,
+      ]),
       WorkOrder: s.workOrders
         .filter((w) => w.kind === "WO")
         .map((w) => [String(w.id), "#" + w.id + " " + w.name]),
@@ -626,6 +665,11 @@ function Workspace({ area }: { area: Section }) {
     s.contracts,
   ]);
   function choose(verb: string, data: Fields = {}) {
+    requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLSelectElement>('select[aria-label="Action"]')
+        ?.focus(),
+    );
     pick(verb);
     set(data);
     fail("");
@@ -697,9 +741,13 @@ function Workspace({ area }: { area: Section }) {
           return (
             <label key={name}>
               <span className="label block mb-1">
-                {action === "Set rate" && name === "Cost"
-                  ? "Direct cost per hour before burden"
-                  : names[name] || name}
+                {action === "Historical labour" && name === "Date"
+                  ? "Posting date"
+                  : name === "WorkDate"
+                    ? "Date worked"
+                    : action === "Set rate" && name === "Cost"
+                      ? "Direct cost per hour before burden"
+                      : names[name] || name}
                 {!props.required ? " (optional)" : ""}
               </span>
               {list ? (
@@ -733,6 +781,14 @@ function Workspace({ area }: { area: Section }) {
             </label>
           );
         })}
+        {needsDecision(area, action) && (
+          <p className="od-note">
+            A second approver must confirm before totals change.
+          </p>
+        )}
+        {action.startsWith("Split ") && (
+          <SplitPreview fields={fields} update={set} />
+        )}
         {action === "Pay statement" && (
           <p className="od-note">
             Use Date and Due for the first and last day of the pay period. Enter
@@ -763,7 +819,13 @@ function Workspace({ area }: { area: Section }) {
           className="btn btn-primary justify-center"
           disabled={!ready || busy}
         >
-          {busy ? "Saving…" : "Save " + action.toLowerCase()}
+          {busy
+            ? "Saving…"
+            : needsDecision(area, action)
+              ? "Submit for approval"
+              : area === "Finance" && fields.RequestID
+                ? action + " #" + fields.RequestID
+                : "Save " + action.toLowerCase()}
         </button>
       </form>
     </aside>
@@ -804,12 +866,23 @@ function Workspace({ area }: { area: Section }) {
                   .slice()
                   .reverse()
                   .map((e) => [
-                    "#" + e.id + " · " + e.action,
+                    (e.id < 0 ? "WO #" + e.fields.WorkOrder : "#" + e.id) +
+                      " · " +
+                      e.action +
+                      (e.pending
+                        ? " · " +
+                          (openChanges(rows).includes(e)
+                            ? "Pending"
+                            : rows.find((r) => +r.fields.RequestID === e.id)
+                                  ?.action === "Approve change"
+                              ? "Approved"
+                              : "Rejected")
+                        : ""),
                     Object.entries(e.fields)
                       .map(([k, v]) => k + " " + v)
                       .join(" · "),
                     e.by,
-                    new Date(e.at).toLocaleString(),
+                    e.at ? new Date(e.at).toLocaleString() : "From work order",
                   ])}
               />
             </>
@@ -864,9 +937,13 @@ function Summary({ area, rows, choose, save, busy }: Props) {
       <>
         <p className="od-note">
           Assign each line a unique PO and reuse the group for one supplier.
-          Match partial receipts by quantity. Issues track movement only. Record
-          job costing in Work Orders.
+          Match partial receipts by quantity. Tracked truck parts post directly
+          from work orders. Use the exact part name as SKU. Do not issue those
+          parts twice.
         </p>
+        {can("invoices.approve") && (
+          <SupplierMatch rows={rows} choose={choose} />
+        )}
         <h3>Supplier comparison</h3>
         <Table
           heads={[
@@ -1099,12 +1176,35 @@ function Summary({ area, rows, choose, save, busy }: Props) {
     const contracts = new Map(s.contracts.map((c) => [c.id, c]));
     const sites = new Map(s.buildings.map((b) => [b.id, b.name]));
     const plans = new Map(rows.map((r) => [+r.fields.Equipment, r.fields]));
+    const equipment = new Map(s.equipment.map((e) => [e.id, e]));
+    const lives = new Map<string, number[]>();
+    const retired = new Set<number>();
+    for (const unit of s.equipment) {
+      const old = unit.replacesId && equipment.get(unit.replacesId);
+      if (!old || retired.has(old.id)) continue;
+      retired.add(old.id);
+      if (
+        !old.installedYear ||
+        !unit.installedYear ||
+        unit.type !== old.type ||
+        unit.installedYear <= old.installedYear
+      )
+        continue;
+      const ages = lives.get(old.type) ?? [];
+      ages.push(unit.installedYear - old.installedYear);
+      lives.set(old.type, ages);
+    }
+
+    const year = Number(day.slice(0, 4));
     return (
       <>
         <p className="od-note">
           Direct cost on loaded service jobs. Shared jobs are excluded from unit
           costs. ¹ Installation year plus your useful life assumption. Published
-          proposals appear in Capital plan.
+          proposals appear in Capital plan. Peer estimates use the median
+          replacement age of at least three retired units of the same type. The
+          three-year replacement budget uses the planned amount and includes
+          overdue replacements.
         </p>
         <Table
           heads={[
@@ -1112,6 +1212,8 @@ function Summary({ area, rows, choose, save, busy }: Props) {
             "Building",
             "Age",
             "Replacement year¹",
+            "Peer estimate",
+            "3-year budget",
             "Installed + service",
             "Service jobs",
             "Direct cost",
@@ -1129,6 +1231,13 @@ function Summary({ area, rows, choose, save, busy }: Props) {
               return a.missingCost ? null : a.totalCostPst;
             });
             const f = plans.get(e.id);
+            const ages = lives.get(e.type) ?? [];
+            const peer = replacementYear(e.installedYear, ages);
+            const expected =
+              peer ??
+              (e.installedYear && f?.Life
+                ? e.installedYear + Number(f.Life)
+                : Number(f?.Year));
             return [
               e.tag + " · " + e.type,
               sites.get(e.buildingId),
@@ -1138,6 +1247,20 @@ function Summary({ area, rows, choose, save, busy }: Props) {
               f?.Life && e.installedYear
                 ? e.installedYear + Number(f.Life)
                 : "—",
+              retired.has(e.id)
+                ? "Replaced"
+                : peer
+                  ? peer + " · n=" + ages.length
+                  : "Insufficient history",
+              retired.has(e.id)
+                ? "—"
+                : !expected
+                  ? "Need plan"
+                  : expected > year + 2
+                    ? "Outside window"
+                    : f?.Amount
+                      ? cash(+f.Amount)
+                      : "Get quote",
               f?.Acquisition && !amounts.includes(null)
                 ? cash(
                     +f.Acquisition +
@@ -1443,6 +1566,7 @@ function Summary({ area, rows, choose, save, busy }: Props) {
     return (
       <>
         <div className="flex flex-wrap gap-3 items-center">
+          <PayImport key={from} rows={rows} choose={choose} />
           <input
             aria-label="Pay period containing"
             type="date"
@@ -1576,6 +1700,8 @@ function Summary({ area, rows, choose, save, busy }: Props) {
               "Approved gross",
               "Provider gross",
               "Deductions",
+              "Tax included",
+              "Employer cost incl. gross",
               "Net",
               "Variance",
             ]}
@@ -1589,6 +1715,8 @@ function Summary({ area, rows, choose, save, busy }: Props) {
                 cash(amount),
                 v ? cash(+v.Gross) : "—",
                 v ? cash(+v.Deductions) : "—",
+                v?.Tax ? cash(+v.Tax) : "—",
+                v?.EmployerCost ? cash(+v.Gross + +v.EmployerCost) : "—",
                 v ? cash(+v.Net) : "—",
                 v
                   ? cash(+v.Gross - amount)
@@ -1705,5 +1833,60 @@ function Summary({ area, rows, choose, save, busy }: Props) {
       Record test values with units. Use the equipment ID to connect readings
       across visits. <Link href="/issues">Open findings →</Link>
     </p>
+  );
+}
+
+function SplitPreview({
+  fields,
+  update,
+}: {
+  fields: Fields;
+  update: (v: Fields) => void;
+}) {
+  const projects = useStore((s) => s.projects);
+  let message =
+    "Enter project ID and share, e.g. 15:60, 21:40. Include the source to retain a share.";
+  if (fields.Shares && fields.Amount)
+    try {
+      message = [...splitAmounts(fields)]
+        .map(
+          ([id, n]) =>
+            (projects.find((p) => p.id === id)?.name ?? "Unknown #" + id) +
+            " · " +
+            (n / 100).toFixed(2) +
+            " CAD",
+        )
+        .join(" / ");
+    } catch (e) {
+      message = (e as Error).message;
+    }
+  return (
+    <div className="space-y-2">
+      <select
+        aria-label="Add destination"
+        className="field"
+        value=""
+        onChange={(e) =>
+          update({
+            ...fields,
+            Shares: [fields.Shares, e.target.value + ":"]
+              .filter(Boolean)
+              .join(", "),
+          })
+        }
+      >
+        <option value="" disabled>
+          Add destination…
+        </option>
+        {projects.map((p) => (
+          <option key={p.id} value={p.id}>
+            #{p.id} · {p.name}
+          </option>
+        ))}
+      </select>
+      <p className="od-note" role="status">
+        {message}
+      </p>
+    </div>
   );
 }

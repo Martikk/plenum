@@ -1,3 +1,4 @@
+import { costSignals, forecastNet } from "@/lib/control-model";
 import { projectLinks, reviewKey, relatedDecisions } from "@/lib/cost-review";
 import Link from "next/link";
 import { useState, useMemo, useEffect } from "react";
@@ -9,8 +10,18 @@ import {
   authorizeQbo,
   useSync,
 } from "@/lib/api";
-import { allocation, billKey, type Entry, type Fields } from "@/lib/operations";
 import {
+  posted,
+  historical,
+  openChanges,
+  unrejected,
+  allocation,
+  billKey,
+  type Entry,
+  type Fields,
+} from "@/lib/operations";
+import {
+  deriveStatus,
   invoiceSubtotal,
   money2,
   projectRollup,
@@ -18,7 +29,9 @@ import {
   LABOUR_COST,
 } from "@/lib/logic";
 import { PAY_RATE } from "@/lib/payroll";
-import { daysBetween } from "@/lib/planning";
+import { BookFeed } from "./controls";
+import { billing } from "@/lib/logic";
+import { revisedValue, daysBetween } from "@/lib/planning";
 import { downloadCSV } from "@/lib/csv";
 
 const safeText = (text: string) =>
@@ -67,6 +80,17 @@ function analyse(s: Store, rows: Entry[], rates: Entry[], day: string) {
   const linked = new Map<number, number>();
   for (const p of s.projects)
     for (const id of p.woIds) linked.set(id, (linked.get(id) || 0) + 1);
+  const approved = posted(rows);
+  const reversed = new Set(
+    approved
+      .filter((e) => e.action === "Reverse")
+      .map((e) => +e.fields.EntryID),
+  );
+  const applied = new Set(
+    approved
+      .filter((e) => e.action === "Historical labour" && !reversed.has(e.id))
+      .map((e) => e.fields.Reference),
+  );
   const projects = s.projects.map((p) => {
     const r = projectRollup(p, s, day),
       adj = allocation(rows, p.id);
@@ -105,6 +129,7 @@ function analyse(s: Store, rows: Entry[], rates: Entry[], day: string) {
     );
     return {
       id: p.id,
+      expected: cents(revisedValue(p, r.value)) + cents(adj.revenue),
       name: p.name,
       revenue,
       cost,
@@ -153,7 +178,15 @@ function analyse(s: Store, rows: Entry[], rates: Entry[], day: string) {
         "Closed without issued invoice · check drafts and progress claims",
       );
     const h = ledger.get(w.id)?.zeroHours;
-    if (h) add("Labour", h + " imported hours with zero recorded cost");
+    const corrected = w.time
+      .filter((t) => applied.has("LAB-" + w.id + "-" + t.id))
+      .reduce((n, t) => n + t.hours, 0);
+    if (h && h > corrected + 1e-6)
+      add(
+        "Labour",
+        Number((h - corrected).toFixed(4)) +
+          " imported hours with zero recorded cost",
+      );
     for (const m of w.materials) {
       const ref = "#" + w.id + " / " + m.id;
       if (m.qty && !m.unitCost)
@@ -231,7 +264,32 @@ function analyse(s: Store, rows: Entry[], rates: Entry[], day: string) {
         invoiceSubtotal(i),
       );
     }
-  return { projects, flags, ageing, shared };
+  const contracts = new Map(s.contracts.map((c) => [c.id, c]));
+  const invoices = new Map<number, typeof s.invoices>();
+  for (const i of s.invoices)
+    if (i.status === "Paid" || i.status === "Sent") {
+      const list = invoices.get(i.woId) ?? [];
+      list.push(i);
+      invoices.set(i.woId, list);
+    }
+  const wip = s.workOrders
+    .flatMap((w) => {
+      const c = contracts.get(w.contractId);
+      if (
+        !c ||
+        w.kind !== "WO" ||
+        (!w.closed && deriveStatus(w) !== "Complete") ||
+        w.billType !== "Billable"
+      )
+        return [];
+      const b = billing(w, c, s.people, invoices.get(w.id) ?? []);
+      const unbilled = cents(b.remaining),
+        held = cents(b.outstandingHoldback);
+      if (!unbilled && !held) return [];
+      return [{ id: w.id, name: w.name, unbilled, held }];
+    })
+    .sort((a, b) => b.unbilled - a.unbilled);
+  return { projects, flags, ageing, shared, wip };
 }
 export default function Finance({
   rows,
@@ -301,7 +359,7 @@ export default function Finance({
   }
   const day = ymd(new Date()),
     [apply, toggle] = useState(false);
-  const { projects, flags, ageing, shared } = useMemo(
+  const { projects, flags, ageing, shared, wip } = useMemo(
     () => analyse(s, rows, apply && payroll && rates ? rates : [], day),
     [s, rows, apply, payroll, rates, day],
   );
@@ -309,6 +367,23 @@ export default function Finance({
     () => new Set(s.projects.flatMap((p) => p.woIds)),
     [s.projects],
   );
+  const pending = openChanges(rows);
+  const suggestions = useMemo(() => {
+    if (!rates?.length) return [];
+    const used = new Set(unrejected(rows).map((e) => e.fields.Reference));
+    const jobs = new Map(s.workOrders.map((w) => [w.id, w]));
+    const links = new Map<number, number>();
+    for (const p of s.projects)
+      for (const id of p.woIds) links.set(id, (links.get(id) || 0) + 1);
+    return s.projects.flatMap((p) =>
+      p.woIds.flatMap((id) => {
+        const w = jobs.get(id);
+        return w && links.get(id) === 1
+          ? historical(p, w, rates).filter((f) => !used.has(f.Reference))
+          : [];
+      }),
+    );
+  }, [rates, s.projects, s.workOrders, rows]);
   const dated = rates?.some((e) => e.action === "Set rate");
   const matches = flags.filter(
     (f) =>
@@ -326,6 +401,12 @@ export default function Finance({
   );
   const total = projects.reduce((a, p) => a + (p.net ?? 0), 0);
   const valid = !shared && projects.every((p) => p.net !== null);
+  const [stress, adjust] = useState(0);
+  const forecast = (p: (typeof projects)[number]) => forecastNet(p, stress);
+  const { assessed, warnings } = useMemo(
+    () => costSignals(projects),
+    [projects],
+  );
   const labels = [
     "Project",
     "Revenue",
@@ -334,6 +415,9 @@ export default function Finance({
     "After overhead",
     "Cost to finish",
     "Cost at completion",
+    "Expected revenue",
+    "Forecast after overhead",
+    "Margin %",
     "Labour change",
     "Cost moved",
     "Revenue moved",
@@ -344,15 +428,172 @@ export default function Finance({
     p.overhead,
     p.net,
     p.remaining,
-    p.gross === null ? null : p.cost + p.remaining,
+    p.gross === null
+      ? null
+      : p.cost + Math.round((p.remaining * (100 + stress)) / 100),
+    p.shared || p.expected <= 0 ? null : p.expected,
+    forecast(p),
+    forecast(p) === null
+      ? null
+      : Math.round((forecast(p)! / p.expected) * 10000),
     p.change,
     p.adjusted,
     p.moved,
   ];
   return (
     <>
+      {apiEnabled && qbo !== "off" && <BookFeed day={day} />}
+      <details className="card p-4 space-y-3">
+        <summary className="cursor-pointer">
+          Completed work · {dollars(wip.reduce((n, w) => n + w.unbilled, 0))}{" "}
+          unbilled · {dollars(wip.reduce((n, w) => n + w.held, 0))} retained
+        </summary>
+        <p className="od-note">
+          Loaded completed billable jobs · estimates before tax less issued
+          progress billings. Draft invoices still count as unbilled. Review
+          imported jobs and credits before invoicing.
+        </p>
+        <div className="max-h-72 overflow-auto">
+          {wip.map((w) => (
+            <div className="fc-line" key={w.id}>
+              <Link
+                className="text-primary"
+                href={"/work-orders/view?id=" + w.id}
+              >
+                #{w.id} · {w.name}
+              </Link>
+              <span>
+                {dollars(w.unbilled)} unbilled · {dollars(w.held)} retained
+              </span>
+            </div>
+          ))}
+        </div>
+      </details>
+      <details className="card p-4 space-y-3">
+        <summary className="cursor-pointer">
+          Financial controller ·{" "}
+          {projects.filter((p) => p.net !== null && p.net < 0).length} current
+          losses · {warnings.length} cost anomalies ·{" "}
+          {projects.filter((p) => (forecast(p) ?? 0) < 0).length} forecast
+          losses
+        </summary>
+        <p className="od-note">
+          {assessed} of {projects.length} projects have enough comparable
+          history. Compares direct costs to the nearest 5–15 projects by
+          invoiced revenue with no remaining planned costs. Flags unusually high
+          ratios. Partial billing can inflate this ratio. Suggestions only.
+        </p>
+        {projects
+          .filter((p) => p.net !== null && p.net < 0)
+          .map((p) => (
+            <p key={"actual" + p.id}>
+              {p.name} · loss to date {dollars(p.net!)}
+            </p>
+          ))}
+        {warnings.map((w) => (
+          <details key={w.id}>
+            <summary className="cursor-pointer">
+              {w.name} · direct cost {Math.round(w.actual * 100)}% of revenue vs{" "}
+              {Math.round(w.typical * 100)}% typical
+            </summary>
+            <p className="od-note">
+              Alert above {(w.limit * 100).toFixed(1)}% · median plus three
+              scaled median absolute deviations, at least 15 percentage points.
+              Comparable projects · {w.peers.join(", ")}
+            </p>
+          </details>
+        ))}
+        {projects
+          .filter((p) => (forecast(p) ?? 0) < 0)
+          .map((p) => (
+            <p key={p.id}>
+              {p.name} · forecast {dollars(forecast(p)!)}
+            </p>
+          ))}
+      </details>
+      {pending.length > 0 && (
+        <section className="card p-4 space-y-3">
+          <h3>Awaiting independent approval · {pending.length}</h3>
+          {pending.map((e) => (
+            <div key={e.id} className="fc-line">
+              <div>
+                #{e.id} · {e.action} · {e.by}{" "}
+                <p className="od-note">
+                  {Object.entries(e.fields)
+                    .map(([k, v]) => k + " " + v)
+                    .join(" · ")}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                {["Approve change", "Reject change"].map((action) => (
+                  <button
+                    key={action}
+                    className="btn btn-sm"
+                    onClick={() =>
+                      choose(action, { RequestID: String(e.id), Date: day })
+                    }
+                  >
+                    {action}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+      {payroll && (
+        <details className="card p-4 space-y-3">
+          <summary className="cursor-pointer">
+            Historical labour · {suggestions.length}{" "}
+            {suggestions.length === 1 ? "recommendation" : "recommendations"}
+          </summary>
+          <p className="od-note">
+            Only unchanged imported jobs with zero labour cost, fully identified
+            zero-cost hours and a dated Payroll cost qualify. Review mixed and
+            shared jobs manually. The original import stays intact.
+          </p>
+          <div className="max-h-80 overflow-auto">
+            {suggestions.map((f) => (
+              <div key={f.Reference} className="fc-line py-2">
+                <div>
+                  WO #{f.WorkOrder} ·{" "}
+                  {s.people.find((x) => x.id === +f.Employee)?.name ||
+                    "#" + f.Employee}{" "}
+                  · {money2(+f.Amount)}
+                  <p className="od-note">
+                    {f.Notes} · {money2(+f.Cost)}/h + {f.Burden}%
+                  </p>
+                </div>
+                <button
+                  className="btn btn-sm"
+                  onClick={() =>
+                    choose("Historical labour", { ...f, Date: day })
+                  }
+                >
+                  Review recommendation
+                </button>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
       <section className="card p-4 space-y-3">
         <div className="fc-line">
+          <label className="od-note">
+            Cost to finish scenario{" "}
+            <select
+              className="field !w-auto"
+              value={stress}
+              onChange={(e) => adjust(Number(e.target.value))}
+            >
+              {[-10, 0, 10, 20, 30].map((n) => (
+                <option key={n} value={n}>
+                  {n > 0 ? "+" : ""}
+                  {n}%
+                </option>
+              ))}
+            </select>
+          </label>
           <h3>
             Project result after allocated overhead
             {s.projects.some((p) => p.importedCosts) && " · Provisional"}
@@ -362,9 +603,11 @@ export default function Finance({
           </strong>
         </div>
         <p className="od-note">
-          Management view · CAD before GST. Transfers affect this view only.
-          Reversals retain the audit trail. Check imported costs and exceptions
-          before relying on totals.
+          Management view · CAD before GST. Approved adjustments affect this
+          view only. Forecast uses the revised project value or job billing
+          estimates, including accepted changes. Scenarios vary only the
+          remaining direct costs. Reversals retain the audit trail. Check
+          imported costs and exceptions before relying on totals.
         </p>
         {apiEnabled && absent.length > 0 && (
           <div className="fc-line">
@@ -478,7 +721,11 @@ export default function Finance({
                       key={i}
                       className={v != null && v < 0 ? "text-danger" : ""}
                     >
-                      {v === null ? "Review" : dollars(v)}
+                      {v === null
+                        ? "Review"
+                        : i === 8
+                          ? (v / 100).toFixed(2) + "%"
+                          : dollars(v)}
                     </td>
                   ))}
                 </tr>

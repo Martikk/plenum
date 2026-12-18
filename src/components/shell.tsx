@@ -1,4 +1,6 @@
 "use client";
+import {ConflictReview} from "./field-sync";
+import {PhotoSync} from "./offline-files";
 import { useCan } from "@/lib/perms";
 import Link from "next/link";
 import { CityList } from "@/components/city-list";
@@ -372,9 +374,10 @@ export function Shell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <TenantBanner />
+        {apiEnabled && <><PhotoSync/><ConflictReview/></>}
         {apiEnabled && (sync.offline || sync.queued > 0) && (
           <div role="status" className="px-4 py-1.5 text-[13px] font-medium flex items-center gap-2 border-b" style={{ background: "var(--warn-bg)", color: "var(--warn)", borderColor: "var(--warn)" }}>
-            <CloudOff size={14} />{sync.offline ? "No connection." : "Back online — sending changes…"}{sync.queued > 0 ? ` Changes to ${sync.queued} record${sync.queued === 1 ? "" : "s"} saved on this device${sync.offline ? " — they'll sync automatically when you're back online." : "."}` : " You can keep working; changes will sync when you're back online."}
+            <CloudOff size={14} />{sync.offline ? "No connection." : sync.review ? "Review the conflict above." : sync.error ? "Sync needs attention." : "Back online — sending changes…"}{sync.queued > 0 ? ` Changes to ${sync.queued} record${sync.queued === 1 ? "" : "s"} saved on this device${sync.offline ? " — they'll sync automatically when you're back online." : "."}` : " You can keep working; changes will sync when you're back online."}
           </div>
         )}
         {sync.tenant?.testCopy && <div role="note" className="px-4 py-1.5 text-[13px] font-medium text-center" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Test copy of {sync.tenant.name.replace(/ \(test copy\)$/, "")} — changes here don&apos;t touch live work. Emails and phone notifications are switched off.</div>}

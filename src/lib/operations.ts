@@ -19,6 +19,7 @@ export type Entry = {
   area: Section;
   action: string;
   fields: Fields;
+  pending?: boolean;
   by: string;
   at: string;
 };
@@ -26,6 +27,12 @@ export const flows: Record<Section, Record<string, string>> = {
   Finance: {
     "Move cost": "Project Target Amount Date Reference Notes",
     "Move revenue": "Project Target Amount Date Reference Notes",
+    "Split cost": "Project Shares Amount Date Reference Notes",
+    "Split revenue": "Project Shares Amount Date Reference Notes",
+    "Historical labour":
+      "Project WorkOrder TimeID WorkDate Amount Date Reference Notes",
+    "Approve change": "RequestID Date Notes",
+    "Reject change": "RequestID Date Notes",
     Overhead: "Project Amount Date Reference Notes",
     Reverse: "EntryID Date Notes",
     "Close through": "Date Notes",
@@ -77,7 +84,8 @@ export const flows: Record<Section, Record<string, string>> = {
   },
   Time: {
     "Set rate": "Employee Date Rate Cost Burden Notes",
-    "Pay statement": "Employee Date Due Gross Deductions Net Reference",
+    "Pay statement":
+      "Employee Date Due Gross Deductions Net Reference Tax? EmployerCost?",
     "Close through": "Date Notes",
     Approve: "WorkOrder TimeID Employee Hours Date Type Rate",
     Revoke: "WorkOrder TimeID",
@@ -189,6 +197,8 @@ export function validate(
         "Litres",
         "Net",
         "Gross",
+        "Tax",
+        "EmployerCost",
         "Deductions",
         "Months",
       ].includes(key) &&
@@ -198,6 +208,7 @@ export function validate(
     if (
       [
         "Target",
+        "RequestID",
         "EntryID",
         "TimeID",
         "WorkOrder",
@@ -212,7 +223,7 @@ export function validate(
     )
       throw Error("Invalid " + key);
     if (
-      ["Due", "Date", "Warranty", "Expected"].includes(key) &&
+      ["Due", "Date", "WorkDate", "Warranty", "Expected"].includes(key) &&
       (!/^\d{4}-\d\d-\d\d$/.test(v) ||
         !Number.isFinite(Date.parse(v)) ||
         new Date(v).toISOString().slice(0, 10) !== v)
@@ -241,11 +252,14 @@ export function validate(
   if (action === "Pay statement") {
     if (
       f.Date > f.Due ||
+      +f.Tax > +f.Deductions ||
       !+f.Gross ||
       Math.round(+f.Gross * 100) !==
         Math.round(+f.Net * 100) + Math.round(+f.Deductions * 100)
     )
-      throw Error("Gross must equal net plus deductions");
+      throw Error(
+        "Check gross = net + deductions and tax included in deductions",
+      );
     if (
       rows.some(
         (e) =>
@@ -302,17 +316,43 @@ export function validate(
         throw Error("Use the effective wage for this date");
     }
     if (area === "Finance") {
+      if (f.Shares) splitAmounts(f);
+      if (f.RequestID) {
+        const request = openChanges(rows).find((x) => x.id === +f.RequestID);
+        if (!request || f.Date < request.fields.Date)
+          throw Error("Select an open request and valid decision date");
+        if (
+          action === "Approve change" &&
+          closed &&
+          request.fields.Date <= closed
+        )
+          throw Error("Original period closed");
+      }
+      if (
+        action === "Close through" &&
+        openChanges(rows).some((x) => x.fields.Date <= f.Date)
+      )
+        throw Error("Decide pending changes first");
+      if (
+        action === "Historical labour" &&
+        (f.Date < f.WorkDate ||
+          f.Reference !== "LAB-" + f.WorkOrder + "-" + f.TimeID)
+      )
+        throw Error("Choose a historical recommendation");
       if (f.Target === f.Project && f.Project)
         throw Error("Select two different projects");
       if (f.Amount && !+f.Amount) throw Error("Amount must be positive");
-      if (f.Reference && rows.some((e) => e.fields.Reference === f.Reference))
+      if (
+        f.Reference &&
+        unrejected(rows).some((e) => e.fields.Reference === f.Reference)
+      )
         throw Error("Reference already posted");
       if (action === "Reverse") {
-        const source = rows.find((e) => e.id === +f.EntryID);
+        const source = posted(rows).find((e) => e.id === +f.EntryID);
         if (
           !source?.fields.Amount ||
           source.fields.Date > f.Date ||
-          rows.some((e) => e.fields.EntryID === f.EntryID)
+          unrejected(rows).some((e) => e.fields.EntryID === f.EntryID)
         )
           throw Error("Choose an unreversed entry on or before this date");
       }
@@ -425,7 +465,11 @@ export function validate(
       const received = po.reduce(
         (s, e) =>
           s +
-          (e.action === "Receive" ? Math.round(+e.fields.Quantity * 100) : 0),
+          (e.action === "Receive"
+            ? Math.round(+e.fields.Quantity * 100)
+            : e.action === "Supplier return" && action === "Match bill"
+              ? -Math.round(+e.fields.Quantity * 100)
+              : 0),
         0,
       );
       if (
@@ -546,6 +590,7 @@ export const billKey = (s: string) =>
     .replace(/[^A-Z0-9]/g, "")
     .replace(/^INV(OICE)?(?=\d)/, "");
 export function allocation(rows: Entry[], project: number) {
+  rows = posted(rows);
   let cost = 0,
     revenue = 0,
     overhead = 0;
@@ -560,6 +605,15 @@ export function allocation(rows: Entry[], project: number) {
       delta =
         amount *
         (Number(+f.Target === project) - Number(+f.Project === project));
+    if (e.action === "Historical labour" && +f.Project === project)
+      cost += amount;
+    if (e.action === "Split cost" || e.action === "Split revenue") {
+      const share =
+        (splitAmounts(f).get(project) ?? 0) -
+        (project === +f.Project ? amount : 0);
+      if (e.action === "Split cost") cost += share;
+      else revenue += share;
+    }
     if (e.action === "Move cost") cost += delta;
     if (e.action === "Move revenue") revenue += delta;
     if (e.action === "Overhead" && +f.Project === project) overhead += amount;
@@ -618,4 +672,222 @@ export function pendingPayroll(
         pending.push(key);
     }
   return pending;
+}
+
+export function needsDecision(area: Section, action: string) {
+  return (
+    area === "Finance" &&
+    !["Approve change", "Reject change", "Close through"].includes(action)
+  );
+}
+export function openChanges(rows: Entry[]) {
+  const decisions = new Set(
+    rows.filter((x) => x.fields.RequestID).map((x) => +x.fields.RequestID),
+  );
+  return rows.filter((x) => x.pending && !decisions.has(x.id));
+}
+export function posted(rows: Entry[]) {
+  const approvals = new Set(
+    rows
+      .filter((x) => x.action === "Approve change")
+      .map((x) => +x.fields.RequestID),
+  );
+  return rows.filter((x) => !x.pending || approvals.has(x.id));
+}
+export function unrejected(rows: Entry[]) {
+  const rejected = new Set(
+    rows
+      .filter((x) => x.action === "Reject change")
+      .map((x) => +x.fields.RequestID),
+  );
+  return rows.filter((x) => !rejected.has(x.id));
+}
+// Allocate leftover cents to the largest fractional shares, breaking ties by project ID.
+export function splitAmounts(f: Fields) {
+  const total = Math.round(+f.Amount * 100),
+    ids = new Set<number>();
+  const parts = f.Shares.split(",").map((pair) => {
+    const m = /^([1-9]\d*):([0-9]{1,3}(?:\.\d{1,2})?)$/.exec(pair.trim());
+    if (
+      !m ||
+      !Number.isSafeInteger(+m[1]) ||
+      ids.has(+m[1]) ||
+      +m[2] <= 0 ||
+      +m[2] > 100
+    )
+      throw Error(
+        "Use unique project IDs and positive percentages, e.g. 15:60, 21:40",
+      );
+    const id = +m[1],
+      bps = Math.round(+m[2] * 100);
+    ids.add(id);
+    return {
+      id,
+      bps,
+      cents: Math.floor((total * bps) / 10000),
+      fraction: (total * bps) % 10000,
+    };
+  });
+  if (parts.length < 2 || parts.reduce((n, p) => n + p.bps, 0) !== 10000)
+    throw Error("Shares must total 100% across at least two projects");
+  let extra = total - parts.reduce((n, p) => n + p.cents, 0);
+  return new Map(
+    parts
+      .sort((a, b) => b.fraction - a.fraction || a.id - b.id)
+      .map((p) => [p.id, p.cents + Number(extra-- > 0)] as const),
+  );
+}
+type CostJob = {
+  id: number;
+  time: {
+    id: number;
+    date?: string;
+    personId: number;
+    hours: number;
+    type: string;
+  }[];
+};
+type CostProject = {
+  id: number;
+  woIds: number[];
+  importedCosts?: Record<
+    number,
+    { time: Record<number, string>; labourCents: number; zeroHours: number }
+  >;
+};
+export function historical(p: CostProject, w: CostJob, rates: Entry[]) {
+  const ledger = p.importedCosts?.[w.id];
+  if (
+    !ledger ||
+    !p.woIds.includes(w.id) ||
+    ledger.labourCents !== 0 ||
+    !(ledger.zeroHours > 0)
+  )
+    return [];
+  const lines = w.time.filter((t) => Object.hasOwn(ledger.time, t.id));
+  if (
+    lines.length !== Object.keys(ledger.time).length ||
+    Math.abs(lines.reduce((n, t) => n + t.hours, 0) - ledger.zeroHours) >
+      0.00001 ||
+    lines.some(
+      (t) =>
+        ledger.time[t.id] !== JSON.stringify([t.personId, t.type, t.hours]),
+    )
+  )
+    return [];
+  return lines.flatMap((t) => {
+    const rate = t.date && effectiveRate(rates, String(t.personId), t.date);
+    if (!rate || !(t.hours > 0)) return [];
+    const multiplier = (
+      {
+        Regular: 1,
+        "OT 1.5": 1.5,
+        "OT 2.0": 2,
+        "Call Out 1.5": 1.5,
+        "Call Out 2.0": 2,
+      } as Record<string, number>
+    )[t.type];
+    const cents = Math.round(
+      +rate.Cost * (1 + +rate.Burden / 100) * t.hours * multiplier * 100,
+    );
+    if (!(cents > 0)) return [];
+    return [
+      {
+        Project: String(p.id),
+        WorkOrder: String(w.id),
+        TimeID: String(t.id),
+        Amount: (cents / 100).toFixed(2),
+        Date: t.date!,
+        WorkDate: t.date!,
+        Reference: "LAB-" + w.id + "-" + t.id,
+        Notes:
+          "Work " +
+          t.date +
+          " · " +
+          t.hours +
+          " h × " +
+          multiplier +
+          " · rate effective " +
+          rate.Date,
+        Employee: String(t.personId),
+        RateDate: rate.Date,
+        Cost: rate.Cost,
+        Burden: rate.Burden,
+      },
+    ];
+  });
+}
+
+export function matchReceipt(rows: Entry[], input: string[]) {
+  const [, Bill, Subtotal, vendor, po, currency] = input;
+  if (!Bill || !vendor || !po || !Subtotal || currency !== "CAD")
+    throw Error("Check bill number, supplier, PO, subtotal and CAD currency");
+  const group = rows.filter((e) => e.fields.PO === po.toUpperCase()),
+    order = group.find((e) => e.action === "Order")?.fields;
+  if (!order || order.Supplier.toUpperCase() !== vendor.toUpperCase())
+    throw Error("PO or supplier mismatch");
+  const units = group.reduce(
+    (n, e) =>
+      n +
+      (e.action === "Receive"
+        ? 1
+        : ["Supplier return", "Match bill"].includes(e.action)
+          ? -1
+          : 0) *
+        Math.round(+e.fields.Quantity * 100),
+    0,
+  );
+  const data = {
+    PO: order.PO,
+    Bill,
+    Quantity: (units / 100).toFixed(2),
+    Subtotal,
+  };
+  if (units <= 0 || +order.UnitCost <= 0)
+    throw Error("No priced, unbilled receipt");
+  return validate(rows, "Supply", "Match bill", data, true);
+}
+export function fieldIssues(
+  jobs: {
+    id: number;
+    kind: string;
+    materials: {
+      id: number;
+      item: string;
+      qty: number;
+      stockSource?: string;
+      status?: string;
+      personId?: number;
+      createdAt?: string;
+    }[];
+  }[],
+): Entry[] {
+  return jobs
+    .flatMap((w) =>
+      w.kind !== "WO"
+        ? []
+        : w.materials
+            .filter(
+              (m) =>
+                m.stockSource?.trim() &&
+                m.status === "Taken from Truck" &&
+                m.qty > 0 &&
+                Number.isFinite(m.qty),
+            )
+            .map((m) => ({
+              id: 0,
+              area: "Supply" as const,
+              action: "Issue",
+              by: "Field · " + (m.personId ?? "—"),
+              at: m.createdAt ?? "",
+              fields: {
+                WorkOrder: String(w.id),
+                Material: String(m.id),
+                Source: m.stockSource!.trim().toUpperCase(),
+                SKU: m.item.trim().toUpperCase(),
+                Quantity: String(m.qty),
+              },
+            })),
+    )
+    .map((e, i) => ({ ...e, id: -i - 1 }));
 }

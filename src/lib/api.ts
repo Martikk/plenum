@@ -1,4 +1,6 @@
 "use client";
+import {queueStorage} from "./idbstore";
+import {conflicts,resolve,type Clash} from "./offline-review";
 import { ID_FLOOR } from "./idfloor";
 import { DEFAULT_SETTINGS, rebaseWorkOrder } from "./logic";
 import { create } from "zustand";
@@ -37,7 +39,7 @@ interface SyncState {
   qboMode?:"off"|"read"|"create";
   ready: boolean; pending: number; error: string | null; user: { email: string; role: Role; mustChange?: boolean } | null;
   /** No connection right now; changes are kept on this device. */
-  offline: boolean; queued: number; notice: string | null;
+  review?:{id:number;items:Clash[];office:WorkOrder & {_v:number};mine:WorkOrder};offline: boolean; queued: number; notice: string | null;
   /** Work orders older than activeDays (and closed) are not loaded at sign-in. */
   archive: { activeDays: number; loaded: number; total: number } | null;
   /** The signed-in company. */
@@ -71,6 +73,14 @@ async function call<T>(path: string, init: RequestInit = {}, retried = false): P
 
 type SessionUser = { email: string; role: Role; mustChange?: boolean };
 function startSession(r: { token: string; user: SessionUser; refreshToken?: string }) {
+  const previous=storedUser()
+  if(previous?.email!==r.user.email){
+    localStorage.removeItem("plenum-demo-v1")
+    localStorage.removeItem("plenum-device-owner")
+    // An unscoped legacy queue must never be attributed to the next account.
+    const legacy=localStorage.getItem("plenum-outbox")
+    if(legacy){localStorage.setItem("plenum-legacy:"+(previous?.email??"unknown"),legacy);localStorage.removeItem("plenum-outbox")}
+  }
   setToken(r.token); setRefresh(r.refreshToken ?? null);
   try { localStorage.setItem("plenum-user", JSON.stringify(r.user)); } catch {}
   useSync.getState().set({ user: r.user });
@@ -172,11 +182,18 @@ export async function pull(background = false): Promise<void> {
   }
   catch (e) {
     // Offline at start: work from what this device already has.
-    if ((e as ApiError).status === 0 && useStore.getState().workOrders.length) {
+    if ((e as ApiError).status === 0 && deviceTenant() && useStore.getState().deviceSync?.tenant===deviceTenant()?.id && useStore.getState().deviceSync?.email===storedUser()?.email) {
       // The device copy is the last state synced from the server (edits already queued keep their own base).
-      const st = useStore.getState(); const ob = readOutbox();
+      const {me}=JSON.parse(localStorage.getItem("plenum-device-owner")!) as {me?:{role:keyof typeof PERSONAS;personId:number;must2fa:boolean}}
+      if(me?.role&&PERSONAS[me.role])PERSONAS[me.role]={...PERSONAS[me.role],personId:me.personId}
+      useSync.getState().set({must2fa:!!me?.must2fa})
+      const ob = readOutbox();
+      applying=true
+      useStore.setState(st=>({workOrders:st.workOrders.map(w=>(ob["work-orders:"+w.id]?.snapshot as WorkOrder|undefined)??w)}))
+      applying=false
+      const st=useStore.getState();
       for (const [kind, coll] of Object.entries(VERSIONED)) for (const x of st[coll!] as { id: number }[]) if (!ob[`${kind}:${x.id}`]) serverCopies.set(`${kind}:${x.id}`, x);
-      useSync.getState().set({ ready: true, offline: true, user: useSync.getState().user ?? storedUser(), queued: Object.keys(ob).length }); return;
+      useSync.getState().set({ ready: true, tenant:deviceTenant(),offline: true, user: useSync.getState().user ?? storedUser(), queued: Object.keys(ob).length }); return;
     }
     throw e;
   }
@@ -190,12 +207,25 @@ export async function pull(background = false): Promise<void> {
     const kept = (useStore.getState()[coll] as { id: number; _archived?: boolean }[]).filter((x) => x._archived && !ids.has(x.id));
     data[coll] = [...fresh, ...kept];
   }
+  const tenant=data.tenant as TenantInfo, owner=storedUser()?.email;
+  const current=useSync.getState().user
+  if(current&&owner!==current.email)throw Error("Account changed. Reload Plenum.")
+  if(tenant&&owner){
+    useSync.getState().set({tenant});
+    if(!localStorage.getItem("plenum-device-owner")&&localStorage.getItem("plenum-outbox")&&!localStorage.getItem(outboxKey())){
+      localStorage.setItem(outboxKey(),localStorage.getItem("plenum-outbox")!);localStorage.removeItem("plenum-outbox")
+    }
+    localStorage.setItem("plenum-device-owner",JSON.stringify({tenant,email:owner,me:data.me}))
+  }
+  await hydrateQueue();
+  if(background&&seq!==saveSeq)return;
   rememberServerCopies(data);
   // Changes still waiting in the outbox win over the server copy until they are sent.
   const ob = readOutbox();
   for (const [key, entry] of Object.entries(ob)) {
     const coll = VERSIONED[entry.kind]; if (!coll || !Array.isArray(data[coll])) continue;
-    const local = (useStore.getState()[coll] as { id: number }[]).find((x) => x.id === entry.id);
+    const local = entry.snapshot ?? (useStore.getState()[coll] as { id: number }[]).find((x) => x.id === entry.id);
+
     if (local) data[coll] = (data[coll] as { id: number }[]).map((x) => (x.id === entry.id ? { ...local, _v: entry.baseV ?? (local as { _v?: number })._v } : x));
     void key;
   }
@@ -207,9 +237,9 @@ export async function pull(background = false): Promise<void> {
   delete data.me;
   const user = useSync.getState().user ?? storedUser();
   applying = true;
-  useStore.setState({ voidedWorkOrders: [], priceBook: [], profiles: [], notices: [], timeOff: [], tasks: [], procedures: [], dayDone: [], articles: [], projects: [], issues: [], docTemplates: [], savedSearches: [], ...(data as object), settings: { ...DEFAULT_SETTINGS, ...(data.settings as object) }, ...(user && user.role !== "customer" ? { persona: user.role } : {}) });
+  useStore.setState({ deviceSync: tenant&&owner?{tenant:tenant.id,email:owner,at:new Date().toISOString()}:undefined, voidedWorkOrders: [], priceBook: [], profiles: [], notices: [], timeOff: [], tasks: [], procedures: [], dayDone: [], articles: [], projects: [], issues: [], docTemplates: [], savedSearches: [], ...(data as object), settings: { ...DEFAULT_SETTINGS, ...(data.settings as object) }, ...(user && user.role !== "customer" ? { persona: user.role } : {}) });
   applying = false;
-  useSync.getState().set({ ready: true, user });
+  useSync.getState().set({ ready: true, user,queued:outboxSize() });
 }
 
 export async function resetRemote() {
@@ -260,11 +290,119 @@ const lastSent = new Map<string, string>();
  * A save that fails for lack of connection is recorded here (survives closing the app) together with the
  * server copy it was based on. On reconnect the latest local copy is sent; if the office changed the same
  * work order meanwhile, the device's edits are rebased onto the server copy instead of being lost. */
-interface OutboxEntry { kind: PushKind; id?: number; base?: object; baseV?: number; at: string }
-const OUTBOX_KEY = "plenum-outbox";
+interface OutboxEntry {
+  snapshot?: object;
+  kind: PushKind;
+  id?: number;
+  base?: object;
+  baseV?: number;
+  at: string;
+}
+const deviceTenant = (): TenantInfo | null => {
+  try {
+    const cache = JSON.parse(
+      localStorage.getItem("plenum-device-owner") || "null",
+    );
+    return cache && cache.email === storedUser()?.email ? cache.tenant : null;
+  } catch {
+    return null;
+  }
+};
+const outboxKey = () => {
+  const tenant = useSync.getState().tenant ?? deviceTenant(),
+    user = useSync.getState().user ?? storedUser();
+  return tenant && user
+    ? "plenum-outbox:" + JSON.stringify([tenant.id, user.email])
+    : "plenum-outbox";
+};
+
 const serverCopies = new Map<string, object>();
-function readOutbox(): Record<string, OutboxEntry> { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY) ?? "{}"); } catch { return {}; } }
-function writeOutbox(o: Record<string, OutboxEntry>) { try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(o)); } catch {} useSync.getState().set({ queued: Object.keys(o).length }); }
+let durableKey = "",
+  mirror: Record<string, OutboxEntry> = {};
+async function hydrateQueue() {
+  const key = outboxKey();
+  if (durableKey === key) return;
+  const local = localStorage.getItem(key);
+  const raw =
+    local ??
+    (typeof indexedDB === "undefined" ? null : await queueStorage.load(key).catch(()=>{useSync.getState().set({error:"Cannot read the offline queue. Keep Plenum online and check device storage."});return null}));
+  mirror = JSON.parse(raw ?? "{}");
+  durableKey = key;
+}
+function readOutbox(): Record<string, OutboxEntry> {
+  const key = outboxKey();
+  if (durableKey === key) return { ...mirror };
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+let writes = Promise.resolve();
+function writeOutbox(o: Record<string, OutboxEntry>) {
+  const key = outboxKey(),
+    value = JSON.stringify(o);
+  durableKey = key;
+  mirror = o;
+  const failure = () =>
+    useSync
+      .getState()
+      .set({
+        error:
+          "Device storage unavailable. Keep this page open and reconnect before leaving.",
+      });
+  // Synchronous checkpoint covers navigation while the IndexedDB transaction is in flight.
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    if (typeof indexedDB === "undefined") failure();
+  }
+  if (typeof indexedDB !== "undefined")
+    writes = writes
+      .then(async () => {
+        await queueStorage.save(key, value);
+        if (localStorage.getItem(key) === value) localStorage.removeItem(key);
+      })
+      .catch(failure);
+  useSync.getState().set({ queued: Object.keys(o).length });
+}
+export function resolveOffline(useOffice: boolean) {
+  const { review } = useSync.getState();
+  if (!review) return;
+  const key = "work-orders:" + review.id,
+    ob = readOutbox(),
+    entry = ob[key];
+  const current = useStore
+    .getState()
+    .workOrders.find((w) => w.id === review.id);
+  useSync.getState().set({ review: undefined });
+  if (
+    !entry?.base ||
+    !current ||
+    JSON.stringify(current) !== JSON.stringify(review.mine)
+  ) {
+    void flushOutbox();
+    return;
+  }
+  const merged = resolve(
+    rebaseWorkOrder(entry.base as WorkOrder, current, review.office),
+    review.items,
+    useOffice,
+  );
+  ob[key] = {
+    ...entry,
+    snapshot: merged,
+    base: review.office,
+    baseV: review.office._v,
+  };
+  writeOutbox(ob);
+  applyFromServer(() =>
+    useStore.setState((st) => ({
+      workOrders: st.workOrders.map((w) => (w.id === review.id ? merged : w)),
+    })),
+  );
+  void flushOutbox();
+}
 function rememberServerCopies(data: Record<string, unknown>) {
   for (const [kind, coll] of Object.entries(VERSIONED)) for (const x of (data[coll!] as { id: number }[] | undefined) ?? []) serverCopies.set(`${kind}:${x.id}`, x);
 }
@@ -277,6 +415,11 @@ function push(kind: PushKind, item: WorkOrder | Invoice | MaintProfile | object,
   const key = `${kind}:${id ?? ""}`;
   const coll = VERSIONED[kind];
   const s = useSync.getState();
+  if(kind==="work-orders"&&s.offline&&s.user?.email===storedUser()?.email){
+    const ob=readOutbox(),base=serverCopies.get(key);
+    ob[key]={...(ob[key]??{kind,id,base,baseV:(base as {_v?:number}|undefined)?._v,at:new Date().toISOString()}),snapshot:item};
+    writeOutbox(ob)
+  }
   s.set({ pending: s.pending + 1 });
   const latestOf = () => {
     const c = COLL_OF[kind];
@@ -299,22 +442,41 @@ function push(kind: PushKind, item: WorkOrder | Invoice | MaintProfile | object,
       useStore.setState((st) => ({ [coll]: (st[coll] as { id: number }[]).map((x) => (x.id === id ? { ...x, _v: res._v } : x)), ...(coll === "workOrders" ? { voidedWorkOrders: st.voidedWorkOrders.map((x) => (x.id === id ? { ...x, _v: res._v } : x)) } : {}) }) as never);
       applying = false;
     }
-    const ob = readOutbox(); if (ob[key]) { delete ob[key]; writeOutbox(ob); }
+    const ob = readOutbox();
+    if (ob[key]) {
+      const newest=latestOf() as {_v?:number;_archived?:boolean};
+      const {_v:version,_archived:archived,...changed}=newest;
+      void archived;
+      if(kind==="work-orders"&&JSON.stringify(changed)!==sig){
+        ob[key]={...ob[key],base:serverCopies.get(key),baseV:version,snapshot:newest};
+      } else delete ob[key];
+      writeOutbox(ob);
+    }
     const f = useSync.getState().failed; if (f.some((x) => x.key === key)) useSync.getState().set({ failed: f.filter((x) => x.key !== key) });
   };
   const run = async () => {
     try {
+      if(s.user?.email!==storedUser()?.email){s.set({error:"Account changed. Reload Plenum."});return}
+      const waiting=readOutbox()
+      if(waiting[key]){waiting[key]={...waiting[key],snapshot:latestOf()};writeOutbox(waiting)}
+      if(kind==="work-orders" && id!=null && useSync.getState().review?.id===id)return
       await send(latestOf());
     } catch (e) {
       const err = e as ApiError;
       if (err.status === 0) {
         // Offline: keep the change on this device.
         const ob = readOutbox();
-        if (!ob[key]) { const base = serverCopies.get(key); ob[key] = { kind, id, base, baseV: (base as { _v?: number } | undefined)?._v, at: new Date().toISOString() }; writeOutbox(ob); }
+        const base=serverCopies.get(key);
+        ob[key]={...(ob[key]??{kind,id,base,baseV:(base as {_v?:number}|undefined)?._v,at:new Date().toISOString()}),snapshot:latestOf()};writeOutbox(ob);
         useSync.getState().set({ offline: true });
         return;
       }
       if (err.status >= 500 || err.status === 408 || err.status === 429) {
+        if(kind==="work-orders"){
+          const ob=readOutbox(),base=serverCopies.get(key)
+          ob[key]={...(ob[key]??{kind,id,base,baseV:(base as {_v?:number}|undefined)?._v,at:new Date().toISOString()}),snapshot:latestOf()}
+          writeOutbox(ob)
+        }
         // The server failed, not the rules: keep the edit here (no rollback) and offer Retry.
         lastSent.delete(key);
         const f = useSync.getState().failed.filter((x) => x.key !== key);
@@ -326,18 +488,24 @@ function push(kind: PushKind, item: WorkOrder | Invoice | MaintProfile | object,
         // The office saved this work order while we were offline: rebase our edits onto their copy.
         try {
           const theirs = await call<WorkOrder & { _v: number }>(`/api/work-orders/${id}`);
-          const merged = rebaseWorkOrder(entry.base as WorkOrder, latestOf() as WorkOrder, theirs);
+          const mine=latestOf() as WorkOrder,items=conflicts(entry.base,mine,theirs)
+          if(items.length){
+            if(!useSync.getState().review)useSync.getState().set({review:{id:mine.id,items,mine,office:theirs}})
+            return
+          }
+          const merged = rebaseWorkOrder(entry.base as WorkOrder, mine, theirs);
           (merged as { _v?: number })._v = theirs._v;
           applying = true;
           useStore.setState((st) => ({ workOrders: st.workOrders.map((x) => (x.id === id ? merged : x)) }));
           applying = false;
-          const ob = readOutbox(); if (ob[key]) { ob[key] = { ...ob[key], base: theirs, baseV: theirs._v }; writeOutbox(ob); }
+          const ob = readOutbox(); if (ob[key]) { ob[key] = { ...ob[key], base: theirs, baseV: theirs._v,snapshot:merged }; writeOutbox(ob); }
           await send(merged);
           useSync.getState().set({ notice: `Work order #${id} was also changed in the office while you were offline — both sets of changes were kept.` });
           return;
         } catch (e2) { e = e2; }
       }
-      const ob = readOutbox(); if (ob[key]) { delete ob[key]; writeOutbox(ob); }
+      if(entry&&(e as ApiError).status===401)return logout();
+      if(entry){useSync.getState().set({error:"Offline change retained · "+key+" · "+(e as ApiError).message});return}
       lastSent.delete(key);
       const err2 = e as ApiError;
       if (err2.status === 401) return logout();
@@ -364,12 +532,13 @@ export async function retryFailed() {
 /** Send everything waiting in the outbox (on reconnect), then refresh from the server. */
 export async function flushOutbox() {
   const ob = readOutbox();
-  const keys = Object.keys(ob);
+  if(useSync.getState().pending)return;
+  const keys = Object.keys(ob).filter(k=>k!=="work-orders:"+useSync.getState().review?.id);
   if (!keys.length) return;
-  useSync.getState().set({ offline: false });
-  await Promise.all(keys.map((k) => { const e = ob[k]; const c = COLL_OF[e.kind]; const item = c ? (useStore.getState()[c] as { id: number }[]).find((x) => x.id === e.id) : e.kind === "settings" ? useStore.getState().settings : undefined; return item ? push(e.kind, item, e.id) : Promise.resolve(); }));
+  if(navigator.onLine)useSync.getState().set({offline:false});
+  await Promise.all(keys.map((k) => { const e = ob[k]; const c = COLL_OF[e.kind]; const item = c ? (useStore.getState()[c] as { id: number }[]).find((x) => x.id === e.id) ?? e.snapshot : e.kind === "settings" ? useStore.getState().settings : undefined; return item ? push(e.kind, item, e.id) : Promise.resolve(); }));
   const left = outboxSize();
-  if (!left) { useSync.getState().set({ notice: useSync.getState().notice ?? `Changes made offline to ${keys.length} record${keys.length === 1 ? "" : "s"} are saved.` }); await pull().catch(() => {}); }
+  if (!left) { await writes;useSync.getState().set({ notice: useSync.getState().notice ?? `Changes made offline to ${keys.length} record${keys.length === 1 ? "" : "s"} are saved.` }); await pull().catch(() => {}); }
 }
 
 let started = false;
@@ -379,7 +548,7 @@ export function startSync(onAuthRequired: () => void) {
   if (!getToken()) { if (getRefresh()) { refreshSession().then((ok) => (ok ? startSync(onAuthRequired) : onAuthRequired())); return; } onAuthRequired(); return; }
   if (storedUser()?.role === "customer") { useSync.getState().set({ ready: true, user: storedUser() }); return; }
   started = true;
-  pull().then(() => (outboxSize() && navigator.onLine ? flushOutbox() : undefined)).catch((e: ApiError) => { started = false; if (e.status === 401) logout(); else useSync.getState().set({ error: e.message }); });
+  hydrateQueue().then(()=>pull()).then(() => (outboxSize() && navigator.onLine ? flushOutbox() : undefined)).catch((e: ApiError) => { started = false; if (e.status === 401) logout(); else useSync.getState().set({ error: e.message }); });
 
   useStore.subscribe((next, prev) => {
     if (applying || !useSync.getState().ready) return;
@@ -445,9 +614,11 @@ const blobCache = new Map<string, string>();
 export const files = {
   archived: (woId: number) => call<{name:string; url:string}[]>(`/api/work-orders/${woId}/archived-files`),
   list: (woId: number) => call<FileRow[]>(`/api/work-orders/${woId}/files`),
-  upload: async (woId: number, f: File, isPublic: boolean) => {
+  upload: async (woId: number, f: File, isPublic: boolean, draft?:{tenant:number;email:string;id:string}) => {
     const body = await prepare(f);
-    return call<{ id: number }>(`/api/work-orders/${woId}/files`, { method: "POST", body: JSON.stringify({ ...body, public: isPublic }) });
+    const result=await call<{ id:number;deviceUpload?:string }>(`/api/work-orders/${woId}/files`, { method:"POST",body:JSON.stringify({...body,public:isPublic,draft}) });
+    if(draft&&result.deviceUpload!==draft.id)throw Error("Upload confirmation missing");
+    return result;
   },
   /** A company file for a notice (T-32). */
   uploadNotice: async (f: File) => call<{ id: number; name: string; mime: string }>("/api/notice-files", { method: "POST", body: JSON.stringify(await prepare(f)) }),
@@ -655,6 +826,7 @@ export const archiveEstimate=(id:number)=>call<ReturnType<typeof import("./advic
 
 import type { Entry, Section, Fields } from './operations';
 export const operations = {
+ books:(params:Record<string,string>)=>call<{id:string;date:string;doc:string;currency:string;amount:number|null;lines:{side:string;account:string;amount:number}[]}[]>("/api/qbo/ledger?"+new URLSearchParams(params)),
  payrollJobs:(from:string,to:string)=>call<number[]>('/api/payroll/jobs?'+new URLSearchParams({from,to})),
  load:(area:Section)=>call<Entry[]>('/api/operations/'+area),
  save:(area:Section,version:number,action:string,fields:Fields)=>call<Entry>('/api/operations/'+area,{method:'POST',body:JSON.stringify({action,version,fields})})

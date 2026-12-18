@@ -1,4 +1,5 @@
 "use client";
+import {FieldSync} from "@/components/field-sync";
 import { directions, stopLocation } from "@/lib/bc-routes";
 import { ScanPart } from "@/components/scan-part";
 import { FieldLog } from "@/components/field-log";
@@ -25,7 +26,9 @@ import type { Role, TimeType, WorkOrder } from "@/lib/types";
 
 function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean; setOpen: (v: boolean) => void }) {
   const s = useStore(); const L = useLookups();
-  const [notes, setNotes] = useState(w.workPerformed ?? "");
+  const [draftNotes, setNotes] = useState<string | null>(null);
+  const notes = draftNotes ?? w.workPerformed ?? "";
+  const [van,setVan]=useState("");
   const [mat, setMat] = useState({ item: "", qty: 1 });
   const [src, setSrc] = useState<"Taken from Truck" | "Tech to Order" | "Office to Order">("Taken from Truck");
   const [custom, setCustom] = useState("");
@@ -90,12 +93,12 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
 
           <label className="block">
             <span className="label">Work performed (customer sees this on the portal)</span>
-            <textarea className="field mt-1 !min-h-24" value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (w.workPerformed ?? "") && s.updateWO(w.id, { workPerformed: notes })} placeholder="What you found and what you did" />
+            <textarea className="field mt-1 !min-h-24" value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => {if(draftNotes!==null && notes !== (w.workPerformed ?? ""))s.updateWO(w.id,{workPerformed:notes});setNotes(null)}} placeholder="What you found and what you did" />
           </label>
 
           <FieldLog job={w} append={text=>{
             const next = [notes.trim(), text].filter(Boolean).join("\n\n");
-            setNotes(next);
+            setNotes(null);
             s.updateWO(w.id, {workPerformed:next});
           }}/>
           <UnitTasks w={w} compact />
@@ -134,10 +137,11 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
               <input type="number" inputMode="numeric" className="field !h-10 !w-16 num" aria-label="Quantity" value={mat.qty} onChange={(e) => setMat({ ...mat, qty: Number(e.target.value) })} />
               <select className="field !h-10 !w-auto" aria-label="Where it comes from" value={src} onChange={(e) => setSrc(e.target.value as typeof src)}>
                 <option value="Taken from Truck">From my truck</option><option value="Tech to Order">I&apos;ll order it</option><option value="Office to Order">Office to order</option></select>
-              <button className="btn !h-10" disabled={!mat.item.trim() || !(mat.qty>0)} onClick={() => { const hit = findPrice(s.priceBook, mat.item); s.addMaterial(w.id, withStatus({ id: 0, type: hit?.type ?? "Parts", item: hit?.name ?? mat.item, qty: mat.qty, unitCost: hit?.unitCost ?? null, vendor: hit?.vendor, personId: me }, src), false); setMat({ item: "", qty: 1 }); }}>Add</button>
+              {src==="Taken from Truck"&&<input className="field !h-10 !w-40" maxLength={64} placeholder="Van / stock ID" aria-label="Van ID for stock deduction" value={van} onChange={e=>setVan(e.target.value)}/>}
+              <button className="btn !h-10" disabled={!mat.item.trim() || !(mat.qty>0)} onClick={() => { const hit = findPrice(s.priceBook, mat.item); s.addMaterial(w.id, withStatus({ id: 0, type: hit?.type ?? "Parts", item: hit?.name ?? mat.item, qty: mat.qty, unitCost: hit?.unitCost ?? null, vendor: hit?.vendor, stockSource:src==="Taken from Truck"&&van.trim()?van.trim().toUpperCase():undefined,personId: me }, src), false); setMat({ item: "", qty: 1 }); }}>Add</button>
             </div>
             <datalist id="pricebook-my">{s.priceBook.map((p) => <option key={p.id} value={p.name} />)}</datalist>
-            <p className="text-[12px] text-ink-3 mt-1">Pick from the list to use the price book cost; anything else the office prices from the supplier invoice.</p>
+            <p className="text-[12px] text-ink-3 mt-1">Enter the van ID to deduct stock using the part name as SKU. Leave blank for untracked stock. Pick from the list to use the price book cost; anything else the office prices from the supplier invoice.</p>
           </div>
           </>}
         </div>
@@ -190,6 +194,7 @@ function JobList() {
         <h1 className="text-[22px] font-semibold tracking-tight">My jobs</h1>
         <p className="text-ink-2">{name} · {new Date().toLocaleDateString("en-CA", { weekday: "long", month: "short", day: "numeric" })}</p>
       </div>
+      <FieldSync/>
       <h2 id="jobs-today" className="scroll-mt-28 label uppercase tracking-wide">Today ({today.length})</h2>
       {today.length === 0 && <p className="text-ink-3">Nothing scheduled today.</p>}
       {today.map(card)}
