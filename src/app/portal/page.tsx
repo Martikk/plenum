@@ -1,7 +1,7 @@
 "use client";
 import { downloadMyData } from "@/components/privacy";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Wrench, Plus, ThumbsUp, ThumbsDown, Printer, LogOut, FileText, ClipboardCheck, Receipt, ArrowLeft, Check, Download, Cog, CalendarCheck } from "lucide-react";
 import { apiEnabled, logout, portal, storedUser, type PortalData } from "@/lib/api";
@@ -93,14 +93,30 @@ export default function Portal() {
   const user = storedUser();
   const isCustomer = user?.role === "customer";
   const { orgs } = useStore();
-  const [org, setOrg] = useState<number | undefined>(isCustomer ? undefined : 5);
+  const organizations = orgs.filter(o=>o.category!=="Subtrade");
+  const [selected, setOrg] = useState<number>();
+  const org = isCustomer ? undefined : (organizations.find(o=>o.id===(selected??5))??organizations[0])?.id;
+  const sequence = useRef(0);
   const [data, setData] = useState<PortalData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("quotes");
   const [flash, setFlash] = useState<string | null>(null);
 
-  const load = useCallback(() => { portal.get(isCustomer ? undefined : org).then(setData).catch((e) => setErr(e.message)); }, [isCustomer, org]);
-  useEffect(() => { if (apiEnabled) load(); }, [load]);
+  const load = useCallback(() => {
+    if (!isCustomer && !org) return;
+    const request = ++sequence.current;
+    setErr(null);
+    portal.get(org).then(result => {
+      if (sequence.current === request) setData(result);
+    }).catch(e => {
+      if (sequence.current === request) setErr(e.message);
+    });
+  }, [isCustomer, org]);
+  useEffect(() => {
+    setData(null);
+    if (apiEnabled) load();
+    return () => { sequence.current++; };
+  }, [load]);
 
   if (!apiEnabled) return <div className="p-8"><Empty>The customer portal needs the API backend (set NEXT_PUBLIC_API_URL).</Empty></div>;
 
@@ -116,23 +132,24 @@ export default function Portal() {
   return (
     <div className="min-h-screen bg-bg">
       <header className="bg-surface border-b border-line no-print">
-        <div className="max-w-4xl mx-auto px-4 h-14 flex items-center gap-3">
-          <Logo size={26} /><span className="font-semibold">{data?.company?.name ?? ""}</span><span className="text-ink-3 hidden sm:inline">· Customer portal</span>
+        <div className="max-w-4xl mx-auto px-4 min-h-14 py-2 flex items-center gap-3">
+          <Logo size={26} /><span className="font-semibold min-w-0 [overflow-wrap:anywhere]">{data?.company?.name ?? ""}</span><span className="text-ink-3 hidden sm:inline">· Customer portal</span>
           <div className="flex-1" />
           {isCustomer ? <><button className="btn btn-ghost" aria-label="Download my data" onClick={() => void downloadMyData().catch((e) => alert((e as Error).message))}><Download size={15} /><span className="hidden sm:inline">My data</span></button><button className="btn btn-ghost" onClick={logout}><LogOut size={15} />Sign out</button></>
             : <Link href="/" className="btn btn-ghost"><ArrowLeft size={15} />Back to Plenum</Link>}
         </div>
       </header>
-      <main className="max-w-4xl mx-auto px-4 py-6 space-y-4">
+      <main className="max-w-4xl mx-auto px-4 py-6 space-y-4 [overflow-wrap:anywhere] [&_article]:max-sm:p-3 [&_article_.flex-1]:min-w-0">
         {!isCustomer && (
-          <div className="card p-3 flex items-center gap-3 text-[13px] no-print" style={{ background: "var(--s-posted-bg)" }}>
+          <div className="card p-3 grid sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 text-[13px] no-print" style={{ background: "var(--s-posted-bg)" }}>
             <span className="font-medium" style={{ color: "var(--s-posted)" }}>Staff preview</span>
-            <select className="field !w-auto" value={org} onChange={(e) => setOrg(Number(e.target.value))}>{orgs.filter((o) => o.category !== "Subtrade").map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+            <select aria-label="Preview organization" className="field min-w-0 w-full max-w-full" value={org??""} disabled={!organizations.length} onChange={(e) => {sequence.current++;setData(null);setErr(null);setOrg(Number(e.target.value))}}>{organizations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
             <span className="text-ink-2">Exactly what this customer sees. Only customers can approve.</span>
           </div>
         )}
-        {err && <p style={{ color: "var(--danger)" }}>{err}</p>}
-        {data && (
+        {err && <div role="alert" style={{color:"var(--danger)"}}>{err} <button className="btn btn-sm" onClick={load}>Retry</button></div>}
+        {!data&&!err&&<p role="status">{isCustomer||org?"Loading portal…":"No customer organizations available."}</p>}
+        {data && (isCustomer||data.org.id===org) && (
           <>
             <div>
               <h1 className="text-[22px] font-semibold tracking-tight">{data.org.name}</h1>
@@ -140,9 +157,9 @@ export default function Portal() {
             </div>
             {flash && <div role="status" className="card p-3 flex items-center gap-2" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}><Check size={16} />{flash}</div>}
             {!!data.visits?.length && <Visits visits={data.visits} canAnswer={isCustomer} onDone={(m) => { setFlash(m); load(); }} />}
-            <nav className="flex gap-1 border-b border-line no-print overflow-x-auto">
+            <nav aria-label="Customer portal" className="flex flex-wrap gap-1 border-b border-line no-print">
               {tabs.map(([k, l, i, n]) => (
-                <button key={k} onClick={() => setTab(k)} className={clsx("px-3 h-10 -mb-px border-b-2 font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0", tab === k ? "border-primary text-primary" : "border-transparent text-ink-2")}>
+                <button key={k} aria-pressed={tab===k} onClick={() => setTab(k)} className={clsx("px-3 max-sm:px-2 min-h-11 -mb-px border-b-2 font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0", tab === k ? "border-primary text-primary" : "border-transparent text-ink-2")}>
                   {i}{l}<span className="num text-[12px] text-ink-3">{n}</span>
                 </button>
               ))}
