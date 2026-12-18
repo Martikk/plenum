@@ -97,6 +97,7 @@ export default function Portal() {
   const [selected, setOrg] = useState<number>();
   const org = isCustomer ? undefined : (organizations.find(o=>o.id===(selected??5))??organizations[0])?.id;
   const sequence = useRef(0);
+  const invalidate = useCallback(() => { sequence.current++; }, []);
   const [data, setData] = useState<PortalData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("quotes");
@@ -115,8 +116,8 @@ export default function Portal() {
   useEffect(() => {
     setData(null);
     if (apiEnabled) load();
-    return () => { sequence.current++; };
-  }, [load]);
+    return invalidate;
+  }, [load, invalidate]);
 
   if (!apiEnabled) return <div className="p-8"><Empty>The customer portal needs the API backend (set NEXT_PUBLIC_API_URL).</Empty></div>;
 
@@ -143,7 +144,7 @@ export default function Portal() {
         {!isCustomer && (
           <div className="card p-3 grid sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 text-[13px] no-print" style={{ background: "var(--s-posted-bg)" }}>
             <span className="font-medium" style={{ color: "var(--s-posted)" }}>Staff preview</span>
-            <select aria-label="Preview organization" className="field min-w-0 w-full max-w-full" value={org??""} disabled={!organizations.length} onChange={(e) => {sequence.current++;setData(null);setErr(null);setOrg(Number(e.target.value))}}>{organizations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+            <select aria-label="Preview organization" className="field min-w-0 w-full max-w-full" value={org??""} disabled={!organizations.length} onChange={(e) => {invalidate();setData(null);setErr(null);setOrg(Number(e.target.value))}}>{organizations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
             <span className="text-ink-2">Exactly what this customer sees. Only customers can approve.</span>
           </div>
         )}
