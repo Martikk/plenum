@@ -9,7 +9,8 @@ import { DeviceCard } from "@/components/device";
 import { UnitTasks } from "@/components/unit-tasks";
 import { MyTimeOff } from "@/components/timeoff";
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import clsx from "clsx";
 import { MapPin, KeyRound, Truck, CheckCircle2, RotateCcw, Clock, Package, ChevronDown, Phone, FileText } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
@@ -37,7 +38,7 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
   const done = r.status === "Complete";
 
   return (
-    <div className={clsx("card overflow-hidden", r.status === "Responding" && "ring-2 ring-[var(--s-responding)]")}>
+    <div id={`visit-${w.id}-${r.id}`} className={clsx("card overflow-hidden scroll-mt-28", r.status === "Responding" && "ring-2 ring-[var(--s-responding)]")}>
       <button className="w-full text-left p-4 flex gap-3 items-start" aria-expanded={open} onClick={() => setOpen(!open)}>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
@@ -52,6 +53,11 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
 
       {open && (
         <div className="px-4 pb-4 space-y-4 border-t border-line pt-4">
+          {w.requestedOnline && <div className="rounded-md bg-sunken p-3 text-sm break-words">
+            <strong>Requested by {w.requestedOnline.by}</strong>
+            {w.requestedOnline.phone && <a className="block text-primary underline py-2" href={`tel:${w.requestedOnline.phone.replace(/[^+0-9]/g, "")}`}>{w.requestedOnline.phone}</a>}
+            {w.requestedOnline.preferred && <p>Preferred time / access · {w.requestedOnline.preferred}</p>}
+          </div>}
           <div className="grid grid-cols-2 gap-2">
             <a className="btn justify-center !h-11" href={`https://maps.google.com/?q=${encodeURIComponent(`${b.address}, ${b.city}`)}`} target="_blank" rel="noreferrer"><MapPin size={16} />Map</a>
             {contact ? <a className="btn justify-center !h-11" href={`tel:${contact.phone}`}><Phone size={16} />{contact.name.split(" ")[0]}</a>
@@ -138,6 +144,11 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
 }
 
 export default function MyJobs() {
+  return <Suspense fallback={<p>Loading jobs…</p>}><JobList /></Suspense>;
+}
+
+function JobList() {
+  const visit = useSearchParams().get("visit");
   const s = useStore();
   const me = PERSONAS[s.persona]?.personId;
   const mine = s.workOrders.filter((w) => w.kind === "WO" && !w.closed).flatMap((w) =>
@@ -151,6 +162,17 @@ export default function MyJobs() {
     const active=mine.find(({r})=>r.status==="Responding");
     return active?active.w.id+"-"+active.r.id:null;
   });
+  const selected = [...today, ...open].some(({w,r}) => w.id+"-"+r.id === visit) ? visit : null;
+  useEffect(() => {
+    if (!selected) return;
+    const show = () => {
+      setOpenId(selected);
+      document.getElementById("visit-"+selected)?.scrollIntoView({ block: "start" });
+    };
+    show();
+    window.addEventListener("plenum-show-visit", show);
+    return () => window.removeEventListener("plenum-show-visit", show);
+  }, [selected]);
   const card = ({ w, r }: { w: WorkOrder; r: Role }) => {
     const key=w.id+"-"+r.id;
     return <JobCard key={key} w={w} r={r} open={openId === key} setOpen={(v) => setOpenId(v ? key : null)} />

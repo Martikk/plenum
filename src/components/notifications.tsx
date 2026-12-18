@@ -106,7 +106,7 @@ export function Notifications({inline=false}:{inline?:boolean}={}) {
       for (const r of w.roles) {
         if (!r.start || w.closed) continue;
         const soon = new Date(r.start).getTime() - Date.now();
-        if (persona === "tech" && r.personId === me && r.confirmRequestedAt && !r.confirmedAt) out.push({ id: `cr${r.id}-${r.confirmRequestedAt}`, at: r.confirmRequestedAt, icon: <CalendarPlus size={14} />, tone: "responding", text: `Please confirm your visit: #${w.id} ${bname(w.buildingId)}`, href: "/my" });
+        if (persona === "tech" && r.personId === me && r.confirmRequestedAt && !r.confirmedAt) out.push({ id: `cr${r.id}-${r.confirmRequestedAt}`, at: r.confirmRequestedAt, icon: <CalendarPlus size={14} />, tone: "responding", text: `Please confirm your visit: #${w.id} ${bname(w.buildingId)}`, href: `/my?visit=${w.id}-${r.id}` });
         if (persona === "dispatcher" && r.confirmRequestedAt && !r.confirmedAt && soon > 0 && soon < 48 * 36e5) out.push({ id: `uc${r.id}-${r.start}`, at: r.confirmRequestedAt, icon: <AlertTriangle size={14} />, tone: "responding", text: `Visit not confirmed yet: #${w.id} ${bname(w.buildingId)} (${s.people.find((p) => p.id === r.personId)?.name})`, href });
       }
       if (persona === "dispatcher" && w.requestedOnline && deriveStatus(w) === "Unassigned") {
@@ -119,7 +119,7 @@ export function Notifications({inline=false}:{inline?:boolean}={}) {
         out.push({ id: `d${r.id}`, at: w.createdAt, icon: <XCircle size={14} />, tone: "declined", text: `${r.type} declined on #${w.id} · reassign`, href: "/dispatch" });
       }
       if (persona === "tech" && w.kind === "WO" && !w.closed) for (const r of w.roles) if (r.personId === me && r.status === "Assigned" && r.start && new Date(r.start) > new Date(Date.now() - 864e5)) {
-        out.push({ id: `a${r.id}-${r.start}`, at: r.start, icon: <CalendarPlus size={14} />, tone: "assigned", text: `You're booked: #${w.id} ${bname(w.buildingId)}, ${new Date(r.start).toLocaleString("en-CA", { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })}`, href: "/my" });
+        out.push({ id: `a${r.id}-${r.start}`, at: w.history.find(h => h.kind === "Change" && h.text.startsWith("Scheduled "))?.at ?? w.createdAt, icon: <CalendarPlus size={14} />, tone: "assigned", text: `You're booked: #${w.id} ${bname(w.buildingId)}, ${new Date(r.start).toLocaleString("en-CA", { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })}`, href: `/my?visit=${w.id}-${r.id}` });
       }
       if ((persona === "manager" || persona === "ceo") && w.kind === "WO" && w.billType === "Billable" && deriveStatus(w) !== "Closed") {
         const c = s.contracts.find((c) => c.id === w.contractId);
@@ -154,7 +154,9 @@ export function Notifications({inline=false}:{inline?:boolean}={}) {
             <div className="max-h-[60vh] overflow-auto">
               {notes.length === 0 && <p className="p-4 text-ink-3">Nothing needs your attention.</p>}
               {notes.map((n) => (
-                <Link key={n.id} href={n.href} onClick={() => { setOpen(false); if (!seen.has(n.id)) remember(new Set(seen).add(n.id), [n.id]); }}
+                <Link key={n.id} href={n.href} onClick={() => { setOpen(false);
+                  if (n.href.startsWith("/my?visit=") && location.pathname+location.search === n.href) window.dispatchEvent(new Event("plenum-show-visit"));
+                  if (!seen.has(n.id)) remember(new Set(seen).add(n.id), [n.id]); }}
                   className={clsx("flex gap-2.5 px-3 py-2.5 border-b border-line last:border-0 hover:bg-sunken/60", !seen.has(n.id) && "bg-primary-soft/40")}>
                   <span className="mt-0.5 grid place-items-center w-6 h-6 rounded-full shrink-0" style={{ background: `var(--s-${n.tone}-bg)`, color: `var(--s-${n.tone})` }}>{n.icon}</span>
                   <span className="min-w-0 flex-1">
