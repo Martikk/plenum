@@ -37,7 +37,28 @@ export function Brief({
   const r = (p.register || [])
     .filter((x) => ["Open", "Submitted"].includes(x.state))
     .sort((a, b) => (a.due || "z").localeCompare(b.due || "z"));
-  const next = todo.at(0)?.x ?? r.at(0);
+  const next = [
+    ...todo.map(({ x, missed }) => ({
+      text: x.subject,
+      owner: x.owner,
+      due: missed ? x.promise : x.due,
+      view: x.om ? "O&M" : "Follow-ups",
+    })),
+    ...(p.trades || []).map((t) => ({
+      text: t.vendor + " · " + t.next,
+      owner: t.owner,
+      due: t.due,
+      view: "Subtrades",
+    })),
+    ...r.map((x) => ({
+      text: x.text,
+      owner: x.ownerId,
+      due: x.due,
+      view: "Register",
+    })),
+  ]
+    .sort((a, b) => (a.due || "z").localeCompare(b.due || "z"))
+    .at(0);
   return (
     <div className="rounded-lg border border-line p-3 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -49,13 +70,11 @@ export function Brief({
       {next && (
         <button
           className="text-left break-words max-w-full"
-          onClick={() => open(todo.length ? "Follow-ups" : "Register")}
+          onClick={() => open(next.view)}
         >
           <span className="text-primary">Next review → </span>
-          {"subject" in next ? next.subject : next.text} ·{" "}
-          {L.person("subject" in next ? next.owner : next.ownerId)?.name ||
-            "Unassigned"}{" "}
-          · {next.due || "No date"}
+          {next.text} · {L.person(next.owner)?.name || "Unassigned"} ·{" "}
+          {next.due || "No date"}
         </button>
       )}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">

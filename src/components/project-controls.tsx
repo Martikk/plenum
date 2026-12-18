@@ -21,7 +21,12 @@ export function ProjectRegister({ project, edit }: Props) {
   const requested = Number(useSearchParams().get("entry"));
   const focused = entries.find((item) => item.id === requested);
   const [kind, setKind] = useState<ProjectItem["kind"]>(
-    focused?.kind ?? "Change order",
+    focused?.kind ??
+      entries
+        .filter((x) => ["Open", "Submitted"].includes(x.state))
+        .sort((a, b) => (a.due || "z").localeCompare(b.due || "z"))[0]?.kind ??
+      entries[0]?.kind ??
+      "Change order",
   );
   const rows = entries.filter((x) => x.kind === kind);
   if (focused)

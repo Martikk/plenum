@@ -24,6 +24,9 @@ export function ProjectPDF({
     [error, fail] = useState(""),
     [books, add] = useState<Book[]>([]);
   const [chosen, choose] = useState<Record<string, string>>({});
+  const [from, begin] = useState(""),
+    [through, finish] = useState(""),
+    [show, filter] = useState("All");
   const tasks = p.milestones
     .filter((x) => x.start || x.due)
     .map((m) => ({
@@ -51,9 +54,17 @@ export function ProjectPDF({
       }),
     ).values(),
   );
-  const rows = [...tasks, ...slots].sort((a, b) =>
-    a.start.localeCompare(b.start),
-  );
+  const rows = [
+    ...(show === "Visits" ? [] : tasks),
+    ...(show === "Milestones" ? [] : slots),
+  ]
+    .filter(
+      (r) =>
+        (!from || r.end >= from) &&
+        (!through || r.start <= through) &&
+        (!through || from <= through),
+    )
+    .sort((a, b) => a.start.localeCompare(b.start));
   const selected: Line[] = rows
     .filter((x) => chosen[x.id] != null)
     .map(({ id, start, end, state }) => ({
@@ -162,6 +173,45 @@ export function ProjectPDF({
           </>
         ) : (
           <>
+            <div className="flex flex-wrap gap-3 items-end">
+              <label>
+                From
+                <input
+                  className="field"
+                  type="date"
+                  value={from}
+                  max={through}
+                  onChange={(e) => begin(e.target.value)}
+                />
+              </label>
+              <label>
+                Through
+                <input
+                  className="field"
+                  type="date"
+                  value={through}
+                  min={from}
+                  onChange={(e) => finish(e.target.value)}
+                />
+              </label>
+              <label>
+                Include
+                <select
+                  className="field"
+                  value={show}
+                  onChange={(e) => filter(e.target.value)}
+                >
+                  {["All", "Milestones", "Visits"].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+              <span>{rows.length} matching rows</span>
+            </div>
+            <p className="text-xs text-ink-2">
+              Selected rows in this view export with their original dates,
+              including work spanning the filter boundary.
+            </p>
             <div className="flex flex-wrap gap-2 items-center">
               <button
                 className="btn btn-sm"
@@ -173,7 +223,7 @@ export function ProjectPDF({
                   )
                 }
               >
-                Select all dated rows
+                Select visible rows
               </button>
               <button className="btn btn-sm" onClick={() => choose({})}>
                 Clear
