@@ -439,6 +439,7 @@ async function prepare(file: File): Promise<{ name: string; mime: string; data: 
 
 const blobCache = new Map<string, string>();
 export const files = {
+  archived: (woId: number) => call<{name:string; url:string}[]>(`/api/work-orders/${woId}/archived-files`),
   list: (woId: number) => call<FileRow[]>(`/api/work-orders/${woId}/files`),
   upload: async (woId: number, f: File, isPublic: boolean) => {
     const body = await prepare(f);

@@ -27,6 +27,14 @@ export function WOFiles({ woId, compact, linkedId }: { woId: number; compact?: b
   const cam = useRef<HTMLInputElement>(null);
   const pick = useRef<HTMLInputElement>(null);
   const offline = useSync((x) => x.offline);
+  const [archive, setArchive] = useState<{id:number; rows:{name:string; url:string}[]}>();
+  useEffect(() => {
+    if (!apiEnabled || !office || offline || !woId) return;
+    let active = true;
+    files.archived(woId).then(rows => { if (active) setArchive({id:woId, rows}); })
+      .catch(() => { if (active) setErr("Could not load archived files."); });
+    return () => { active = false; };
+  }, [woId, office, offline]);
   const load = useCallback(() => { files.list(woId).then(setRows).catch((e) => setErr(e.message)); }, [woId]);
   useEffect(() => { if (apiEnabled) load(); }, [load]);
 
@@ -43,6 +51,17 @@ export function WOFiles({ woId, compact, linkedId }: { woId: number; compact?: b
 
   return (
     <div className={clsx(!compact && "card p-4")}>
+      {office && archive?.id === woId && archive.rows.length > 0 && (
+        <details className="mb-3 text-[13px]">
+          <summary className="cursor-pointer font-medium">Archived files ({archive.rows.length}) · Office only</summary>
+          <p className="text-ink-3 my-2">Originals open in the external archive. Access may require sign-in.</p>
+          {archive.rows.map((file, i) => (
+            <a key={i} className="flex gap-2 py-2 underline break-all" href={file.url} rel="noopener noreferrer" target="_blank">
+              <FileText size={16} className="shrink-0" />{file.name}
+            </a>
+          ))}
+        </details>
+      )}
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => upload(e.target.files)} />
         <input ref={pick} type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => upload(e.target.files)} />
