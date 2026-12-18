@@ -128,7 +128,7 @@ export function Empty({ children }: { children: ReactNode }) {
 
 export function PageHeader({ title, sub, actions }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+    <div className="page-heading flex flex-wrap items-end justify-between gap-3 mb-4">
       <div>
         <h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>
         {sub && <p className="text-ink-2 mt-0.5">{sub}</p>}

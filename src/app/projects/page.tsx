@@ -78,7 +78,7 @@ function Projects() {
       {list.length === 0 ? <Empty>No projects here.</Empty> : (
         <div className="card overflow-x-auto">
           <table className="w-full text-[13.5px]">
-            <thead><tr className="text-left label border-b border-line"><th className="px-3 py-2">Project</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Owner</th><th className="px-3 py-2">Due</th><th className="px-3 py-2 text-right">Work orders</th><th className="px-3 py-2">Milestones</th><th className="px-3 py-2 text-right">Cost</th><th className="px-3 py-2 text-right">Budget used</th></tr></thead>
+            <thead><tr className="text-left label border-b border-line"><th className="px-3 py-2">Project</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Owner</th><th className="px-3 py-2">Due</th><th className="px-3 py-2 text-right">Work orders</th><th className="px-3 py-2">Milestones</th><th className="px-3 py-2 text-right">Cost</th><th className="px-3 py-2 text-right">Gross profit</th><th className="px-3 py-2 text-right">Budget used</th></tr></thead>
             <tbody>
               {list.map((p) => {
                 const r = projectRollup(p, ctx);
@@ -88,9 +88,9 @@ function Projects() {
                     <td className="px-3 py-2"><ProjectBadge s={p.status} /></td>
                     <td className="px-3 py-2">{L.person(p.ownerId)?.name ?? "—"}</td>
                     <td className="px-3 py-2 num">{p.due ? fmtDate(p.due + "T12:00") : "—"}{r.overdue && <span className="ml-1 text-[11.5px]" style={{ color: "var(--danger)" }}>overdue</span>}</td>
-                    <td className="px-3 py-2 num text-right">{r.done}/{r.wos.length}</td>
+                    <td className="px-3 py-2 num text-right">{r.done}/{r.jobs.length}</td>
                     <td className="px-3 py-2">{r.msDone}/{p.milestones.length}{r.late.length > 0 && <span className="ml-1 text-[11.5px]" style={{ color: "var(--warn)" }}>{r.late.length} late</span>}</td>
-                    <td className="px-3 py-2 num text-right">{money(r.cost)}</td>
+                    <td className="px-3 py-2 num text-right">{money(r.cost)}</td><td className="px-3 py-2 num text-right"><Link href={"/projects?id="+p.id+"&view=Financials"} className="underline decoration-dotted underline-offset-4" style={{color:(r.profit??0)<0?"var(--danger)":undefined}}>{r.profit==null?"Check costs":money(r.profit)}</Link></td>
                     <td className="px-3 py-2 num text-right">{r.budgetUsed == null ? "—" : pct(r.budgetUsed)}</td>
                   </tr>);
               })}
@@ -286,8 +286,8 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
             </>}
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-4">
-            {[["Work orders done", `${r.done} / ${r.wos.length}`], ["Hours (actual / quoted)", `${r.hours.toFixed(1)} / ${r.quotedHours.toFixed(1)}`], ["Cost to date", money(r.cost)],
-              ["Contract value", money(revisedValue(cur,r.value))], ["Invoiced", money(r.invoiced)], ["Budget used", r.budgetUsed == null ? "no budget" : `${pct(r.budgetUsed)} of ${money(p.budget!)}`]].map(([k, v]) => (
+            {[["Work orders done", `${r.done} / ${r.jobs.length}`], ["Hours (actual / quoted)", `${r.hours.toFixed(1)} / ${r.quotedHours.toFixed(1)}`], ["Cost to date", money(r.cost)],
+              ["Contract value", money(revisedValue(cur,r.value))], ["Gross profit", r.profit==null?"Check costs":money(r.profit)], ["Budget used", r.budgetUsed == null ? "no budget" : `${pct(r.budgetUsed)} of ${money(p.budget!)}`]].map(([k, v]) => (
               <div key={k} className="border-l-2 border-line pl-3"><div className="label">{k}</div><div className="num text-lg font-semibold" style={k === "Budget used" && (r.budgetUsed ?? 0) > 1 ? { color: "var(--danger)" } : undefined}>{v}</div></div>))}
           </div>
         </section>

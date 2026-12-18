@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { Resources } from "./resources";
 import { Financials } from "./financials";
 import { SharedOffice } from "./shared-office";
@@ -26,7 +27,22 @@ export function ProjectOperations({
   const [draft, setDraft] = useState<{ text: string; id?: number }>({
     text: "",
   });
-  const [view, setView] = useState("Schedule");
+  const param = useSearchParams().get("view");
+  const [view, setView] = useState(
+    edit ? (param === "Financials" ? "Financials" : "Overview") : "Schedule",
+  );
+  const profiles = s.profiles.filter((x) =>
+    x.handoverKey?.startsWith(project.id + "-"),
+  );
+  const visitsPM = s.workOrders.filter((w) =>
+    profiles.some((x) => x.id === w.profileId),
+  );
+  const site =
+    jobs[0]?.buildingId ??
+    s.buildings.find((b) => b.orgId === project.orgId && !b.inactive)?.id;
+  const bills = s.invoices.filter(
+    (i) => project.woIds.includes(i.woId) && i.status !== "Cancelled",
+  );
   const [offset, setOffset] = useState(0);
   const visits = jobs
     .flatMap((w) =>
@@ -64,6 +80,7 @@ export function ProjectOperations({
     <section className="card p-4 space-y-3" aria-label="Project operations">
       <div className="project-tabs">
         {[
+          ...(edit ? ["Overview"] : []),
           "Schedule",
           "Timeline",
           "Resources",
@@ -90,6 +107,83 @@ export function ProjectOperations({
           Open dispatch →
         </Link>
       </div>
+      {edit && view === "Overview" && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2 items-center justify-between">
+            <h2 className="font-semibold">Project overview</h2>
+            {!["Done", "Cancelled"].includes(project.status) && (
+              <Link
+                className="btn btn-primary btn-sm"
+                href={
+                  "/work-orders/new?project=" +
+                  project.id +
+                  (site ? "&building=" + site : "")
+                }
+              >
+                + New work order
+              </Link>
+            )}
+          </div>
+          <div className="divide-y divide-line">
+            {[
+              ["Schedule", visits.length + " scheduled visits", "Plan visits"],
+              [
+                "Procurement",
+                parts.length + " open purchase lines",
+                "Review parts",
+              ],
+              [
+                "Tasks",
+                tasks.filter((t) => !t.done).length + " open tasks",
+                "Assign work",
+              ],
+              ["Financials", bills.length + " invoices", "Review finances"],
+              [
+                "Handover",
+                profiles.length
+                  ? profiles.length +
+                    " profiles · " +
+                    visitsPM.length +
+                    " visits"
+                  : project.handover
+                    ? "Ready for handover"
+                    : "No maintenance plan",
+                "Manage maintenance",
+              ],
+            ].map(([key, detail, action]) => (
+              <button
+                key={key}
+                className="flow-row"
+                onClick={() => setView(key)}
+              >
+                <span>{detail}</span>
+                <span className="text-primary">{action} →</span>
+              </button>
+            ))}
+          </div>
+          {jobs
+            .filter((w) => w.kind === "QO")
+            .map((w) => (
+              <Link className="block text-primary" key={w.id} href={href(w.id)}>
+                Quote #{w.id} · {w.quoteStatus}
+              </Link>
+            ))}
+          {bills.map((i) => (
+            <Link
+              key={i.id}
+              className="block text-primary"
+              href={"/invoices?open=" + i.id}
+            >
+              Invoice #{i.id} · {i.status} · WO #{i.woId}
+            </Link>
+          ))}
+          {visitsPM.map((w) => (
+            <Link key={w.id} className="block text-primary" href={href(w.id)}>
+              Maintenance #{w.id} · {w.pmPeriod}
+            </Link>
+          ))}
+        </div>
+      )}
       {jobs.length < project.woIds.length && (
         <p role="status">
           Some linked records are outside the loaded work history. Totals may be

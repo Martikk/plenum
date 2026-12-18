@@ -205,3 +205,12 @@ a.text-primary:not(.btn):hover, a.text-primary:not(.btn):focus-visible { text-de
 .project-space aside li>input[type=checkbox]~select{min-width:0;width:100%!important}
 .project-space aside input[aria-label="New milestone"]{flex-basis:100%}
 .project-space aside input[aria-label="Milestone date"]{flex:1}
+.flow-row {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:13px 8px;width:100%;text-align:left;cursor:pointer}
+.flow-row:hover,.flow-row:focus-visible{background:var(--primary-soft)}
+.page-heading{padding-bottom:14px;border-bottom:1px solid var(--border)}
+.page-heading p{max-width:72ch;font-size:13px;line-height:1.55}
+main .card h2{letter-spacing:-.015em}
+main :is(button,a,summary):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+main .tbl th{font-variant-numeric:tabular-nums;background:var(--sunken)}
+main .tbl td{font-variant-numeric:tabular-nums}
+@media(max-width:640px){main .btn,.project-tabs button{min-height:40px}.page-heading>*{min-width:0;max-width:100%}}

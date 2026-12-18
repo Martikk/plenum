@@ -107,17 +107,33 @@ export function SharedOffice({
       (e) => ["Equipment " + e.id, e.tag + " · " + e.type] as [string, string],
     ),
   ]);
+  const revisions = new Map(
+    entries
+      .filter((x) => x.category === "file")
+      .map((x) => ["Revision " + x.id, x]),
+  );
+  for (const [key, x] of revisions)
+    scopes.set(
+      key,
+      x.title +
+        " · Rev " +
+        x.revision +
+        " · " +
+        (scopes.get(x.scope) || x.scope),
+    );
+  const origin = (x: SharedEntry) => revisions.get(x.scope)?.scope || x.scope;
   const list = entries
     .filter(
       (x) =>
         x.category === (docs ? "file" : "post") &&
         (!filter ||
           filter === x.scope ||
+          filter === origin(x) ||
           (scope?.startsWith("Project ") &&
             s.projects
               .find((p) => "Project " + p.id === scope)
               ?.woIds.some(
-                (id) => x.scope === "WO " + id || x.scope === "QO " + id,
+                (id) => origin(x) === "WO " + id || origin(x) === "QO " + id,
               ))),
     )
     .sort((a, b) => b.created.localeCompare(a.created));
@@ -195,6 +211,7 @@ export function SharedOffice({
       setBusy(false);
     }
   };
+
   const download = async (x: SharedEntry) => {
     try {
       const data = x.data ?? (await collaboration.content(x.id)).data;
@@ -386,9 +403,25 @@ export function SharedOffice({
             </button>
             {open && (
               <>
-                {x.scope.startsWith("Project ") && (
+                {revisions.has(x.scope) && (
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => download(revisions.get(x.scope)!)}
+                  >
+                    Download referenced revision
+                  </button>
+                )}
+                {/^(WO|QO) /.test(origin(x)) && (
                   <Link
-                    href={"/projects?id=" + x.scope.split(" ")[1]}
+                    className="text-primary block"
+                    href={"/work-orders/view?id=" + origin(x).split(" ")[1]}
+                  >
+                    Open work record →
+                  </Link>
+                )}
+                {origin(x).startsWith("Project ") && (
+                  <Link
+                    href={"/projects?id=" + origin(x).split(" ")[1]}
                     className="text-primary"
                   >
                     Open project
@@ -408,6 +441,7 @@ export function SharedOffice({
                       </button>
                     )}
                     <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                    {docs && <RevisionTools file={m} />}
                   </div>
                 ))}
                 {composer(g)}
@@ -448,5 +482,82 @@ export function OfficeLinks({ scope }: { scope: string }) {
         />
       )}
     </section>
+  );
+}
+
+function RevisionTools({ file }: { file: SharedEntry }) {
+  const [chat, toggle] = useState(false);
+  const [preview, show] = useState("");
+  const [error, warn] = useState("");
+  useEffect(
+    () => () => {
+      if (preview.startsWith("blob:")) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
+  const ext = file.title.toLowerCase().split(".").pop() || "";
+  const type: Record<string, string> = {
+    pdf: "application/pdf",
+    png: "image/png",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    webp: "image/webp",
+    txt: "text/plain",
+    csv: "text/plain",
+  };
+  async function open() {
+    if (preview) {
+      show("");
+      return;
+    }
+    try {
+      const bytes = Uint8Array.from(
+        atob(file.data ?? (await collaboration.content(file.id)).data),
+        (c) => c.charCodeAt(0),
+      );
+      show(
+        type[ext] === "text/plain"
+          ? new TextDecoder().decode(bytes.slice(0, 50000))
+          : URL.createObjectURL(new Blob([bytes], { type: type[ext] })),
+      );
+      warn("");
+    } catch {
+      warn("Preview unavailable. Download this revision to inspect it.");
+    }
+  }
+  return (
+    <div className="space-y-2 mt-2">
+      <div className="flex flex-wrap gap-2">
+        {Object.hasOwn(type, ext) && (
+          <button className="btn btn-sm" onClick={open}>
+            {preview ? "Close preview" : "Preview"}
+          </button>
+        )}
+        <button
+          className="btn btn-sm"
+          aria-expanded={chat}
+          onClick={() => toggle(!chat)}
+        >
+          Discuss revision {file.revision}
+        </button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {preview &&
+        (type[ext] === "text/plain" ? (
+          <pre className="whitespace-pre-wrap break-all max-h-80 overflow-auto">
+            {preview}
+          </pre>
+        ) : ext === "pdf" ? (
+          <iframe className="w-full h-96" title={file.title} src={preview} />
+        ) : (
+          <div
+            role="img"
+            aria-label={file.title}
+            className="h-80 bg-contain bg-center bg-no-repeat"
+            style={{ backgroundImage: "url(" + preview + ")" }}
+          />
+        ))}
+      {chat && <SharedOffice scope={"Revision " + file.id} />}
+    </div>
   );
 }

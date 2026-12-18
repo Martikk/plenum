@@ -13,7 +13,7 @@ export function Portfolio() {
     .map((p) => {
       const r = projectRollup(p, s);
       const estimate =
-        r.cost +
+        r.cost + r.planned + r.outstanding +
         (p.forecast ?? []).reduce((n, c) => n + c.committed + c.remaining, 0);
       const over = p.budget != null && estimate > p.budget;
       return {
@@ -43,23 +43,23 @@ export function Portfolio() {
           <div className="flex justify-between gap-2">
             <strong className="font-medium">{p.name}</strong>
             <span className="num shrink-0">
-              {r.done} / {p.woIds.length} jobs
+              {r.done} / {r.jobs.length} jobs
             </span>
           </div>
           <progress
             aria-label={p.name + " completed jobs"}
             className="block w-full h-1 my-2 accent-primary"
             value={r.done}
-            max={p.woIds.length || 1}
+            max={r.jobs.length || 1}
           />
           <div className="text-xs text-ink-2">
             {r.overdue ? "Overdue" : p.status} · {r.late.length} late milestones
             ·{" "}
-            {r.wos.length !== p.woIds.length
+            {r.incomplete
               ? "Partial data"
               : over
                 ? money(estimate - p.budget!) + " over budget"
-                : money(r.cost) + " spent"}
+                : r.profit==null?"Check costs":money(r.profit)+" gross profit"}
           </div>
         </Link>
       ))}

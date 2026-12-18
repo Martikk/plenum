@@ -293,6 +293,8 @@ export const useStore = create<State>()(
           const id = get().createQuote({ kind: "QO", contractId: w.contractId, buildingId: w.buildingId, orgId: w.orgId, equipmentIds: w.equipmentIds, urgency: w.urgency, billType: "Billable", estimate: "Firm Price",
             pricePending: false, customerRequest: w.customerRequest, workRecommended: w.workRecommended ?? w.workPerformed, quoteStatus: "Draft", roles: [], quotedTime: [], quotedMaterials: [], time: [], materials: [], previousWoId: w.id,
             ...(w.rateOverride ? { rateOverride: w.rateOverride } : {}), ...(w.po ? { po: w.po } : {}) });
+          const parents=get().projects.filter(p=>p.woIds.includes(woId)&&!["Done","Cancelled"].includes(p.status)&&(!p.orgId||p.orgId===w.orgId));
+          if(parents.length===1&&parents[0].woIds.length<500)get().saveProject({...parents[0],woIds:[...parents[0].woIds,id]});
           patchWO(woId, (x) => ({ ...x, quoteId: id, history: [hist("Change", `Quote ${id} created from this work order`), ...x.history] }));
           return id;
         },

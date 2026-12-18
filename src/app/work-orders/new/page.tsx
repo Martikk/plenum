@@ -1,4 +1,5 @@
 "use client";
+import {useCan} from "@/lib/perms";
 import { NewBuildingButton } from "@/components/building-ui";
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -29,6 +30,11 @@ function NewWO() {
   const [callback, setCallback] = useState(false);
   const equip = s.equipment.filter((e) => e.buildingId === buildingId);
   const b = s.buildings.find((x) => x.id === buildingId) ?? s.buildings[0];
+  const office=useCan()("office.records");
+  const [pid,choose]=useState(Number(sp.get("project"))||0);
+  const projects=office?s.projects.filter(p=>!["Done","Cancelled"].includes(p.status)&&p.woIds.length<500&&(!p.orgId||p.orgId===b?.orgId)):[];
+  const project=projects.find(p=>p.id===pid);
+  const mismatch=pid!==0&&!project;
   const poVal = po.trim() || c?.poDefault || "";
   const poMissing = !!c?.poRequired && !poVal;
   const skills = [...new Set([...SKILLS, ...s.people.flatMap((p) => p.skills ?? [])])].sort();
@@ -46,7 +52,7 @@ function NewWO() {
   const start = when || (slot ? local(slot.start) : "");
 
   const create = () => {
-    if (!c) return;
+    if (!c||mismatch) return;
     const roles: Role[] = [{ id: Date.now(), type: "Primary Tech", status: "Posted", ...(skill ? { skill: skill as Role["skill"] } : {}) },
       ...(() => { let n = Date.now(); return rolesFromContract(c, "new", () => ++n); })()];
     { let n = Date.now() + 500; roles.push(...buildingDefaultRoles(s.people, buildingId, roles, () => ++n)); }
@@ -58,6 +64,7 @@ function NewWO() {
     if (assign && techId && start) {
       const st = new Date(start); s.scheduleRole(id, roles[0].id, techId, st.toISOString(), new Date(st.getTime() + hours * 36e5).toISOString());
     }
+    if(project)s.saveProject({...project,woIds:[...project.woIds,id]});
     router.push(`/work-orders/view?id=${id}`);
   };
 
@@ -82,6 +89,11 @@ function NewWO() {
           </div>
           {c && <AccountIssueBanner c={c} />}
           {c && <CardWarning c={c} />}
+          {office&&<Field label="Project"><select className="field" aria-label="Link to project" value={pid} onChange={e=>choose(Number(e.target.value))}>
+          <option value={0}>Standalone service call</option>
+          {mismatch&&<option value={pid}>Unavailable for this building</option>}
+          {projects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>
+          {mismatch&&<p role="alert">Select an available project for this customer or a standalone call.</p>}</Field>}
           <Field label="What's wrong *"><textarea className="field min-h-24" value={request} onChange={(e) => setRequest(e.target.value)} placeholder="As the caller described it" /></Field>
           <div className="grid md:grid-cols-3 gap-4">
             <Field label="Caller"><input className="field" value={caller} onChange={(e) => setCaller(e.target.value)} placeholder="Name, phone" /></Field>
@@ -107,7 +119,7 @@ function NewWO() {
             </div>}
           </div>
           <div className="flex items-center gap-3 pt-1">
-            <button className="btn btn-primary" disabled={!c || !request.trim() || poMissing || (assign && !techId)} onClick={create}><Plus size={15} />{assign && techId ? "Create & schedule" : "Create work order"}</button>
+            <button className="btn btn-primary" disabled={mismatch || !c || !request.trim() || poMissing || (assign && !techId)} onClick={create}><Plus size={15} />{assign && techId ? "Create & schedule" : "Create work order"}</button>
             {poMissing && <span className="text-[13px]" style={{ color: "var(--danger)" }}>This contract requires a PO.</span>}
           </div>
         </div>

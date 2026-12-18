@@ -44,3 +44,11 @@ The local static demo exercises work order activity and task creation. Attachmen
 - In Handover, choose an active contract, buildings, recurrence and hours. Marking a configured project Done in the app creates recurring profiles. The Maintenance run still generates visits. The project save and profile saves are separate requests. Review missing sites in Handover after a sync interruption. Direct imports and external status mutations do not run the client trigger.
 
 Run the API script scripts/check-office.cjs against an isolated seeded local database only. It writes test files, posts, a project and a maintenance profile. Run the browser suite with the static demo separately.
+
+## Connected operations
+
+Open a project in Modern and choose New work order. The form filters eligible projects by building customer. Creating a follow-up quote from a service job attaches it when exactly one eligible project is linked and has room. Conversion keeps the quote's record ID. Generated maintenance visits appear in Overview through their profile, outside the installation cost calculation unless explicitly linked.
+
+Gross profit uses sent and paid subtotals including credits, less labour at configured rates and direct material costs including applicable PST. Zero is a valid entered cost. Untracked materials count as used. Open orders and requests feed forecast cost separately. Missing costs suppress gross profit. Draft invoices reserve billing capacity without contributing to revenue. The figure excludes overhead and does not represent net income. Shared jobs appear at full value in each linked project.
+
+Document revisions support inline previews for PDF, PNG, JPEG, WebP and text or CSV (first 50,000 bytes). Each discussion can target a specific revision. The inbox retains the download link to that version.

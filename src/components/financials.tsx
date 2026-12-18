@@ -1,4 +1,5 @@
 "use client";
+import {Profit} from "./profit";
 import { useState } from "react";
 import { downloadCSV } from "@/lib/csv";
 import Link from "next/link";
@@ -26,7 +27,7 @@ export function Financials({ project: p }: { project: Project }) {
   const budget = p.forecast ?? [];
   const committed = budget.reduce((a, r) => a + r.committed, 0);
   const remaining = budget.reduce((a, r) => a + r.remaining, 0);
-  const forecast = rollup.cost + committed + remaining;
+  const forecast = rollup.cost + rollup.outstanding + rollup.planned + committed + remaining;
   const value = revisedValue(p, rollup.value);
   const hold = (i: Invoice) =>
     i.lines.reduce(
@@ -46,7 +47,7 @@ export function Financials({ project: p }: { project: Project }) {
   const claims = (p.register ?? []).filter(
     (x) => x.kind === "Progress claim" && x.state === "Accepted",
   );
-  const partial =
+  const partial = rollup.incomplete ||
     rollup.wos.length !== p.woIds.length ||
     rollup.wos.some((w) => !s.contracts.some((c) => c.id === w.contractId));
 
@@ -72,10 +73,10 @@ export function Financials({ project: p }: { project: Project }) {
     "Actual labour": rollup.labour,
     "Materials incl. PST": rollup.materials,
     "Actual costs": rollup.cost,
-    "Open commitments": committed,
+    "Purchases on order":rollup.outstanding,"To order":rollup.planned,"Other commitments": committed,
     "Uncommitted to finish": remaining,
     "Forecast cost": forecast,
-    "Forecast profit": value - forecast,
+    "Forecast profit": rollup.profit==null?null:value - forecast,
     "Budget remaining": p.budget == null ? null : p.budget - forecast,
     "Gross billed": gross,
     "Available to bill": value - gross,
@@ -119,6 +120,7 @@ export function Financials({ project: p }: { project: Project }) {
           Export CSV
         </button>
       </div>
+      <Profit project={p}/>
       {partial && (
         <p role="alert">
           Some work orders or contracts are missing. Cost totals are partial and
@@ -146,7 +148,7 @@ export function Financials({ project: p }: { project: Project }) {
         <div>
           <div className="label">Forecast margin</div>
           <strong>
-            {value > 0
+            {value > 0 && rollup.profit!=null
               ? (((value - forecast) * 100) / value).toFixed(1) + "%"
               : "—"}
           </strong>
@@ -180,7 +182,7 @@ export function Financials({ project: p }: { project: Project }) {
         <h3 className="font-semibold">Cost plan</h3>
       </div>
       <p className="text-sm text-ink-2">
-        Enter unpaid commitments outside actual costs and the additional cost to
+        Enter commitments outside linked purchases and the additional cost to
         finish. Reduce these balances when costs post. Applying the plan
         replaces the project budget with the sum of its codes.
       </p>

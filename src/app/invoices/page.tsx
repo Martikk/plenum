@@ -115,6 +115,7 @@ function Review({ inv }: { inv: Invoice }) {
           <div className="flex items-center gap-2"><span className="num text-ink-3">{inv.credit ? "Credit note" : "Invoice"}</span><span className="num font-semibold text-[18px]">{inv.id}</span><InvoiceStatusBadge s={inv.status} />{inv.creditFor && <span className="text-[12.5px] text-ink-3">against <a className="text-primary num" href={`/invoices?open=${inv.creditFor}`}>{inv.creditFor}</a></span>}</div>
           <div className="text-ink-2 mt-0.5"><Link href={`/work-orders/view?id=${w.id}`} className="text-primary num">WO #{w.id}</Link> · <BuildingLink id={b.id} /> · {L.org(w.orgId)?.name}{w.coOrgId && <> c/o {L.org(w.coOrgId)?.name}</>}</div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]"><InvoiceDate inv={inv} /></div>
+          {can("office.records")&&s.projects.filter(p=>p.woIds.includes(w.id)).map(p=><Link key={p.id} className="block text-primary mt-2" href={"/projects?id="+p.id+"&view=Financials"}>Project finances · {p.name} →</Link>)}
           <div className="mt-2 empty:hidden"><QboStatus inv={inv} /></div>
           {c.accountIssue && <div className="mt-2"><AccountIssueBanner c={c} /></div>}
           {c.invoiceProcedure && <div role="note" aria-label="Invoice procedure" className="mt-2 rounded-md p-2 bg-sunken text-[13px] whitespace-pre-wrap"><span className="label block">Invoice procedure (contract)</span>{c.invoiceProcedure}</div>}
