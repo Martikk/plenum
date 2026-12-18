@@ -819,34 +819,51 @@ export function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng
 }
 
 /** Roll-up of a project's work orders: progress, hours, cost, value, invoiced, budget use and late milestones. */
+// Use historical job totals only for the entries covered by the original ledger.
+// Edits or deletions need reconciliation. Additional lines use current rates.
+export const timeCostKey = (t: TimeEntry) => JSON.stringify([t.personId,t.type,t.hours]);
+export const materialCostKey = (m: MaterialEntry) => JSON.stringify([m.qty,m.unitCost,!!m.pstExempt]);
+
 export function projectRollup(p: Project, ctx: { workOrders: WorkOrder[]; contracts: Contract[]; people: Person[]; invoices: Invoice[] }, today = ymd(new Date())) {
   const wos = p.woIds.map((id) => ctx.workOrders.find((w) => w.id === id)).filter((w): w is WorkOrder => !!w);
   const jobs=wos.filter(w=>w.kind==="WO");
   let hours=0, value=0, quotedHours=0, labour=0, materials=0, outstanding=0, planned=0, missing=0, pendingReview=0;
   const lines=jobs.map(w=>{
     const c=ctx.contracts.find(k=>k.id===w.contractId);
-    const actual=c?economics(w,c,ctx.people,ctx.invoices).actual:null;
+    const ledger=p.importedCosts?.[w.id];
+    const pastTime=ledger ? w.time.filter(t=>Object.hasOwn(ledger.time,t.id)) : [];
+    const pastParts=ledger ? w.materials.filter(m=>Object.hasOwn(ledger.materials,m.id)) : [];
+    const changed=!!ledger && (
+      pastTime.length!==Object.keys(ledger.time).length ||
+      pastParts.length!==Object.keys(ledger.materials).length ||
+      pastTime.some(t=>timeCostKey(t)!==ledger.time[t.id]) ||
+      pastParts.some(m=>materialCostKey(m)!==ledger.materials[m.id])
+    );
+    const current=ledger ? {...w,time:w.time.filter(t=>!Object.hasOwn(ledger.time,t.id))} : w;
+    const actual=c?economics(current,c,ctx.people,ctx.invoices).actual:null;
+    const jobLabour=(ledger?.labourCents??0)/100+(actual?.labourCost??0);
     const invoices=ctx.invoices.filter(i=>i.woId===w.id&&i.status!=="Cancelled");
     const issued=invoices.filter(i=>i.status==="Sent"||i.status==="Paid");
     const revenue=issued.reduce((n,i)=>n+Math.round(invoiceSubtotal(i)*100),0)/100;
     const paid=issued.filter(i=>i.status==="Paid").reduce((n,i)=>n+Math.round(invoiceSubtotal(i)*100),0)/100;
-    let used=0, ordered=0, unplaced=0;
+    let used=(ledger?.materialCents??0)/100, ordered=0, unplaced=0;
     for(const m of w.materials){
+      if(ledger && Object.hasOwn(ledger.materials,m.id))continue;
       const stage=materialStage(m), cost=materialCost(m,true);
       if(m.qty&&m.unitCost==null)missing++;
       if(!m.received&&!m.reconciledAt&&!m.paidByCard&&stage==="to-order")unplaced+=cost;
       else if(!m.received&&!m.reconciledAt&&!m.paidByCard&&(stage==="ordered"||stage==="pickup"))ordered+=cost;
       else used+=cost;
     }
-    labour+=actual?.labourCost??0; materials+=used; outstanding+=ordered; planned+=unplaced;
-    hours+=actual?.hours??0;quotedHours+=w.quotedTime.reduce((n,t)=>n+t.hours,0);
+    labour+=jobLabour; materials+=used; outstanding+=ordered; planned+=unplaced;
+    hours+=pastTime.reduce((n,t)=>n+t.hours,0)+(actual?.hours??0);quotedHours+=w.quotedTime.reduce((n,t)=>n+t.hours,0);
     if(c&&w.billType==="Billable")value+=billing(w,c,ctx.people,ctx.invoices).value;
     pendingReview+=invoices.filter(i=>!issued.includes(i)).reduce((n,i)=>n+invoiceSubtotal(i),0);
-    return {w,revenue,paid,labour:actual?.labourCost??0,materials:used,ordered,unplaced,profit:revenue-(actual?.labourCost??0)-used,unknown:!c||w.time.some(t=>!ctx.people.some(person=>person.id===t.personId))};
+    return {w,revenue,paid,labour:jobLabour,materials:used,ordered,unplaced,profit:round2(revenue-jobLabour-used),changed,unknown:changed||!c||current.time.some(t=>!ctx.people.some(person=>person.id===t.personId))};
   });
   const incomplete=wos.length!==p.woIds.length||lines.some(x=>x.unknown);
   const cost=labour+materials, invoiced=lines.reduce((n,x)=>n+x.revenue,0), collected=lines.reduce((n,x)=>n+x.paid,0);
-  const profit=incomplete||missing?null:invoiced-cost;
+  const profit=incomplete||missing?null:round2(invoiced-cost);
   const done = jobs.filter((w) => w.closed || deriveStatus(w) === "Complete").length;
   const late = p.milestones.filter((m) => !m.done && m.due && m.due < today);
   const msDone = p.milestones.filter((m) => m.done).length;

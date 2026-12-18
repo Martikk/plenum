@@ -68,10 +68,10 @@ function Projects() {
     .sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
   const flagged=new Set(filtered.filter(p=>{
     const r=projectRollup(p,ctx);
-    return r.overdue||r.late.length||r.incomplete||r.missing||(r.profit??0)<0||(p.budget!=null&&r.cost+r.outstanding+r.planned+(p.forecast??[]).reduce((n,f)=>n+f.remaining+f.committed,0)>p.budget)
+    return Object.values(p.importedCosts??{}).some(x=>x.zeroHours>0||x.zeroItems>0)||r.overdue||r.late.length||r.incomplete||r.missing||(r.profit??0)<0||(p.budget!=null&&r.cost+r.outstanding+r.planned+(p.forecast??[]).reduce((n,f)=>n+f.remaining+f.committed,0)>p.budget)
   }).map(p=>p.id))
   const list=risk?filtered.filter(p=>flagged.has(p.id)):filtered;
-  const totals=list.length?projectRollup({...list[0],woIds:[...new Set(list.flatMap(p=>p.woIds))]},ctx):null;
+  const totals=list.length?projectRollup({...list[0],importedCosts:Object.assign({},...list.map(p=>p.importedCosts)),woIds:[...new Set(list.flatMap(p=>p.woIds))]},ctx):null;
   return (
     <div className="space-y-4">
       <PageHeader title="Projects" sub="Group work orders into a project: owner, due date, milestones, budget and a wiki page."
@@ -84,7 +84,7 @@ function Projects() {
       <section className="grid grid-cols-2 lg:grid-cols-5 gap-2">
       <button className={"card text-left p-3 "+(risk?"ring-2 ring-primary":"")} aria-pressed={risk} onClick={()=>focusRisk(!risk)}><span className="label">At risk · {flagged.size} of {filtered.length}</span><strong className="block text-primary">{risk?"Clear filter":"Review risks →"}</strong></button>
       {totals&&[["Invoiced",totals.invoiced],["Collected",totals.collected],["Direct costs",totals.cost],["Gross profit",totals.profit]].map(([label,n])=><div key={label} className="card p-3"><div className="label">{label}</div><strong className="text-lg num">{typeof n==="number"?money(n):"Incomplete"}</strong></div>)}
-      </section><p className="text-xs text-ink-2">Shared jobs counted once. Risks include delays, losses, forecast overruns and incomplete costs.</p>
+      </section><p className="text-xs text-ink-2">{list.some(p=>p.importedCosts) && "Imported costs are provisional. "}Shared jobs counted once. Risks include delays, losses, forecast overruns and incomplete costs.</p>
       {edit&&<Sheet name="Edit projects" columns={["Name","Budget","Due"]} rows={list.map(p=>({id:String(p.id),label:"#"+p.id,cells:[p.name,String(p.budget??""),p.due||""]}))} validate={([name,n,d])=>!name.trim()||name.length>200?"Check name":n&&!validMoney(n)?"Invalid budget":!validDay(d)?"Use YYYY-MM-DD":""} save={rows=>rows.forEach(({id,cells})=>s.saveProject({...s.projects.find(p=>p.id===+id)!,name:cells[0],budget:cells[1]?+cells[1]:undefined,due:cells[2]||undefined}))}/>}
       {list.length === 0 ? <Empty>No projects here.</Empty> : (
         <div className="card overflow-x-auto">
@@ -237,7 +237,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
           <CRow label="Work Orders Done"><RO>{r.done} / {r.wos.length}</RO></CRow>
           <CRow label="Hours (actual / quoted)"><RO>{r.hours.toFixed(1)} / {r.quotedHours.toFixed(1)}</RO></CRow>
           <CRow label="Cost to Date"><RO>{money(r.cost)}</RO></CRow>
-          <CRow label="Contract Value"><RO>{money(revisedValue(cur,r.value))}</RO></CRow>
+          <CRow label="Contract Value"><RO>{cur.importedCosts && cur.baseValue==null ? "Unconfirmed" : money(revisedValue(cur,r.value))}</RO></CRow>
           <CRow label="Invoiced"><RO>{money(r.invoiced)}</RO></CRow>
           <CRow label="Budget"><RO>{r.budgetUsed == null ? "no budget" : `${pct(r.budgetUsed)} of ${money(p.budget!)}`}</RO></CRow>
           <CRow label="Updated"><RO>{fmtDate(p.updatedAt)} by {p.updatedBy}</RO></CRow>
@@ -300,7 +300,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-4">
             {[["Work orders done", `${r.done} / ${r.jobs.length}`], ["Hours (actual / quoted)", `${r.hours.toFixed(1)} / ${r.quotedHours.toFixed(1)}`], ["Cost to date", money(r.cost)],
-              ["Contract value", money(revisedValue(cur,r.value))], ["Gross profit", r.profit==null?"Check costs":money(r.profit)], ["Budget used", r.budgetUsed == null ? "no budget" : `${pct(r.budgetUsed)} of ${money(p.budget!)}`]].map(([k, v]) => (
+              ["Contract value", cur.importedCosts && cur.baseValue==null ? "Unconfirmed" : money(revisedValue(cur,r.value))], ["Gross profit", r.profit==null?"Check costs":money(r.profit)], ["Budget used", r.budgetUsed == null ? "no budget" : `${pct(r.budgetUsed)} of ${money(p.budget!)}`]].map(([k, v]) => (
               <div key={k} className="border-l-2 border-line pl-3"><div className="label">{k}</div><div className="num text-lg font-semibold" style={k === "Budget used" && (r.budgetUsed ?? 0) > 1 ? { color: "var(--danger)" } : undefined}>{v}</div></div>))}
           </div>
         </section>

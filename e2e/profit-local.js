@@ -49,3 +49,22 @@ assert.equal(total().profit, 200);
 w.materials[1].unitCost = null;
 assert.equal(total().profit, null);
 console.log("Profit checks passed");
+
+// Historical totals must survive today's different labour rates and stale PO statuses.
+const { materialCostKey,timeCostKey } = require("../src/lib/logic.ts");
+w.materials = [{ ...m,id:11,status:"Office to Order" }];
+w.time = [{id:12,personId:5,type:"Regular",hours:2}];
+const ledger = {labourCents:8000,materialCents:10000,
+  time:{12:timeCostKey(w.time[0])},materials:{11:materialCostKey(w.materials[0])}};
+const historical = () => projectRollup({woIds:[1],milestones:[],importedCosts:{1:ledger}},ctx);
+assert.equal(historical().profit,220);
+assert.equal(historical().hours,2);
+assert.equal(historical().planned,0);
+w.materials.push({...m,id:13});
+assert.equal(historical().profit,120);
+w.time[0].hours=3;
+assert.equal(historical().profit,null);
+w.time[0].hours=2;
+w.materials.shift();
+assert.equal(historical().profit,null);
+console.log("Imported cost checks passed");

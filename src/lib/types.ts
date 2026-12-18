@@ -454,7 +454,14 @@ export type ProjectItem = {
 };
 export interface Reservation { id:string; resource:string; start:string; end:string; hours:number; note:string }
 export interface CostPlan {code:string; budget:number; committed:number; remaining:number}
+/** Imported ledger totals, in cents. Keys identify the exact entries covered by those totals. */
+export interface ImportedJobCost {
+  labourCents: number; materialCents: number;
+  time: Record<number,string>; materials: Record<number,string>;
+  zeroHours: number; zeroItems: number;
+}
 export interface Project {
+  importedCosts?: Record<number,ImportedJobCost>;
   allocations?:Reservation[];
   forecast?:CostPlan[];
   baseValue?:number;

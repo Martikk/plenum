@@ -12,6 +12,9 @@ export function Profit({ project }: { project: Project }) {
       (other) => other.id !== project.id && other.woIds.includes(w.id),
     ),
   );
+  const historical = r.jobs.flatMap(w => project.importedCosts?.[w.id] ?? []);
+  const zeroHours = historical.reduce((n,x)=>n+x.zeroHours,0);
+  const zeroItems = historical.reduce((n,x)=>n+x.zeroItems,0);
   return (
     <section className="space-y-3" aria-label="Gross profit">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 bg-sunken rounded-lg p-3">
@@ -35,10 +38,19 @@ export function Profit({ project }: { project: Project }) {
         ))}
       </div>
       <p className="label">
-        Sent and paid invoices less credits, recorded labour at configured rates
-        and materials used or received. Excludes overhead and income taxes.
-        Untracked materials count as used.
+        Sent and paid invoices less credits. Excludes overhead and income taxes.
+        {historical.length > 0
+          ? " Imported jobs use recorded labour and materials including PST, even where a legacy purchase status is pending. New entries use current rates."
+          : " Labour uses configured rates. Materials without a status count as used."}
       </p>
+      {historical.length > 0 && (
+        <div className="text-[13px] space-y-1">
+          <strong>Provisional · check job costs before closeout</strong>
+          <p>{zeroHours.toFixed(2)} hours and {zeroItems} material lines recorded at zero cost.</p>
+          <Link className="text-primary underline" href={"/purchasing?project="+project.id}>Review purchases →</Link>
+        </div>
+      )}
+      {r.lines.some(l=>l.changed) && <p role="alert">Imported entries changed. Reconcile historical costs before using these totals.</p>}
       {r.missing > 0 && (
         <p role="alert">
           {r.missing} material lines need a cost before profit is available.{" "}

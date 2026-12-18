@@ -28,6 +28,7 @@ export function Financials({ project: p }: { project: Project }) {
   const committed = budget.reduce((a, r) => a + r.committed, 0);
   const remaining = budget.reduce((a, r) => a + r.remaining, 0);
   const forecast = rollup.cost + rollup.outstanding + rollup.planned + committed + remaining;
+  const needsBase = !!p.importedCosts && p.baseValue == null;
   const value = revisedValue(p, rollup.value);
   const hold = (i: Invoice) =>
     i.lines.reduce(
@@ -67,19 +68,19 @@ export function Financials({ project: p }: { project: Project }) {
   const used = (id: string) =>
     invoices.some((i) => i.lines.some((l) => l.description.includes(tag(id))));
   const summary = Object.entries({
-    "Base contract": p.baseValue ?? rollup.value,
+    "Base contract": needsBase ? null : p.baseValue ?? rollup.value,
     "Accepted changes": change,
-    "Revised contract": value,
+    "Revised contract": needsBase ? null : value,
     "Actual labour": rollup.labour,
     "Materials incl. PST": rollup.materials,
     "Actual costs": rollup.cost,
     "Purchases on order":rollup.outstanding,"To order":rollup.planned,"Other commitments": committed,
     "Uncommitted to finish": remaining,
     "Forecast cost": forecast,
-    "Forecast profit": rollup.profit==null?null:value - forecast,
+    "Forecast profit": needsBase || rollup.profit==null?null:value - forecast,
     "Budget remaining": p.budget == null ? null : p.budget - forecast,
     "Gross billed": gross,
-    "Available to bill": value - gross,
+    "Available to bill": needsBase ? null : value - gross,
     "Holdback outstanding": held,
     Collected: paid,
     "Sent and unpaid": unpaid,
@@ -121,6 +122,7 @@ export function Financials({ project: p }: { project: Project }) {
         </button>
       </div>
       <Profit project={p}/>
+      {needsBase && <p className="text-sm">Enter the signed contract amount to enable project billing and forecasts. Historical invoices are shown below.</p>}
       {partial && (
         <p role="alert">
           Some work orders or contracts are missing. Cost totals are partial and
@@ -148,7 +150,7 @@ export function Financials({ project: p }: { project: Project }) {
         <div>
           <div className="label">Forecast margin</div>
           <strong>
-            {value > 0 && rollup.profit!=null
+            {!needsBase && value > 0 && rollup.profit!=null
               ? (((value - forecast) * 100) / value).toFixed(1) + "%"
               : "—"}
           </strong>
@@ -172,7 +174,7 @@ export function Financials({ project: p }: { project: Project }) {
             step=".01"
             min={0}
             max={999999999}
-            placeholder="Use linked value"
+            placeholder={needsBase ? "Signed amount" : "Use linked value"}
             defaultValue={p.baseValue}
           />
         </label>
@@ -257,7 +259,7 @@ export function Financials({ project: p }: { project: Project }) {
         }}
       />
       <h3 className="font-semibold">Progress billing</h3>
-      {can("invoices.edit") && !partial && (billable.length > 0 || held > 0) ? (
+      {can("invoices.edit") && !needsBase && !partial && (billable.length > 0 || held > 0) ? (
         <form
           className="flex gap-2 flex-wrap items-end"
           onSubmit={(e) => {
