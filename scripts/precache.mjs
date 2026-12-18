@@ -16,7 +16,7 @@ const walk = (dir) => {
   }
 };
 walk(OUT);
-files.push("/takeoff-calibration.pdf", "/favicon.ico", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/badge-96.png", "/icons/apple-touch-icon.png");
+files.push("/drevark-building.webp", "/takeoff-calibration.pdf", "/favicon.ico", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/badge-96.png", "/icons/apple-touch-icon.png");
 const version=Date.now();
 // Updating the worker itself triggers a new install when route bundles change.
 const worker=join(OUT,"sw.js");

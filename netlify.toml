@@ -33,3 +33,10 @@
     Permissions-Policy = "camera=(self), microphone=(), geolocation=(), payment=(), usb=()"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
     Cross-Origin-Opener-Policy = "same-origin"
+
+# Retire the original public hostname while preserving inbound record links.
+[[redirects]]
+  from = "https://plenum-fsm.netlify.app/*"
+  to = "https://drevark.com/:splat"
+  status = 301
+  force = true
