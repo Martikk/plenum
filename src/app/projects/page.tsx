@@ -72,7 +72,7 @@ function Projects() {
   const results=new Map(filtered.map(p=>[p.id,checkedRollup(p,projectRollup(p,ctx),s.projects)]));
   const flagged=new Set(filtered.filter(p=>{
     const r=results.get(p.id)!;
-    return r.profit==null||r.overdue||r.late.length||r.incomplete||r.missing||(r.profit??0)<0||(p.budget!=null&&r.cost+r.outstanding+r.planned+(p.forecast??[]).reduce((n,f)=>n+f.remaining+f.committed,0)>p.budget)
+    return (r.jobs.length>0&&r.profit==null)||r.overdue||r.late.length||r.incomplete||r.missing||(r.profit??0)<0||(p.budget!=null&&r.cost+r.outstanding+r.planned+(p.forecast??[]).reduce((n,f)=>n+f.remaining+f.committed,0)>p.budget)
   }).map(p=>p.id))
   const list=risk?filtered.filter(p=>flagged.has(p.id)):filtered;
   const totals=list.length?projectRollup({...list[0],importedCosts:Object.assign({},...list.map(p=>p.importedCosts)),woIds:[...new Set(list.flatMap(p=>p.woIds))]},ctx):null;
@@ -88,7 +88,7 @@ function Projects() {
       </div>
       <section className="grid grid-cols-2 lg:grid-cols-5 gap-2">
       <button className={"card text-left p-3 "+(risk?"ring-2 ring-primary":"")} aria-pressed={risk} onClick={()=>focusRisk(!risk)}><span className="label">At risk · {flagged.size} of {filtered.length}</span><strong className="block text-primary">{risk?"Clear filter":"Review risks →"}</strong></button>
-      {totals&&[["Invoiced",totals.invoiced],["Collected",totals.collected],["Direct costs",totals.cost],["Gross profit",list.some(p=>results.get(p.id)?.profit==null)?null:totals.profit]].map(([label,n])=><div key={label} className="card p-3"><div className="label">{label}</div><strong className="text-lg num">{typeof n==="number"?money(n):"Incomplete"}</strong></div>)}
+      {totals&&[["Invoiced",totals.invoiced],["Marked paid",totals.collected],["Direct costs",totals.cost],["Gross profit",!totals.jobs.length||list.some(p=>{const r=results.get(p.id)!;return r.incomplete||(r.jobs.length&&r.profit==null)})?null:totals.profit]].map(([label,n])=><div key={label} className="card p-3"><div className="label">{label}</div><strong className="text-lg num">{typeof n==="number"?money(n):"Incomplete"}</strong></div>)}
       </section><p className="text-xs text-ink-2">{list.some(p=>p.importedCosts) && "Imported costs are provisional. "}Shared jobs counted once. Risks include delays, losses, forecast overruns and incomplete costs.</p>
       {edit&&<PortfolioChart items={list.map(p=>({p,r:results.get(p.id)!}))}/>}
       {edit&&<Sheet name="Edit projects" columns={["Name","Budget","Due"]} rows={list.map(p=>({id:String(p.id),label:"#"+p.id,cells:[p.name,String(p.budget??""),p.due||""]}))} validate={([name,n,d])=>!name.trim()||name.length>200?"Check name":n&&!validMoney(n)?"Invalid budget":!validDay(d)?"Use YYYY-MM-DD":""} save={rows=>rows.forEach(({id,cells})=>s.saveProject({...s.projects.find(p=>p.id===+id)!,name:cells[0],budget:cells[1]?+cells[1]:undefined,due:cells[2]||undefined}))}/>}
@@ -107,7 +107,7 @@ function Projects() {
                     <td className="px-3 py-2 num">{p.due ? fmtDate(p.due + "T12:00") : "—"}{r.overdue && <span className="ml-1 text-[11.5px]" style={{ color: "var(--danger)" }}>overdue</span>}</td>
                     <td className="px-3 py-2 num text-right">{r.done}/{r.jobs.length}</td>
                     <td className="px-3 py-2">{r.msDone}/{p.milestones.length}{r.late.length > 0 && <span className="ml-1 text-[11.5px]" style={{ color: "var(--warn)" }}>{r.late.length} late</span>}</td>
-                    <td className="px-3 py-2 num text-right">{money(r.cost)}</td><td className="px-3 py-2 num text-right"><Link href={"/projects?id="+p.id+"&view=Financials"} className="underline decoration-dotted underline-offset-4" style={{color:(r.profit??0)<0?"var(--danger)":undefined}}>{r.profit==null?"Check costs":money(r.profit)}</Link></td>
+                    <td className="px-3 py-2 num text-right">{money(r.cost)}</td><td className="px-3 py-2 num text-right"><Link href={"/projects?id="+p.id+"&view=Financials"} className="underline decoration-dotted underline-offset-4" style={{color:(r.profit??0)<0?"var(--danger)":undefined}}>{!r.jobs.length&&!r.incomplete?"No jobs":r.profit==null?"Check costs":money(r.profit)}</Link></td>
                     <td className="px-3 py-2 num text-right">{r.budgetUsed == null ? "—" : pct(r.budgetUsed)}</td>
                   </tr>);
               })}
@@ -306,7 +306,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-4">
             {[["Work orders done", `${r.done} / ${r.jobs.length}`], ["Hours (actual / quoted)", `${r.hours.toFixed(1)} / ${r.quotedHours.toFixed(1)}`], ["Cost to date", money(r.cost)],
-              ["Contract value", cur.importedCosts && cur.baseValue==null ? "Unconfirmed" : money(revisedValue(cur,r.value))], ["Gross profit", r.profit==null?"Check costs":money(r.profit)], ["Budget used", r.budgetUsed == null ? "no budget" : `${pct(r.budgetUsed)} of ${money(p.budget!)}`]].map(([k, v]) => (
+              ["Contract value", cur.importedCosts && cur.baseValue==null ? "Unconfirmed" : money(revisedValue(cur,r.value))], ["Gross profit", !r.jobs.length&&!r.incomplete?"No jobs":r.profit==null?"Check costs":money(r.profit)], ["Budget used", r.budgetUsed == null ? "no budget" : `${pct(r.budgetUsed)} of ${money(p.budget!)}`]].map(([k, v]) => (
               <div key={k} className="border-l-2 border-line pl-3"><div className="label">{k}</div><div className="num text-lg font-semibold" style={k === "Budget used" && (r.budgetUsed ?? 0) > 1 ? { color: "var(--danger)" } : undefined}>{v}</div></div>))}
           </div>
         </section>

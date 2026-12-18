@@ -41,6 +41,9 @@ export function ProjectInsights({
   const data = statement(p, r, q.hold, adjusted ? entries : []);
   const linked = new Set(r.wos.map((w) => w.id));
   const absent = p.woIds.filter((id) => !linked.has(id));
+  const excluded = s.invoices.filter(
+    (i) => linked.has(i.woId) && i.status !== "Sent" && i.status !== "Paid",
+  );
   const months = projectHistory(p, r, s.invoices, s.people);
   const billedJobs = new Set(
     months.flatMap((m) => m.invoices.map((i) => i.woId)),
@@ -67,6 +70,7 @@ export function ProjectInsights({
           ledger?.zeroHours ||
           ledger?.zeroItems ||
           q.shared.includes(w.id) ||
+          q.noCost.includes(w.id) ||
           w.materials.some(
             (m) =>
               m.qty &&
@@ -120,6 +124,12 @@ export function ProjectInsights({
       loading(false);
     }
   }
+  if (q.empty)
+    return (
+      <p className={css.hint}>
+        No linked work orders. Billing, costs and profit are unavailable.
+      </p>
+    );
   return (
     <section className={css.insights} aria-label="Financial dashboard">
       <MoneyPanel data={data} adjusted={adjusted} />
@@ -164,12 +174,25 @@ export function ProjectInsights({
         <div className={css.alerts}>
           {q.hold && (
             <p>
-              Issued less recorded direct costs:{" "}
+              {adjusted
+                ? "Adjusted revenue less recorded direct costs"
+                : "Issued less recorded direct costs"}{" "}
               {dollars(data.revenue - data.cost)}. Profit is withheld until
               records are verified.
             </p>
           )}
           {p.importedCosts && <p>Imported costs are provisional.</p>}
+          {!!q.noCost.length && (
+            <p>
+              Revenue without direct costs on{" "}
+              {q.noCost.map((id) => (
+                <Link key={id} href={"/work-orders/view?id=" + id}>
+                  #{id}{" "}
+                </Link>
+              ))}
+              . Check for consolidated billing or missing entries.
+            </p>
+          )}
           {!!flagged.size && (
             <button
               onClick={() => {
@@ -302,6 +325,27 @@ export function ProjectInsights({
             ))}
           </div>
         </>
+      )}
+      {!!excluded.length && (
+        <details>
+          <summary className="cursor-pointer text-sm font-semibold">
+            Excluded from revenue · {excluded.length} invoices
+          </summary>
+          <p className={css.hint}>
+            Cancelled invoices and invoices awaiting issue do not count as
+            revenue. Check the original before reissuing.
+          </p>
+          <div className={css.bills}>
+            {excluded.map((i) => (
+              <Link key={i.id} href={"/invoices?open=" + i.id}>
+                <b>#{i.id}</b>
+                <span>{i.date}</span>
+                <span>{i.status}</span>
+                <strong>{money2(invoiceSubtotal(i))}</strong>
+              </Link>
+            ))}
+          </div>
+        </details>
       )}
       <div className={css.tools}>
         <h3>Work order detail · {lines.length}</h3>

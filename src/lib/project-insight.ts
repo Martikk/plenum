@@ -16,6 +16,12 @@ export function quality(p: Project, r: Rollup, projects: Project[]) {
     projects.filter((q) => q.id !== p.id).flatMap((q) => q.woIds),
   );
   const shared = r.jobs.filter((w) => others.has(w.id)).map((w) => w.id);
+  // A consolidated bill may cover costs posted to another job. Require review
+  // rather than assuming the full invoice is profit or inventing an allocation.
+  const noCost = r.lines
+    .filter((l) => l.revenue > 0 && l.labour === 0 && l.materials === 0)
+    .map((l) => l.w.id);
+  const empty = !r.jobs.length && !r.incomplete;
   let hours = 0,
     items = 0;
   for (const w of r.jobs) {
@@ -31,9 +37,18 @@ export function quality(p: Project, r: Rollup, projects: Project[]) {
   }
   return {
     shared,
+    noCost,
+    empty,
     hours,
     items,
-    hold: !!(r.profit == null || shared.length || hours || items),
+    hold: !!(
+      empty ||
+      noCost.length ||
+      r.profit == null ||
+      shared.length ||
+      hours ||
+      items
+    ),
   };
 }
 

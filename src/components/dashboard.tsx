@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useSync } from "@/lib/api";
 import { useStore } from "@/lib/store";
+import { checkedRollup } from "@/lib/project-insight";
 import { projectRollup, money } from "@/lib/logic";
 import { Settings2, ArrowUp, ArrowDown } from "lucide-react";
 
@@ -11,7 +12,7 @@ export function Portfolio() {
   const open = s.projects
     .filter((p) => !["Done", "Cancelled"].includes(p.status))
     .map((p) => {
-      const r = projectRollup(p, s);
+      const r = checkedRollup(p,projectRollup(p, s),s.projects);
       const estimate =
         r.cost + r.planned + r.outstanding +
         (p.forecast ?? []).reduce((n, c) => n + c.committed + c.remaining, 0);
@@ -59,7 +60,7 @@ export function Portfolio() {
               ? "Partial data"
               : over
                 ? money(estimate - p.budget!) + " over budget"
-                : r.profit==null?"Check costs":money(r.profit)+" gross profit"}
+                : !r.jobs.length?"No jobs":r.profit==null?"Check costs":money(r.profit)+" gross profit"}
           </div>
         </Link>
       ))}

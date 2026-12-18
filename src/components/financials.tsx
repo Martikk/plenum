@@ -80,10 +80,11 @@ export function Financials({ project: p }: { project: Project }) {
     "Forecast cost": forecast,
     "Forecast profit": needsBase || rollup.profit==null?null:value - forecast,
     "Budget remaining": p.budget == null ? null : p.budget - forecast,
-    "Gross billed": gross,
+    "Issued before holdback": invoices.filter(i=>i.status==="Sent"||i.status==="Paid").reduce((n,i)=>n+invoiceSubtotal(i)+hold(i),0),
+    "Reserved, incl. drafts": gross,
     "Available to bill": needsBase ? null : value - gross,
-    "Holdback outstanding": held,
-    Collected: paid,
+    "Holdback incl. drafts": held,
+    "Marked paid": paid,
     "Sent and unpaid": unpaid,
   });
   return (

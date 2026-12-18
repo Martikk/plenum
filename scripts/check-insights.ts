@@ -144,3 +144,11 @@ assert.equal(quality(p, r, [p]).hold, true);
 console.log(
   "Verified monthly costs, credits, imports, shared work, budget, approvals and reversals",
 );
+
+const billedOnly = {
+  ...r,
+  lines: [{ ...r.lines[0], revenue: 100, labour: 0, materials: 0 }],
+};
+assert.deepEqual(quality(p, billedOnly, [p]).noCost, [w.id]);
+assert.equal(checkedRollup(p, billedOnly, [p]).profit, null);
+assert.equal(checkedRollup(p, { ...r, jobs: [], lines: [] }, [p]).profit, null);

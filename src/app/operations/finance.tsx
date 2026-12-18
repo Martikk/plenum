@@ -1,3 +1,4 @@
+import { quality } from "@/lib/project-insight";
 import { costSignals, forecastNet } from "@/lib/control-model";
 import { projectLinks, reviewKey, relatedDecisions } from "@/lib/cost-review";
 import Link from "next/link";
@@ -120,16 +121,15 @@ function analyse(s: Store, rows: Entry[], rates: Entry[], day: string) {
     }
     const revenue = cents(r.invoiced) + cents(adj.revenue),
       cost = cents(r.cost) + change + cents(adj.cost);
-    const gross = r.profit == null || shared ? null : revenue - cost,
+    const gross = quality(p,r,s.projects).hold || shared ? null : revenue - cost,
       net = gross == null ? null : gross - cents(adj.overhead);
     const remaining = cents(
-      p.forecast?.length
-        ? p.forecast.reduce((n, x) => n + x.remaining + x.committed, 0)
-        : r.outstanding + r.planned,
+      r.outstanding + r.planned + (p.forecast??[]).reduce((n, x) => n + x.remaining + x.committed, 0),
     );
     return {
       id: p.id,
-      expected: cents(revisedValue(p, r.value)) + cents(adj.revenue),
+      expected: p.importedCosts&&p.baseValue==null ? 0 : cents(revisedValue(p, r.value)) + cents(adj.revenue),
+      empty: !r.jobs.length&&!r.incomplete,
       name: p.name,
       revenue,
       cost,
@@ -400,7 +400,8 @@ export default function Finance({
         .includes(query.trim().toLowerCase()),
   );
   const total = projects.reduce((a, p) => a + (p.net ?? 0), 0);
-  const valid = !shared && projects.every((p) => p.net !== null);
+  const pendingLosses=projects.filter(p=>!p.shared&&p.net===null&&p.revenue<p.cost+p.overhead);
+  const valid = !shared && projects.some(p=>!p.empty) && projects.every((p) => p.empty||p.net !== null);
   const [stress, adjust] = useState(0);
   const forecast = (p: (typeof projects)[number]) => forecastNet(p, stress);
   const { assessed, warnings } = useMemo(
@@ -424,7 +425,7 @@ export default function Finance({
   ];
   const values = (p: (typeof projects)[number]) => [
     p.shared ? null : p.revenue,
-    p.gross === null ? null : p.cost,
+    p.shared ? null : p.cost,
     p.overhead,
     p.net,
     p.remaining,
@@ -473,10 +474,11 @@ export default function Finance({
         <summary className="cursor-pointer">
           Financial controller ·{" "}
           {projects.filter((p) => p.net !== null && p.net < 0).length} current
-          losses · {warnings.length} {warnings.length===1?"cost anomaly":"cost anomalies"} ·{" "}
+          losses · {pendingLosses.length} negative balances under review · {warnings.length} {warnings.length===1?"cost anomaly":"cost anomalies"} ·{" "}
           {projects.filter((p) => (forecast(p) ?? 0) < 0).length} forecast
           losses
         </summary>
+        {pendingLosses.map(p=><p key={p.id} className="od-note"><Link className="text-primary" href={`/projects?id=${p.id}&view=Overview`}>{p.name}</Link> · {dollars(p.revenue-p.cost-p.overhead)} after recorded costs and overhead. Verify billing and missing costs before treating this as a loss.</p>)}
         <p className="od-note">
           {assessed} of {projects.length} projects have enough comparable
           history. Compares direct costs to the nearest 5–15 projects by
