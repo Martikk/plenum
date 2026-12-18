@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { JobFlow } from "./job-flow";
 import { Logo } from "@/components/shell";
 import { Field } from "@/components/ui";
 import { apiEnabled, login, login2fa, passwordReset, storedUser, tenantBySlug } from "@/lib/api";
@@ -17,13 +18,7 @@ function Frame({ children }: { children: React.ReactNode }) {
         <p className="text-[12px] text-ink-3 text-center">© {new Date().getFullYear()} Plenum · <Link href="/legal/privacy" className="hover:underline">Privacy</Link> · <Link href="/legal/terms" className="hover:underline">Terms</Link></p>
       </main>
       <aside className="hidden lg:flex flex-col justify-center gap-6 p-12 bg-primary text-primary-fg" aria-label="About Plenum">
-        <svg viewBox="0 0 360 120" className="w-full max-w-md opacity-95" aria-hidden>
-          {["M0 20 C 90 20, 120 52, 180 52", "M0 60 C 90 60, 120 60, 180 60", "M0 100 C 90 100, 120 68, 180 68"].map((d) => (
-            <path key={d} d={d} stroke="currentColor" strokeOpacity=".35" strokeWidth="10" fill="none" strokeLinecap="round" />
-          ))}
-          <rect x="180" y="36" width="96" height="48" rx="12" fill="none" stroke="currentColor" strokeWidth="2.5" />
-          <path d="M276 60 H 352" stroke="currentColor" strokeWidth="10" strokeLinecap="round" />
-        </svg>
+        <JobFlow />
         <h2 className="text-[30px] leading-tight font-semibold tracking-tight max-w-md">Every job meets here.</h2>
         <ul className="space-y-2 text-[15px] opacity-90 max-w-md">
           <li>Requests, quotes and dispatch in one place</li>

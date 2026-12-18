@@ -1,0 +1,71 @@
+.flow {
+  position: relative;
+  width: 100%;
+  max-width: 28rem;
+  --cycle: 3s;
+}
+.flow svg { display: block; }
+.control {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: inherit;
+  opacity: .68;
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+.control:focus-visible { outline: 2px solid currentColor; opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .control:hover { opacity: 1; background: rgb(255 255 255 / .14); }
+}
+
+.input, .output, .halo { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .input {
+    stroke-dasharray: 14 120;
+    animation: arrive var(--cycle) linear infinite;
+  }
+  .output {
+    stroke-dasharray: 22 120;
+    animation: depart var(--cycle) linear infinite;
+  }
+  .halo { animation: ripple var(--cycle) linear infinite; }
+  /* One quarter-turn per arrival. All four colours return to their
+     starting positions before the loop restarts. */
+  .rotor {
+    animation: turn calc(4 * var(--cycle)) cubic-bezier(.77, 0, .175, 1) infinite;
+  }
+  .flow[data-paused="true"] svg * { animation-play-state: paused; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .control { display: none; }
+}
+
+@keyframes arrive {
+  0% { stroke-dashoffset: 14; opacity: 0; }
+  6% { opacity: 1; }
+  44% { opacity: 1; }
+  50%, 100% { stroke-dashoffset: -100; opacity: 0; }
+}
+@keyframes depart {
+  0%, 56% { stroke-dashoffset: 22; opacity: 0; }
+  61%, 83% { opacity: 1; }
+  89%, 100% { stroke-dashoffset: -100; opacity: 0; }
+}
+@keyframes ripple {
+  0%, 42% { transform: scale(.96); opacity: 0; }
+  52% { opacity: .72; }
+  72%, 100% { transform: scale(1.35); opacity: 0; }
+}
+@keyframes turn {
+  0%, 10% { transform: rotate(0); }
+  15%, 35% { transform: rotate(90deg); }
+  40%, 60% { transform: rotate(180deg); }
+  65%, 85% { transform: rotate(270deg); }
+  90%, 100% { transform: rotate(360deg); }
+}
