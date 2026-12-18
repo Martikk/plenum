@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { Shell } from "@/components/shell";
+import { Shell } from "@/components/site/entry";
 
 export const metadata: Metadata = {
   title: "Drevark — Service and project management for HVAC, plumbing and electrical contractors",
@@ -13,7 +13,7 @@ export const viewport: Viewport = {
   themeColor: [{ media: "(prefers-color-scheme: light)", color: "#10243b" }, { media: "(prefers-color-scheme: dark)", color: "#111519" }],
 };
 
-const themeScript = `try{var m=localStorage.getItem('plenum-theme');if(m&&m!=='system')document.documentElement.setAttribute('data-theme',m)}catch(e){}`;
+const themeScript = `try{if(location.pathname==='/'&&(['app.drevark.com','allied.drevark.com'].includes(location.hostname)||localStorage.getItem('plenum-token')||localStorage.getItem('plenum-refresh')))document.documentElement.setAttribute('data-workspace','');var m=localStorage.getItem('plenum-theme');if(m&&m!=='system')document.documentElement.setAttribute('data-theme',m)}catch(e){}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

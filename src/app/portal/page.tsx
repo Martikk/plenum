@@ -8,7 +8,7 @@ import { apiEnabled, logout, portal, storedUser, type PortalData } from "@/lib/a
 import { DECLINE_REASONS } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { fmtDate, money2 } from "@/lib/logic";
-import { Logo } from "@/components/shell";
+import { Logo } from "@/components/logo";
 import { Empty } from "@/components/ui";
 import { SharedDocument } from "./document";
 import "./portal.css";

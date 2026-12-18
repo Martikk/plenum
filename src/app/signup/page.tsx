@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Logo } from "@/components/shell";
+import { Logo } from "@/components/logo";
 import { Field } from "@/components/ui";
 import { apiEnabled, signup } from "@/lib/api";
 

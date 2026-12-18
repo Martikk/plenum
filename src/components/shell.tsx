@@ -30,18 +30,7 @@ import { UndoToast } from "./undo";
 import { NewMenu } from "./new-menu";
 import { TechBottomBar } from "./tech-shell";
 
-import brand from "@/lib/brand.json";
-
-export function Logo({ size = 26 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
-      <rect width="32" height="32" rx="8" fill={brand.background} />
-      {brand.paths.map(({ fill, d }, i) => (
-        <path key={i} d={d} fill={fill} />
-      ))}
-    </svg>
-  );
-}
+import { Logo } from "./logo";
 
 /** What a technician sees in the menu. */
 const TECH_NAV = ["/my", "/map", "/dispatch", "/knowledge", "/help"];
@@ -296,12 +285,12 @@ export function Shell({ children }: { children: ReactNode }) {
   const isTech = (sync.user?.role ?? persona) === "tech";
   const nav = NAV.filter((n) => (!("perm" in n) || !n.perm || canNav(n.perm)) && (!("platform" in n) || sync.platformAdmin) && (!isTech || TECH_NAV.includes(n.href)));
   const isLogin = path === "/login";
-  const isPublic = path === "/features" || path === "/signup" || path === "/reset" || path === "/visit" || path.startsWith("/legal");
+  const isPublic = path === "/signup" || path === "/reset" || path === "/visit" || path.startsWith("/legal");
   // Offline support: cache the app shell (production builds talking to the API only).
   useEffect(() => { if (apiEnabled && process.env.NODE_ENV === "production" && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {}); }, []);
   usePushKeepAlive();
   useEffect(() => { installErrorReporting(); }, []);
-  useEffect(() => { if (hydrated && !isLogin && !isPublic) startSync(() => router.replace(window.location.pathname === "/" && !window.location.search ? (window.location.hostname === "allied.drevark.com" ? "/login" : "/features") : `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)); }, [hydrated, isLogin, isPublic, router]);
+  useEffect(() => { if (hydrated && !isLogin && !isPublic) startSync(() => router.replace(window.location.pathname === "/" && !window.location.search ? "/login" : `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)); }, [hydrated, isLogin, isPublic, router]);
   const ready = hydrated && (isLogin || isPublic || sync.ready);
   const isCustomer = sync.user?.role === "customer";
   useEffect(() => { if (isCustomer && path !== "/portal" && path !== "/login" && !isPublic) router.replace("/portal"); }, [isCustomer, path, router, isPublic]);

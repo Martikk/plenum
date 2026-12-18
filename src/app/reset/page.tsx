@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
-import { Logo } from "@/components/shell";
+import { Logo } from "@/components/logo";
 import { Field } from "@/components/ui";
 import { passwordReset } from "@/lib/api";
 

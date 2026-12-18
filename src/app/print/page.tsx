@@ -5,7 +5,7 @@ import { FileDown, Printer } from "lucide-react";
 import { apiEnabled, downloadPdf } from "@/lib/api";
 import { useLookups, useStore } from "@/lib/store";
 import { invoiceDetailParts, invoicePo, ratesFor, companyForUnit, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, GST, typeCode, timeRate, timeSell, ymd, filtersText, beltsText, unitFilters, orgFamily } from "@/lib/logic";
-import { Logo } from "@/components/shell";
+import { Logo } from "@/components/logo";
 import { lineDetail, maintenanceTables } from "@/lib/docmodel";
 import type { WorkOrder } from "@/lib/types";
 import { useCompany, useUnitCompany } from "@/components/wave7";

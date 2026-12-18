@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /$
+Allow: /features$
+Allow: /pricing$
+Allow: /_next/
+Allow: /icons/
+Allow: /drevark-building.webp
+Disallow: /
+Sitemap: https://drevark.com/sitemap.xml

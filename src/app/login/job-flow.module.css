@@ -1,71 +1,92 @@
-.flow {
-  position: relative;
+.frame main form {
+  width: min(100%, 420px);
+  max-width: 420px;
+  padding: clamp(18px, 3vw, 36px);
+  border-radius: 18px;
+  box-shadow: 0 12px 46px #10243b0d;
+}
+.frame h1 {
+  font-size: 25px;
+  letter-spacing: -0.045em;
+}
+.frame form :global(.field),
+.frame form :global(.btn-primary) {
+  min-height: 46px;
+}
+.frame form :global(.btn-primary) {
+  --primary: #ff782e;
+  --primary-fg: #10243b;
+  --primary-hover: #ff9657;
+  font-weight: 660;
+}
+.frame form :global(.field) {
+  font-size: 16px;
+}
+.frame aside {
+  padding-inline: clamp(42px, 6vw, 124px);
+}
+.frame aside > * {
   width: 100%;
-  max-width: 28rem;
-  --cycle: 3s;
+  max-width: 460px;
+  margin-inline: auto;
 }
-.flow svg { display: block; }
-.control {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  color: inherit;
-  opacity: .68;
-  cursor: pointer;
-  transition: opacity 150ms ease;
+.schedule {
+  position: relative;
+  padding: 20px 24px;
+  border: 1px solid #365471;
+  background: #17314c;
+  border-radius: 18px;
 }
-.control:focus-visible { outline: 2px solid currentColor; opacity: 1; }
-@media (hover: hover) and (pointer: fine) {
-  .control:hover { opacity: 1; background: rgb(255 255 255 / .14); }
+.heading,
+.visit {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: 16px;
+  font-weight: 570;
 }
-
-.input, .output, .halo { opacity: 0; }
+.heading {
+  justify-content: space-between;
+  padding-bottom: 16px;
+}
+.heading span,
+.visit small {
+  font-size: 13px;
+  font-weight: 460;
+  color: #b3cae0;
+}
+.visit {
+  border-top: 1px solid #365471;
+  padding: 14px 0;
+}
+.visit:last-child {
+  padding-bottom: 0;
+}
+.visit time {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: #cfdfef;
+}
+.visit small {
+  display: block;
+}
+.visit svg {
+  color: #ff975d;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .input {
-    stroke-dasharray: 14 120;
-    animation: arrive var(--cycle) linear infinite;
+  .visit {
+    animation: arrive 250ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
   }
-  .output {
-    stroke-dasharray: 22 120;
-    animation: depart var(--cycle) linear infinite;
+  .visit:nth-child(3) {
+    animation-delay: 60ms;
   }
-  .halo { animation: ripple var(--cycle) linear infinite; }
-  /* One quarter-turn per arrival. All four colours return to their
-     starting positions before the loop restarts. */
-  .rotor {
-    animation: turn calc(4 * var(--cycle)) cubic-bezier(.77, 0, .175, 1) infinite;
+  .visit:nth-child(4) {
+    animation-delay: 120ms;
   }
-  .flow[data-paused="true"] svg * { animation-play-state: paused; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .control { display: none; }
-}
-
 @keyframes arrive {
-  0% { stroke-dashoffset: 14; opacity: 0; }
-  6% { opacity: 1; }
-  44% { opacity: 1; }
-  50%, 100% { stroke-dashoffset: -100; opacity: 0; }
-}
-@keyframes depart {
-  0%, 56% { stroke-dashoffset: 22; opacity: 0; }
-  61%, 83% { opacity: 1; }
-  89%, 100% { stroke-dashoffset: -100; opacity: 0; }
-}
-@keyframes ripple {
-  0%, 42% { transform: scale(.96); opacity: 0; }
-  52% { opacity: .72; }
-  72%, 100% { transform: scale(1.35); opacity: 0; }
-}
-@keyframes turn {
-  0%, 10% { transform: rotate(0); }
-  15%, 35% { transform: rotate(90deg); }
-  40%, 60% { transform: rotate(180deg); }
-  65%, 85% { transform: rotate(270deg); }
-  90%, 100% { transform: rotate(360deg); }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }

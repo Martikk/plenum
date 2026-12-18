@@ -3,7 +3,7 @@
    link is the credential and only answers for that one visit, until an hour after it. */
 import { useEffect, useState } from "react";
 import { CalendarCheck, Check, Phone } from "lucide-react";
-import { Logo } from "@/components/shell";
+import { Logo } from "@/components/logo";
 import { Field } from "@/components/ui";
 import { visitLink, type VisitLinkData } from "@/lib/api";
 

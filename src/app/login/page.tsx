@@ -1,30 +1,27 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import styles from "./job-flow.module.css";
 import { JobFlow } from "./job-flow";
-import { Logo } from "@/components/shell";
+import { Logo } from "@/components/logo";
 import { Field } from "@/components/ui";
 import { apiEnabled, login, login2fa, passwordReset, tenantBySlug } from "@/lib/api";
 
 /** Sign-in layout: the form, and on wide screens a short product panel beside it. */
 function Frame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen grid lg:grid-cols-[1fr_minmax(420px,0.9fr)] bg-bg">
+    <div className={styles.frame+" min-h-screen grid lg:grid-cols-[1fr_minmax(420px,0.9fr)] bg-bg"}>
       <main className="flex flex-col px-4 py-6">
         <div className="flex items-center justify-between max-w-sm w-full mx-auto lg:mx-0 lg:max-w-none">
-          <Link href="/features" className="text-[13px] text-ink-2 hover:text-ink">← About Drevark</Link>
+          <a href="https://drevark.com/" className="text-[13px] text-ink-2 hover:text-ink">← About Drevark</a>
         </div>
         <div className="flex-1 grid place-items-center py-8">{children}</div>
         <p className="text-[12px] text-ink-3 text-center">© {new Date().getFullYear()} Drevark · <Link href="/legal/privacy" className="hover:underline">Privacy</Link> · <Link href="/legal/terms" className="hover:underline">Terms</Link></p>
       </main>
       <aside className="hidden lg:flex flex-col justify-center gap-6 p-12 bg-[#10243b] text-white" aria-label="About Drevark">
+        <h2 className="text-[36px] leading-tight font-semibold tracking-tight">Your crew’s day at a glance.</h2>
+        <p className="text-[17px] text-[#c4d8e9]">See service calls, installations and scheduled maintenance on one dispatch board.</p>
         <JobFlow />
-        <h2 className="text-[30px] leading-tight font-semibold tracking-tight max-w-md">Every job meets here.</h2>
-        <ul className="space-y-2 text-[15px] opacity-90 max-w-md">
-          <li>Requests, quotes and dispatch in one place</li>
-          <li>Technicians update jobs from their phone</li>
-          <li>Margin and invoice checks before anything goes out</li>
-        </ul>
       </aside>
     </div>
   );
@@ -106,7 +103,7 @@ export default function Login() {
         {remember && <p className="text-[12px] text-ink-3 -mt-2">For 30 days. Don&apos;t tick on a shared computer.</p>}
         {err && <p className="text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
         <button className="btn btn-primary w-full justify-center" disabled={busy || !password}>{busy ? "Signing in…" : "Sign in"}</button>
-        <p className="text-[13px] text-ink-2 text-center">New to Drevark? <Link className="text-primary font-medium" href="/signup">Start a free 14-day trial</Link></p>
+        {!company && <p className="text-[13px] text-ink-2 text-center">New to Drevark? <Link className="text-primary font-medium" href="/signup">Start a free 14-day trial</Link></p>}
       </form>
     </Frame>
   );
