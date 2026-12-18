@@ -28,14 +28,15 @@ import { UndoToast } from "./undo";
 import { NewMenu } from "./new-menu";
 import { TechBottomBar } from "./tech-shell";
 
+import brand from "@/lib/brand.json";
+
 export function Logo({ size = 26 }: { size?: number }) {
-  // Plenum: a chamber where many ducts meet — three flows converging into one outlet.
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-      <rect x="1" y="1" width="30" height="30" rx="8" fill="var(--primary)" />
-      <path d="M7 10h9.5a5.5 5.5 0 0 1 0 11H7" stroke="var(--primary-fg)" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-      <path d="M7 15.5h13" stroke="var(--primary-fg)" strokeWidth="2.6" strokeLinecap="round" opacity=".7" />
-      <path d="M22 15.5h3" stroke="var(--primary-fg)" strokeWidth="2.6" strokeLinecap="round" />
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+      <rect width="32" height="32" rx="8" fill={brand.background} />
+      {brand.colors.map((fill, i) => (
+        <path key={i} d={brand.blade} fill={fill} transform={`rotate(${i * 90} 16 16)`} />
+      ))}
     </svg>
   );
 }

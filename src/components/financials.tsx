@@ -122,6 +122,14 @@ export function Financials({ project: p }: { project: Project }) {
         </button>
       </div>
       <Profit project={p}/>
+      {p.register?.some(item=>item.text.startsWith("Cost review · "))&&
+        <details className="card p-3 text-sm">
+          <summary className="cursor-pointer font-semibold">Cost review · {p.register.filter(item=>item.text.startsWith("Cost review · ")&&item.state!=="Closed").length} open notes</summary>
+          {p.register.filter(item=>item.text.startsWith("Cost review · ")).map(item=>
+            <p key={item.id} className="whitespace-pre-wrap py-2 border-b border-line">
+              <a href={"/projects?id="+p.id+"&view=Register&entry="+item.id} className="text-primary underline">#{item.id} · {item.state}</a>{" "}{item.text}
+            </p>)}
+        </details>}
       {needsBase && <p className="text-sm">Enter the signed contract amount to enable project billing and forecasts. Historical invoices are shown below.</p>}
       {partial && (
         <p role="alert">

@@ -21,3 +21,17 @@ test("a previous decision requires a complete reference in the same project", ()
   assert.equal(relatedDecisions([p], 33, "Reference to #901").length, 0);
   assert.equal(relatedDecisions([p], 22, "Reference to #456").length, 0);
 });
+
+import { reviewKey } from "../src/lib/cost-review.ts";
+test("review evidence belongs to the source line and job, never to referenced purchase numbers", () => {
+  assert.deepEqual(
+    reviewKey(
+      "Cost review · WO #71 · Materials · 2026-12-18\nPart #31 · moved to #32\nPart #33 · check",
+    ),
+    ["71/Materials/31", "71/Materials/33"],
+  );
+  assert.deepEqual(reviewKey("Cost review · WO #71 · Labour · 2026-12-18"), [
+    "71/Labour",
+  ]);
+  assert.deepEqual(reviewKey("Check WO #71"), []);
+});

@@ -3,7 +3,7 @@
  * - Pages: network first, cached copy when offline (query strings ignored, e.g. /work-orders/view?id=…).
  * - Hashed build assets: cache first.
  * - API calls are never cached here; offline data lives in the app's own storage and outbox. */
-const VERSION = "plenum-sw-2";
+const VERSION = "plenum-sw-3";
 let CACHE = VERSION;
 
 self.addEventListener("install", (event) => {

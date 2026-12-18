@@ -1,4 +1,4 @@
-import { projectLinks, relatedDecisions } from "@/lib/cost-review";
+import { projectLinks, reviewKey, relatedDecisions } from "@/lib/cost-review";
 import Link from "next/link";
 import { useState, useMemo, useEffect } from "react";
 import { useStore } from "@/lib/store";
@@ -37,6 +37,17 @@ function analyse(s: Store, rows: Entry[], rates: Entry[], day: string) {
   const seen = new Map<string, string>(),
     owners = new Map<number, string>();
   const classify = projectLinks(s.projects);
+  const reviews = new Map<string, ReturnType<typeof relatedDecisions>>();
+  for (const p of s.projects)
+    for (const entry of p.register ?? []) {
+      for (const key of reviewKey(entry.text)) {
+        if (!p.woIds.includes(+key.split("/")[0])) continue;
+        reviews.set(key, [
+          ...(reviews.get(key) ?? []),
+          { ...entry, projectId: p.id },
+        ]);
+      }
+    }
   const byId = new Map(s.workOrders.map((w) => [w.id, w]));
   const people = new Map(s.people.map((p) => [p.id, p]));
   const issued = new Set(
@@ -121,9 +132,17 @@ function analyse(s: Store, rows: Entry[], rates: Entry[], day: string) {
         kind,
         id: w.id,
         text,
-        notes: ["Transfer", "Duplicate", "Billing"].includes(kind)
-          ? relatedDecisions(s.projects, w.id, text)
-          : [],
+        notes:
+          kind === "Materials" || kind === "Labour"
+            ? (reviews.get(
+                w.id +
+                  "/" +
+                  kind +
+                  (kind === "Materials" ? "/" + text.split(" ")[0] : ""),
+              ) ?? [])
+            : ["Transfer", "Duplicate", "Billing"].includes(kind)
+              ? relatedDecisions(s.projects, w.id, text)
+              : [],
         project: owners.get(w.id) || w.name,
       });
     if ((linked.get(w.id) || 0) > 1)
@@ -227,6 +246,7 @@ export default function Finance({
   const user = useSync((x) => x.user),
     [connection, status] = useState("");
   const s = useStore(),
+    [reviewStatus, setReviewStatus] = useState("all"),
     [scope, scopeTo] = useState("projects"),
     [kind, select] = useState("All"),
     [query, filter] = useState(""),
@@ -292,6 +312,11 @@ export default function Finance({
   const dated = rates?.some((e) => e.action === "Set rate");
   const matches = flags.filter(
     (f) =>
+      (reviewStatus === "all" ||
+        (reviewStatus === "pending"
+          ? !f.notes.length || f.notes.some((n) => n.state !== "Closed")
+          : f.notes.length > 0 &&
+            f.notes.every((n) => n.state === "Closed"))) &&
       (scope === "all" || projectJobs.has(f.id)) &&
       (kind === "All" || f.kind === kind) &&
       [f.text, f.project, f.id]
@@ -502,6 +527,19 @@ export default function Finance({
           </select>
           <select
             className="field"
+            aria-label="Review status"
+            value={reviewStatus}
+            onChange={(e) => {
+              setReviewStatus(e.target.value);
+              more(40);
+            }}
+          >
+            <option value="all">All review states</option>
+            <option value="pending">Needs review</option>
+            <option value="closed">Notes closed</option>
+          </select>
+          <select
+            className="field"
             aria-label="Reason"
             value={kind}
             onChange={(e) => {
@@ -546,12 +584,15 @@ export default function Finance({
                     {f.notes.length > 0 && (
                       <details className="my-2">
                         <summary className="cursor-pointer text-primary">
-                          Check prior project notes ({f.notes.length})
+                          {f.notes.every((n) => n.state === "Closed")
+                            ? "Review notes closed"
+                            : "Review project notes"}{" "}
+                          ({f.notes.length})
                         </summary>
                         {f.notes.map((note) => (
                           <p
                             key={note.projectId + "-" + note.id}
-                            className="max-w-lg whitespace-normal break-words my-2"
+                            className="max-w-lg whitespace-pre-wrap break-words my-2"
                           >
                             <Link
                               className="underline"

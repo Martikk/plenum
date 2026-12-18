@@ -45,3 +45,16 @@ export function relatedDecisions(
         .map((record) => ({ ...record, projectId: p.id })),
     );
 }
+
+// Imported reviews bind to an exact WO and line. An unrelated number inside
+// a note (for example, a supplier bill) must never dismiss an exception.
+export function reviewKey(text: string) {
+  const match = text.match(/^Cost review · WO #(\d+) · (Materials|Labour) · /);
+  if (!match) return [];
+  const job = match[1],
+    kind = match[2];
+  if (kind === "Labour") return [job + "/Labour"];
+  return [...text.matchAll(/^Part #(\d+) · /gm)].map(
+    (m) => job + "/Materials/" + m[1],
+  );
+}

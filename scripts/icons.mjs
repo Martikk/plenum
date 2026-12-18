@@ -1,24 +1,36 @@
-// Renders the app icons (PWA install, iOS home screen, notifications) from the Plenum mark. Run: node scripts/icons.mjs
+// One source for the interface, install icons, notification badge and favicon.
 import sharp from "sharp";
-const mark = (pad, radius) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect x="${pad}" y="${pad}" width="${32 - 2 * pad}" height="${32 - 2 * pad}" rx="${radius}" fill="#1f5f99"/>
-  <g transform="translate(16 16) scale(${(32 - 2 * pad) / 30}) translate(-16 -16)">
-    <path d="M7 10h9.5a5.5 5.5 0 0 1 0 11H7" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-    <path d="M7 15.5h13" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".7"/>
-    <path d="M22 15.5h3" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></g></svg>`;
-// Maskable: full-bleed background, mark inside the 80% safe zone.
-const maskable = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#1f5f99"/>
-  <g transform="translate(16 16) scale(.62) translate(-16 -16)">
-    <path d="M7 10h9.5a5.5 5.5 0 0 1 0 11H7" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-    <path d="M7 15.5h13" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".7"/>
-    <path d="M22 15.5h3" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></g></svg>`;
-// Monochrome badge for the Android status bar (white on transparent).
-const badge = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-    <path d="M5 8h11.5a7.5 7.5 0 0 1 0 15H5" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round"/>
-    <path d="M5 15.5h16" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><path d="M24.5 15.5h3" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>`;
-const out = (svg, size, file) => sharp(Buffer.from(svg), { density: 600 }).resize(size, size).png().toFile(`public/icons/${file}`);
-await Promise.all([
-  out(mark(1, 7), 192, "icon-192.png"), out(mark(1, 7), 512, "icon-512.png"),
-  out(maskable, 512, "maskable-512.png"), out(maskable, 180, "apple-touch-icon.png"), out(badge, 96, "badge-96.png"),
+import { readFileSync, writeFileSync } from "node:fs";
+const { background, blade, colors } = JSON.parse(
+  readFileSync("src/lib/brand.json", "utf8"),
+);
+function mark(kind = "standard") {
+  const mono = kind === "badge",
+    full = kind === "maskable";
+  const paths = colors
+    .map(
+      (fill, i) =>
+        `<path d="${blade}" fill="${mono ? "white" : fill}" transform="rotate(${i * 90} 16 16)"/>`,
+    )
+    .join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${mono ? "" : `<rect width="32" height="32" rx="${full ? 0 : 8}" fill="${background}"/>`}<g transform="translate(16 16) scale(${full ? 0.92 : mono ? 1.3 : 1}) translate(-16 -16)">${paths}</g></svg>`;
+}
+const render = (size, kind) =>
+  sharp(Buffer.from(mark(kind)), { density: 1200 })
+    .resize(size, size)
+    .png();
+for (const [size, file, kind] of [
+  [192, "icon-192"],
+  [512, "icon-512"],
+  [512, "maskable-512", "maskable"],
+  [180, "apple-touch-icon", "maskable"],
+  [96, "badge-96", "badge"],
+]) {
+  await render(size, kind).toFile("public/icons/" + file + ".png");
+}
+const png = await render(48).toBuffer();
+const header = Buffer.from([
+  0, 0, 1, 0, 1, 0, 48, 48, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, 22, 0, 0, 0,
 ]);
-console.log("icons written");
+header.writeUInt32LE(png.length, 14);
+writeFileSync("src/app/favicon.ico", Buffer.concat([header, png]));
