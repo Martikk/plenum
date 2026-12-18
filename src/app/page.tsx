@@ -236,5 +236,5 @@ function ServiceVolume(){
  const jobs=s.workOrders.filter(w=>w.kind==="WO"&&contracts.has(w.contractId)&&w.createdAt).map(w=>({w,date:ymd(new Date(w.createdAt))})).filter(x=>days.includes(x.date))
  return <details className="card p-4"><summary className="cursor-pointer"><strong>New service work orders</strong> · {jobs.filter(x=>x.date===days[0]).length} today · {jobs.length} in 7 days</summary>
  <p className="text-xs text-ink-2 my-3">Loaded service contracts only. Counts work orders by creation date in local time. Phone calls without an order are excluded.</p>
- {days.map(day=>{const list=jobs.filter(x=>x.date===day);return <div key={day} className="flex flex-wrap gap-3 py-2 border-t border-line"><span className="num">{day}</span><strong>{list.length}</strong>{list.map(({w})=><Link className="text-primary" key={w.id} href={"/work-orders?id="+w.id}>#{w.id}</Link>)}</div>})}</details>
+ {days.map(day=>{const list=jobs.filter(x=>x.date===day);return <div key={day} className="flex flex-wrap gap-3 py-2 border-t border-line"><span className="num">{day}</span><strong>{list.length}</strong>{list.map(({w})=><Link className="text-primary" key={w.id} href={"/work-orders/view?id="+w.id}>#{w.id}</Link>)}</div>})}</details>
 }
