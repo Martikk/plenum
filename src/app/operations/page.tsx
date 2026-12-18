@@ -1,6 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useState, useEffect, useCallback, type ReactNode } from "react";
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  type ReactNode,
+} from "react";
 import { PERSONAS, useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
 import { apiEnabled, operations, files } from "@/lib/api";
@@ -109,14 +115,20 @@ function Table({
   empty?: string;
 }) {
   const [filter, set] = useState("");
-  const shown = rows.filter(
-    (row) =>
-      row.some(
-        (x) =>
-          (typeof x === "string" || typeof x === "number") &&
-          String(x).toLowerCase().includes(filter.toLowerCase()),
-      ) || !filter,
-  );
+  const [page, go] = useState(0);
+  const size = 50;
+  const shown = !filter
+    ? rows
+    : rows.filter(
+        (row) =>
+          row.some(
+            (x) =>
+              (typeof x === "string" || typeof x === "number") &&
+              String(x).toLowerCase().includes(filter.toLowerCase()),
+          ) || !filter,
+      );
+  const start =
+    Math.min(page, Math.max(0, Math.ceil(shown.length / size) - 1)) * size;
   return (
     <div className="card overflow-hidden">
       {rows.length > 5 && (
@@ -127,11 +139,38 @@ function Table({
             placeholder="Filter rows"
             aria-label={"Filter " + heads[0]}
             value={filter}
-            onChange={(e) => set(e.target.value)}
+            onChange={(e) => {
+              go(0);
+              set(e.target.value);
+            }}
           />
         </div>
       )}
-      <div className="overflow-auto max-h-[52vh]">
+      {rows.length > size && (
+        <div className="flex items-center gap-2 flex-wrap px-3 pb-2 text-sm">
+          <span aria-live="polite" className="mr-auto">
+            {shown.length ? start + 1 : 0}–
+            {Math.min(start + size, shown.length)} of {shown.length}
+          </span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={!start}
+            onClick={() => go(start / size - 1)}
+          >
+            Previous rows
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={start + size >= shown.length}
+            onClick={() => go(start / size + 1)}
+          >
+            Next rows
+          </button>
+        </div>
+      )}
+      <div key={start} className="overflow-auto max-h-[52vh]">
         <table className="od-table">
           <thead>
             <tr>
@@ -141,7 +180,7 @@ function Table({
             </tr>
           </thead>
           <tbody>
-            {shown.map((r, i) => (
+            {shown.slice(start, start + size).map((r, i) => (
               <tr key={i}>
                 {r.map((x, j) => (
                   <td key={j}>{x}</td>
@@ -268,6 +307,67 @@ function Overview() {
     </>
   );
 }
+function RecordPicker({
+  name,
+  list,
+  value,
+  onPick,
+  required,
+}: {
+  name: string;
+  list: string[][];
+  value: string;
+  onPick: (id: string) => void;
+  required: boolean;
+}) {
+  const [query, search] = useState("");
+  const matches = list.filter(([id, text]) =>
+    (id + " " + text).toLowerCase().includes(query.toLowerCase().trim()),
+  );
+  const visible = matches.slice(0, 80);
+  const selected = list.find(([id]) => id === value);
+  if (selected && !visible.includes(selected)) visible.unshift(selected);
+  return (
+    <div className="space-y-1">
+      <label className="label block">
+        {names[name] || name}
+        <input
+          type="search"
+          className="field"
+          placeholder="Search name or ID"
+          aria-label={"Search " + name}
+          value={query}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.preventDefault();
+          }}
+          onChange={(e) => {
+            search(e.target.value);
+            if (value) onPick("");
+          }}
+        />
+      </label>
+      <select
+        aria-label={name}
+        className="field"
+        required={required}
+        value={value}
+        onChange={(e) => onPick(e.target.value)}
+      >
+        <option value="">Select…</option>
+        {visible.map(([id, text]) => (
+          <option key={id} value={id}>
+            {text} · #{id}
+          </option>
+        ))}
+      </select>
+      <p className="od-note" aria-live="polite">
+        {matches.length > 80
+          ? "First 80 of " + matches.length + " · refine your search"
+          : matches.length + " matches"}
+      </p>
+    </div>
+  );
+}
 function Workspace({ area }: { area: Section }) {
   const s = useStore(),
     can = useCan(),
@@ -332,28 +432,38 @@ function Workspace({ area }: { area: Section }) {
       lock(false);
     }
   }
-  const choices: Record<string, string[][]> = {
-    Equipment: s.equipment.map((e) => [
-      String(e.id),
-      e.tag +
-        " · " +
-        (s.buildings.find((b) => b.id === e.buildingId)?.name || e.type),
-    ]),
-    Customer: s.orgs.map((o) => [String(o.id), o.name]),
-    Project: s.projects.map((p) => [String(p.id), p.name]),
-    WorkOrder: s.workOrders
-      .filter((w) => w.kind === "WO")
-      .map((w) => [String(w.id), "#" + w.id + " " + w.name]),
-    Contract: s.contracts.filter((c) => c.active && c.type === "Maintenance").map((c) => [
-      String(c.id),
-      "#" +
-        c.id +
-        " " +
-        c.type +
-        " · " +
-        s.orgs.find((o) => o.id === c.orgId)?.name,
-    ]),
-  };
+  const choices = useMemo<Record<string, string[][]>>(() => {
+    const sites = new Map(s.buildings.map((b) => [b.id, b.name]));
+    const clients = new Map(s.orgs.map((o) => [o.id, o.name]));
+    return {
+      Equipment: (area === "Assets" || area === "Inspections"
+        ? s.equipment
+        : []
+      ).map((e) => [
+        String(e.id),
+        e.tag + " · " + (sites.get(e.buildingId) || e.type),
+      ]),
+      Customer: s.orgs.map((o) => [String(o.id), o.name]),
+      Project: s.projects.map((p) => [String(p.id), p.name]),
+      WorkOrder: s.workOrders
+        .filter((w) => w.kind === "WO")
+        .map((w) => [String(w.id), "#" + w.id + " " + w.name]),
+      Contract: s.contracts
+        .filter((c) => c.active && c.type === "Maintenance")
+        .map((c) => [
+          String(c.id),
+          "#" + c.id + " " + c.type + " · " + clients.get(c.orgId),
+        ]),
+    };
+  }, [
+    area,
+    s.buildings,
+    s.orgs,
+    s.equipment,
+    s.projects,
+    s.workOrders,
+    s.contracts,
+  ]);
   function choose(verb: string, data: Fields = {}) {
     pick(verb);
     set(data);
@@ -392,6 +502,17 @@ function Workspace({ area }: { area: Section }) {
             onChange: (e: { target: { value: string } }) =>
               set({ ...fields, [name]: e.target.value }),
           };
+          if (list && list.length > 150)
+            return (
+              <RecordPicker
+                key={action + name}
+                name={name}
+                list={list}
+                required={props.required}
+                value={props.value}
+                onPick={(v) => set({ ...fields, [name]: v })}
+              />
+            );
           return (
             <label key={name}>
               <span className="label block mb-1">
@@ -745,7 +866,18 @@ function Summary({ area, rows, choose, save, busy }: Props) {
       </>
     );
   }
-  if (area === "Assets")
+  if (area === "Assets") {
+    const byUnit = new Map<number, typeof s.workOrders>();
+    for (const w of s.workOrders)
+      if (w.kind === "WO")
+        for (const id of new Set(w.equipmentIds ?? [])) {
+          const jobs = byUnit.get(id) ?? [];
+          jobs.push(w);
+          byUnit.set(id, jobs);
+        }
+    const contracts = new Map(s.contracts.map((c) => [c.id, c]));
+    const sites = new Map(s.buildings.map((b) => [b.id, b.name]));
+    const plans = new Map(rows.map((r) => [+r.fields.Equipment, r.fields]));
     return (
       <>
         <p className="od-note">
@@ -766,22 +898,18 @@ function Summary({ area, rows, choose, save, busy }: Props) {
             "Review",
           ]}
           rows={s.equipment.map((e) => {
-            const jobs = s.workOrders.filter(
-                (w) => w.kind === "WO" && w.equipmentIds.includes(e.id),
-              ),
+            const jobs = byUnit.get(e.id) ?? [],
               single = jobs.filter((w) => w.equipmentIds.length === 1);
             const amounts = single.map((w) => {
-              const c = s.contracts.find((c) => c.id === w.contractId);
+              const c = contracts.get(w.contractId);
               if (!c) return null;
               const a = economics(w, c, s.people, []).actual;
               return a.missingCost ? null : a.totalCostPst;
             });
-            const f = rows
-              .filter((r) => +r.fields.Equipment === e.id)
-              .at(-1)?.fields;
+            const f = plans.get(e.id);
             return [
               e.tag + " · " + e.type,
-              s.buildings.find((b) => b.id === e.buildingId)?.name,
+              sites.get(e.buildingId),
               e.installedYear
                 ? new Date().getFullYear() - e.installedYear
                 : "—",
@@ -805,6 +933,7 @@ function Summary({ area, rows, choose, save, busy }: Props) {
         />
       </>
     );
+  }
   if (area === "Projects")
     return (
       <>
@@ -849,14 +978,15 @@ function Summary({ area, rows, choose, save, busy }: Props) {
         />
       </>
     );
-  const target = s.settings.renewalMargin ?? 0.30;
+  const target = s.settings.renewalMargin ?? 0.3;
   if (area === "Maintenance")
     return (
       <>
         <p className="od-note">
           Active maintenance contracts · loaded jobs only · issued revenue
-          before GST less direct cost. Renewal offer uses a {Number((target*100).toFixed(1))}% target gross
-          margin over the same scope.
+          before GST less direct cost. Renewal offer uses a{" "}
+          {Number((target * 100).toFixed(1))}% target gross margin over the same
+          scope.
         </p>
         <Table
           heads={[
@@ -873,7 +1003,9 @@ function Summary({ area, rows, choose, save, busy }: Props) {
             .filter((c) => c.active && c.type === "Maintenance")
             .sort((a, b) => (a.end || "z").localeCompare(b.end || "z"))
             .map((c) => {
-              const renewal = rows.filter(r => r.fields.Contract === String(c.id)).at(-1)?.fields;
+              const renewal = rows
+                .filter((r) => r.fields.Contract === String(c.id))
+                .at(-1)?.fields;
               const jobs = s.workOrders.filter(
                 (w) => w.kind === "WO" && w.contractId === c.id,
               );
@@ -901,12 +1033,19 @@ function Summary({ area, rows, choose, save, busy }: Props) {
                 unknown || !rev
                   ? "—"
                   : (((rev - cost) / rev) * 100).toFixed(1) + "%",
-                renewal ? renewal.Stage + " · " + renewal.Owner + " · " + due(renewal.Due) : "—",
+                renewal
+                  ? renewal.Stage +
+                    " · " +
+                    renewal.Owner +
+                    " · " +
+                    due(renewal.Due)
+                  : "—",
                 edit("Renewal", {
                   Contract: String(c.id),
                   Due: c.end || day,
                   Stage: "New",
-                  Amount: unknown || !cost ? "" : (cost / (1-target)).toFixed(2),
+                  Amount:
+                    unknown || !cost ? "" : (cost / (1 - target)).toFixed(2),
                   ...renewal,
                 }),
               ];
