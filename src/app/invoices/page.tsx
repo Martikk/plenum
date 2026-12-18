@@ -116,7 +116,8 @@ function Review({ inv }: { inv: Invoice }) {
           <div className="text-ink-2 mt-0.5"><Link href={`/work-orders/view?id=${w.id}`} className="text-primary num">WO #{w.id}</Link> · <BuildingLink id={b.id} /> · {L.org(w.orgId)?.name}{w.coOrgId && <> c/o {L.org(w.coOrgId)?.name}</>}</div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]"><InvoiceDate inv={inv} /></div>
           {can("office.records")&&s.projects.filter(p=>p.woIds.includes(w.id)).map(p=><Link key={p.id} className="block text-primary mt-2" href={"/projects?id="+p.id+"&view=Financials"}>Project finances · {p.name} →</Link>)}
-          {inv.settlement&&<p className="mt-2 text-ink-2">Matched payment · {inv.settlement.date} · {inv.settlement.reference}</p>}
+          {inv.status === "Paid" && !inv.credit && !inv.settlement && canApprove && <Link className="block mt-2 text-primary underline" href="/reconcile">Paid · Match to bank statement</Link>}
+          {inv.settlement&&<p className="mt-2 text-ink-2">Matched payment · {money2(inv.settlement.cents / 100)} · {inv.settlement.date} · {inv.settlement.reference}</p>}
           <div className="mt-2 empty:hidden"><QboStatus inv={inv} /></div>
           {c.accountIssue && <div className="mt-2"><AccountIssueBanner c={c} /></div>}
           {c.invoiceProcedure && <div role="note" aria-label="Invoice procedure" className="mt-2 rounded-md p-2 bg-sunken text-[13px] whitespace-pre-wrap"><span className="label block">Invoice procedure (contract)</span>{c.invoiceProcedure}</div>}
@@ -261,7 +262,7 @@ function InvoicesInner() {
                   <div className="flex items-center gap-2"><span className="num font-semibold">{i.id}</span><InvoiceStatusBadge s={i.status} size="sm" />{i.progress && <span className="text-[11px] text-ink-3">progress</span>}{i.credit && <span className="text-[11px] font-medium" style={{ color: "var(--s-incomplete)" }}>credit</span>}</div>
                   <div className="truncate text-ink-2 mt-0.5">{b?.name} · WO {i.woId}</div>
                 </div>
-                <div className="text-right"><div className="num font-semibold">{money2(invoiceSubtotal(i))}</div><div className="num text-[12px] text-ink-3">{fmtDate(i.date)} <LockMark date={i.date} /></div></div>
+                <div className="text-right"><div className="num font-semibold" title="Total including GST">{money2(invoiceTotal(i))}</div><div className="num text-[12px] text-ink-3">{fmtDate(i.date)} <LockMark date={i.date} /></div></div>
               </button>
             );
           })}

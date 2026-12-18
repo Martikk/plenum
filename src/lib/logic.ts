@@ -349,7 +349,8 @@ export const pct = (n: number | null) => (n == null ? "—" : `${(n * 100).toFix
 
 export function fmtDate(iso?: string) {
   if (!iso) return "—";
-  const d = new Date(iso);
+  // Calendar dates have no UTC offset. Keep them on the selected local day.
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso + "T12:00:00" : iso);
   return d.toLocaleDateString("en-CA", { month: "short", day: "numeric" });
 }
 export function fmtDateTime(iso?: string) {

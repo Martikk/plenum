@@ -139,7 +139,7 @@ function Composer({ w, about, onClose, company, s, initial, onSent }: { w?: Work
         <div className="flex flex-wrap gap-2 items-end">
           {w && <label><span className="label block mb-1">Type</span><select className="field !w-auto" value={kind} onChange={(e) => change(e.target.value as Kind)}>
             {w.kind === "QO" && <option value="quote">Quote</option>}{w.kind === "WO" && <option value="report">Service report</option>}{w.kind === "WO" && invs.length > 0 && <option value="invoice">Invoice</option>}<option value="note">Message</option></select></label>}
-          {w && kind === "invoice" && <label><span className="label block mb-1">Invoice</span><select className="field !w-auto" value={invId} onChange={(e) => change("invoice", Number(e.target.value))}>{invs.map((i) => <option key={i.id} value={i.id}>#{i.id} · {fmtDate(i.date)} · {money2(invoiceSubtotal(i))}</option>)}</select></label>}
+          {w && kind === "invoice" && <label><span className="label block mb-1">Invoice</span><select className="field !w-auto" value={invId} onChange={(e) => change("invoice", Number(e.target.value))}>{invs.map((i) => <option key={i.id} value={i.id}>#{i.id} · {fmtDate(i.date)} · {money2(invoiceTotal(i))}</option>)}</select></label>}
           {presets.length > 0 && <label><span className="label block mb-1">Saved message</span><select className="field !w-auto" aria-label="Saved message" value="" onChange={(e) => applyPreset(Number(e.target.value))}><option value="">Use a saved message…</option>{presets.map((p, i) => <option key={i} value={i}>{p.name}</option>)}</select></label>}
         </div>
         <fieldset><legend className="label mb-1">To</legend>

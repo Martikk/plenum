@@ -34,7 +34,7 @@ export default function Reconcile() {
     <div className="space-y-4">
       <PageHeader
         title="Reconciliation"
-        sub="Match CAD payments to sent invoices and supplier bills to received purchases."
+        sub="Match CAD payments to sent or manually paid invoices and supplier bills to received purchases."
         actions={
           <button
             className="btn"
@@ -96,9 +96,9 @@ export default function Reconcile() {
                 onClick={() => {
                   if (
                     !confirm(
-                      "Mark " +
+                      "Match " +
                         ready.filter((x) => x.type === "PAYMENT").length +
-                        " invoices paid and reconcile " +
+                        " payments to invoices and reconcile " +
                         ready.filter((x) => x.type === "BILL").length +
                         " supplier bills? No funds will move.",
                     )

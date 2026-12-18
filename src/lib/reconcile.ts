@@ -78,11 +78,11 @@ export function matchLedger(
           return "Transaction already used";
         if (
           !invoice ||
-          invoice.status !== "Sent" ||
+          !["Sent", "Paid"].includes(invoice.status) ||
           invoice.credit ||
           invoice.settlement
         )
-          return "No open sent invoice";
+          return "No unmatched sent or paid invoice";
         if (date < invoice.date || (lock && invoice.date <= lock))
           return "Check invoice date";
         if (Math.round(invoiceTotal(invoice) * 100) !== cents)
