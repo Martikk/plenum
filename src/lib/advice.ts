@@ -51,8 +51,20 @@ export function candidates(
     ["Done", "Cancelled"].includes(p.status) ? [] : (p.allocations ?? []),
   );
   const skills = roleSkills(role);
-  const learned = dispatchModel(role, staff, jobs, now);
-  return staff
+  // Imported staff may carry a default trade group even for non-field accounts.
+  const field = new Set<number>();
+  for (const job of jobs) {
+    if(job.kind !== "WO" || job.voided) continue;
+    for (const r of job.roles) {
+      if(r.personId && ["Primary Tech","Secondary Tech","Team Leader"].includes(r.type)
+        && ["Complete","Responding","Incomplete"].includes(r.status)) field.add(r.personId);
+    }
+  }
+  const eligible = staff.filter(p => !p.anonymizedAt && p.group!=="Office"
+    && !/\b(accounting|reception|payroll|bookkeeping|office admin|dispatcher)\b/i.test(p.name+" "+(p.title??""))
+    && (field.has(p.id) || !!p.skills?.length || !!p.teamLeaderId || p.group==="Apprentice"));
+  const learned = dispatchModel(role, eligible, jobs, now);
+  return eligible
     .flatMap((p) => {
       const missing = missingSkills(role, p);
       if (role.skillRequired && missing.length) return [];

@@ -163,3 +163,10 @@ console.log(
   trained.priceModel,
   trained.hoursModel,
 );
+const directory=[
+ {id:91,name:"Accounting Office",group:"Journeyman",skills:["pump"]},
+ {id:92,name:"Office user",group:"Journeyman"},
+ {id:93,name:"Field trainee",group:"Apprentice"},
+ {id:94,name:"Field tech",group:"Journeyman",skills:["pump"]}
+];
+assert.deepEqual(candidates({},directory,[],[],[],day,1,new Date(0)).map(x=>x.p.id).sort(),[93,94]);

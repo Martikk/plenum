@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ArrowRight, CalendarClock, Calculator, Eye, Inbox, Send, Truck } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, fmtDateTime, invoiceSubtotal, money, relTime, MARGIN_THRESHOLD, marginThresholdFor } from "@/lib/logic";
@@ -48,6 +48,7 @@ export default function Home() {
 }
 
 function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) {
+  const [alerts,showAlerts]=useState(8);
   const s = useStore();
   const L = useLookups();
   const persona = s.persona;
@@ -181,10 +182,15 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
         "Projects": (<Portfolio/>),
         "Margin alerts": (<Section title="Margin alerts" action={<span className="text-[12px] text-ink-3">GP below {Math.round(MARGIN_THRESHOLD * 100)}%{marginThresholdFor("Installation") !== MARGIN_THRESHOLD ? ` (installations ${Math.round(marginThresholdFor("Installation") * 100)}%)` : ""}</span>}>
             {d.lowMargin.length === 0 ? <p className="p-4 text-ink-3">All billable jobs at or above threshold.</p> :
-              d.lowMargin.map((w) => {
+              d.lowMargin.slice(0,alerts).map((w) => {
                 const e = economics(w, L.contract(w.contractId)!, s.people, s.invoices);
                 return row(w, <><MarginMeter margin={e.actual.margin} /><span className="text-[12px] text-ink-3 num">{money(e.actual.totalCostPst)} cost · {money(e.actual.sell)} sell</span></>);
               })}
+            {d.lowMargin.length>8&&<div className="flex gap-2 p-3 items-center border-t border-line">
+              <span className="text-ink-2">{Math.min(alerts,d.lowMargin.length)} of {d.lowMargin.length} alerts</span>
+              {alerts<d.lowMargin.length&&<button className="btn btn-sm" onClick={()=>showAlerts(n=>n+20)}>Show more</button>}
+              {alerts>8&&<button className="btn btn-sm" onClick={()=>showAlerts(8)}>Show fewer</button>}
+            </div>}
           </Section>),
         "Schedule": (<Section title="Today's schedule" action={<Link href="/dispatch" className="text-primary text-[13px] font-medium inline-flex items-center gap-1"><CalendarClock size={14} />Board</Link>}>
           {d.todays.length === 0 ? <p className="p-4 text-ink-3">Nothing scheduled today.</p> :
