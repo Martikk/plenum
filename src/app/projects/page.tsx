@@ -1,4 +1,5 @@
 "use client";
+import {ProjectAgenda} from "@/components/project-agenda";
 import {Sheet,validDay,validMoney} from "@/components/sheet";
 import {revisedValue} from "@/lib/planning";
 import { ProjectOperations } from "@/components/project-operations";
@@ -37,7 +38,7 @@ function Projects() {
     if (!isNew && !p) return <Empty>Project not found. <Link className="text-primary" href="/projects">All projects</Link></Empty>;
     return <ProjectView key={id || "new"} p={p} edit={edit} classic={layout === "classic" ? setLayout : undefined} onSaved={(nid) => router.replace(`/projects?id=${nid}`)} onDeleted={() => router.replace("/projects")} />;
   }
-  if (layout === "classic") return <ClassicSearch title="Projects" setLayout={setLayout} rows={[...s.projects].sort((a, b) => b.id - a.id)} rowKey={(p) => p.id} href={(p) => `/projects?id=${p.id}`}
+  if (layout === "classic") return <><ProjectAgenda/><ClassicSearch title="Projects" setLayout={setLayout} rows={[...s.projects].sort((a, b) => b.id - a.id)} rowKey={(p) => p.id} href={(p) => `/projects?id=${p.id}`}
     actions={edit ? <Link className="btn btn-sm btn-primary" href="/projects?new=1"><Plus size={14} />New project</Link> : undefined}
     fields={[
       { label: "Project ID", kind: "text", get: (p) => String(p.id) },
@@ -62,7 +63,7 @@ function Projects() {
       { h: "Created", c: (p) => <span className="num">{p.createdAt ? fmtDate(p.createdAt) : ""}</span> },
       { h: "WOs", right: true, c: (p) => p.woIds.length },
       { h: "Status", c: (p) => <ProjectBadge s={p.status} /> },
-    ]} />;
+    ]} /></>;
   const ctx = { workOrders: s.workOrders, contracts: s.contracts, people: s.people, invoices: s.invoices };
   const filtered = s.projects.filter((p) => st === "all" || (st === "open" ? p.status !== "Done" && p.status !== "Cancelled" : p.status === st))
     .sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
@@ -76,6 +77,7 @@ function Projects() {
     <div className="space-y-4">
       <PageHeader title="Projects" sub="Group work orders into a project: owner, due date, milestones, budget and a wiki page."
         actions={<><LayoutSwitch layout={layout} setLayout={setLayout} className="" />{edit && <Link className="btn btn-primary" href="/projects?new=1"><Plus size={15} />New project</Link>}</>} />
+      <ProjectAgenda/>
       <div className="flex flex-wrap gap-1.5">
         <Chip active={st === "open"} onClick={() => setSt("open")}>Open</Chip>
         {STATUSES.map((x) => <Chip key={x} active={st === x} onClick={() => setSt(x)} count={s.projects.filter((p) => p.status === x).length}>{x}</Chip>)}

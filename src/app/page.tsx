@@ -157,6 +157,7 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
         manager:["Invoices waiting for review",d.review.length,"/invoices?review=1"],
         ceo:["Projects in progress",s.projects.filter(p=>p.status==="Active").length,"/projects"]
       }[persona];return <Link className="card flex items-center gap-4 p-4 hover:bg-primary-soft" href={String(href)}><strong className="text-primary text-3xl num">{count}</strong><span className="font-medium">{label}</span><span className="ml-auto text-primary">Review →</span></Link>})()}
+      {persona!=="tech"&&<ServiceVolume/>}
       <GettingStarted />
       <Notices />
       <PendingNotes />
@@ -227,3 +228,13 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
   );
 }
 
+
+function ServiceVolume(){
+ const s=useStore()
+ const contracts=new Set(s.contracts.filter(c=>c.type==="Service").map(c=>c.id))
+ const days=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-i);return ymd(d)})
+ const jobs=s.workOrders.filter(w=>w.kind==="WO"&&contracts.has(w.contractId)&&w.createdAt).map(w=>({w,date:ymd(new Date(w.createdAt))})).filter(x=>days.includes(x.date))
+ return <details className="card p-4"><summary className="cursor-pointer"><strong>New service work orders</strong> · {jobs.filter(x=>x.date===days[0]).length} today · {jobs.length} in 7 days</summary>
+ <p className="text-xs text-ink-2 my-3">Loaded service contracts only. Counts work orders by creation date in local time. Phone calls without an order are excluded.</p>
+ {days.map(day=>{const list=jobs.filter(x=>x.date===day);return <div key={day} className="flex flex-wrap gap-3 py-2 border-t border-line"><span className="num">{day}</span><strong>{list.length}</strong>{list.map(({w})=><Link className="text-primary" key={w.id} href={"/work-orders?id="+w.id}>#{w.id}</Link>)}</div>})}</details>
+}
