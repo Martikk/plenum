@@ -634,3 +634,161 @@
 :global(html[data-workspace]) .site[data-page="home"] {
   display: none;
 }
+.tour {
+  background: var(--surface);
+  padding: clamp(38px, 5vw, 75px) 0;
+}
+.tour .wrap {
+  max-width: 1160px;
+}
+.tour p {
+  color: var(--text-2);
+  margin-top: 10px;
+  font-size: 17px;
+}
+.tour .steps {
+  padding: 22px 0;
+  border: none;
+}
+.tour .steps button {
+  background: var(--sunken);
+}
+.tour .steps button[aria-pressed="true"] {
+  background: var(--navy);
+  color: white;
+}
+.window {
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  box-shadow: 0 16px 45px #19395614;
+  overflow: hidden;
+  background: white;
+  min-width: 0;
+}
+.toolbar,
+.visit {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  background: var(--navy);
+  color: white;
+  padding: 14px 24px;
+  font-size: 14px;
+}
+.toolbar span {
+  color: #c2d4e7;
+  padding-left: 12px;
+  border-left: 1px solid #486078;
+}
+.toolbar small {
+  margin-left: auto;
+}
+.canvas {
+  padding: clamp(14px, 3vw, 36px);
+}
+.canvas .crumb {
+  font-size: 14px;
+  margin: 0 0 18px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 16px;
+}
+.jobPreview {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  align-items: center;
+}
+.jobPreview h3 {
+  font-size: 26px;
+  font-weight: 620;
+  letter-spacing: -0.035em;
+  line-height: 1.14;
+  margin: 12px 0;
+}
+.jobPreview small {
+  font-size: 14px;
+  color: #50647a;
+}
+.jobPreview button,
+.board button {
+  cursor: pointer;
+}
+.hours,
+.shift {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 18% repeat(4, 1fr);
+  font-size: 14px;
+  border-bottom: 1px solid var(--border);
+  min-height: 48px;
+}
+.shift > div {
+  display: grid;
+  grid-column: 2/-1;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  background: repeating-linear-gradient(
+    90deg,
+    var(--border) 0 1px,
+    transparent 1px 25%
+  );
+  padding: 10px 0;
+}
+.shift button {
+  background: #dff0ff;
+  color: #12548b;
+  font-size: 14px;
+  text-align: left;
+  padding: 12px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  transition:
+    background 180ms ease,
+    color 180ms ease;
+}
+.shift button[aria-pressed="true"] {
+  background: #164f7b;
+  color: white;
+}
+.visit {
+  margin-top: 16px;
+  background: var(--sunken);
+  color: var(--navy);
+  border-radius: 10px;
+}
+@media (max-width: 700px) {
+  .jobPreview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .toolbar {
+    padding: 12px;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .toolbar span {
+    display: none;
+  }
+  .tour .steps {
+    gap: 6px;
+  }
+  .tour .steps button {
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+  .hours {
+    display: none;
+  }
+  .shift {
+    display: block;
+    padding: 8px 0;
+  }
+  .shift > div {
+    display: block;
+    background: none;
+    padding: 4px 0;
+  }
+  .shift button {
+    width: 100%;
+  }
+}

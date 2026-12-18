@@ -2,6 +2,7 @@
 import {Profit} from "./profit";
 import { useState } from "react";
 import { downloadCSV } from "@/lib/csv";
+import { checkedRollup } from "@/lib/project-insight";
 import Link from "next/link";
 import { useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
@@ -15,7 +16,7 @@ export function Financials({ project: p }: { project: Project }) {
     can = useCan();
   const [error, setError] = useState("");
   const [created, setCreated] = useState(0);
-  const rollup = projectRollup(p, s);
+  const rollup = checkedRollup(p,projectRollup(p, s),s.projects);
   const jobs = rollup.wos.filter((w) => w.kind === "WO");
   const billable = jobs.filter(
     (w) => !w.closed && !w.onHold && w.billType === "Billable",

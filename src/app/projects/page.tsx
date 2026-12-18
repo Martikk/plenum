@@ -1,4 +1,6 @@
 "use client";
+import { PortfolioChart } from "@/components/project-insights";
+import { checkedRollup } from "@/lib/project-insight";
 import {ProjectAgenda} from "@/components/project-agenda";
 import {Sheet,validDay,validMoney} from "@/components/sheet";
 import {revisedValue} from "@/lib/planning";
@@ -67,15 +69,16 @@ function Projects() {
   const ctx = { workOrders: s.workOrders, contracts: s.contracts, people: s.people, invoices: s.invoices };
   const filtered = s.projects.filter((p) => st === "all" || (st === "open" ? p.status !== "Done" && p.status !== "Cancelled" : p.status === st))
     .sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+  const results=new Map(filtered.map(p=>[p.id,checkedRollup(p,projectRollup(p,ctx),s.projects)]));
   const flagged=new Set(filtered.filter(p=>{
-    const r=projectRollup(p,ctx);
-    return Object.values(p.importedCosts??{}).some(x=>x.zeroHours>0||x.zeroItems>0)||r.overdue||r.late.length||r.incomplete||r.missing||(r.profit??0)<0||(p.budget!=null&&r.cost+r.outstanding+r.planned+(p.forecast??[]).reduce((n,f)=>n+f.remaining+f.committed,0)>p.budget)
+    const r=results.get(p.id)!;
+    return r.profit==null||r.overdue||r.late.length||r.incomplete||r.missing||(r.profit??0)<0||(p.budget!=null&&r.cost+r.outstanding+r.planned+(p.forecast??[]).reduce((n,f)=>n+f.remaining+f.committed,0)>p.budget)
   }).map(p=>p.id))
   const list=risk?filtered.filter(p=>flagged.has(p.id)):filtered;
   const totals=list.length?projectRollup({...list[0],importedCosts:Object.assign({},...list.map(p=>p.importedCosts)),woIds:[...new Set(list.flatMap(p=>p.woIds))]},ctx):null;
   return (
     <div className="space-y-4">
-      <PageHeader title="Projects" sub="Group work orders into a project: owner, due date, milestones, budget and a wiki page."
+      <PageHeader title="Projects" sub="Compare billing, costs and schedule risks. Open a project to review individual jobs."
         actions={<><LayoutSwitch layout={layout} setLayout={setLayout} className="" />{edit && <Link className="btn btn-primary" href="/projects?new=1"><Plus size={15} />New project</Link>}</>} />
       <ProjectAgenda/>
       <div className="flex flex-wrap gap-1.5">
@@ -85,8 +88,9 @@ function Projects() {
       </div>
       <section className="grid grid-cols-2 lg:grid-cols-5 gap-2">
       <button className={"card text-left p-3 "+(risk?"ring-2 ring-primary":"")} aria-pressed={risk} onClick={()=>focusRisk(!risk)}><span className="label">At risk · {flagged.size} of {filtered.length}</span><strong className="block text-primary">{risk?"Clear filter":"Review risks →"}</strong></button>
-      {totals&&[["Invoiced",totals.invoiced],["Collected",totals.collected],["Direct costs",totals.cost],["Gross profit",totals.profit]].map(([label,n])=><div key={label} className="card p-3"><div className="label">{label}</div><strong className="text-lg num">{typeof n==="number"?money(n):"Incomplete"}</strong></div>)}
+      {totals&&[["Invoiced",totals.invoiced],["Collected",totals.collected],["Direct costs",totals.cost],["Gross profit",list.some(p=>results.get(p.id)?.profit==null)?null:totals.profit]].map(([label,n])=><div key={label} className="card p-3"><div className="label">{label}</div><strong className="text-lg num">{typeof n==="number"?money(n):"Incomplete"}</strong></div>)}
       </section><p className="text-xs text-ink-2">{list.some(p=>p.importedCosts) && "Imported costs are provisional. "}Shared jobs counted once. Risks include delays, losses, forecast overruns and incomplete costs.</p>
+      {edit&&<PortfolioChart items={list.map(p=>({p,r:results.get(p.id)!}))}/>}
       {edit&&<Sheet name="Edit projects" columns={["Name","Budget","Due"]} rows={list.map(p=>({id:String(p.id),label:"#"+p.id,cells:[p.name,String(p.budget??""),p.due||""]}))} validate={([name,n,d])=>!name.trim()||name.length>200?"Check name":n&&!validMoney(n)?"Invalid budget":!validDay(d)?"Use YYYY-MM-DD":""} save={rows=>rows.forEach(({id,cells})=>s.saveProject({...s.projects.find(p=>p.id===+id)!,name:cells[0],budget:cells[1]?+cells[1]:undefined,due:cells[2]||undefined}))}/>}
       {list.length === 0 ? <Empty>No projects here.</Empty> : (
         <div className="card overflow-x-auto">
@@ -94,10 +98,10 @@ function Projects() {
             <thead><tr className="text-left label border-b border-line"><th className="px-3 py-2">Project</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Owner</th><th className="px-3 py-2">Due</th><th className="px-3 py-2 text-right">Work orders</th><th className="px-3 py-2">Milestones</th><th className="px-3 py-2 text-right">Cost</th><th className="px-3 py-2 text-right">Gross profit</th><th className="px-3 py-2 text-right">Budget used</th></tr></thead>
             <tbody>
               {list.map((p) => {
-                const r = projectRollup(p, ctx);
+                const r = results.get(p.id)!;
                 return (
                   <tr key={p.id} className="border-b border-line last:border-0 hover:bg-sunken">
-                    <td className="px-3 py-2"><Link href={`/projects?id=${p.id}`} className="font-medium text-primary">{p.name}</Link><div className="text-[12px] text-ink-3">{L.org(p.orgId)?.name ?? "—"}{p.parentId ? ` · part of ${s.projects.find((x) => x.id === p.parentId)?.name ?? `#${p.parentId}`}` : ""}</div></td>
+                    <td className="px-3 py-2"><Link href={`/projects?id=${p.id}&view=Overview`} className="font-medium text-primary">{p.name}</Link><div className="text-[12px] text-ink-3">{L.org(p.orgId)?.name ?? "—"}{p.parentId ? ` · part of ${s.projects.find((x) => x.id === p.parentId)?.name ?? `#${p.parentId}`}` : ""}</div></td>
                     <td className="px-3 py-2"><ProjectBadge s={p.status} /></td>
                     <td className="px-3 py-2">{L.person(p.ownerId)?.name ?? "—"}</td>
                     <td className="px-3 py-2 num">{p.due ? fmtDate(p.due + "T12:00") : "—"}{r.overdue && <span className="ml-1 text-[11.5px]" style={{ color: "var(--danger)" }}>overdue</span>}</td>
@@ -134,7 +138,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
   const [addWo, setAddWo] = useState(""); const [ms, setMs] = useState({ text: "", due: "" });
   const [wiki, setWiki] = useState<string | null>(null);
   const cur = p ?? ({ ...d, id: 0, updatedAt: "", updatedBy: "" } as Project);
-  const r = projectRollup(cur, { workOrders: s.workOrders, contracts: s.contracts, people: s.people, invoices: s.invoices });
+  const r = checkedRollup(cur,projectRollup(cur,s),s.projects);
   const office = s.people.filter((x) => x.kind === "staff");
   const projTpls = s.docTemplates.filter((t) => t.doc === "project");
   const save = (patch: Partial<Draft>) => { if (!p) return; s.saveProject({ ...p, ...patch }); };
@@ -219,7 +223,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
               </div>
             ) : p.wiki.trim() ? <div className="whitespace-pre-wrap text-[14px] leading-relaxed">{p.wiki}</div> : <p className="text-ink-3 text-[13px]">Empty. Keep scope, site rules, contacts and decisions here.</p>}
           </section>);
-  if (classic && p && !editing) return <ClassicCard initial={(initialView==="Financials"||initialView==="Register")?"operations":"main"} icon={FolderKanban} id={p.id} title={p.name} sub={L.org(p.orgId)?.name} back={{ href: "/projects", label: "Projects" }} sections="Project sections" setLayout={classic}
+  if (classic && p && !editing) return <ClassicCard initial={(initialView==="Financials"||initialView==="Register"||initialView==="Overview")?"operations":"main"} icon={FolderKanban} id={p.id} title={p.name} sub={L.org(p.orgId)?.name} back={{ href: "/projects", label: "Projects" }} sections="Project sections" setLayout={classic}
     badges={<><ProjectBadge s={p.status} />{r.overdue && <span className="text-[12.5px]" style={{ color: "var(--danger)" }}>overdue</span>}</>}
     actions={edit ? <><button className="btn btn-sm" onClick={() => {setD({...cur});setEditing(true)}}><Pencil size={13} />Edit</button>
       <button className="btn btn-sm" onClick={copy}><Copy size={13} />Copy To New</button>

@@ -4,6 +4,16 @@ import assert from "node:assert/strict";
 
 const read = (name) => readFileSync("out/" + name, "utf8");
 const home = read("index.html");
+for (const text of [
+  "Try a day in Drevark",
+  "Project finances",
+  "Dispatch board",
+  "Work order",
+  "Sample data",
+  "Forecast",
+  "$4,200.00",
+])
+  assert.ok(home.includes(text), text);
 const features = read("features.html");
 const pricing = read("pricing.html");
 assert.match(home, /Service calls\./);

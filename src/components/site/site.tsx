@@ -29,6 +29,7 @@ import {
   Users,
   Wrench,
 } from "lucide-react";
+import { MoneyPanel } from "../money-panel";
 import { Logo } from "@/components/logo";
 
 const salesEmail = process.env.NEXT_PUBLIC_SALES_EMAIL;
@@ -382,6 +383,152 @@ function Building() {
   );
 }
 
+const sampleJobs = [
+  {
+    crew: "M. Okafor",
+    task: "Rooftop unit repair",
+    time: "08:00–10:30",
+    site: "Harbourview Tower",
+    start: 1,
+    span: 3,
+    status: "On site",
+  },
+  {
+    crew: "J. Chen",
+    task: "Panel installation",
+    time: "10:00–14:00",
+    site: "Cedar Court",
+    start: 3,
+    span: 4,
+    status: "Assigned",
+  },
+  {
+    crew: "L. Singh",
+    task: "Pump inspection",
+    time: "14:00–16:00",
+    site: "Westport Centre",
+    start: 7,
+    span: 2,
+    status: "Assigned",
+  },
+];
+
+function ProductTour() {
+  const [screen, show] = useState("Project finances");
+  const [visit, select] = useState(0);
+  const [stage, move] = useState(2);
+  const job = sampleJobs[visit];
+  return (
+    <section className={css.tour} id="preview" aria-label="Product preview">
+      <div className={css.wrap}>
+        <h2>Try a day in Drevark.</h2>
+        <p>
+          Explore a sample project, choose a crew visit or take a work order
+          through billing.
+        </p>
+        <div className={css.steps} role="group" aria-label="Product examples">
+          {["Project finances", "Dispatch board", "Work order"].map((name) => (
+            <button
+              key={name}
+              aria-pressed={screen === name}
+              onClick={() => show(name)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <div className={css.window}>
+          <div className={css.toolbar}>
+            <Logo size={24} />
+            <strong>Drevark</strong>
+            <span>{screen}</span>
+            <small>Sample data</small>
+          </div>
+          <div className={css.canvas}>
+            {screen === "Project finances" ? (
+              <>
+                <p className={css.crumb}>
+                  Projects / Harbourview Tower · Rooftop unit replacement
+                </p>
+                <MoneyPanel
+                  data={{
+                    billed: 1500000,
+                    paid: 1050000,
+                    revenue: 1500000,
+                    cost: 1080000,
+                    gross: 420000,
+                    labour: 620000,
+                    materials: 460000,
+                    overhead: 0,
+                    remaining: 180000,
+                    contract: 1800000,
+                    budget: 1350000,
+                    unissued: 100000,
+                    costTransfer: 0,
+                    revenueTransfer: 0,
+                  }}
+                />
+              </>
+            ) : screen === "Dispatch board" ? (
+              <>
+                <p className={css.crumb}>Tuesday · Select a scheduled visit</p>
+                <div className={css.board}>
+                  <div className={css.hours}>
+                    <strong>Technician</strong>
+                    {[8, 10, 12, 14].map((hour) => (
+                      <span key={hour}>{hour}:00</span>
+                    ))}
+                  </div>
+                  {sampleJobs.map((j, i) => (
+                    <div className={css.shift} key={j.task}>
+                      <b>{j.crew}</b>
+                      <div>
+                        <button
+                          aria-pressed={visit === i}
+                          onClick={() => select(i)}
+                          style={{ gridColumn: j.start + " / span " + j.span }}
+                        >
+                          {j.task}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className={css.visit} aria-live="polite">
+                  <b>{job.site}</b>
+                  <span>{job.time}</span>
+                  <span>{job.status}</span>
+                </div>
+              </>
+            ) : (
+              <div className={css.jobPreview}>
+                <div>
+                  <small>{STEPS[stage].kicker}</small>
+                  <h3>{STEPS[stage].title}</h3>
+                  <p>{STEPS[stage].body}</p>
+                  <div className={css.actions}>
+                    <button
+                      className={css.cta}
+                      onClick={() => move((stage + 1) % STEPS.length)}
+                    >
+                      {stage === STEPS.length - 1
+                        ? "Restart demo"
+                        : "Next stage"}
+                      <ArrowRight size={17} />
+                    </button>
+                    <Link href="/features#story">All stages</Link>
+                  </div>
+                </div>
+                <WorkOrderMock step={stage} />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Workflow() {
   const [active, select] = useState(0);
   const item = work[active];
@@ -509,15 +656,16 @@ export function Site({ page }: { page: "home" | "features" | "pricing" }) {
                     <a href={app + "/signup"} className={css.cta}>
                       Start free trial <ArrowRight size={19} />
                     </a>
-                    <Link href="/features#story">
-                      See how it works <ArrowRight size={17} />
-                    </Link>
+                    <a href="#preview">
+                      Try the demo <ArrowRight size={17} />
+                    </a>
                   </div>
                   <small>14 days free · No credit card required</small>
                 </div>
                 <Building />
               </div>
             </section>
+            <ProductTour />
             <Workflow />
           </>
         )}

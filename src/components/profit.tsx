@@ -1,4 +1,5 @@
 "use client";
+import { checkedRollup } from "@/lib/project-insight";
 import Link from "next/link";
 import { money2, pct, projectRollup } from "@/lib/logic";
 import { useStore } from "@/lib/store";
@@ -6,7 +7,7 @@ import type { Project } from "@/lib/types";
 
 export function Profit({ project }: { project: Project }) {
   const s = useStore(),
-    r = projectRollup(project, s);
+    r = checkedRollup(project,projectRollup(project, s),s.projects);
   const shared = r.jobs.filter((w) =>
     s.projects.some(
       (other) => other.id !== project.id && other.woIds.includes(w.id),
@@ -113,7 +114,7 @@ export function Profit({ project }: { project: Project }) {
                     line.labour,
                     line.materials,
                     line.ordered,
-                    line.unknown ||
+                    r.profit==null || line.unknown ||
                     line.w.materials.some((m) => m.qty && m.unitCost == null)
                       ? null
                       : line.profit,

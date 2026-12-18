@@ -277,13 +277,16 @@ export interface Econ {
   missingCost: number; // count of material lines without a cost
 }
 
+export function timeCost(t: TimeEntry, person:Person|undefined) {
+  return t.hours * personCost(person) * TIME_MULT[t.type];
+}
 function econ(time: TimeEntry[], mats: MaterialEntry[], c: Contract, people: Person[], quoted: boolean, sellOverride?: number): Econ {
   const pm = new Map(people.map((p) => [p.id, p]));
   let hours = 0, labourCost = 0, labourSell = 0;
   for (const t of time) {
     const p = pm.get(t.personId);
     hours += t.hours;
-    labourCost += t.hours * personCost(p) * TIME_MULT[t.type];
+    labourCost += timeCost(t,p);
     labourSell += t.hours * personRate(p, c) * TIME_MULT[t.type];
   }
   if (quoted) labourSell *= 1 + c.quoteMarkup;
@@ -824,8 +827,13 @@ export function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng
 export const timeCostKey = (t: TimeEntry) => JSON.stringify([t.personId,t.type,t.hours]);
 export const materialCostKey = (m: MaterialEntry) => JSON.stringify([m.qty,m.unitCost,!!m.pstExempt]);
 
+export function projectMaterialStage(m: MaterialEntry) {
+  if (m.received || m.reconciledAt || m.paidByCard) return "used";
+  const stage=materialStage(m);
+  return stage==="to-order"?"planned":stage==="ordered"||stage==="pickup"?"ordered":"used";
+}
 export function projectRollup(p: Project, ctx: { workOrders: WorkOrder[]; contracts: Contract[]; people: Person[]; invoices: Invoice[] }, today = ymd(new Date())) {
-  const wos = p.woIds.map((id) => ctx.workOrders.find((w) => w.id === id)).filter((w): w is WorkOrder => !!w);
+  const wos = [...new Set(p.woIds)].map((id) => ctx.workOrders.find((w) => w.id === id)).filter((w): w is WorkOrder => !!w);
   const jobs=wos.filter(w=>w.kind==="WO");
   let hours=0, value=0, quotedHours=0, labour=0, materials=0, outstanding=0, planned=0, missing=0, pendingReview=0;
   const lines=jobs.map(w=>{
@@ -849,10 +857,10 @@ export function projectRollup(p: Project, ctx: { workOrders: WorkOrder[]; contra
     let used=(ledger?.materialCents??0)/100, ordered=0, unplaced=0;
     for(const m of w.materials){
       if(ledger && Object.hasOwn(ledger.materials,m.id))continue;
-      const stage=materialStage(m), cost=materialCost(m,true);
+      const stage=projectMaterialStage(m), cost=materialCost(m,true);
       if(m.qty&&m.unitCost==null)missing++;
-      if(!m.received&&!m.reconciledAt&&!m.paidByCard&&stage==="to-order")unplaced+=cost;
-      else if(!m.received&&!m.reconciledAt&&!m.paidByCard&&(stage==="ordered"||stage==="pickup"))ordered+=cost;
+      if(stage==="planned")unplaced+=cost;
+      else if(stage==="ordered")ordered+=cost;
       else used+=cost;
     }
     labour+=jobLabour; materials+=used; outstanding+=ordered; planned+=unplaced;

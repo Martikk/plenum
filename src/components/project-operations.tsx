@@ -1,6 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { Resources } from "./resources";
+import { ProjectInsights } from "./project-insights";
 import { Financials } from "./financials";
 import { SharedOffice } from "./shared-office";
 import { Handover } from "./handover";
@@ -124,6 +125,7 @@ export function ProjectOperations({
               </Link>
             )}
           </div>
+          <ProjectInsights project={project} open={setView} />
           <div className="divide-y divide-line">
             {[
               ["Schedule", visits.length + " scheduled visits", "Plan visits"],
