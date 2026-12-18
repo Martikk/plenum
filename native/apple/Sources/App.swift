@@ -2,13 +2,34 @@ import BackgroundTasks
 import SwiftUI
 
 @main struct FieldApp: App {
+  @UIApplicationDelegateAdaptor(DeviceDelegate.self) var delegate
   @StateObject var field = Field()
   @Environment(\.scenePhase) var phase
   var body: some Scene {
     WindowGroup {
-      Group { if field.token == nil { SignIn() } else { Jobs() } }.environmentObject(field)
+      Group {
+        if !field.unlocked {
+          VStack {
+            Button("Unlock Plenum Field") { Task { await field.unlock() } }
+            Text(field.message)
+          }
+        } else if field.token == nil {
+          SignIn()
+        } else {
+          Jobs()
+        }
+      }.onReceive(NotificationCenter.default.publisher(for: .fieldToken)) { n in
+        if let value = n.object as? String {
+          Task { await field.device(value) }
+        } else {
+          field.message = "Push unavailable for this build"
+        }
+      }.environmentObject(field)
         .task { await field.sync() }
     }.onChange(of: phase) { _, state in
+      if state == .background && UserDefaults.standard.bool(forKey: "lock") {
+        field.unlocked = false
+      }
       if state == .active { Task { await field.sync() } }
       if state == .background && field.token != nil { field.schedule() }
     }.backgroundTask(.appRefresh("ca.plenum.field.sync")) { await field.sync() }
@@ -71,13 +92,13 @@ struct Jobs: View {
           } label: {
             Label(field.busy ? "Syncing…" : "Sync now", systemImage: "arrow.triangle.2.circlepath")
           }.disabled(field.busy)
-          Button("Pending notes (\(field.data.notes.count))") { pending = true }
+          Button("Pending changes (\(field.data.notes.count))") { pending = true }
         } footer: {
           Text(field.message)
           if let date = field.data.updated { Text("Updated \(date.formatted())") }
         }
         ForEach(
-          field.data.jobs.filter { j in
+          field.jobs.filter { j in
             query.isEmpty
               || "\(j.site) \(j.address) \(j.id)".localizedCaseInsensitiveContains(query)
           }
@@ -95,15 +116,31 @@ struct Jobs: View {
             }.padding(.vertical, 5)
           }
         }
-        if field.data.jobs.isEmpty { Text("No open assignments") }
+        if field.jobs.isEmpty { Text("No open assignments") }
       }.searchable(text: $query, prompt: "Site, address or work order")
         .navigationTitle("My jobs").refreshable { await field.sync() }
         .toolbar {
-          Button("Sign out") { field.signOut() }.disabled(field.busy || !field.data.notes.isEmpty)
+          Menu {
+            Button("Enable assignment alerts") { Task { await field.alerts() } }
+            Button(
+              UserDefaults.standard.bool(forKey: "lock")
+                ? "Disable device lock" : "Enable Face ID or device lock"
+            ) {
+              if UserDefaults.standard.bool(forKey: "lock") {
+                UserDefaults.standard.set(false, forKey: "lock")
+              } else {
+                Task { await field.unlock(enable: true) }
+              }
+            }
+            Button("Sign out", role: .destructive) { field.signOut() }.disabled(
+              field.busy || !field.data.notes.isEmpty)
+          } label: {
+            Label("Settings", systemImage: "gearshape")
+          }
         }
         .sheet(isPresented: $pending) { Queue() }
     } detail: {
-      if let job = field.data.jobs.first(where: { $0.id == selected }) {
+      if let job = field.jobs.first(where: { $0.id == selected }) {
         Visit(job: job).id(job.id)
       } else {
         ContentUnavailableView("Select a job", systemImage: "wrench.and.screwdriver")
@@ -119,7 +156,7 @@ struct Queue: View {
     NavigationStack {
       List {
         Text(field.message)
-        if field.data.notes.isEmpty { Text("All notes sent") }
+        if field.data.notes.isEmpty { Text("All changes sent") }
         ForEach(field.data.notes) { n in
           VStack(alignment: .leading) {
             Text("#\(n.job)").bold()
@@ -128,33 +165,27 @@ struct Queue: View {
           }
         }
         Button("Retry") { Task { await field.sync() } }.disabled(field.busy)
-      }.navigationTitle("Pending notes").toolbar { Button("Done") { dismiss() } }
+      }.navigationTitle("Pending changes").toolbar { Button("Done") { dismiss() } }
         .confirmationDialog(
-          "Discard this unsent note?",
+          "Discard this unsent change?",
           isPresented: Binding(get: { remove != nil }, set: { if !$0 { remove = nil } })
-        ) { Button("Discard note", role: .destructive) { if let remove { field.discard(remove) } } }
+        ) {
+          Button("Discard change", role: .destructive) { if let remove { field.discard(remove) } }
+        }
     }
   }
 }
-struct Visit: View {
-  @EnvironmentObject var field: Field
-  let job: Job
-  @State var note = ""
-  var body: some View {
-    Form {
-      Section(job.site) {
-        Text(job.address)
-        Text(job.task)
-        if !job.instruction.isEmpty { Text(job.instruction) }
-      }
-      Section("Note for the office") {
-        TextField("Work completed or follow-up needed", text: $note, axis: .vertical).lineLimit(
-          4...10)
-        Button("Save note") { if field.add(note, job: job.id) { note = "" } }.disabled(
-          field.busy || note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || note.utf16.count > 2000)
-        Text(field.message).foregroundStyle(.secondary)
-      }
-    }.navigationTitle("WO #\(job.id)")
+extension Notification.Name { static let fieldToken = Notification.Name("FieldToken") }
+final class DeviceDelegate: NSObject, UIApplicationDelegate {
+  func application(
+    _ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data
+  ) {
+    NotificationCenter.default.post(
+      name: .fieldToken, object: token.map { String(format: "%02x", $0) }.joined())
+  }
+  func application(
+    _ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error
+  ) {
+    NotificationCenter.default.post(name: .fieldToken, object: nil)
   }
 }

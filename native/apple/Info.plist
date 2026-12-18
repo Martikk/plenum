@@ -21,9 +21,15 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>0.2</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan parts and capture photos and videos for your assigned work orders.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Unlock the saved work orders on this device.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Include audio when recording a visit video.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

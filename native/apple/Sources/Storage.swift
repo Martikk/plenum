@@ -3,6 +3,24 @@ import SQLite3
 import Security
 
 struct Job: Codable, Identifiable, Hashable {
+  var role: String?
+  var phase: String?
+  var since: String?
+  var signed: Bool?
+  var invoiceOnly: Bool?
+  var hold: Bool?
+  var equipment: String?
+  mutating func apply(_ action: [String: String]) {
+    guard role == action["role"], let kind = action["kind"] else { return }
+    switch kind {
+    case "travel": phase = "travel"
+    case "arrive", "stop": phase = "arrived"
+    case "start": phase = "working"
+    case "complete": phase = "done"
+    default: return
+    }
+    since = action["at"]
+  }
   let id: Int
   let site, address, task, start, status, instruction: String
 }
@@ -10,6 +28,7 @@ struct Note: Codable, Identifiable {
   var id = UUID().uuidString
   let job: Int
   let text: String
+  var action: [String: String]?
 }
 struct Snapshot: Codable {
   var scope = ""
@@ -20,13 +39,18 @@ struct Snapshot: Codable {
 enum Problem: Error { case disk, session, network, account }
 
 struct Storage {
+  static func media(_ key: String) throws -> URL {
+    guard UUID(uuidString:key) != nil else { throw Problem.disk }
+    let folder = try FileManager.default.url(for:.applicationSupportDirectory, in:.userDomainMask, appropriateFor:nil, create:true)
+    return folder.appendingPathComponent(key)
+  }
   static func withDB<T>(_ f: (OpaquePointer) throws -> T) throws -> T {
     var folder = try FileManager.default.url(
       for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
     var values = URLResourceValues()
     values.isExcludedFromBackup = true
     try folder.setResourceValues(values)
-    let file = folder.appendingPathComponent("field.sqlite")
+    let file = folder.appendingPathComponent(NSClassFromString("XCTestCase") == nil ? "field.sqlite" : "qa.sqlite")
     var handle: OpaquePointer?
     guard sqlite3_open(file.path, &handle) == SQLITE_OK, let db = handle else {
       sqlite3_close(handle)
@@ -78,7 +102,7 @@ struct Storage {
     }
   }
   static let key: [String: Any] = [
-    kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "ca.plenum.field",
+    kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: NSClassFromString("XCTestCase") == nil ? "ca.plenum.field" : "ca.plenum.field.qa",
     kSecAttrAccount as String: "session",
   ]
   static func token() -> String? {

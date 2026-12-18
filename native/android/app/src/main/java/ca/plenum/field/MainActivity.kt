@@ -19,6 +19,31 @@ import java.text.DateFormat
 import java.util.Date
 
 class MainActivity: ComponentActivity(){
+ private val prefs by lazy{getSharedPreferences("field",0)}
+ private var unlocked by mutableStateOf(false)
+ private val allowNotifications=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()){if(it)registerPush()}
+ private fun registerPush(){
+  if(com.google.firebase.FirebaseApp.getApps(this).isEmpty()){message="Firebase is not configured for this build";return}
+  com.google.firebase.messaging.FirebaseMessaging.getInstance().token.addOnSuccessListener{
+   prefs.edit().putBoolean("alerts",true).apply();saveToken(this,it);message="Notification registration queued"
+  }.addOnFailureListener{message="Push registration failed"}
+ }
+ private fun unlock(enable:Boolean=false){
+  try{
+   val prompt=android.hardware.biometrics.BiometricPrompt.Builder(this).setTitle("Unlock Plenum Field")
+   if(android.os.Build.VERSION.SDK_INT>=30)prompt.setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+   else if(android.os.Build.VERSION.SDK_INT==29)prompt.setDeviceCredentialAllowed(true)
+   else prompt.setNegativeButton("Cancel",mainExecutor){_,_->}
+   prompt.build().authenticate(android.os.CancellationSignal(),mainExecutor,object:android.hardware.biometrics.BiometricPrompt.AuthenticationCallback(){
+    override fun onAuthenticationSucceeded(result:android.hardware.biometrics.BiometricPrompt.AuthenticationResult){
+     if(enable)prefs.edit().putBoolean("lock",true).apply()
+     unlocked=true;message="Unlocked"
+    }
+    override fun onAuthenticationError(code:Int,why:CharSequence){message=why.toString()}
+   })
+  }catch(e:Exception){message="Enable a screen lock on this device first"}
+ }
+ override fun onStop(){super.onStop();if(prefs.getBoolean("lock",false))unlocked=false}
  private var state by mutableStateOf(State(false,emptyList(),emptyList(),0))
  private var busy by mutableStateOf(false)
  private var message by mutableStateOf("")
@@ -45,7 +70,9 @@ class MainActivity: ComponentActivity(){
  private fun refresh()=runAction{it.sync()}
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
+  window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
   enableEdgeToEdge()
+  unlocked=!prefs.getBoolean("lock",false)
   runAction{""}
   setContent{
    MaterialTheme(colorScheme=if(isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()){
@@ -56,6 +83,16 @@ class MainActivity: ComponentActivity(){
       if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
       if(message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.primary)
       if(ready){if(!state.signed)Login() else Jobs()}
+      if(!unlocked)androidx.compose.ui.window.Dialog(
+       onDismissRequest={finish()},
+       properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false, dismissOnClickOutside=false)
+      ){
+       Surface(Modifier.fillMaxSize()){
+        Box(contentAlignment=androidx.compose.ui.Alignment.Center){
+         Button({unlock()}){Text("Unlock with device")}
+        }
+       }
+      }
      }
     }
    }
@@ -68,7 +105,7 @@ class MainActivity: ComponentActivity(){
      delay(4000)
      if(state.signed && state.notes.isNotEmpty()&&!busy){
       val latest=withContext(Dispatchers.IO){runCatching{Store(applicationContext).use{it.read()}}.getOrNull()}
-      if(!busy&&state.signed&&latest!=null&&latest.notes!=state.notes){state=latest;message=if(latest.notes.isEmpty())"Queue updated" else "Waiting for sync"}
+      if(!busy&&state.signed&&latest!=null&&latest.notes.map{it.key}!=state.notes.map{it.key}){state=latest;message=if(latest.notes.isEmpty())"Queue updated" else "Waiting for sync"}
      }
     }
    }
@@ -92,6 +129,7 @@ class MainActivity: ComponentActivity(){
  @Composable fun Jobs(){
   var selected by remember{mutableStateOf<Int?>(null)}
   var filter by remember{mutableStateOf("")}
+  var settings by remember{mutableStateOf(false)}
   var showQueue by remember{mutableStateOf(false)}
   var discard by remember{mutableStateOf<Pending?>(null)}
   val job=state.jobs.find{it.getInt("id")==selected}
@@ -99,18 +137,25 @@ class MainActivity: ComponentActivity(){
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
    TextButton({refresh()},enabled=!busy){Text("Sync")}
    TextButton({showQueue=!showQueue}){Text(if(showQueue)"Jobs" else "Pending (${state.notes.size})")}
-   TextButton({runAction{it.signOut();""}},enabled=!busy&&state.notes.isEmpty()){Text("Sign out")}
+   TextButton({settings=true}){Text("Settings")}
   }
+  if(settings)AlertDialog(onDismissRequest={settings=false},title={Text("Device settings")},text={
+   Column{
+    TextButton({settings=false;if(prefs.getBoolean("lock",false))prefs.edit().putBoolean("lock",false).apply() else unlock(true)}){Text(if(prefs.getBoolean("lock",false))"Disable lock" else "Enable biometric lock")}
+    TextButton({settings=false;if(android.os.Build.VERSION.SDK_INT>=33)allowNotifications.launch("android.permission.POST_NOTIFICATIONS") else registerPush()}){Text("Enable assignment alerts")}
+    TextButton({settings=false;runAction{it.signOut();""}},enabled=!busy&&state.notes.isEmpty()){Text("Sign out")}
+   }
+  },confirmButton={TextButton({settings=false}){Text("Done")}})
   if(showQueue){
    LazyColumn{
-    if(state.notes.isEmpty())item{Text("All notes sent")}
+    if(state.notes.isEmpty())item{Text("All changes sent")}
     items(state.notes,key={it.key}){n->
      Text("WO #${n.job}",style=MaterialTheme.typography.titleMedium)
      androidx.compose.foundation.text.selection.SelectionContainer { Text(n.text) }
      TextButton({discard=n},enabled=!busy){Text("Discard")}
     }
    }
-   discard?.let{n->AlertDialog(onDismissRequest={discard=null},title={Text("Discard unsent note?")},confirmButton={TextButton({runAction{it.remove(n.key);"Note discarded"};discard=null},enabled=!busy){Text("Discard")}},dismissButton={TextButton({discard=null}){Text("Cancel")}})}
+   discard?.let{n->AlertDialog(onDismissRequest={discard=null},title={Text("Discard unsent change?")},confirmButton={TextButton({runAction{it.remove(n.key);"Note discarded"};discard=null},enabled=!busy){Text("Discard")}},dismissButton={TextButton({discard=null}){Text("Cancel")}})}
    return
   }
   BoxWithConstraints(Modifier.fillMaxSize()){
@@ -124,7 +169,7 @@ class MainActivity: ComponentActivity(){
       ElevatedCard({selected=j.getInt("id")},Modifier.fillMaxWidth()){
        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         Text(j.getString("site"),style=MaterialTheme.typography.titleMedium)
-        Text("#"+j.getInt("id")+" · "+j.getString("status"),color=MaterialTheme.colorScheme.primary)
+        Text("#"+j.getInt("id")+" · "+j.optString("phase",j.getString("status")),color=MaterialTheme.colorScheme.primary)
         Text(j.getString("address"))
         val start=j.optString("start")
         if(start.isNotEmpty())Text(runCatching{DateFormat.getDateTimeInstance().format(Date.from(java.time.Instant.parse(start)))}.getOrDefault(start))
@@ -133,20 +178,10 @@ class MainActivity: ComponentActivity(){
      }
     }
     if(job!=null)key(job.getInt("id")){
-     var note by remember{mutableStateOf("")}
-     var saving by remember{mutableStateOf(false)}
      Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
-      TextButton({selected=null}){Text("Back to jobs")}
-      Text(job.getString("site"),style=MaterialTheme.typography.headlineSmall)
-      Text("WO #"+job.getInt("id")+" · "+job.getString("address"))
-      Text(job.getString("task"))
-      if(job.getString("instruction").isNotEmpty())Text(job.getString("instruction"))
-      OutlinedTextField(note,{note=it},Modifier.fillMaxWidth(),minLines=4,label={Text("Note for the office")},enabled=!busy)
-      Button({
-       val content=note; saving=true
-       runAction{it.queue(job.getInt("id"),content);"Saved on device"}
-      },enabled=!busy&&note.isNotBlank()&&note.length<=2000){Text("Save note")}
-      LaunchedEffect(busy,saving){if(saving&&!busy){if(message=="Saved on device")note="";saving=false}}
+      Visit(job,busy,{selected=null},{label,action->
+       runAction{it.add(job,label,action);"Saved on device"}
+      },{note->runAction{it.queue(job.getInt("id"),note);"Saved on device"}})
      }
     }
    }

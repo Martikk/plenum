@@ -12,13 +12,43 @@ targets:
         TARGETED_DEVICE_FAMILY: '1,2'
         PRODUCT_BUNDLE_IDENTIFIER: ca.plenum.field
         SWIFT_VERSION: 5.0
-        MARKETING_VERSION: '0.1'
-        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: '0.2'
+        CURRENT_PROJECT_VERSION: 2
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: Field.entitlements
+      configs:
+        Release:
+          PUSH_ENV: production
+        Debug:
+          PUSH_ENV: development
     info:
       path: Info.plist
       properties:
+        CFBundleShortVersionString: '0.2'
+        CFBundleVersion: '2'
+        NSCameraUsageDescription: Scan parts and capture photos and videos for your assigned work orders.
+        NSMicrophoneUsageDescription: Include audio when recording a visit video.
+        NSFaceIDUsageDescription: Unlock the saved work orders on this device.
         CFBundleDisplayName: Plenum Field
         UILaunchScreen: {}
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [ca.plenum.field.sync]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortraitUpsideDown]
+  FieldTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: PlenumField
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: ca.plenum.field.tests
+        SWIFT_VERSION: 5.0
+schemes:
+  PlenumField:
+    build:
+      targets:
+        PlenumField: all
+    test:
+      targets: [FieldTests]
