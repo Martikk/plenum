@@ -34,6 +34,7 @@ export type Role = Persona | "customer";
 export const storedUser = (): { email: string; role: Role } | null => { try { return JSON.parse(localStorage.getItem("plenum-user") ?? "null"); } catch { return null; } };
 
 interface SyncState {
+  qboMode?:"off"|"read"|"create";
   ready: boolean; pending: number; error: string | null; user: { email: string; role: Role; mustChange?: boolean } | null;
   /** No connection right now; changes are kept on this device. */
   offline: boolean; queued: number; notice: string | null;
@@ -198,8 +199,8 @@ export async function pull(background = false): Promise<void> {
     void key;
   }
   // "Me" is the person linked to this login (not the demo persona's sample person).
-  const meInfo = data.me as { personId: number; role: keyof typeof PERSONAS; platformAdmin?: boolean; must2fa?: boolean } | undefined;
-  useSync.getState().set({ tenant: (data.tenant as TenantInfo) ?? null, platformAdmin: !!meInfo?.platformAdmin, must2fa: !!meInfo?.must2fa });
+  const meInfo = data.me as { qboMode?:SyncState["qboMode"]; personId: number; role: keyof typeof PERSONAS; platformAdmin?: boolean; must2fa?: boolean } | undefined;
+  useSync.getState().set({ qboMode:meInfo?.qboMode??"off", tenant: (data.tenant as TenantInfo) ?? null, platformAdmin: !!meInfo?.platformAdmin, must2fa: !!meInfo?.must2fa });
   delete data.tenant;
   if (meInfo && PERSONAS[meInfo.role]) PERSONAS[meInfo.role] = { ...PERSONAS[meInfo.role], personId: meInfo.personId };
   delete data.me;

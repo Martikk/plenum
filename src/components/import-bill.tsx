@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { apiEnabled, scanBill, importPayments } from "@/lib/api";
+import { apiEnabled, useSync, scanBill, importPayments } from "@/lib/api";
 import { readBill } from "@/lib/bill";
 import { columns } from "@/lib/reconcile";
 export function ImportBill({
@@ -10,6 +10,7 @@ export function ImportBill({
   append: (s: string) => void;
   approve: boolean;
 }) {
+  const mode=useSync(s=>s.qboMode);
   const [raw, set] = useState(""),
     [fields, edit] = useState(readBill("")),
     [busy, wait] = useState(false),
@@ -33,7 +34,8 @@ export function ImportBill({
     <section className="card p-4 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <strong>Import for review</strong>
-        {approve && apiEnabled && (
+        {approve && apiEnabled && (!mode||mode==="off")&&<span className="text-ink-2 text-sm">QuickBooks is not connected. Import a statement below.</span>}
+        {approve && apiEnabled && (mode==="read"||mode==="create") && (
           <button
             className="btn ml-auto"
             disabled={busy}
