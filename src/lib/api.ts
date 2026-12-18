@@ -1,4 +1,5 @@
 "use client";
+import {restoreCollections} from "./bootstrap-delta";
 import {queueStorage} from "./idbstore";
 import {conflicts,resolve,type Clash} from "./offline-review";
 import { ID_FLOOR } from "./idfloor";
@@ -65,7 +66,10 @@ async function call<T>(path: string, init: RequestInit = {}, retried = false): P
   } catch {
     throw new ApiError(0, "No connection — your changes are kept on this device and will sync when you're back online");
   }
-  const body = await res.json().catch(() => ({}));
+  const body = await res.json().catch(() => {
+    if(path.startsWith("/api/bootstrap") && res.ok) throw new ApiError(0,"Workspace download interrupted. Retry when the connection recovers.");
+    return {};
+  });
   if (res.status === 401 && !retried && !path.startsWith("/api/auth/") && getRefresh() && (await refreshSession())) return call<T>(path, init, true);
   if (!res.ok) throw new ApiError(res.status, body.error ?? `HTTP ${res.status}`);
   return body as T;
@@ -171,16 +175,30 @@ export function applyFromServer(fn: () => void) { const was = applying; applying
 
 /** Bumped on every local save; a pull that raced a save is thrown away and done again, so it can't undo the edit. */
 let saveSeq = 0;
+let runningPulls=0;
 export async function pull(background = false, startup = false): Promise<void> {
+  if(background && (runningPulls || !useSync.getState().ready)) return;
+  runningPulls++;
+  try {await pullOnce(background,startup)} finally {runningPulls--}
+}
+async function pullOnce(background:boolean,startup:boolean){
   let data: Record<string, unknown>;
   const seq = saveSeq;
   try {
     const cached=useStore.getState().deviceSync
     const reuse=(startup||background)&&cached?.revision&&cached.archive&&cached.email===storedUser()?.email&&cached.tenant===deviceTenant()?.id&&!outboxSize()
-    const timeout=typeof AbortSignal.timeout==="function"?AbortSignal.timeout(45000):undefined
-    data = await call<Record<string, unknown>>("/api/bootstrap"+(reuse?"?revision="+encodeURIComponent(cached!.revision!):""),{signal:timeout});
+    const timeout=typeof AbortSignal.timeout==="function"?AbortSignal.timeout(180000):undefined
+    data = await call<Record<string, unknown>>("/api/bootstrap?delta=1"+(reuse?"&revision="+encodeURIComponent(cached!.revision!):""),{signal:timeout});
+    if(data.patch){
+      const state=useStore.getState();
+      if(!reuse||cached!==state.deviceSync||seq!==saveSeq||cached.email!==storedUser()?.email||
+         cached.tenant!==(data.tenant as TenantInfo)?.id || !restoreCollections(data,state as unknown as Record<string,unknown>,cached.revision!)){
+        if(background && (seq!==saveSeq||cached!==state.deviceSync))return;
+        return pull()
+      }
+    }
     if (!data.me || !data.tenant || (!data.unchanged && !Array.isArray(data.workOrders)))
-      throw new ApiError(502,"Incomplete workspace response. Retry to load your records.");
+      throw new ApiError(0,"Incomplete workspace response. Retry to load your records.");
     if(data.unchanged){
       if(!cached||cached!==useStore.getState().deviceSync||cached.email!==storedUser()?.email||seq!==saveSeq){
         if(background)return
