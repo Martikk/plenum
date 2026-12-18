@@ -44,6 +44,7 @@ import { DeclineQuote, Milestones, ReviseQuote } from "@/components/milestones";
 import { Checklists } from "@/components/checklists";
 import { CROW, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
 import { findPrice } from "@/lib/price";
+import { MaterialGrid } from "@/components/actual-grid";
 import { MaterialDetails, QuoteFromWO, RelinkButton, VoidButton, VoidedBanner, WoRates } from "@/components/wo-r9";
 import { offerUndo } from "@/components/undo";
 import { NotifyPicker } from "@/components/notify-picker";
@@ -563,6 +564,7 @@ function Materials({ w }: { w: WorkOrder }) {
   const s = useStore();
   const L = useLookups();
   const c = L.contract(w.contractId)!;
+  const [grid,setGrid]=useState(useSearchParams().get("grid")==="1");
   const showQuoted = w.kind === "QO" || w.quotedMaterials.length > 0;
   const [form, setForm] = useState({ type: "Parts" as MaterialType, item: "", qty: 1, cost: "" as string, vendor: "" });
   const [open, setOpen] = useState<number | null>(null);
@@ -575,7 +577,8 @@ function Materials({ w }: { w: WorkOrder }) {
         const rows = w[key];
         return (
           <div key={key} className="card overflow-hidden">
-            <div className="px-4 h-11 flex items-center border-b border-line font-semibold">{title}</div>
+            <div className="px-4 h-11 flex items-center border-b border-line font-semibold gap-2">{title}{!quoted&&<button className="btn btn-sm ml-auto" onClick={()=>setGrid(!grid)}>{grid?"Standard view":"Table / Create PO"}</button>}</div>
+            {!quoted&&grid?<MaterialGrid w={w} types={MAT_TYPES}/>:<>
             <table className="tbl tbl-stack">
               <thead><tr><th>Type</th><th>Item</th>{!quoted && <th>Purchasing</th>}<th className="text-right">Qty</th><th className="text-right">Unit cost</th><th className="text-right">Cost +PST</th><th className="text-right">Sell</th><th></th></tr></thead>
               <tbody>
@@ -622,7 +625,7 @@ function Materials({ w }: { w: WorkOrder }) {
                 <Field label="Vendor"><input className="field !w-40" value={form.vendor} onChange={(e) => setForm({ ...form, vendor: e.target.value })} /></Field>
                 <button className="btn" disabled={!form.item} onClick={() => { s.addMaterial(w.id, { type: form.type, item: form.item, qty: form.qty, unitCost: form.cost === "" ? null : Number(form.cost), vendor: form.vendor || undefined }, quoted); setForm({ ...form, item: "", cost: "", vendor: "" }); }}><Plus size={15} />Add</button>
               </div>
-            )}
+            )} </>}
           </div>
         );
       })}
@@ -803,7 +806,7 @@ function HistoryPanel({ w, since }: { w: WorkOrder; since?: string | null }) {
 type CTab = "main" | "fees" | "roles" | "equipment" | "materials" | "time" | "invoices" | "past" | "history";
 function ClassicWO({ w, since, setLayout }: { w: WorkOrder; since?: string | null; setLayout: (l: Layout) => void }) {
   const s = useStore(); const L = useLookups(); const can = useCan(); const router = useRouter();
-  const [tab, setTab] = useState<CTab>(useSearchParams().get("tab") === "files" ? "history" : "main");
+  const initialTab=useSearchParams().get("tab"); const [tab, setTab] = useState<CTab>(initialTab === "files" ? "history" : initialTab==="materials"?"materials":"main");
   const [all, setAll] = useState(false);
   const c = L.contract(w.contractId)!; const b = L.building(w.buildingId)!;
   const isQ = w.kind === "QO"; const st = deriveStatus(w);

@@ -41,7 +41,7 @@ interface Data {
 }
 
 interface State extends Data {
-  deviceSync?: {tenant:number;email:string;at:string};
+  deviceSync?: {tenant:number;email:string;at:string;revision?:string;archive?:{activeDays:number;loaded:number;total:number;maxIds?:{wo:number;invoice:number}}};
   persona: Persona;
   setPersona: (p: Persona) => void;
   reset: () => void;
@@ -699,15 +699,22 @@ export function useHydrated() {
   return h;
 }
 
+const lookupCache=new WeakMap<object,Map<number,unknown>>()
+function indexed<T extends {id:number}>(rows:T[],id?:number):T|undefined{
+ if(id==null||!rows)return undefined
+ let byId=lookupCache.get(rows)
+ if(!byId){byId=new Map();for(const x of rows)if(!byId.has(x.id))byId.set(x.id,x);lookupCache.set(rows,byId)}
+ return byId.get(id) as T|undefined
+}
 export function useLookups() {
   const s = useStore();
   return {
-    person: (id?: number) => s.people.find((p) => p.id === id),
-    org: (id?: number) => s.orgs.find((o) => o.id === id),
-    building: (id?: number) => s.buildings.find((b) => b.id === id),
-    contract: (id?: number) => s.contracts.find((c) => c.id === id),
-    equip: (id?: number) => s.equipment.find((e) => e.id === id),
-    wo: (id?: number) => s.workOrders.find((w) => w.id === id) ?? s.voidedWorkOrders?.find((w) => w.id === id),
+    person: (id?: number) => indexed(s.people,id),
+    org: (id?: number) => indexed(s.orgs,id),
+    building: (id?: number) => indexed(s.buildings,id),
+    contract: (id?: number) => indexed(s.contracts,id),
+    equip: (id?: number) => indexed(s.equipment,id),
+    wo: (id?: number) => indexed(s.workOrders,id) ?? indexed(s.voidedWorkOrders,id),
   };
 }
 

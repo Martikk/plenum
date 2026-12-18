@@ -34,21 +34,40 @@ export function tradeBalance(t: Trade) {
   const award = sum("Award / PO"),
     committed = award + sum("Approved extra"),
     billed = sum("Bill") - sum("Credit");
+  const payment = sum("Payment"),
+    held = sum("Holdback") - sum("Release"),
+    payable = billed - held - payment;
   const warning =
-    !award && d.some((x) => x.kind === "Bill" || x.kind === "Approved extra")
-      ? "No award"
-      : billed > committed
-        ? "Over award"
-        : billed < 0
-          ? "Check credit"
-          : !award
-            ? "Awaiting award"
-            : quote == null
-              ? "Missing quote"
-              : award !== quote
-                ? "Quote differs from award"
-                : "";
-  return { quote, committed, billed, left: committed - billed, warning };
+    held < 0
+      ? "Excess holdback release"
+      : held > Math.max(0, billed)
+        ? "Holdback exceeds bills"
+        : payable < 0 && billed >= 0
+          ? "Overpaid"
+          : !award &&
+              d.some((x) => x.kind === "Bill" || x.kind === "Approved extra")
+            ? "No award"
+            : billed > committed
+              ? "Over award"
+              : billed < 0
+                ? "Check credit"
+                : !award
+                  ? "Awaiting award"
+                  : quote == null
+                    ? "Missing quote"
+                    : award !== quote
+                      ? "Quote differs from award"
+                      : "";
+  return {
+    quote,
+    committed,
+    billed,
+    left: committed - billed,
+    warning,
+    payment,
+    held,
+    payable,
+  };
 }
 export function tradeTotals(rows: Trade[]) {
   const totals = { committed: 0, billed: 0, flags: 0 };
@@ -65,6 +84,13 @@ export function tradeTotals(rows: Trade[]) {
   };
 }
 export function docError(rows: Trade[], t: Trade, d: TradeDoc) {
+  const after = tradeBalance({ ...t, docs: [...t.docs, d] });
+  if (d.kind === "Release" && after.held < 0)
+    return "Release exceeds the retained balance.";
+  if (d.kind === "Payment" && after.payable < 0)
+    return "Payment exceeds the currently payable amount.";
+  if (d.kind === "Holdback" && after.held > after.billed - after.payment)
+    return "Holdback exceeds unpaid bills.";
   if (!key(d.ref) || !Number.isSafeInteger(d.cents) || d.cents <= 0)
     return "Use a reference and a positive amount.";
   if (
@@ -95,4 +121,38 @@ export function sourceTrades(jobs: import("./types").WorkOrder[]) {
       .filter((m) => m.type === "Subtrade")
       .map((m) => ({ wo: w.id, m, quote: true })),
   ]);
+}
+
+export function compareTrade(t: Trade, jobs: import("./types").WorkOrder[]) {
+  const actual = sourceTrades(jobs).filter(
+    (x) =>
+      !x.quote &&
+      (!t.wo || t.wo === x.wo) &&
+      key(x.m.vendor || "") === key(t.vendor),
+  );
+  return t.docs
+    .filter(
+      (d) => !d.voidReason && ["Award / PO", "Bill", "Credit"].includes(d.kind),
+    )
+    .map((d) => {
+      const matches = actual.filter(
+        (x) =>
+          key(
+            (d.kind === "Award / PO" ? x.m.orderRef : x.m.vendorInvoice) || "",
+          ) === key(d.ref),
+      );
+      const sum = matches.reduce(
+        (v, x) => v + Math.round(x.m.qty * (x.m.unitCost || 0) * 100),
+        0,
+      );
+      return {
+        id: d.id,
+        ref: d.ref,
+        count: matches.length,
+        difference:
+          !matches.length || matches.some((x) => x.m.unitCost == null)
+            ? null
+            : sum - (d.kind === "Credit" ? -1 : 1) * d.cents,
+      };
+    });
 }

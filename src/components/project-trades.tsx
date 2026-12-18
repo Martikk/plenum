@@ -4,6 +4,7 @@ import { files, recordFiles, apiEnabled } from "@/lib/api";
 import { useStore, useLookups } from "@/lib/store";
 import { money2, ymd } from "@/lib/logic";
 import {
+  compareTrade,
   sourceTrades,
   docError,
   tradeBalance,
@@ -299,7 +300,16 @@ export function Trades({
                 )}
               </p>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-                {[b.quote, b.committed, b.billed, b.left].map((n, i) => (
+                {[
+                  b.quote,
+                  b.committed,
+                  b.billed,
+                  b.left,
+                  b.held,
+                  b.payment,
+                  b.payable,
+                  b.billed - b.payment,
+                ].map((n, i) => (
                   <div key={i} className="p-2 bg-sunken rounded">
                     <span className="text-ink-2">
                       {
@@ -308,6 +318,10 @@ export function Trades({
                           "Award + extras",
                           "Net bills",
                           "Left to bill",
+                          "Held",
+                          "Paid",
+                          "Due now",
+                          "Unpaid incl. holdback",
                         ][i]
                       }
                     </span>
@@ -317,7 +331,33 @@ export function Trades({
                   </div>
                 ))}
               </div>
+              <p className="text-ink-2">
+                Reconciliation ·{" "}
+                {b.warning ||
+                  (!b.committed
+                    ? "Waiting for PO"
+                    : b.left
+                      ? "Partial billing"
+                      : b.payable
+                        ? "Payment pending"
+                        : b.held
+                          ? "Release pending"
+                          : "Balanced")}{" "}
+                · Recorded payments only, no bank transfer.
+              </p>
               {b.warning && <p style={{ color: "var(--warn)" }}>{b.warning}</p>}
+              {compareTrade(t, jobs).map((x) => (
+                <p key={x.id} className="text-sm">
+                  WO check · {x.ref} ·{" "}
+                  {!x.count
+                    ? "No matching supplier and reference"
+                    : x.difference == null
+                      ? "Price missing"
+                      : x.difference === 0
+                        ? "Matched " + x.count + " lines"
+                        : "Variance " + money2(x.difference / 100)}
+                </p>
+              ))}
               {t.docs.map((d) => (
                 <div
                   className="flex gap-2 flex-wrap items-center border-t border-line pt-2"
@@ -409,6 +449,9 @@ export function Trades({
                         "Approved extra",
                         "Bill",
                         "Credit",
+                        "Holdback",
+                        "Release",
+                        "Payment",
                       ].map((x) => (
                         <option key={x}>{x}</option>
                       ))}

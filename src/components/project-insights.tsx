@@ -14,6 +14,7 @@ import {
 import type { Entry } from "@/lib/operations";
 import type { Project } from "@/lib/types";
 import { downloadCSV } from "@/lib/csv";
+import {ForecastReview} from "./forecast-review";
 import { MoneyPanel, Meter, dollars } from "./money-panel";
 import css from "./project-insights.module.css";
 
@@ -133,6 +134,7 @@ export function ProjectInsights({
   return (
     <section className={css.insights} aria-label="Financial dashboard">
       <MoneyPanel data={data} adjusted={adjusted} />
+      <ForecastReview project={p} data={data}/>
       <div className={css.tools}>
         {access && (
           <>

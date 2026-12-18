@@ -8,6 +8,7 @@ import { orderQueue } from "@/lib/purchasing";
 import { materialStage, ymd } from "@/lib/logic";
 import { Notices } from "@/components/notices";
 import {Dashboard,Portfolio} from "@/components/dashboard";
+import {RoleDesk} from "@/components/role-desk";
 import { Tasks } from "@/components/tasks";
 import { PendingNotes } from "@/components/wo-extra";
 import { ActivityFeed, TechStatus } from "@/components/wave8";
@@ -44,7 +45,7 @@ function Section({ title, action, children }: { title: string; action?: React.Re
 
 export default function Home() {
   const [layout, setLayout] = useLayout();
-  return layout === "classic" ? <ClassicHome setLayout={setLayout} /> : <Today setLayout={setLayout} />;
+  return <><RoleDesk/>{layout === "classic" ? <ClassicHome setLayout={setLayout} /> : <Today setLayout={setLayout} />}</>;
 }
 
 function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) {

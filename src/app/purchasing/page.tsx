@@ -9,6 +9,7 @@ import { useLookups, useStore } from "@/lib/store";
 import { BILL_HEADERS, billRows, billSupplier, supplierOrg, DEFAULT_BILL, etaLate, fmtDate, materialStage, money, needsBill, ymd } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { useCan } from "@/lib/perms";
+import { PurchaseRegister } from "@/components/po-register";
 import { Empty, Field, PageHeader } from "@/components/ui";
 import type { MaterialEntry, Org, WorkOrder } from "@/lib/types";
 
@@ -35,6 +36,7 @@ export default function Purchasing() {
   useEffect(() => {
     const project = new URLSearchParams(window.location.search).get("project");
     if (new URLSearchParams(window.location.search).get("tab")==="verify") setTab("verify");
+    const wo=new URLSearchParams(window.location.search).get("wo");if(wo)setFilters(prev=>({...prev,search:wo}));
     if (project) setFilters(prev => ({ ...prev, project }));
   }, []);
   const [limit, setLimit] = useState(100);
@@ -76,6 +78,7 @@ export default function Purchasing() {
 
   return (
     <div className="space-y-4">
+      <PurchaseRegister rows={all}/>
       <PageHeader title="Purchasing" sub="Parts from order to supplier invoice: what to order, what's on the way (ETA), what's waiting for pickup, which supplier invoices still need matching, and bills ready for QuickBooks." />
       <div className="flex flex-wrap gap-2">
         <input className="field !w-60" type="search" aria-label="Search purchases" placeholder="WO, site, item, PO or invoice" value={filters.search} onChange={e => filter("search", e.target.value)} />

@@ -2,6 +2,7 @@
 import { useSearchParams } from "next/navigation";
 import { Brief,FollowUps } from "./project-follow-ups";
 import { Trades } from "./project-trades";
+import {ProgressReport} from "./progress-report";
 import { ProjectPDF } from "./project-pdf";
 import { Resources } from "./resources";
 import { ProjectInsights } from "./project-insights";
@@ -33,7 +34,7 @@ export function ProjectOperations({
   });
   const param = useSearchParams().get("view");
   const [view, setView] = useState(
-    param === "Register" ? "Register" : edit ? (param && ["Financials","Subtrades","Follow-ups","O&M","Timeline","Schedule"].includes(param) ? param : "Overview") : "Schedule",
+    param === "Register" ? "Register" : edit ? (param && ["Financials","Subtrades","Follow-ups","O&M","Reports","Timeline","Schedule"].includes(param) ? param : "Overview") : "Schedule",
   );
   useEffect(()=>{if(param==="Register") setView("Register")},[param]);
   const profiles = s.profiles.filter((x) =>
@@ -85,7 +86,7 @@ export function ProjectOperations({
     <section className="card p-4 space-y-3" aria-label="Project operations">
       <div className="project-tabs">
         {[
-          ...(edit ? ["Overview","Follow-ups","Subtrades","O&M"] : []),
+          ...(edit ? ["Overview","Follow-ups","Subtrades","O&M","Reports"] : []),
           "Schedule",
           "Timeline",
           "Resources",
@@ -220,6 +221,7 @@ export function ProjectOperations({
       {edit && view === "Discussion" && (
         <SharedOffice scope={"Project " + project.id} />
       )}
+      {edit && view==="Reports"&&<ProgressReport project={project}/>}
       {edit && view==="Subtrades"&&<Trades project={project} jobs={jobs}/>}
       {edit && (view==="Follow-ups"||view==="O&M")&&<FollowUps key={view} project={project} jobs={jobs} om={view==="O&M"}/>}
       {edit && (view==="Timeline"||view==="Schedule")&&<ProjectPDF project={project} visits={visits}/>}

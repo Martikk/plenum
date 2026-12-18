@@ -26,6 +26,9 @@ assert.deepEqual(tradeBalance(t), {
   committed: 10000,
   billed: 7500,
   left: 2500,
+  payment: 0,
+  held: 0,
+  payable: 7500,
   warning: "",
 });
 assert.ok(docError([t], t, { ...t.docs[3], ref: "a3 " }));
@@ -69,3 +72,10 @@ assert.equal(
   1,
 );
 console.log("Control checks passed");
+const settled={...t,docs:[{...t.docs[0],kind:"Award / PO",cents:50000},{...t.docs[1],kind:"Bill",cents:50000},{...t.docs[2],kind:"Holdback",cents:5000},{...t.docs[3],kind:"Payment",cents:45000}]}
+assert.equal(tradeBalance(settled).payable,0)
+assert.equal(tradeBalance(settled).held,5000)
+assert.ok(docError([settled],settled,{...t.docs[0],ref:"new",kind:"Release",cents:6000}))
+assert.ok(docError([settled],settled,{...t.docs[0],ref:"new",kind:"Payment",cents:1}))
+settled.docs.push({...t.docs[0],kind:"Release",ref:"r1",cents:5000})
+assert.equal(tradeBalance(settled).payable,5000)

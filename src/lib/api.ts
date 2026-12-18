@@ -171,11 +171,26 @@ export function applyFromServer(fn: () => void) { const was = applying; applying
 
 /** Bumped on every local save; a pull that raced a save is thrown away and done again, so it can't undo the edit. */
 let saveSeq = 0;
-export async function pull(background = false): Promise<void> {
+export async function pull(background = false, startup = false): Promise<void> {
   let data: Record<string, unknown>;
   const seq = saveSeq;
   try {
-    data = await call<Record<string, unknown>>("/api/bootstrap");
+    const cached=useStore.getState().deviceSync
+    const reuse=(startup||background)&&cached?.revision&&cached.archive&&cached.email===storedUser()?.email&&cached.tenant===deviceTenant()?.id&&!outboxSize()
+    data = await call<Record<string, unknown>>("/api/bootstrap"+(reuse?"?revision="+encodeURIComponent(cached!.revision!):""));
+    if(data.unchanged){
+      if(!cached||cached!==useStore.getState().deviceSync||cached.email!==storedUser()?.email||seq!==saveSeq){
+        if(background)return
+        return pull()
+      }
+      const me=data.me as {role:keyof typeof PERSONAS;personId:number;platformAdmin:boolean;must2fa:boolean;qboMode:SyncState["qboMode"]}
+      if(PERSONAS[me.role])PERSONAS[me.role]={...PERSONAS[me.role],personId:me.personId}
+      ID_FLOOR.wo=cached.archive?.maxIds?.wo??0
+      ID_FLOOR.invoice=cached.archive?.maxIds?.invoice??0
+      if(startup)rememberServerCopies(useStore.getState() as unknown as Record<string,unknown>)
+      useSync.getState().set({offline:false,ready:true,user:storedUser(),tenant:data.tenant as TenantInfo,archive:cached.archive??null,platformAdmin:me.platformAdmin,must2fa:me.must2fa,qboMode:me.qboMode})
+      return
+    }
     // The 30-second refresh skips a response that raced a local save (the next one picks the change up).
     // Explicit pulls (after a merge, a conflict, sign-in) always apply.
     if (background && (seq !== saveSeq || useSync.getState().pending > 0 || useSync.getState().failed.length > 0)) return;
@@ -199,6 +214,9 @@ export async function pull(background = false): Promise<void> {
   }
   useSync.getState().set({ offline: false, archive: (data.archive as SyncState["archive"]) ?? null });
   { const m = (data.archive as { maxIds?: { wo?: number; invoice?: number } } | undefined)?.maxIds; if (m) { ID_FLOOR.wo = m.wo ?? 0; ID_FLOOR.invoice = m.invoice ?? 0; } }
+  const archive=data.archive as NonNullable<ReturnType<typeof useStore.getState>["deviceSync"]>["archive"]
+  const revision=data.revision as string|undefined
+  delete data.revision
   delete data.archive;
   // Keep older records already loaded on demand (the sign-in set only has active ones).
   for (const coll of ["workOrders", "invoices"] as const) {
@@ -237,7 +255,7 @@ export async function pull(background = false): Promise<void> {
   delete data.me;
   const user = useSync.getState().user ?? storedUser();
   applying = true;
-  useStore.setState({ deviceSync: tenant&&owner?{tenant:tenant.id,email:owner,at:new Date().toISOString()}:undefined, voidedWorkOrders: [], priceBook: [], profiles: [], notices: [], timeOff: [], tasks: [], procedures: [], dayDone: [], articles: [], projects: [], issues: [], docTemplates: [], savedSearches: [], ...(data as object), settings: { ...DEFAULT_SETTINGS, ...(data.settings as object) }, ...(user && user.role !== "customer" ? { persona: user.role } : {}) });
+  useStore.setState({ deviceSync: tenant&&owner?{tenant:tenant.id,email:owner,at:new Date().toISOString(),archive,revision:Object.keys(ob).length?undefined:revision}:undefined, voidedWorkOrders: [], priceBook: [], profiles: [], notices: [], timeOff: [], tasks: [], procedures: [], dayDone: [], articles: [], projects: [], issues: [], docTemplates: [], savedSearches: [], ...(data as object), settings: { ...DEFAULT_SETTINGS, ...(data.settings as object) }, ...(user && user.role !== "customer" ? { persona: user.role } : {}) });
   applying = false;
   useSync.getState().set({ ready: true, user,queued:outboxSize() });
 }
@@ -549,9 +567,13 @@ export function startSync(onAuthRequired: () => void) {
   if (!getToken()) { if (getRefresh()) { refreshSession().then((ok) => (ok ? startSync(onAuthRequired) : onAuthRequired())); return; } onAuthRequired(); return; }
   if (storedUser()?.role === "customer") { useSync.getState().set({ ready: true, user: storedUser() }); return; }
   started = true;
-  hydrateQueue().then(()=>pull()).then(() => (outboxSize() && navigator.onLine ? flushOutbox() : undefined)).catch((e: ApiError) => { started = false; if (e.status === 401) logout(); else useSync.getState().set({ error: e.message }); });
+  hydrateQueue().then(()=>pull(false,true)).then(() => (outboxSize() && navigator.onLine ? flushOutbox() : undefined)).catch((e: ApiError) => { started = false; if (e.status === 401) logout(); else useSync.getState().set({ error: e.message }); });
 
   useStore.subscribe((next, prev) => {
+    if(next.deviceSync?.revision && next.deviceSync===prev.deviceSync){
+      // Any optimistic or partial change invalidates the persisted full snapshot.
+      applyFromServer(()=>useStore.setState({deviceSync:{...next.deviceSync!,revision:undefined}}))
+    }
     if (applying || !useSync.getState().ready) return;
     const diff = <T extends { id: number }>(a: T[], b: T[]) => { const m = new Map(b.map((x) => [x.id, x])); return a.filter((x) => m.get(x.id) !== x); };
     for (const w of diff(next.workOrders, prev.workOrders)) push("work-orders", w, w.id);

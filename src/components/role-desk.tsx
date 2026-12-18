@@ -1,0 +1,252 @@
+"use client";
+import { useMemo, useState } from "react";
+import { useStore, PERSONAS } from "@/lib/store";
+import { useSync } from "@/lib/api";
+import { useCan } from "@/lib/perms";
+import { coverage, sections, pending } from "@/lib/follow-ups";
+import { tradeBalance } from "@/lib/trades";
+import { ymd, deriveStatus, etaLate, needsBill } from "@/lib/logic";
+import { orderQueue } from "@/lib/purchasing";
+import Link from "next/link";
+export function RoleDesk() {
+  const s = useStore(),
+    sync = useSync(),
+    can = useCan(),
+    office = can("office.records"),
+    finance = office && can("invoices.approve");
+  const uid = PERSONAS[s.persona].personId;
+  const storage = "drevark.desk." + sync.tenant?.id + "." + uid;
+  const [chosen, select] = useState(() => {
+    try {
+      return localStorage.getItem(storage) || "";
+    } catch {
+      return "";
+    }
+  });
+  const today = ymd(new Date());
+  const views = useMemo(() => {
+    type Card = [string, number, string];
+    const v: Record<string, Card[]> = {};
+    const work = s.workOrders.filter((w) => !w.closed && w.kind === "WO");
+    const mine = work.filter((w) =>
+      w.roles.some(
+        (r) =>
+          r.personId === uid && !["Complete", "Declined"].includes(r.status),
+      ),
+    );
+    v.Technician = [
+      ["My active jobs", mine.length, "/my"],
+      ["My jobs on hold", mine.filter((w) => w.onHold).length, "/my"],
+      [
+        "My parts to order",
+        mine
+          .flatMap((w) => w.materials)
+          .filter((m) => m.personId === uid && orderQueue(m) === "order")
+          .length,
+        "/my",
+      ],
+    ];
+    if (!office) return v;
+    const open = s.projects.filter(
+        (p) => !["Done", "Cancelled"].includes(p.status),
+      ),
+      all = s.projects.filter((p) => p.status !== "Cancelled");
+    const parts = work.flatMap((w) => w.materials);
+    const due = all
+      .flatMap((p) => pending(p, today))
+      .filter((x) => x.late || x.missed);
+    const reg = all
+      .flatMap((p) => p.register || [])
+      .filter((x) => ["Open", "Submitted"].includes(x.state));
+    const trades = all.flatMap((p) => p.trades || []),
+      b = trades.map(tradeBalance);
+    const quotes = s.workOrders.filter((w) => w.kind === "QO" && !w.closed);
+    const sites = work.filter((w) => w.onHold);
+    const reports = all.filter((p) => {
+      const a = p.progressIssues?.at(-1);
+      return a && a.next <= today;
+    });
+    const approved = s.invoices.filter((i) => i.status === "Sent");
+    const missing: Card = [
+      "Missing owner or date",
+      reg.filter((x) => !x.ownerId || !x.due).length,
+      "/projects",
+    ];
+    const overdue: Card = ["Late follow-ups", due.length, "/projects"];
+    const late: Card = [
+      "Late deliveries",
+      parts.filter(etaLateSafe).length,
+      "/purchasing",
+    ];
+    function etaLateSafe(m: (typeof parts)[number]) {
+      return etaLate(m, today);
+    }
+    const alerts: Card = [
+      "Subtrade alerts",
+      b.filter((x) => x.warning).length,
+      "/projects",
+    ];
+    const unassigned: Card = [
+      "Unassigned jobs",
+      work.filter((w) => !w.onHold && deriveStatus(w) === "Unassigned").length,
+      "/dispatch",
+    ];
+    const onhold: Card = ["Jobs on hold", sites.length, "/work-orders"];
+    const checks: Card = [
+      "Verify before reorder",
+      parts.filter((m) => orderQueue(m) === "verify").length,
+      "/purchasing?tab=verify",
+    ];
+    v.Dispatch = [unassigned, onhold, late];
+    v.Coordinator = [
+      missing,
+      overdue,
+      ["Client reports due", reports.length, "/projects"],
+    ];
+    v["Project manager"] = [
+      [
+        "Active & planning",
+        open.filter((p) => p.status !== "On hold").length,
+        "/projects",
+      ],
+      overdue,
+      alerts,
+    ];
+    v.Purchasing = [
+      [
+        "Lines to order",
+        parts.filter((m) => orderQueue(m) === "order").length,
+        "/purchasing",
+      ],
+      late,
+      checks,
+    ];
+    v.Estimator = [
+      [
+        "Draft quotes",
+        quotes.filter((w) => w.quoteStatus === "Draft").length,
+        "/quotes",
+      ],
+      [
+        "Pricing",
+        quotes.filter((w) => w.quoteStatus === "Pricing").length,
+        "/quotes",
+      ],
+      [
+        "Awaiting client",
+        quotes.filter((w) => w.quoteStatus === "Sent").length,
+        "/quotes",
+      ],
+    ];
+    v.Foreman = [
+      onhold,
+      [
+        "Past due active jobs",
+        work.filter(
+          (w) => w.due && w.due < today && deriveStatus(w) !== "Complete",
+        ).length,
+        "/work-orders",
+      ],
+      late,
+    ];
+    v["Service & O&M"] = [
+      [
+        "O&M to review",
+        open.filter((p) => coverage(p.followUps || []) < sections.length)
+          .length,
+        "/projects",
+      ],
+      [
+        "Active PM profiles",
+        s.profiles.filter((x) => x.active).length,
+        "/maintenance",
+      ],
+      [
+        "Handover configured",
+        open.filter((p) => p.handover).length,
+        "/projects",
+      ],
+    ];
+    v["Subtrade manager"] = [
+      alerts,
+      [
+        "Packages due",
+        trades.filter((t) => t.due <= today).length,
+        "/projects",
+      ],
+      ["Held balances", b.filter((x) => x.held > 0).length, "/projects"],
+    ];
+    if (finance) {
+      v.Accounting = [
+        ["Sent invoices", approved.length, "/invoices"],
+        [
+          "Supplier bills to check",
+          parts.filter((m) => needsBill(m) && !m.reconciledAt).length,
+          "/purchasing",
+        ],
+        [
+          "Subtrades payable",
+          b.filter((x) => x.payable > 0).length,
+          "/projects",
+        ],
+      ];
+      v.Owner = [
+        ["Open projects", open.length, "/projects"],
+        [
+          "Missing cost plans",
+          open.filter((p) => !p.forecast?.length).length,
+          "/projects",
+        ],
+        [
+          "Invoices in review",
+          s.invoices.filter((i) => i.status === "Review Reqd").length,
+          "/invoices",
+        ],
+      ];
+    }
+    return v;
+  }, [s, office, finance, uid, today]);
+  const role = [
+    chosen,
+    {
+      dispatcher: "Dispatch",
+      coordinator: "Coordinator",
+      tech: "Technician",
+      manager: "Project manager",
+      ceo: "Owner",
+    }[s.persona],
+    office ? "Coordinator" : "Technician",
+  ].find((x) => Object.hasOwn(views, x))!;
+  return (
+    <section className="card p-3 mb-4 flex flex-wrap items-center gap-3">
+      <label className="font-medium">
+        My dashboard
+        <select
+          aria-label="Dashboard view"
+          className="field block"
+          value={role}
+          onChange={(e) => {
+            select(e.target.value);
+            try {
+              localStorage.setItem(storage, e.target.value);
+            } catch {}
+          }}
+        >
+          {Object.keys(views).map((x) => (
+            <option key={x}>{x}</option>
+          ))}
+        </select>
+      </label>
+      {views[role].map(([label, n, href]) => (
+        <Link
+          href={href}
+          className="flex-1 min-w-36 rounded-lg bg-sunken p-3 hover:text-primary"
+          key={label}
+        >
+          <strong className="block text-xl num">{n}</strong>
+          <span className="text-sm">{label} →</span>
+        </Link>
+      ))}
+    </section>
+  );
+}

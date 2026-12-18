@@ -287,6 +287,9 @@ const material: Entity<MatRow> = {
   key: "material", label: "Material entries", gpp: "Material Entries", history: true, sort: "wo", desc: true,
   rows: (c) => c.workOrders.flatMap((w) => [...w.materials.map((m) => ({ w, m, est: false })), ...w.quotedMaterials.map((m) => ({ w, m, est: true }))]), id: (x) => `${x.w.id}-${x.est ? "q" : "a"}-${x.m.id}`,
   fields: [
+    { key: "materialIds", label: "Material ID(s)", type: "ids", get: (x) => x.m.id },
+    { key: "leader", label: "Team leader", type: "select", options: staffOpts, get: (x) => x.w.roles.filter((r) => r.type === "Team Leader").map((r) => String(r.personId)) },
+    { key: "extSell", label: "Extended sell price $", type: "num", get: (x,c) => { const k = c.contract(x.w.contractId); return k ? Math.round(materialSell(x.m,k)*100)/100 : null; } },
     { key: "item", label: "Part / material", type: "text", get: (x) => x.m.item },
     { key: "est", label: "Actual / estimated", type: "select", options: () => [["actual", "Actual"], ["est", "Estimated (quote)"]], get: (x) => (x.est ? "est" : "actual") },
     { key: "type", label: "Type", type: "select", options: (c) => opt(uniq(c.workOrders.flatMap((w) => w.materials.map((m) => m.type)))), get: (x) => x.m.type },
@@ -319,7 +322,7 @@ const material: Entity<MatRow> = {
   ],
   columns: [
     { key: "wo", label: "WO", get: (x) => x.w.id, href: (x) => `/work-orders/view?id=${x.w.id}`, group: true },
-    { key: "item", label: "Material", get: (x) => x.m.item, group: true },
+    { key: "item", label: "Material", get: (x) => x.m.item, href: (x) => `/work-orders/view?id=${x.w.id}&tab=materials` + (x.est ? "" : `&grid=1&material=${x.m.id}`), group: true },
     { key: "type", label: "Type", get: (x) => x.m.type, group: true },
     { key: "est", label: "Act/Est", get: (x) => (x.est ? "Estimated" : "Actual"), group: true },
     { key: "qty", label: "Qty", get: (x) => x.m.qty, kind: "num", sum: true },
