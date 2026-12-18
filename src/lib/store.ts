@@ -41,7 +41,7 @@ interface Data {
 }
 
 interface State extends Data {
-  deviceSync?: {tenant:number;email:string;at:string;revision?:string;archive?:{activeDays:number;loaded:number;total:number;maxIds?:{wo:number;invoice:number}}};
+  deviceSync?: {tenant:number;email:string;at:string;scope?:string;revision?:string;archive?:{activeDays:number;loaded:number;total:number;maxIds?:{wo:number;invoice:number}}};
   persona: Persona;
   setPersona: (p: Persona) => void;
   reset: () => void;

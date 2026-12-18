@@ -311,6 +311,11 @@ export function Shell({ children }: { children: ReactNode }) {
   if (isLogin) return <>{children}</>;
   if (sync.user?.mustChange && !isLogin) return <ForcePassword />;
   if (sync.must2fa && !isLogin) return <Force2FA />;
+  if(sync.previewAt && ready && !["/","/projects","/work-orders","/work-orders/view","/dispatch","/equipment"].includes(path))return <WorkspaceLoading hydrated={hydrated} error={sync.error}/>;
+  if(sync.previewAt && ready)return <div className="h-screen overflow-auto">
+    <div role="status" className="sticky top-0 z-50 bg-surface border-b border-line p-4 text-center">Read-only copy from {new Date(sync.previewAt).toLocaleString()} · Updating records…</div>
+    <div className="p-4" inert>{children}</div>
+  </div>;
   if (path === "/print" || path === "/labels" || path === "/portal" || isCustomer) return ready ? <>{children}</> : <WorkspaceLoading hydrated={hydrated} error={sync.error}/>;
   return (
     <div className="min-h-screen flex">
@@ -352,7 +357,7 @@ export function Shell({ children }: { children: ReactNode }) {
           })}
         </nav>
         <div className="p-3 text-[11.5px] text-ink-3 border-t border-line inline-flex items-center gap-1.5">
-          {apiEnabled ? (sync.failed.length ? <span className="inline-flex items-center gap-1.5 font-medium" style={{ color: "var(--danger)" }}><CloudOff size={13} />Not saved · {sync.failed.length}</span> : sync.offline || sync.queued ? <><CloudOff size={13} />{sync.offline ? "Offline" : "Syncing"}{sync.queued ? ` · ${sync.queued} waiting` : ""}</> : <><Cloud size={13} />{sync.pending ? "Saving…" : "Synced"}</>) : <><CloudOff size={13} />Local demo · fictional data</>}
+          {apiEnabled ? (sync.failed.length ? <span className="inline-flex items-center gap-1.5 font-medium" style={{ color: "var(--danger)" }}><CloudOff size={13} />Not saved · {sync.failed.length}</span> : sync.offline || sync.queued ? <><CloudOff size={13} />{sync.offline ? "Offline" : "Syncing"}{sync.queued ? ` · ${sync.queued} waiting` : ""}</> : <><Cloud size={13} />{!ready?"Connecting…":sync.previewAt?"Updating…":sync.pending ? "Saving…" : "Synced"}</>) : <><CloudOff size={13} />Local demo · fictional data</>}
         </div>
       </aside>
       <div className="flex-1 min-w-0 flex flex-col">

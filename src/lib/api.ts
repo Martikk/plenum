@@ -37,6 +37,7 @@ export type Role = Persona | "customer";
 export const storedUser = (): { email: string; role: Role } | null => { try { return JSON.parse(localStorage.getItem("plenum-user") ?? "null"); } catch { return null; } };
 
 interface SyncState {
+  previewAt?:string;
   qboMode?:"off"|"read"|"create";
   ready: boolean; pending: number; error: string | null; user: { email: string; role: Role; mustChange?: boolean } | null;
   /** No connection right now; changes are kept on this device. */
@@ -188,7 +189,8 @@ async function pullOnce(background:boolean,startup:boolean){
     const cached=useStore.getState().deviceSync
     const reuse=(startup||background)&&cached?.revision&&cached.archive&&cached.email===storedUser()?.email&&cached.tenant===deviceTenant()?.id&&!outboxSize()
     const timeout=typeof AbortSignal.timeout==="function"?AbortSignal.timeout(180000):undefined
-    data = await call<Record<string, unknown>>("/api/bootstrap?delta=1"+(reuse?"&revision="+encodeURIComponent(cached!.revision!):""),{signal:timeout});
+    const preview = startup && reuse && cached?.scope ? "&preview="+encodeURIComponent(cached.scope) : "";
+    data = await call<Record<string, unknown>>("/api/bootstrap?delta=1"+(reuse?"&revision="+encodeURIComponent(cached!.revision!):"")+preview,{signal:timeout});
     if(data.patch){
       const state=useStore.getState();
       if(!reuse||cached!==state.deviceSync||seq!==saveSeq||cached.email!==storedUser()?.email||
@@ -197,9 +199,10 @@ async function pullOnce(background:boolean,startup:boolean){
         return pull()
       }
     }
-    if (!data.me || !data.tenant || (!data.unchanged && !Array.isArray(data.workOrders)))
+    if (!data.me || !data.tenant || (!data.unchanged && !data.preview && !Array.isArray(data.workOrders)))
       throw new ApiError(0,"Incomplete workspace response. Retry to load your records.");
-    if(data.unchanged){
+    if(data.preview && (!preview || data.scope!==cached?.scope || (data.tenant as TenantInfo).id!==cached?.tenant))return pull();
+    if(data.unchanged||data.preview){
       if(!cached||cached!==useStore.getState().deviceSync||cached.email!==storedUser()?.email||seq!==saveSeq){
         if(background)return
         return pull()
@@ -209,7 +212,11 @@ async function pullOnce(background:boolean,startup:boolean){
       ID_FLOOR.wo=cached.archive?.maxIds?.wo??0
       ID_FLOOR.invoice=cached.archive?.maxIds?.invoice??0
       if(startup)rememberServerCopies(useStore.getState() as unknown as Record<string,unknown>)
-      useSync.getState().set({offline:false,ready:true,user:storedUser(),tenant:data.tenant as TenantInfo,archive:cached.archive??null,platformAdmin:me.platformAdmin,must2fa:me.must2fa,qboMode:me.qboMode})
+      useSync.getState().set({previewAt:data.preview?cached.at:undefined,offline:false,ready:true,user:storedUser(),tenant:data.tenant as TenantInfo,archive:cached.archive??null,platformAdmin:me.platformAdmin,must2fa:me.must2fa,qboMode:me.qboMode})
+      if(data.preview){
+        try { await pullOnce(true,false) }
+        finally {useSync.getState().set({previewAt:undefined})}
+      }
       return
     }
     // The 30-second refresh skips a response that raced a local save (the next one picks the change up).
@@ -237,6 +244,8 @@ async function pullOnce(background:boolean,startup:boolean){
   { const m = (data.archive as { maxIds?: { wo?: number; invoice?: number } } | undefined)?.maxIds; if (m) { ID_FLOOR.wo = m.wo ?? 0; ID_FLOOR.invoice = m.invoice ?? 0; } }
   const archive=data.archive as NonNullable<ReturnType<typeof useStore.getState>["deviceSync"]>["archive"]
   const revision=data.revision as string|undefined
+  const scope=data.scope as string|undefined
+  delete data.scope
   delete data.revision
   delete data.archive;
   // Keep older records already loaded on demand (the sign-in set only has active ones).
@@ -276,7 +285,7 @@ async function pullOnce(background:boolean,startup:boolean){
   delete data.me;
   const user = useSync.getState().user ?? storedUser();
   applying = true;
-  useStore.setState({ deviceSync: tenant&&owner?{tenant:tenant.id,email:owner,at:new Date().toISOString(),archive,revision:Object.keys(ob).length?undefined:revision}:undefined, voidedWorkOrders: [], priceBook: [], profiles: [], notices: [], timeOff: [], tasks: [], procedures: [], dayDone: [], articles: [], projects: [], issues: [], docTemplates: [], savedSearches: [], ...(data as object), settings: { ...DEFAULT_SETTINGS, ...(data.settings as object) }, ...(user && user.role !== "customer" ? { persona: user.role } : {}) });
+  useStore.setState({ deviceSync: tenant&&owner?{tenant:tenant.id,email:owner,at:new Date().toISOString(),archive,scope,revision:Object.keys(ob).length?undefined:revision}:undefined, voidedWorkOrders: [], priceBook: [], profiles: [], notices: [], timeOff: [], tasks: [], procedures: [], dayDone: [], articles: [], projects: [], issues: [], docTemplates: [], savedSearches: [], ...(data as object), settings: { ...DEFAULT_SETTINGS, ...(data.settings as object) }, ...(user && user.role !== "customer" ? { persona: user.role } : {}) });
   applying = false;
   useSync.getState().set({ ready: true, user,queued:outboxSize() });
 }

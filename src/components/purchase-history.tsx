@@ -1,4 +1,5 @@
 "use client";
+import { downloadCSV } from "@/lib/csv";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { purchaseHistory, type PurchaseHistoryRow } from "@/lib/api";
@@ -100,6 +101,51 @@ export function PurchaseHistory({ scope }: { scope: string }) {
                   (customer ? " jobs" : " lines")
                 : "No results for these filters"}
             </span>
+            <button
+              className="btn btn-sm"
+              disabled={!result.rows.length}
+              onClick={() => {
+                const safe = (v: string | null) =>
+                  v && /^[\s]*[=+@-]/.test(v) ? "'" + v : v;
+                downloadCSV(
+                  "Purchase-history-page-" + (page + 1),
+                  [
+                    "Work order",
+                    "Name",
+                    "Customer PO",
+                    "Material ID",
+                    "Supplier PO",
+                    "Part",
+                    "Supplier",
+                    "Qty",
+                    "Unit cost",
+                    "Invoice",
+                    "Invoice date",
+                    "Status",
+                    "Created",
+                    "Note",
+                  ],
+                  result.rows.map((r) => [
+                    r.wo,
+                    safe(r.job),
+                    safe(r.customer),
+                    r.material,
+                    safe(r.ref),
+                    safe(r.item),
+                    safe(r.vendor),
+                    r.qty === null ? null : Number(r.qty),
+                    r.cost === null ? null : Number(r.cost),
+                    safe(r.invoice),
+                    r.invoiced,
+                    r.status,
+                    r.day,
+                    safe(r.note),
+                  ]),
+                );
+              }}
+            >
+              CSV · this page
+            </button>
             <button
               className="btn btn-sm"
               disabled={!page}
