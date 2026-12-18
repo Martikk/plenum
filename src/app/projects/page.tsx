@@ -28,6 +28,7 @@ function Projects() {
   const s = useStore(); const L = useLookups(); const router = useRouter();
   const sp = useSearchParams(); const id = Number(sp.get("id")); const isNew = sp.get("new") === "1";
   const can = useCan(); const edit = can("office.records");
+  const [risk,focusRisk]=useState(false);
   const [st, setSt] = useState<"open" | ProjectStatus | "all">("open");
   const [layout, setLayout] = useLayout();
   if (isNew && !edit) return <Empty>Project creation requires office access.</Empty>;
@@ -63,8 +64,14 @@ function Projects() {
       { h: "Status", c: (p) => <ProjectBadge s={p.status} /> },
     ]} />;
   const ctx = { workOrders: s.workOrders, contracts: s.contracts, people: s.people, invoices: s.invoices };
-  const list = s.projects.filter((p) => st === "all" || (st === "open" ? p.status !== "Done" && p.status !== "Cancelled" : p.status === st))
+  const filtered = s.projects.filter((p) => st === "all" || (st === "open" ? p.status !== "Done" && p.status !== "Cancelled" : p.status === st))
     .sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+  const flagged=new Set(filtered.filter(p=>{
+    const r=projectRollup(p,ctx);
+    return r.overdue||r.late.length||r.incomplete||r.missing||(r.profit??0)<0||(p.budget!=null&&r.cost+r.outstanding+r.planned+(p.forecast??[]).reduce((n,f)=>n+f.remaining+f.committed,0)>p.budget)
+  }).map(p=>p.id))
+  const list=risk?filtered.filter(p=>flagged.has(p.id)):filtered;
+  const totals=list.length?projectRollup({...list[0],woIds:[...new Set(list.flatMap(p=>p.woIds))]},ctx):null;
   return (
     <div className="space-y-4">
       <PageHeader title="Projects" sub="Group work orders into a project: owner, due date, milestones, budget and a wiki page."
@@ -74,6 +81,10 @@ function Projects() {
         {STATUSES.map((x) => <Chip key={x} active={st === x} onClick={() => setSt(x)} count={s.projects.filter((p) => p.status === x).length}>{x}</Chip>)}
         <Chip active={st === "all"} onClick={() => setSt("all")}>All</Chip>
       </div>
+      <section className="grid grid-cols-2 lg:grid-cols-5 gap-2">
+      <button className={"card text-left p-3 "+(risk?"ring-2 ring-primary":"")} aria-pressed={risk} onClick={()=>focusRisk(!risk)}><span className="label">At risk · {flagged.size} of {filtered.length}</span><strong className="block text-primary">{risk?"Clear filter":"Review risks →"}</strong></button>
+      {totals&&[["Invoiced",totals.invoiced],["Collected",totals.collected],["Direct costs",totals.cost],["Gross profit",totals.profit]].map(([label,n])=><div key={label} className="card p-3"><div className="label">{label}</div><strong className="text-lg num">{typeof n==="number"?money(n):"Incomplete"}</strong></div>)}
+      </section><p className="text-xs text-ink-2">Shared jobs counted once. Risks include delays, losses, forecast overruns and incomplete costs.</p>
       {edit&&<Sheet name="Edit projects" columns={["Name","Budget","Due"]} rows={list.map(p=>({id:String(p.id),label:"#"+p.id,cells:[p.name,String(p.budget??""),p.due||""]}))} validate={([name,n,d])=>!name.trim()||name.length>200?"Check name":n&&!validMoney(n)?"Invalid budget":!validDay(d)?"Use YYYY-MM-DD":""} save={rows=>rows.forEach(({id,cells})=>s.saveProject({...s.projects.find(p=>p.id===+id)!,name:cells[0],budget:cells[1]?+cells[1]:undefined,due:cells[2]||undefined}))}/>}
       {list.length === 0 ? <Empty>No projects here.</Empty> : (
         <div className="card overflow-x-auto">

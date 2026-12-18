@@ -51,6 +51,7 @@ export function SharedOffice({
   const can = useCan()("office.records");
   const s = useStore(),
     sync = useSync();
+  const [assigned,markAssigned]=useState<string[]>([]);
   const me = sync.user?.email ?? PERSONAS[s.persona].label;
   const key = "plenum:seen:" + sync.tenant?.id + ":" + me;
   const [link, linkTo] = useState("Company");
@@ -411,6 +412,11 @@ export function SharedOffice({
             </button>
             {open && (
               <>
+                {can&&PERSONAS[s.persona].personId&&<button className="btn btn-sm" disabled={assigned.includes(String(x.id))} onClick={()=>{
+                  const scope=origin(x);
+                  s.saveTask({text:(scope+" · "+x.title).slice(0,200),assigneeId:PERSONAS[s.persona].personId,done:false,...(/^(WO|QO) /.test(scope)?{woId:Number(scope.split(" ")[1])}:{})});
+                  markAssigned(prev=>[...prev,String(x.id)])
+                }}>{assigned.includes(String(x.id))?"Added to my tasks":"Add to my tasks"}</button>}
                 {revisions.has(x.scope) && (
                   <button
                     className="btn btn-sm"

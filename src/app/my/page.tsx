@@ -147,23 +147,32 @@ export default function MyJobs() {
   const open = mine.filter((x) => !today.includes(x) && x.r.status !== "Complete").sort((a, b) => (a.r.start ?? "z").localeCompare(b.r.start ?? "z"));
   const name = s.people.find((p) => p.id === me)?.name;
   // One job open at a time (T-51): the one you're on, else none until tapped.
-  const [openId, setOpenId] = useState<number | null>(() => mine.find(({ r }) => r.status === "Responding")?.r.id ?? null);
-  const card = ({ w, r }: { w: WorkOrder; r: Role }) => <JobCard key={r.id} w={w} r={r} open={openId === r.id} setOpen={(v) => setOpenId(v ? r.id : null)} />;
+  const [openId, setOpenId] = useState<string | null>(() => {
+    const active=mine.find(({r})=>r.status==="Responding");
+    return active?active.w.id+"-"+active.r.id:null;
+  });
+  const card = ({ w, r }: { w: WorkOrder; r: Role }) => {
+    const key=w.id+"-"+r.id;
+    return <JobCard key={key} w={w} r={r} open={openId === key} setOpen={(v) => setOpenId(v ? key : null)} />
+  };
 
   return (
-    <div className="max-w-xl mx-auto space-y-4">
+    <div className="max-w-xl mx-auto space-y-4 max-sm:[&_.btn]:min-h-11">
+      <nav aria-label="Job shortcuts" className="sticky top-0 z-10 card grid grid-cols-3 p-1 text-center sm:hidden">
+       <a className="py-3" href="#jobs-today">Today · {today.length}</a><a className="py-3" href="#jobs-next">Open · {open.length}</a><a className="py-3" href="#jobs-tools">Hours & tools</a>
+      </nav>
       <div>
         <h1 className="text-[22px] font-semibold tracking-tight">My jobs</h1>
         <p className="text-ink-2">{name} · {new Date().toLocaleDateString("en-CA", { weekday: "long", month: "short", day: "numeric" })}</p>
       </div>
-      <h2 className="label uppercase tracking-wide">Today ({today.length})</h2>
+      <h2 id="jobs-today" className="scroll-mt-28 label uppercase tracking-wide">Today ({today.length})</h2>
       {today.length === 0 && <p className="text-ink-3">Nothing scheduled today.</p>}
       {today.map(card)}
       <EndOfDay me={me} />
       {me != null && <MyTimeOff personId={me} />}
-      {open.length > 0 && <h2 className="label uppercase tracking-wide pt-2">Upcoming & open ({open.length})</h2>}
+      <div id="jobs-next" className="scroll-mt-28"/>{open.length > 0 && <h2 className="label uppercase tracking-wide pt-2">Upcoming & open ({open.length})</h2>}
       {open.map(card)}
-      {me != null && <HoursSummary personId={me} />}
+      <div id="jobs-tools" className="scroll-mt-28"/>{me != null && <HoursSummary personId={me} />}
       <RolePool />
       <DeviceCard />
     </div>

@@ -77,6 +77,11 @@ function EquipmentView() {
         <div className="mt-3"><MergeInto kind="equipment" keepId={e.id} /></div>
       </div>
 
+      <section className="card p-4 space-y-2"><h2 className="font-semibold">Equipment lifecycle</h2>
+      <p>Installed {e.installedYear||"year unknown"} · {history.length} service and quote records · {e.status||"Active"}</p>
+      {s.equipment.filter(x=>x.id===e.replacesId||x.replacesId===e.id).map(x=><Link className="block text-primary" key={x.id} href={"/equipment?id="+x.id}>{x.id===e.replacesId?"Replaces":"Replaced by"} {x.tag} →</Link>)}
+      {hasPerm(s,"office.records")&&e.status!=="Inactive"&&<label>Previous unit at this building<select className="field" value={e.replacesId||""} onChange={ev=>s.saveRecord("equipment",{id:e.id,replacesId:Number(ev.target.value)||undefined})}><option value="">No predecessor</option>{s.equipment.filter(x=>x.buildingId===e.buildingId&&x.status==="Inactive"&&x.id!==e.id&&!s.equipment.some(y=>y.id!==e.id&&y.replacesId===x.id)).map(x=><option key={x.id} value={x.id}>{x.tag} · {x.serial}</option>)}</select></label>}
+      {s.projects.filter(p=>p.woIds.some(i=>history.some(w=>w.id===i))).map(p=><Link key={p.id} className="block text-primary" href={"/projects?id="+p.id}>{p.name} · {p.status} →</Link>)}</section>
       <EquipmentSpecs key={`${e.id}-${JSON.stringify(e).length}`} e={e} />
       <EquipmentAssistant id={e.id} />
       <PendingWorkOnUnit e={e} />

@@ -223,10 +223,11 @@ export interface PortalData {
   buildings: { id: number; name: string; address: string }[];
   equipment?: { id: number; buildingId: number; building: string; tag: string; type: string; manufacturer?: string; model?: string; serial?: string; location?: string; lastService?: string }[];
   visits?: { woId: number; roleId: number; building: string; start: string; request: string; tech?: string; confirmedAt?: string; changeAsked?: string }[];
-  reports: { id: number; building: string; address: string; completedAt: string; request: string; workPerformed: string; techs: string[]; equipment: string[]; hours: number; signature?: { name: string; at: string; image: string }; notes?: { at: string; text: string }[]; files?: { id: number; name: string; mime: string }[] }[];
+  reports: { id: number; building: string; address: string; completedAt: string; request: string; workPerformed: string; techs: string[]; equipment: string[]; hours: number; signature?: { name: string; at: string; image: string }; notes?: { at: string; text: string }[]; files?: { id: number; name: string; mime: string; approved?:boolean }[] }[];
   invoices: { id: number; woId: number; date: string; status: "Sent" | "Paid"; building: string; po?: string; progress: boolean; lines: { kind: string; description: string; amount: number; qty?: number; rate?: number; noGst?: boolean }[]; subtotal: number; gstAmount?: number; note?: string; request?: string }[];
 }
 export const portal = {
+  approveFile:(id:number)=>call("/api/portal/files/"+id+"/approve",{method:"POST",body:"{}"}),
   get: (org?: number) => call<PortalData>(`/api/portal${org ? `?org=${org}` : ""}`),
   request: (r: { buildingId: number; description: string; urgency: string; preferred: string; name: string; phone: string }) =>
     call<{ id: number }>("/api/portal/requests", { method: "POST", body: JSON.stringify(r) }),
@@ -633,3 +634,13 @@ export const collaboration={
 };
 export type IncomingMail={uid:number;from:string;subject:string;date:string;body:string};
 export const incomingMail=()=>call<{connected:boolean;messages:IncomingMail[]}>("/api/mail/inbox");
+
+export const scanBill=(png:string)=>call<{text:string}>("/api/purchasing/scan",{method:"POST",body:JSON.stringify({png})});
+export const importPayments=()=>call<{rows:string[];checked:number}>("/api/qbo/payments");
+
+export async function qboSend(i:Invoice,customer:number,total:number){
+ const result=await call<{remote:string}>("/api/qbo/invoices/"+i.id,{method:"POST",body:JSON.stringify({version:(i as Invoice & {_v?:number})._v,customer,total})});
+ await pull();return result.remote
+}
+
+export const archiveEstimate=(id:number)=>call<ReturnType<typeof import("./advice").estimate>>("/api/estimate/"+id);

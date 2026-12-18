@@ -1,4 +1,5 @@
 "use client";
+import {QuoteHint} from "@/components/advice";
 import { StackLabels } from "@/components/stack-tables";
 import { AccountIssueBanner, PreAuthNote, WOBillingFields } from "@/components/contract-parties";
 import { BuildingLink } from "@/components/building-ui";
@@ -255,6 +256,8 @@ function QuoteFlow({ w }: { w: WorkOrder }) {
   const e = economics(w, L.contract(w.contractId)!, s.people, s.invoices);
   const missing = e.quote.missingCost;
   const steps: QuoteStatus[] = ["Draft", "Pricing", "Sent", "Approved"];
+  const [v, setV] = useState(w.quotedSellOverride != null ? String(w.quotedSellOverride) : "");
+  const dirty=v!==String(w.quotedSellOverride??"");
   const cur = w.quoteStatus ?? "Draft";
   const idx = cur === "Declined" ? 2 : steps.indexOf(cur);
   const canSend = !!me.canSendQuotes;
@@ -280,10 +283,10 @@ function QuoteFlow({ w }: { w: WorkOrder }) {
       <div className="flex flex-wrap gap-2 items-center">
         {cur === "Draft" && <>
           <button className="btn" onClick={() => s.setQuoteStatus(w.id, "Pricing")}><Calculator size={15} />Request pricing from coordinator</button>
-          <button className="btn btn-primary" disabled={!canSend || missing > 0} onClick={() => s.setQuoteStatus(w.id, "Sent")}><Send size={15} />Send to customer</button>
+          <button className="btn btn-primary" disabled={dirty || !canSend || missing > 0} onClick={() => s.setQuoteStatus(w.id, "Sent")}><Send size={15} />Send to customer</button>
         </>}
         {cur === "Pricing" && <>
-          <button className="btn btn-primary" disabled={!canSend || missing > 0} onClick={() => s.setQuoteStatus(w.id, "Sent")}><Send size={15} />Mark "Date Sent" → portal</button>
+          <button className="btn btn-primary" disabled={dirty || !canSend || missing > 0} onClick={() => s.setQuoteStatus(w.id, "Sent")}><Send size={15} />Mark "Date Sent" → portal</button>
           {canSend && missing > 0 && <span className="text-[12.5px]" style={{ color: "var(--warn)" }}>Fill {missing} missing cost(s) in Materials first</span>}
         </>}
         {cur === "Sent" && <>
@@ -302,7 +305,8 @@ function QuoteFlow({ w }: { w: WorkOrder }) {
         {!canSend && (cur === "Draft" || cur === "Pricing") && <span className="text-[12.5px] text-ink-3">Only senior techs and office can send quotes.</span>}
         {canSend && missing > 0 && cur === "Draft" && <span className="text-[12.5px]" style={{ color: "var(--warn)" }}>{missing} material cost(s) missing — request pricing or fill them in.</span>}
       </div>
-      {canSend && cur !== "Approved" && cur !== "Declined" && <QuotedPrice w={w} />}
+      {!canSend&&hasPerm(s,"office.records")&&["Draft","Pricing"].includes(cur)&&<QuoteHint w={w}/>}
+      {canSend && cur !== "Approved" && cur !== "Declined" && <QuotedPrice w={w} v={v} setV={setV} />}
       {w.pricingAlertAt && cur === "Pricing" && (
         <p className={clsx("mt-3 text-[12.5px]")} style={{ color: new Date(w.pricingAlertAt) < new Date() ? "var(--danger)" : "var(--text-3)" }}>
           Tech status alert fires {fmtDateTime(w.pricingAlertAt)} if pricing isn't done.
@@ -313,25 +317,28 @@ function QuoteFlow({ w }: { w: WorkOrder }) {
 }
 
 /** GPP "Sell Override": a lump-sum price for the quote instead of the calculated one (print, email and portal use it). */
-function QuotedPrice({ w }: { w: WorkOrder }) {
+function QuotedPrice({ w,v,setV }: { w: WorkOrder;v:string;setV:(v:string)=>void }) {
   const s = useStore(); const L = useLookups(); const c = L.contract(w.contractId)!;
   const calc = economics({ ...w, quotedSellOverride: undefined }, c, s.people, s.invoices).quote;
   const e = economics(w, c, s.people, s.invoices).quote;
-  const [v, setV] = useState(w.quotedSellOverride != null ? String(w.quotedSellOverride) : "");
+
   const [err, setErr] = useState("");
   const save = () => {
     const t = v.replace(/[$,\s]/g, "");
-    if (t === "") { setErr(""); if (w.quotedSellOverride != null) s.updateWO(w.id, { quotedSellOverride: undefined }); return; }
+    if (t === "") { setErr("");setV(""); if (w.quotedSellOverride != null) s.updateWO(w.id, { quotedSellOverride: undefined }); return; }
     const n = Number(t);
     if (!isFinite(n) || n < 0) { setErr("Enter an amount, e.g. 4850"); return; }
-    setErr(""); const r = Math.round(n * 100) / 100;
+    setErr(""); const r = Math.round(n * 100) / 100; setV(String(r));
     if (r !== w.quotedSellOverride) s.updateWO(w.id, { quotedSellOverride: r });
   };
   return (
     <div className="mt-3 pt-3 border-t border-line flex flex-wrap items-end gap-3">
+      {["Draft","Pricing"].includes(w.quoteStatus??"Draft")&&<QuoteHint w={w} onChoosePrice={price=>{setV(String(price));setErr("")}}/>}
+      {v!==String(w.quotedSellOverride??"")&&<button type="button" className="btn btn-sm" onClick={save}>Apply price</button>}
+      {v!==String(w.quotedSellOverride??"")&&<button className="btn btn-sm" onClick={()=>{setV(String(w.quotedSellOverride??""));setErr("")}}>Discard draft price</button>}
       <label className="block"><span className="label">Quoted price (override)</span>
         <input className="field mt-1 !w-36 num" inputMode="decimal" value={v} placeholder={money2(calc.sell)} aria-describedby="qp-help" aria-invalid={!!err}
-          onChange={(ev) => setV(ev.target.value)} onBlur={save} onKeyDown={(ev) => { if (ev.key === "Enter") save(); }} /></label>
+          onChange={(ev) => setV(ev.target.value)} onKeyDown={(ev) => { if (ev.key === "Enter") save(); }} /></label>
       <p id="qp-help" className="text-[12.5px] text-ink-3 pb-1.5">
         Calculated {money2(calc.sell)}.{w.quotedSellOverride != null ? <> Customer sees {money2(w.quotedSellOverride)}{e.margin != null ? ` · margin ${(e.margin * 100).toFixed(0)}%` : ""}. <button className="text-primary underline" onClick={() => { setV(""); s.updateWO(w.id, { quotedSellOverride: undefined }); }}>Use calculated</button></> : " Leave empty to quote the calculated price."}
       </p>
@@ -359,7 +366,7 @@ function Overview({ w }: { w: WorkOrder }) {
         </div>
       )}
       {w.invoiceOnly && <div className="card px-4 py-3 text-[13.5px]" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Invoice-only PM visit: billed at the profile's fixed price. Time and materials are not entered on this work order.</div>}
-      {w.kind === "QO" && <QuoteFlow w={w} />}
+      {w.kind === "QO" && <QuoteFlow key={w.id+"-"+w.quotedSellOverride} w={w} />}
       {w.kind === "QO" && <PmProposal w={w} />}
       <div className="card p-4 grid md:grid-cols-2 gap-4">
         <Field label="Customer request" className="md:col-span-2"><textarea className="field" value={w.customerRequest} onChange={up("customerRequest")} /></Field>
@@ -899,7 +906,7 @@ function ClassicMain({ w, goHistory }: { w: WorkOrder; goHistory: () => void }) 
         <WoAssistant w={w} />
         <details className="rounded-md"><summary className="btn btn-sm cursor-pointer list-none inline-flex" style={{ background: "var(--primary-soft)", color: "var(--primary)" }}>Detail Info</summary>
           <div className="space-y-3 mt-3">
-            {w.kind === "QO" && <QuoteFlow w={w} />}{w.kind === "QO" && <PmProposal w={w} />}
+            {w.kind === "QO" && <QuoteFlow key={w.id+"-"+w.quotedSellOverride} w={w} />}{w.kind === "QO" && <PmProposal w={w} />}
             <DocTextPicker w={w} /><SignaturePad w={w} /><SiteIssues w={w} /><SiteArticles w={w} />
             {w.kind === "WO" && <PendingWorkOnWO w={w} />}{w.kind === "WO" && <Checklists w={w} />}
             <Tasks woId={w.id} />

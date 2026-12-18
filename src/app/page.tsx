@@ -149,6 +149,13 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
         <LayoutSwitch layout="modern" setLayout={setLayout} className="" />
       </div>
 
+      {(()=>{const [label,count,href]={
+        dispatcher:["Unassigned jobs",d.unassigned.length,"/dispatch"],
+        coordinator:["Quotes to price",d.pricing.length,"/quotes"],
+        tech:["My active jobs",d.mine.length,"/my"],
+        manager:["Invoices waiting for review",d.review.length,"/invoices?review=1"],
+        ceo:["Projects in progress",s.projects.filter(p=>p.status==="Active").length,"/projects"]
+      }[persona];return <Link className="card flex items-center gap-4 p-4 hover:bg-primary-soft" href={String(href)}><strong className="text-primary text-3xl num">{count}</strong><span className="font-medium">{label}</span><span className="ml-auto text-primary">Review →</span></Link>})()}
       <GettingStarted />
       <Notices />
       <PendingNotes />

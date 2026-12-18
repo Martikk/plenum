@@ -102,6 +102,7 @@ export interface Building {
 }
 
 export interface Equipment {
+  replacesId?: number;
   id: number; buildingId: number; type: string; tag: string; manufacturer?: string; model?: string;
   /** Stamped by the server when the record is created. */
   createdAt?: string;

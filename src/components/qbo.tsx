@@ -3,10 +3,10 @@ import { useState } from "react";
 import { ChevronDown, ChevronUp, Download } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
-import { fmtDateTime, unitCode } from "@/lib/logic";
+import { invoiceTotal, fmtDateTime, unitCode } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { Field } from "@/components/ui";
-import { apiEnabled, qboPrepareReexport, qboStamp } from "@/lib/api";
+import { qboSend,apiEnabled, qboPrepareReexport, qboStamp } from "@/lib/api";
 import { DEFAULT_QBO, fmtQboDate, qboCardPaymentRows, qboCreditRows, qboCustomer, qboDue, qboHeldBack, qboInvoiceRows, QBO_CREDIT_HEADERS, QBO_INVOICE_HEADERS, QBO_PAYMENT_HEADERS, type QboCfg } from "@/lib/qbo";
 import type { Invoice, WorkOrder } from "@/lib/types";
 
@@ -58,6 +58,16 @@ export function QboExport({ collapsible = false }: { collapsible?: boolean } = {
         <button className="btn btn-sm" disabled={!invs.length} onClick={customersCsv}><Download size={13} />Customers</button>
         <button className="btn btn-sm btn-primary" disabled={!invs.length || busy} onClick={exportFiles}><Download size={13} />Export {invs.length - credits} invoice{invs.length - credits === 1 ? "" : "s"}{credits ? ` + ${credits} credit${credits === 1 ? "" : "s"}` : ""}</button>
       </div>
+      {apiEnabled&&can("invoices.edit")&&<details className="mt-3"><summary className="cursor-pointer text-primary">Create a QuickBooks invoice</summary>
+      <p className="text-ink-2 text-sm">Creates a receivable in the connected company. Review customer, GST and amount before sending. Only new sent invoices are eligible.</p>
+      {invs.filter(i=>i.status==="Sent"&&!i.credit&&!i.paidByCard&&!i.qboExportedAt&&!internal(i)).map(i=>{
+        const customer=qboCustomer(L.wo(i.woId),look),total=invoiceTotal(i,s.settings.gst);
+        return <div key={i.id} className="flex items-center gap-2 py-2 border-b border-line">#{i.id} · {customer?.name} · CAD {total.toFixed(2)}
+        <button disabled={busy||!customer} className="btn btn-sm ml-auto" onClick={async()=>{
+          if(!customer||!confirm("Create QuickBooks invoice #"+i.id+" for "+customer.name+" · CAD "+total.toFixed(2)+"?"))return;
+          setBusy(true);try{setMsg("Created QuickBooks invoice ID "+await qboSend(i,customer.id,total))}catch(e){setMsg((e as Error).message)}finally{setBusy(false)}
+        }}>Create in QuickBooks</button></div>
+      })}</details>}
       {again && <p className="text-[12px] mt-2" style={{ color: "var(--warn)" }}>Includes invoices already in QuickBooks — importing them again creates duplicates.</p>}
       {(held.unsent > 0 || held.internal > 0) && <p className="text-[12px] mt-2 text-ink-3" aria-label="Left out of this export">Left out: {[held.unsent ? `${held.unsent} approved invoice${held.unsent === 1 ? "" : "s"} not sent to the customer yet` : "", held.internal ? `${held.internal} on internal contracts` : ""].filter(Boolean).join(" · ")}.</p>}
       {msg && <p role="status" className="text-[12.5px] mt-2 text-ink-2">{msg}</p>}

@@ -1,0 +1,163 @@
+"use client";
+import { apiEnabled, archiveEstimate } from "@/lib/api";
+import { hasPerm } from "@/lib/perms";
+import { useMemo, useState, useEffect } from "react";
+import Link from "next/link";
+import type { Role, WorkOrder, Person } from "@/lib/types";
+import { useStore } from "@/lib/store";
+import { money2 } from "@/lib/logic";
+import { candidates, estimate } from "@/lib/advice";
+
+export function MatchTech({
+  staff,
+  role,
+  date,
+  hours,
+  pick,
+}: {
+  staff: Person[];
+  role: Role;
+  date: string;
+  hours: number;
+  pick: (pid: string, date: string, time: string) => void;
+}) {
+  const s = useStore();
+  const top = candidates(
+    role,
+    staff,
+    s.workOrders,
+    s.timeOff,
+    s.projects,
+    date,
+    hours,
+  );
+  return (
+    <div className="col-span-2 space-y-1">
+      <strong>Suggested technicians</strong>
+      <p className="label">
+        Skills first, then earliest opening and day load. Choose to fill the
+        form.
+      </p>
+      {top.map(({ p, day, time, matched, missing, load }, i) => (
+        <button
+          key={p.id}
+          type="button"
+          className="text-left w-full p-2 rounded-md bg-sunken hover:bg-primary-soft"
+          onClick={() => pick(String(p.id), day, time)}
+        >
+          <span className="font-semibold">
+            {i + 1}. {p.name}
+          </span>{" "}
+          · {day.slice(5)} {time}
+          <span className="block text-ink-2">
+            {matched.join(", ") || "Availability"} · {load.toFixed(1)}h booked
+            {missing.length ? " · Missing " + missing.join(", ") : ""}
+          </span>
+        </button>
+      ))}
+      {!top.length && (
+        <p>
+          No eligible opening in the next seven days, weekdays 08:00–16:00.
+          Review manually.
+        </p>
+      )}
+    </div>
+  );
+}
+export function QuoteHint({
+  w,
+  onChoosePrice,
+}: {
+  w: WorkOrder;
+  onChoosePrice?: (price: number) => void;
+}) {
+  const s = useStore();
+  const [archive, received] = useState<{
+    key: string;
+    result: ReturnType<typeof estimate>;
+  }>();
+  const key = JSON.stringify([
+    w.id,
+    w.customerRequest,
+    w.workRecommended,
+    w.equipmentIds,
+  ]);
+  const enabled = apiEnabled && hasPerm(s, "office.records");
+  useEffect(() => {
+    if (!enabled) return;
+    let current = true;
+    const timer = setTimeout(
+      () =>
+        archiveEstimate(w.id)
+          .then((result) => {
+            if (current) received({ key, result });
+          })
+          .catch(() => {
+            if (current) received(undefined);
+          }),
+      700,
+    );
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [w.id, enabled, key]);
+  const full = enabled && archive?.key === key ? archive.result : undefined;
+  const { matches, price, hours } = useMemo(
+    () => full ?? estimate(w, s),
+    [full, w, s],
+  );
+  const amounts = matches.map((x) => x.price);
+  return (
+    <div className="w-full rounded-lg bg-sunken p-3 text-ink-2 text-sm space-y-2">
+      <div className="flex flex-wrap gap-2 items-center">
+        <strong>Historical estimate</strong>
+        <span className="text-xs">
+          {full ? "Includes archive · saved scope" : "Loaded records only"}
+        </span>
+        {price != null && (
+          <>
+            <span className="num text-lg">{money2(price)}</span>
+            {hours != null && <span>{hours.toFixed(1)} h</span>}
+            {onChoosePrice && (
+              <button
+                type="button"
+                className="btn btn-sm ml-auto"
+                onClick={() => onChoosePrice(price)}
+              >
+                Fill price for review
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      <p>
+        {price == null
+          ? "Need at least 3 comparable records. Try adding equipment and work details."
+          : money2(Math.min(...amounts)) +
+            " – " +
+            money2(Math.max(...amounts)) +
+            " before tax · Median of " +
+            matches.length +
+            " similar records. Check scope and current rates."}
+      </p>
+      {!!matches.length && (
+        <details>
+          <summary className="cursor-pointer">
+            Compare source records ({matches.length})
+          </summary>
+          {matches.map((m) => (
+            <Link
+              key={m.id}
+              className="block py-1 hover:underline"
+              href={"/work-orders/view?id=" + m.id}
+            >
+              #{m.id} · {m.completed ? "Invoiced work" : "Approved quote"} ·{" "}
+              {money2(m.price)} · {m.common.slice(0, 4).join(", ")}
+            </Link>
+          ))}
+        </details>
+      )}
+    </div>
+  );
+}

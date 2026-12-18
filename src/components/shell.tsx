@@ -157,13 +157,16 @@ function PersonaSwitch() {
   );
 }
 
-function CommandSearch() {
+import {Inspector} from "./inspector";
+function CommandSearch({nav}:{nav:typeof NAV}) {
+  const [preview,show]=useState<{title:string;sub:string;href:string}|null>(null);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [idx, setIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
-  const { workOrders, buildings, contracts, orgs, people, equipment, persona } = useStore();
+  const { workOrders, buildings, contracts, orgs, people, equipment, projects, invoices,issues, persona } = useStore();
+  const office=useCan()("office.records");
   const meId = PERSONAS[persona]?.personId;
 
   useEffect(() => {
@@ -180,9 +183,12 @@ function CommandSearch() {
   // Groups: work orders, buildings, contracts, customers, people, equipment (T-33). "my" = my open work orders.
   const results = useMemo(() => {
     const s = q.trim().toLowerCase();
-    if (!s) return [];
+    if(!open)return [];
+    if(!s||s.startsWith(">")) {
+      const actions=office?[["New work order","/work-orders/new"],["New quote","/quotes/new"],["New project","/projects?new=1"],["New issue","/issues?new=1"]].filter(([label])=>label.toLowerCase().includes(s.slice(1).trim())).map(([title,href])=>({title,href,kind:"Create",sub:"Start a draft"})):[];
+      return [...actions,...nav.filter(x=>x.label.toLowerCase().includes(s.slice(1).trim())).map(x=>({href:x.href,title:x.label,sub:"Open workspace",kind:"Go to"}))];}
     const out: { href: string; title: string; sub: string; kind: string }[] = [];
-    const bOf = (id: number) => buildings.find((b) => b.id === id);
+    const index=new Map(buildings.map(b=>[b.id,b])); const bOf=(id:number)=>index.get(id);
     if (s === "my" || s === "mine") {
       for (const w of workOrders) if (!w.closed && w.roles.some((r) => r.personId === meId && r.status !== "Complete" && r.status !== "Declined"))
         out.push({ href: `/work-orders/view?id=${w.id}`, title: `${w.id} · ${bOf(w.buildingId)?.name}`, sub: w.customerRequest, kind: "Mine" });
@@ -200,6 +206,9 @@ function CommandSearch() {
     }
     const per: Record<string, number> = {};
     const push = (r: (typeof out)[number], cap = 6) => { per[r.kind] = (per[r.kind] ?? 0) + 1; if (per[r.kind] <= cap) out.push(r); };
+    if(nav.some(x=>x.href==="/issues"))for(const issue of issues)if((issue.id+" "+issue.title).toLowerCase().includes(s))push({title:issue.title,href:"/issues?id="+issue.id,kind:"Issue",sub:issue.status+" · "+issue.severity});
+    if(office)for(const i of invoices)if(("invoice "+i.id+" "+i.woId).includes(s))push({title:"Invoice #"+i.id,href:"/invoices?open="+i.id,kind:"Invoice",sub:i.status+" · WO #"+i.woId});
+    if(nav.some(x=>x.href==="/projects"))for(const p of projects)if((p.id+" "+p.name).toLowerCase().includes(s)) push({href:"/projects?id="+p.id,title:p.name,sub:p.status+" · "+(p.due||"No deadline"),kind:"Project"});
     for (const w of workOrders) {
       const b = bOf(w.buildingId);
       const hay = `${w.id} ${w.name} ${w.customerRequest} ${b?.address} ${b?.name} ${w.po ?? ""}`.toLowerCase();
@@ -214,16 +223,17 @@ function CommandSearch() {
     for (const p of people) if (`${p.name} ${p.email ?? ""} ${p.phone ?? ""} ${p.title ?? ""}`.toLowerCase().includes(s)) push({ href: `/people?id=${p.id}`, title: p.name, sub: [p.kind === "staff" ? "Staff" : "Contact", p.title, p.phone].filter(Boolean).join(" · "), kind: "Person" }, 4);
     for (const e of equipment) if (`${e.tag} ${e.serial ?? ""} ${e.model ?? ""}`.toLowerCase().includes(s)) push({ href: `/equipment?id=${e.id}`, title: `${e.tag} · ${e.type}`, sub: [bOf(e.buildingId)?.name, e.manufacturer, e.model].filter(Boolean).join(" · "), kind: "Equipment" }, 4);
     return out.slice(0, 24);
-  }, [q, workOrders, buildings, contracts, orgs, people, equipment, meId]);
+  }, [open,nav,office,issues,invoices,projects,q, workOrders, buildings, contracts, orgs, people, equipment, meId]);
 
   const go = (href: string) => { setOpen(false); router.push(href); };
 
   return (
     <>
+      {preview&&<Inspector record={preview} close={()=>show(null)} />}
       <button onClick={() => setOpen(true)}
         aria-label="Search" className="flex items-center gap-2 h-9 w-full min-w-0 max-w-md px-3 max-[399px]:w-auto max-[399px]:px-2.5 rounded-lg border border-line bg-raised text-ink-3 hover:border-line-strong">
         <Search size={15} />
-        <span className="flex-1 text-left truncate whitespace-nowrap max-[399px]:hidden"><span className="sm:hidden">Search</span><span className="hidden sm:inline">Search WO #, address, PO, contract…</span></span>
+        <span className="flex-1 text-left truncate whitespace-nowrap max-[399px]:hidden"><span className="sm:hidden">Search</span><span className="hidden sm:inline">Search records or type &gt; for commands</span></span>
         <span className="kbd hidden sm:inline">⌘K</span>
       </button>
       {open && (
@@ -233,7 +243,7 @@ function CommandSearch() {
               <Search size={16} className="text-ink-3" />
               <input ref={inputRef} value={q} onChange={(e) => { setQ(e.target.value); setIdx(0); }}
                 onKeyDown={(e) => {
-                  if (e.key === "ArrowDown") { e.preventDefault(); setIdx((i) => Math.min(i + 1, results.length - 1)); }
+                  if (e.key === "ArrowDown") { e.preventDefault(); setIdx((i) => Math.max(0,Math.min(i + 1, results.length - 1))); }
                   if (e.key === "ArrowUp") { e.preventDefault(); setIdx((i) => Math.max(i - 1, 0)); }
                   if (e.key === "Enter" && results[idx]) go(results[idx].href);
                 }}
@@ -242,16 +252,16 @@ function CommandSearch() {
             </div>
             <div className="max-h-[50vh] overflow-auto p-1">
               {q && results.length === 0 && <div className="p-6 text-center text-ink-3">No matches</div>}
-              {!q && <div className="p-4 text-ink-3 text-[13px]">One box instead of a 40-field search form. Matches work orders, buildings, contracts, customers, people and equipment tags. Type <button className="kbd" onClick={() => setQ("my")}>my</button> for your open work orders, or a customer name then <span className="kbd">-*</span> for their latest work order.</div>}
+              {!q && <div className="p-4 text-ink-3 text-[13px]">Type &gt; to jump to a page. Type <button className="kbd" onClick={() => setQ("my")}>my</button> for your open work orders, or a customer name then <span className="kbd">-*</span> for their latest work order.</div>}
               {results.map((r, i) => (
-                <button key={r.href + i} onMouseEnter={() => setIdx(i)} onClick={() => go(r.href)}
-                  className={clsx("w-full text-left px-3 py-2 rounded-md flex gap-3 items-start", i === idx && "bg-primary-soft")}>
+                <div key={r.href+i} className="flex items-center"><button onMouseEnter={() => setIdx(i)} onClick={() => go(r.href)}
+                  className={clsx("min-w-0 flex-1 text-left px-3 py-2 rounded-md flex gap-3 items-start", i === idx && "bg-primary-soft")}>
                   <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-3 w-20 shrink-0 pt-0.5">{r.kind}</span>
                   <span className="min-w-0">
                     <span className="block font-medium truncate">{r.title}</span>
                     <span className="block text-[12.5px] text-ink-3 truncate">{r.sub}</span>
                   </span>
-                </button>
+                </button>{r.kind!=="Go to"&&r.kind!=="Create"&&<button className="btn btn-sm" onClick={()=>{setOpen(false);show(r)}}>Preview</button>}</div>
               ))}
             </div>
           </div>
@@ -314,7 +324,7 @@ export function Shell({ children }: { children: ReactNode }) {
           ].map(([title, paths]) => {
             const items = nav.filter(item => paths.includes(item.href));
             if (!items.length) return null;
-            return <details key={String(title)} open>
+            return <details key={String(title)} open={title==="Workspace"||title==="Operations"||items.some(x=>x.href!=="/"&&path.startsWith(x.href))}>
               <summary className="cursor-pointer px-3 py-1.5 label">{title}</summary>
               {items.map(({ href, label, icon: Icon }) => {
             const active = href === "/" ? path === "/" : path.startsWith(href) || (href === "/quotes" && isQuotePath) || false;
@@ -341,7 +351,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="h-14 sticky top-0 z-30 bg-surface/90 backdrop-blur border-b border-line flex items-center gap-2 sm:gap-3 px-2 sm:px-4">
           <Link href="/" className="md:hidden" aria-label="Plenum home"><Logo /></Link>
-          <CommandSearch />
+          <CommandSearch nav={nav}/>
           <div className="flex-1" />
           {hydrated && <NewMenu />}
           {hydrated && <Notifications />}

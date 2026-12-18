@@ -21,15 +21,36 @@ export function Sheet({
     [undo, setUndo] = useState<Data[][]>([]),
     [err, setErr] = useState(""),
     [offset, setOffset] = useState(0);
+  const [filter, query] = useState(""),
+    [sort, order] = useState(0);
+  const visible = draft
+    .map((row, r) => ({ row, r, key: base?.[r] ?? row }))
+    .filter(({ key }) =>
+      [key.label, ...key.cells]
+        .join(" ")
+        .toLowerCase()
+        .includes(filter.toLowerCase()),
+    );
+  if (sort)
+    visible.sort(
+      (a, b) =>
+        Math.sign(sort) *
+        a.key.cells[Math.abs(sort) - 1].localeCompare(
+          b.key.cells[Math.abs(sort) - 1],
+          undefined,
+          { numeric: true },
+        ),
+    );
   function change(next: Data[]) {
     setUndo((prev) => [...prev.slice(-29), draft]);
     setDraft(next);
     setErr("");
   }
   function patch(r: number, c: number, values: string[][]) {
+    const pos = visible.findIndex((x) => x.r === r);
     if (
       values.some(
-        (v, i) => i + r >= draft.length || v.length + c > columns.length,
+        (v, i) => i + pos >= visible.length || v.length + c > columns.length,
       )
     ) {
       setErr(
@@ -39,10 +60,10 @@ export function Sheet({
     }
     const next = draft.slice();
     values.forEach((v, i) => {
-      const row = next[r + i],
+      const row = next[visible[pos + i].r],
         cells = row.cells.slice();
       cells.splice(c, v.length, ...v);
-      next[r + i] = { ...row, cells };
+      next[visible[pos + i].r] = { ...row, cells };
     });
     change(next);
   }
@@ -59,6 +80,8 @@ export function Sheet({
           setDraft(rows);
           setUndo([]);
           setOffset(0);
+          query("");
+          order(0);
           setErr("");
         }}
       >
@@ -87,6 +110,8 @@ export function Sheet({
           <button
             className="btn btn-sm"
             onClick={() => {
+              query("");
+              order(0);
               setOffset(Math.floor(draft.length / 100) * 100);
               change([
                 ...draft,
@@ -134,6 +159,42 @@ export function Sheet({
           Apply {changed.length} rows
         </button>
       </div>
+      <div className="flex flex-wrap gap-2 items-center my-2">
+        <input
+          className="field max-w-xs"
+          placeholder="Filter original rows"
+          aria-label="Filter original rows"
+          value={filter}
+          onChange={(e) => {
+            query(e.target.value);
+            setOffset(0);
+          }}
+        />
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(
+                visible
+                  .map(({ row }) =>
+                    row.cells
+                      .map((x) => x.replace(/[\t\r\n]/g, " "))
+                      .join("\t"),
+                  )
+                  .join("\n"),
+              );
+            } catch {
+              setErr("Clipboard unavailable");
+            }
+          }}
+        >
+          Copy {visible.length} rows
+        </button>
+        <span className="label">
+          Ctrl+D copies the cell above · Apply includes hidden changes
+        </span>
+      </div>
       {err && (
         <p role="alert" style={{ color: "var(--danger)" }}>
           {err}
@@ -144,16 +205,25 @@ export function Sheet({
           <thead className="sticky top-0 bg-surface z-10">
             <tr>
               <th className="p-2">Record</th>
-              {columns.map((c) => (
+              {columns.map((c, i) => (
                 <th className="p-2" key={c}>
-                  {c}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      order(
+                        sort === i + 1 ? -sort : sort === -i - 1 ? 0 : i + 1,
+                      );
+                      setOffset(0);
+                    }}
+                  >
+                    {c} {sort === i + 1 ? "↑" : sort === -i - 1 ? "↓" : "↕"}
+                  </button>
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {draft.slice(offset, offset + 100).map((row, j) => {
-              const r = offset + j;
+            {visible.slice(offset, offset + 100).map(({ row, r }, j) => {
               return (
                 <tr key={row.id}>
                   <th
@@ -185,6 +255,17 @@ export function Sheet({
                             setDraft(undo[undo.length - 1]);
                             setUndo(undo.slice(0, -1));
                             setErr("");
+                            return;
+                          }
+                          if (
+                            (e.ctrlKey || e.metaKey) &&
+                            e.key.toLowerCase() === "d"
+                          ) {
+                            e.preventDefault();
+                            if (offset + j)
+                              patch(r, c, [
+                                [visible[offset + j - 1].row.cells[c]],
+                              ]);
                             return;
                           }
                           if (e.key === "Escape")
@@ -226,7 +307,7 @@ export function Sheet({
           </tbody>
         </table>
       </div>
-      {draft.length > 100 && (
+      {visible.length > 100 && (
         <div className="flex gap-2 items-center">
           <button
             className="btn"
@@ -235,10 +316,11 @@ export function Sheet({
           >
             Previous 100
           </button>
-          {offset + 1}–{Math.min(offset + 100, draft.length)} of {draft.length}
+          {offset + 1}–{Math.min(offset + 100, visible.length)} of{" "}
+          {visible.length}
           <button
             className="btn"
-            disabled={offset + 100 >= draft.length}
+            disabled={offset + 100 >= visible.length}
             onClick={() => setOffset(offset + 100)}
           >
             Next 100

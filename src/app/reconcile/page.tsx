@@ -6,6 +6,7 @@ import { useCan } from "@/lib/perms";
 import { downloadCSV } from "@/lib/csv";
 import { columns, matchLedger } from "@/lib/reconcile";
 import { money2 } from "@/lib/logic";
+import {ImportBill,header} from "@/components/import-bill";
 import Link from "next/link";
 
 export default function Reconcile() {
@@ -43,6 +44,7 @@ export default function Reconcile() {
           </button>
         }
       />
+      <ImportBill approve={authorized} append={row=>set(prev=>(prev.trimEnd()||header)+"\n"+row)}/>
       <section className="card p-4 space-y-3">
         <p>
           Payment · transaction ID, date, invoice number and total including
