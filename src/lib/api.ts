@@ -621,3 +621,13 @@ export const aiEquipment = (id: number) => call<{ text: string; workOrders: numb
 export const geocodeBuildings = (ids: number[]) => call<{ id: number; found: boolean; lat?: number; lng?: number; label?: string; error?: string }[]>("/api/geo/buildings", { method: "POST", body: JSON.stringify({ ids }) });
 export const safetyPreview = () => call<{ provider: string; alerts: { kind: string; woId?: number; to: string[]; subject: string; body: string }[] }>("/api/safety/preview");
 export const autoMailPreview = () => call<{ provider: string; messages: { kind: string; woId?: number; to: string[]; subject: string; body: string }[] }>("/api/mail/auto/preview");
+
+export interface SharedEntry {
+ id:string;root:string;scope:string;category:"post"|"file";title:string;body:string;
+ created:string;author:string;revision?:number;data?:string;
+}
+export const collaboration={
+ list:()=>call<SharedEntry[]>("/api/collaboration"),
+ add:(entry:SharedEntry)=>call<SharedEntry>("/api/collaboration",{method:"POST",body:JSON.stringify(entry)}),
+ content:(id:string)=>call<{data:string}>("/api/collaboration/"+id)
+};

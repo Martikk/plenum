@@ -1,4 +1,5 @@
 "use client";
+import {Sheet} from "@/components/sheet";
 import { hasPerm } from "@/lib/perms";
 import { BuildingLink } from "@/components/building-ui";
 import Link from "next/link";
@@ -80,6 +81,7 @@ function WorkOrders() {
   return (
     <div>
       <PageHeader title="Work orders" sub="Status is derived from the roles on each work order." actions={hasPerm(s, "office.records") ? <Link className="btn btn-primary" href="/work-orders/new"><Plus size={15} />New work order</Link> : undefined} />
+      {hasPerm(s,"office.records")&&<Sheet name="Edit work orders" columns={["Customer PO","Urgency"]} rows={list.filter(({w})=>!w.closed).map(({w})=>({id:String(w.id),label:"#"+w.id,cells:[w.po||"",w.urgency]}))} validate={([po,u])=>po.length>100?"PO too long":!["High","Medium","Low"].includes(u)?"Choose High, Medium or Low":""} save={rows=>rows.forEach(({id,cells})=>s.updateWO(+id,{po:cells[0]||undefined,urgency:cells[1] as WorkOrder["urgency"]}))}/>}
       <div className="card">
         <div className="p-3 flex flex-wrap gap-2 items-center border-b border-line">
           <Chip active={f === "open"} onClick={() => setF("open")} count={count("open")}>Open</Chip>

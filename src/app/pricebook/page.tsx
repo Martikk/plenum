@@ -1,4 +1,5 @@
 "use client";
+import {Sheet,validMoney} from "@/components/sheet";
 import { useCan } from "@/lib/perms";
 import { useState } from "react";
 import { Plus, Trash2, Search } from "lucide-react";
@@ -69,6 +70,7 @@ export default function PriceBook() {
 
   return (
     <div className="space-y-4 max-w-5xl">
+      {canEdit&&<Sheet name="Edit price book" columns={["Name","SKU","Cost","Supplier"]} rows={list.map(p=>({id:String(p.id),label:"#"+p.id,cells:[p.name,p.sku||"",String(p.unitCost),p.vendor||""]}))} validate={([name,,cost])=>!name.trim()||name.length>200?"Check name":!validMoney(cost)||Number(cost)>1e6?"Invalid cost":""} save={rows=>rows.forEach(({id,cells})=>s.upsertPrice({...s.priceBook.find(p=>p.id===+id)!,name:cells[0],sku:cells[1],unitCost:+cells[2],vendor:cells[3]}))}/>}
       <PageHeader title="Price book" sub="Purchase costs (before tax) for common parts and materials. When a tech or coordinator adds a material with a matching name, the cost fills in automatically, so quotes don't go out with missing costs." actions={<LayoutSwitch layout="modern" setLayout={setLayout} className="" />} />
       <div className="card">
         <div className="p-3 border-b border-line flex flex-wrap items-center gap-2">

@@ -1,4 +1,5 @@
 "use client";
+import {RecordSheet} from "@/components/record-sheet";
 import { useCan, hasPerm } from "@/lib/perms";
 import { BuildingLink } from "@/components/building-ui";
 import { whenSaved } from "@/lib/api";
@@ -185,6 +186,7 @@ export function EquipmentList() {
           }}>Save unit</button>
         </div>
       )}
+      <RecordSheet kind="equipment" records={list}/>
       <div className="card">
         <div className="p-3 border-b border-line flex flex-wrap gap-2 items-center">
           <div className="relative flex-1 min-w-56 max-w-md"><Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />

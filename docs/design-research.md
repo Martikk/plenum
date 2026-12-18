@@ -50,3 +50,9 @@ Check trademark and domain availability before committing (plenum.app / getplenu
 | Schedule = resource timeline, text-only blocks | Same resource timeline (people know it) + backlog panel, drag-and-drop, status-coloured blocks, conflict ring, "now" line, skill checks |
 | GP% alert is a search filter (≥ / < 20%) | Margin meter everywhere, with a 20% threshold tick; a warning when costs are missing ("margin overstated") |
 | Invoice status dropdown | Review panel with automatic pre-send checks (PO, work performed, costs, $0, GP%) and actions (approve & send / changes / ask CEO / request PO) |
+
+## Project workspace review, December 2026
+
+The desktop project page previously ended around two thirds of the way across a 1666 pixel viewport. Keeping jobs and milestones beside the current operation leaves room to inspect details without navigating away. Smaller screens stack them in reading order. This follows the contextual layout principle in [Fluent drawer guidance](https://fluent2.microsoft.design/components/web/react/core/drawer/usage).
+
+[Asana Timeline](https://help.asana.com/s/article/managing-tasks-and-dependencies-with-timeline) informed the direct manipulation of dates and dependent tasks. Plenum shows a cascade control and retains manual date inputs. The [W3C grid pattern](https://www.w3.org/WAI/ARIA/apg/patterns/grid/) informed keyboard navigation. The implementation uses native tables and inputs, with Tab, vertical arrows, Enter and Escape. Screen reader validation remains a separate release check.

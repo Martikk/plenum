@@ -1,4 +1,5 @@
 "use client";
+import {RecordSheet} from "@/components/record-sheet";
 import { duplicateIds, dupKey, linkableOrgs, orgCategories, orgFamily, peopleAtOrg } from "@/lib/logic";
 import { useCan } from "@/lib/perms";
 import { whenSaved } from "@/lib/api";
@@ -52,6 +53,7 @@ function OrgList() {
           <button className="btn btn-primary" disabled={!n.name.trim()} onClick={() => { const id = s.saveRecord("org", { name: n.name.trim(), category: n.category, accountCode: n.accountCode || undefined }); whenSaved(() => { window.location.href = `/orgs?id=${id}`; }); }}>Save</button>
         </div>
       )}
+      <RecordSheet kind="org" records={list}/>
       <div className="card">
         <div className="p-3 border-b border-line"><div className="relative max-w-sm"><Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />
           <input className="field !pl-8" aria-label="Find organization" placeholder="Name, account code, category" value={q} onChange={(e) => setQ(e.target.value)} /></div>

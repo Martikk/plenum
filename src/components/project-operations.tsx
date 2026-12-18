@@ -1,4 +1,8 @@
 "use client";
+import { Resources } from "./resources";
+import { Financials } from "./financials";
+import { SharedOffice } from "./shared-office";
+import { Handover } from "./handover";
 import { ProjectFeed } from "./project-feed";
 import { ProjectRegister, ProjectTimeline } from "./project-controls";
 import Link from "next/link";
@@ -58,18 +62,21 @@ export function ProjectOperations({
   const href = (id: number) => `/work-orders/view?id=${id}`;
   return (
     <section className="card p-4 space-y-3" aria-label="Project operations">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="project-tabs">
         {[
           "Schedule",
           "Timeline",
+          "Resources",
           "Procurement",
           "Tasks",
           "Register",
-          ...(edit ? ["Activity", "Documents"] : []),
+          ...(edit
+            ? ["Financials", "Documents", "Discussion", "Activity", "Handover"]
+            : []),
         ].map((name) => (
           <button
             key={name}
-            className={view === name ? "btn btn-sm btn-primary" : "btn btn-sm"}
+            className="px-2 py-2"
             aria-pressed={view === name}
             onClick={() => setView(name)}
           >
@@ -89,6 +96,9 @@ export function ProjectOperations({
           incomplete.
         </p>
       )}
+      {edit && view === "Documents" && (
+        <SharedOffice docs scope={"Project " + project.id} />
+      )}
       {edit && (view === "Activity" || view === "Documents") && (
         <ProjectFeed
           key={project.id}
@@ -100,6 +110,14 @@ export function ProjectOperations({
             setView("Tasks");
           }}
         />
+      )}
+      {view === "Resources" && <Resources project={project} edit={edit} />}
+      {edit && view === "Financials" && <Financials project={project} />}
+      {edit && view === "Handover" && (
+        <Handover project={project} jobs={jobs} />
+      )}
+      {edit && view === "Discussion" && (
+        <SharedOffice scope={"Project " + project.id} />
       )}
       {view === "Timeline" && <ProjectTimeline project={project} edit={edit} />}
       {view === "Register" && <ProjectRegister project={project} edit={edit} />}

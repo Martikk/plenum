@@ -437,6 +437,8 @@ export default function Dispatch() {
                   : <div className="px-3 h-7 flex items-center text-[11.5px] font-semibold uppercase tracking-wide text-ink-3 bg-sunken/60 border-b border-line">{g}</div>}
                 {!(classic && folded.includes(g)) && list.map((p) => {
                   const mine = blocks.filter((b) => b.r.personId === p.id);
+                  const reserved=s.projects.filter(x=>x.status!=="Done"&&x.status!=="Cancelled").flatMap(x=>(x.allocations||[]).filter(a=>a.resource==="staff:"+p.id&&a.start<=ymd(day)&&a.end>=ymd(day)).map(a=>({hours:a.hours,name:x.name})));
+                  const held=reserved.reduce((sum,a)=>sum+a.hours,0);
                   const hours = mine.reduce((a, b) => a + (new Date(b.r.end!).getTime() - new Date(b.r.start!).getTime()) / 36e5, 0);
                   const allowed = canDropOn(p);
                   const off = offOn(s.timeOff, p.id, ymd(day));
@@ -446,7 +448,7 @@ export default function Dispatch() {
                         <Avatar initials={p.initials} size={26} />
                         <div className="min-w-0">
                           <div className="font-medium truncate flex items-center gap-1">{p.name}{!allowed && drag && <Lock size={11} className="text-ink-3" />}</div>
-                          <div className="text-[11.5px] text-ink-3 num">{hours.toFixed(1)}h booked{p.canSelfSchedule ? " · self" : ""}</div>
+                          <div className="text-[11.5px] text-ink-3 num">{hours.toFixed(1)}h booked{held>0&&<span className="text-primary" title={reserved.map(x=>x.name).join(", ")}> +{held}h held</span>}{p.canSelfSchedule ? " · self" : ""}</div>
                         </div>
                       </div>
                       <div data-lane={p.name}

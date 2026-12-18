@@ -1,4 +1,7 @@
 "use client";
+import { Gantt } from "./gantt";
+import { schedule } from "@/lib/planning";
+
 import { useState } from "react";
 import { useStore, useLookups } from "@/lib/store";
 import { money2, ymd } from "@/lib/logic";
@@ -41,8 +44,8 @@ export function ProjectRegister({ project, edit }: Props) {
       </div>
       {priced && (
         <p className="text-sm text-ink-2">
-          For tracking only. Recording acceptance does not change the contract,
-          issue an invoice or post to accounting.
+          Accepted changes update the project value. Create billing drafts in
+          Financials. No invoice is sent automatically.
         </p>
       )}
       {edit && entries.length < 1000 && (
@@ -169,18 +172,11 @@ export function ProjectRegister({ project, edit }: Props) {
 export function ProjectTimeline({ project, edit }: Props) {
   const s = useStore();
   const items = project.milestones;
-  const dates = items
-    .flatMap((m) => [m.start, m.due])
-    .filter((d): d is string => !!d)
-    .sort();
-  const first = dates[0],
-    last = dates[dates.length - 1];
-  const day = (v: string) => (Date.parse(v) - Date.parse(first)) / 86400000;
-  const span = last ? day(last) + 1 : 1;
+  const [cascade, setCascade] = useState(true);
   function update(id: number, patch: Partial<Milestone>) {
     s.saveProject({
       ...project,
-      milestones: items.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+      milestones: schedule(items, id, patch, cascade),
     });
   }
   function allowed(id: number, candidate: Milestone) {
@@ -197,15 +193,19 @@ export function ProjectTimeline({ project, edit }: Props) {
   return (
     <div className="space-y-3">
       {!items.length && <p>Add milestones below to build the timeline.</p>}
-      {first && (
-        <div className="flex justify-between label">
-          <span>{first}</span>
-          <span>{last}</span>
-        </div>
+      {edit && (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={cascade}
+            onChange={(e) => setCascade(e.target.checked)}
+          />
+          Shift dependent work when dates overlap
+        </label>
       )}
+      <Gantt items={items} edit={edit} update={update} />
       {items.map((m) => {
-        const start = m.start || m.due,
-          end = m.due || m.start;
+        const start = m.start || m.due;
         const prev = items.find((x) => x.id === m.afterId);
         return (
           <div key={m.id} className="space-y-1">
@@ -274,18 +274,6 @@ export function ProjectTimeline({ project, edit }: Props) {
                   ? " · Dates overlap"
                   : ""}
               </p>
-            )}
-            {start && end && (
-              <div className="h-3 rounded bg-sunken overflow-hidden">
-                <div
-                  className="h-full rounded"
-                  style={{
-                    marginLeft: (day(start) * 100) / span + "%",
-                    width: ((day(end) - day(start) + 1) * 100) / span + "%",
-                    background: m.done ? "var(--ok)" : "var(--primary)",
-                  }}
-                />
-              </div>
             )}
           </div>
         );

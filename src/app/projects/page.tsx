@@ -1,4 +1,6 @@
 "use client";
+import {Sheet,validDay,validMoney} from "@/components/sheet";
+import {revisedValue} from "@/lib/planning";
 import { ProjectOperations } from "@/components/project-operations";
 import { RecordFiles } from "@/components/record-files";
 import { linkableOrgs } from "@/lib/logic";
@@ -72,6 +74,7 @@ function Projects() {
         {STATUSES.map((x) => <Chip key={x} active={st === x} onClick={() => setSt(x)} count={s.projects.filter((p) => p.status === x).length}>{x}</Chip>)}
         <Chip active={st === "all"} onClick={() => setSt("all")}>All</Chip>
       </div>
+      {edit&&<Sheet name="Edit projects" columns={["Name","Budget","Due"]} rows={list.map(p=>({id:String(p.id),label:"#"+p.id,cells:[p.name,String(p.budget??""),p.due||""]}))} validate={([name,n,d])=>!name.trim()||name.length>200?"Check name":n&&!validMoney(n)?"Invalid budget":!validDay(d)?"Use YYYY-MM-DD":""} save={rows=>rows.forEach(({id,cells})=>s.saveProject({...s.projects.find(p=>p.id===+id)!,name:cells[0],budget:cells[1]?+cells[1]:undefined,due:cells[2]||undefined}))}/>}
       {list.length === 0 ? <Empty>No projects here.</Empty> : (
         <div className="card overflow-x-auto">
           <table className="w-full text-[13.5px]">
@@ -204,7 +207,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
           </section>);
   if (classic && p && !editing) return <ClassicCard icon={FolderKanban} id={p.id} title={p.name} sub={L.org(p.orgId)?.name} back={{ href: "/projects", label: "Projects" }} sections="Project sections" setLayout={classic}
     badges={<><ProjectBadge s={p.status} />{r.overdue && <span className="text-[12.5px]" style={{ color: "var(--danger)" }}>overdue</span>}</>}
-    actions={edit ? <><button className="btn btn-sm" onClick={() => setEditing(true)}><Pencil size={13} />Edit</button>
+    actions={edit ? <><button className="btn btn-sm" onClick={() => {setD({...cur});setEditing(true)}}><Pencil size={13} />Edit</button>
       <button className="btn btn-sm" onClick={copy}><Copy size={13} />Copy To New</button>
       <button className="btn btn-sm btn-ghost" aria-label="Delete project" onClick={() => { if (confirm(`Delete project "${p.name}"? Its work orders stay.`)) { s.removeProject(p.id); onDeleted(); } }}><Trash2 size={13} /></button></> : undefined}
     tabs={[
@@ -222,7 +225,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
           <CRow label="Work Orders Done"><RO>{r.done} / {r.wos.length}</RO></CRow>
           <CRow label="Hours (actual / quoted)"><RO>{r.hours.toFixed(1)} / {r.quotedHours.toFixed(1)}</RO></CRow>
           <CRow label="Cost to Date"><RO>{money(r.cost)}</RO></CRow>
-          <CRow label="Contract Value"><RO>{money(r.value)}</RO></CRow>
+          <CRow label="Contract Value"><RO>{money(revisedValue(cur,r.value))}</RO></CRow>
           <CRow label="Invoiced"><RO>{money(r.invoiced)}</RO></CRow>
           <CRow label="Budget"><RO>{r.budgetUsed == null ? "no budget" : `${pct(r.budgetUsed)} of ${money(p.budget!)}`}</RO></CRow>
           <CRow label="Updated"><RO>{fmtDate(p.updatedAt)} by {p.updatedBy}</RO></CRow>
@@ -235,7 +238,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
     ]} />;
 
   return (
-    <div className="space-y-4 max-w-5xl">
+    <div className="space-y-4 project-space">
       <Link href="/projects" className="text-[13px] text-ink-3 hover:text-primary inline-flex items-center gap-1"><ArrowLeft size={13} />All projects</Link>
       {editing ? (
         <section className="card p-4 space-y-3">
@@ -266,9 +269,9 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
       ) : p && (
         <section className="card p-4">
           <div className="flex flex-wrap items-start gap-3">
-            <FolderKanban className="text-ink-3 mt-1" size={20} />
+            <FolderKanban className="text-primary mt-1" size={20} />
             <div className="flex-1 min-w-60">
-              <h1 className="text-lg font-semibold flex items-center gap-2">{p.name} <ProjectBadge s={p.status} /></h1>
+              <h1 className="text-lg font-semibold flex items-center gap-2">{p.name} {!edit && <ProjectBadge s={p.status} />}</h1>
               <div className="text-[13px] text-ink-2">{L.org(p.orgId)?.name ?? "No customer"} · owner {L.person(p.ownerId)?.name ?? "—"} · {p.start ? fmtDate(p.start + "T12:00") : "no start"} → {p.due ? fmtDate(p.due + "T12:00") : "no due date"}
                 {r.overdue && <span className="ml-1" style={{ color: "var(--danger)" }}>· overdue</span>}</div>
               {parent && <div className="text-[13px]">Part of <Link className="text-primary" href={`/projects?id=${parent.id}`}>{parent.name}</Link></div>}
@@ -277,27 +280,29 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
             </div>
             {edit && <>
               <select className="field !w-auto !h-8 text-[13px]" aria-label="Project status" value={p.status} onChange={(e) => save({ status: e.target.value as ProjectStatus })}>{STATUSES.map((x) => <option key={x}>{x}</option>)}</select>
-              <button className="btn btn-sm" onClick={() => setEditing(true)}><Pencil size={13} />Edit</button>
+              <button className="btn btn-sm" onClick={() => {setD({...cur});setEditing(true)}}><Pencil size={13} />Edit</button>
               <button className="btn btn-sm" onClick={copy}><Copy size={13} />Copy To New</button>
               <button className="btn btn-sm btn-ghost" aria-label="Delete project" onClick={() => { if (confirm(`Delete project "${p.name}"? Its work orders stay.`)) { s.removeProject(p.id); onDeleted(); } }}><Trash2 size={13} /></button>
             </>}
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-4">
             {[["Work orders done", `${r.done} / ${r.wos.length}`], ["Hours (actual / quoted)", `${r.hours.toFixed(1)} / ${r.quotedHours.toFixed(1)}`], ["Cost to date", money(r.cost)],
-              ["Contract value", money(r.value)], ["Invoiced", money(r.invoiced)], ["Budget used", r.budgetUsed == null ? "no budget" : `${pct(r.budgetUsed)} of ${money(p.budget!)}`]].map(([k, v]) => (
-              <div key={k} className="rounded-lg bg-sunken p-2.5"><div className="label">{k}</div><div className="num font-semibold" style={k === "Budget used" && (r.budgetUsed ?? 0) > 1 ? { color: "var(--danger)" } : undefined}>{v}</div></div>))}
+              ["Contract value", money(revisedValue(cur,r.value))], ["Invoiced", money(r.invoiced)], ["Budget used", r.budgetUsed == null ? "no budget" : `${pct(r.budgetUsed)} of ${money(p.budget!)}`]].map(([k, v]) => (
+              <div key={k} className="border-l-2 border-line pl-3"><div className="label">{k}</div><div className="num text-lg font-semibold" style={k === "Budget used" && (r.budgetUsed ?? 0) > 1 ? { color: "var(--danger)" } : undefined}>{v}</div></div>))}
           </div>
         </section>
       )}
 
       {p && (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-4">
-          <div className="lg:col-span-2 min-w-0"><ProjectOperations project={p} jobs={r.wos} edit={edit} /></div>
-          {woSection}
-          {msSection}
-          {subSection}
+        <div className="project-layout">
+          <div className="min-w-0 space-y-4"><ProjectOperations key={p.id} project={p} jobs={r.wos} edit={edit} />
           {wikiSection}
           {p && <RecordFiles kind="project" id={p.id} />}
+          </div>
+          <aside className="min-w-0 space-y-4">
+          {woSection}
+          {msSection}
+          {subSection}</aside>
         </div>
       )}
     </div>

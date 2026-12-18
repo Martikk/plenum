@@ -1,4 +1,5 @@
 "use client";
+import {RecordSheet} from "@/components/record-sheet";
 import { BuildingLink } from "@/components/building-ui";
 import Link from "next/link";
 import { useLookups, useStore } from "@/lib/store";
@@ -52,6 +53,7 @@ function ModernContracts({ layout, setLayout }: { layout: Layout; setLayout: (l:
           {units.length > 0 && <select className="field !w-auto" aria-label="Business unit" value={bu} onChange={(e) => setBu(e.target.value)}><option value="">Any business unit</option>{units.map((u) => <option key={u}>{u}</option>)}</select>}
           <span className="text-ink-3 text-[12.5px] ml-auto">{list.length} of {s.contracts.length}</span>
         </div>
+      <RecordSheet kind="contract" records={list}/>
         <table className="tbl">
           <thead><tr><th>ID</th><th>Contract</th><th>Buildings</th><th className="text-right">Journeyman</th><th className="text-right">Mat. markup</th><th>Rules</th><th>Open WOs</th><th>Start</th></tr></thead>
           <tbody>

@@ -149,7 +149,7 @@ export function ProjectFeed({
       </div>
       {!apiEnabled ? (
         <p className="text-ink-2">
-          Local demo. Project notes and attachments require the API.
+          Project notes and attachments require the API for linked records. The document library saves demo revisions in this browser.
         </p>
       ) : (
         !remote && !error && <p role="status">Loading project records…</p>

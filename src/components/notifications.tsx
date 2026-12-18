@@ -14,7 +14,7 @@ const readSeen = (): Set<string> => { try { return new Set(JSON.parse(localStora
 
 /** Notifications are derived from current data per role; "seen" is remembered per login on the server (M-650), with
  *  this browser's copy as the fallback when offline or in the local demo. */
-export function Notifications() {
+export function Notifications({inline=false}:{inline?:boolean}={}) {
   const s = useStore();
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState<Set<string>>(new Set());
@@ -28,9 +28,15 @@ export function Notifications() {
   }, []);
   const remember = (next: Set<string>, added: string[]) => {
     setSeen(next); try { localStorage.setItem(KEY, JSON.stringify([...next].slice(-500))); } catch {}
+    window.dispatchEvent(new CustomEvent("plenum-alerts-read",{detail:next}));
     if (apiEnabled && added.length) seenNotes.add(added.slice(-100)).catch(() => {});
   };
 
+  useEffect(()=>{
+    const read=(e:Event)=>setSeen((e as CustomEvent<Set<string>>).detail);
+    window.addEventListener("plenum-alerts-read",read);
+    return ()=>window.removeEventListener("plenum-alerts-read",read);
+  },[]);
   const notes = useMemo(() => {
     const out: Note[] = [];
     const persona = s.persona; const me = PERSONAS[persona]?.personId;
@@ -127,16 +133,7 @@ export function Notifications() {
   const unread = notes.filter((n) => !seen.has(n.id)).length;
   const markAll = () => { const added = notes.map((n) => n.id).filter((x) => !seen.has(x)); remember(new Set([...seen, ...added]), added); };
 
-  return (
-    <div className="relative">
-      <button className="btn btn-ghost !px-2 relative" aria-label={`Notifications${unread ? ` (${unread} unread)` : ""}`} onClick={() => setOpen(!open)}>
-        <Bell size={17} />
-        {unread > 0 && <span className="absolute -top-0.5 -right-0.5 num text-[10.5px] font-semibold rounded-full min-w-4 h-4 px-1 grid place-items-center" style={{ background: "var(--danger)", color: "var(--primary-fg)" }}>{unread > 9 ? "9+" : unread}</span>}
-      </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 mt-1 w-[360px] max-w-[calc(100vw-24px)] card shadow-pop z-50 overflow-hidden">
+  const panel=(<div className={inline?"card overflow-hidden":"absolute right-0 mt-1 w-[360px] max-w-[calc(100vw-24px)] card shadow-pop z-50 overflow-hidden"}>
             <div className="flex items-center justify-between px-3 h-10 border-b border-line">
               <span className="font-semibold">Notifications</span>
               {unread > 0 && <button className="text-[12.5px] text-primary" onClick={markAll}>Mark all read</button>}
@@ -154,7 +151,18 @@ export function Notifications() {
                 </Link>
               ))}
             </div>
-          </div>
+          </div>);
+  if(inline)return panel;
+  return (
+    <div className="relative">
+      <button className="btn btn-ghost !px-2 relative" aria-label={`Notifications${unread ? ` (${unread} unread)` : ""}`} onClick={() => setOpen(!open)}>
+        <Bell size={17} />
+        {unread > 0 && <span className="absolute -top-0.5 -right-0.5 num text-[10.5px] font-semibold rounded-full min-w-4 h-4 px-1 grid place-items-center" style={{ background: "var(--danger)", color: "var(--primary-fg)" }}>{unread > 9 ? "9+" : unread}</span>}
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          {panel}
         </>
       )}
     </div>

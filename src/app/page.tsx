@@ -7,6 +7,7 @@ import { deriveStatus, economics, fmtDateTime, invoiceSubtotal, money, relTime, 
 import { orderQueue } from "@/lib/purchasing";
 import { materialStage, ymd } from "@/lib/logic";
 import { Notices } from "@/components/notices";
+import {Dashboard,Portfolio} from "@/components/dashboard";
 import { Tasks } from "@/components/tasks";
 import { PendingNotes } from "@/components/wo-extra";
 import { ActivityFeed, TechStatus } from "@/components/wave8";
@@ -152,15 +153,15 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
       <Notices />
       <PendingNotes />
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <Dashboard widgets={{
+        "Overview": (<div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <Stat href="/work-orders?f=Unassigned" icon={<Inbox size={17} />} label="Unassigned work orders" value={d.unassigned.length} tone="holding" />
         <Stat href="/dispatch" icon={<Truck size={17} />} label="On site now" value={d.onsite.length} tone="responding" />
         <Stat href="/quotes" icon={<Calculator size={17} />} label="Quotes need pricing" value={d.pricing.length} tone="incomplete" />
         <Stat href="/quotes" icon={<Send size={17} />} label="Awaiting customer" value={d.awaiting.length} tone="assigned" />
         <Stat href="/invoices?review=1" icon={<Eye size={17} />} label="Invoices to review" value={d.review.length} tone="posted" />
-      </div>
-
-      {d.risks.length > 0 && <Section title={`Check parts before visits today and tomorrow (${d.risks.length})`} action={<Link className="btn btn-sm" href="/purchasing">Purchasing</Link>}>
+      </div>),
+        "Parts risks": (d.risks.length > 0 && <Section title={`Check parts before visits today and tomorrow (${d.risks.length})`} action={<Link className="btn btn-sm" href="/purchasing">Purchasing</Link>}>
         <div className="max-h-60 overflow-auto">{d.risks.map(({w, start, parts}) =>
           <Link key={w.id} href={`/work-orders/view?id=${w.id}&tab=materials`} className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-line hover:bg-sunken">
             <span className="text-primary font-medium">#{w.id}</span>
@@ -168,23 +169,17 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
             <span className="truncate flex-1">{L.building(w.buildingId)?.name}</span>
             <span style={{color:"var(--warn)"}}>{parts.length} outstanding · {parts[0].status}</span>
           </Link>)}</div>
-      </Section>}
-      <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_1fr] gap-5 items-start">
-        <div className="space-y-5">
-          {queues[persona === "ceo" ? "manager" : persona]}
-          <Section title="Margin alerts" action={<span className="text-[12px] text-ink-3">GP below {Math.round(MARGIN_THRESHOLD * 100)}%{marginThresholdFor("Installation") !== MARGIN_THRESHOLD ? ` (installations ${Math.round(marginThresholdFor("Installation") * 100)}%)` : ""}</span>}>
+      </Section>),
+        "Work queue": (queues[persona === "ceo" ? "manager" : persona]),
+        "Projects": (<Portfolio/>),
+        "Margin alerts": (<Section title="Margin alerts" action={<span className="text-[12px] text-ink-3">GP below {Math.round(MARGIN_THRESHOLD * 100)}%{marginThresholdFor("Installation") !== MARGIN_THRESHOLD ? ` (installations ${Math.round(marginThresholdFor("Installation") * 100)}%)` : ""}</span>}>
             {d.lowMargin.length === 0 ? <p className="p-4 text-ink-3">All billable jobs at or above threshold.</p> :
               d.lowMargin.map((w) => {
                 const e = economics(w, L.contract(w.contractId)!, s.people, s.invoices);
                 return row(w, <><MarginMeter margin={e.actual.margin} /><span className="text-[12px] text-ink-3 num">{money(e.actual.totalCostPst)} cost · {money(e.actual.sell)} sell</span></>);
               })}
-          </Section>
-          <ActivityFeed />
-        </div>
-        <div className="space-y-5">
-        <Tasks mine title="My tasks & reminders" />
-        <TechStatus />
-        <Section title="Today's schedule" action={<Link href="/dispatch" className="text-primary text-[13px] font-medium inline-flex items-center gap-1"><CalendarClock size={14} />Board</Link>}>
+          </Section>),
+        "Schedule": (<Section title="Today's schedule" action={<Link href="/dispatch" className="text-primary text-[13px] font-medium inline-flex items-center gap-1"><CalendarClock size={14} />Board</Link>}>
           {d.todays.length === 0 ? <p className="p-4 text-ink-3">Nothing scheduled today.</p> :
             <ul>
               {d.todays.map(({ w, r }) => {
@@ -205,9 +200,11 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
                 );
               })}
             </ul>}
-        </Section>
-        </div>
-      </div>
+        </Section>),
+        "My tasks": (<Tasks mine title="My tasks & reminders" />),
+        "Technicians": (<TechStatus />),
+        "Activity": (<ActivityFeed />),
+      }}/>
 
       {d.onsite.length > 0 && (
         <p className="text-[12.5px] text-ink-3">

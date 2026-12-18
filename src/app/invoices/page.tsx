@@ -1,4 +1,5 @@
 "use client";
+import {RecordSheet} from "@/components/record-sheet";
 import { RecordFiles } from "@/components/record-files";
 import { AccountIssueBanner } from "@/components/contract-parties";
 import { BuildingLink } from "@/components/building-ui";
@@ -246,6 +247,7 @@ function InvoicesInner() {
         <label className="inline-flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={card} onChange={(e) => setCard(e.target.checked)} />Paid by card</label>
         <label className="inline-flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={notQbo} onChange={(e) => { setNotQbo(e.target.checked); if (e.target.checked) setF("all"); }} />Not yet in QuickBooks</label>
       </div>
+      <RecordSheet kind="invoice" records={list.filter(i=>i.status==="Draft"&&!i.qboExportedAt)}/>
       <div className="grid xl:grid-cols-[380px_1fr] gap-4 items-start">
         <div className="card overflow-hidden">
           {list.length === 0 ? <Empty>{f === "all" ? "No invoices yet." : f === "queue" ? "The review queue is empty." : `No invoices in ${f}.`}{(coOnly || card || notQbo || f !== "all") && <div className="mt-3"><button className="btn btn-sm" onClick={() => { setF("all"); setCoOnly(false); setCard(false); setNotQbo(false); }}>Clear filters</button></div>}</Empty> : list.map((i) => {

@@ -1,4 +1,5 @@
 "use client";
+import {RecordSheet} from "@/components/record-sheet";
 import { BuildingLink } from "@/components/building-ui";
 import Link from "next/link";
 import { Suspense, useState } from "react";
@@ -74,6 +75,7 @@ function Issues() {
         <select className="field !w-auto !h-8 ml-2" aria-label="Building" value={bld} onChange={(e) => setBld(e.target.value)}><option value="">All buildings</option>{s.buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
         {open.some((i) => i.severity === "Safety") && <span className="ml-auto text-[13px] inline-flex items-center gap-1" style={{ color: "var(--danger)" }}><AlertTriangle size={14} />{open.filter((i) => i.severity === "Safety").length} open safety issue(s)</span>}
       </div>
+      <RecordSheet kind="issue" records={list.filter(ISSUE_OPEN)}/>
       {list.length === 0 ? <Empty>No issues here.</Empty> : (
         <div className="card divide-y divide-line">
           {list.map((i) => (

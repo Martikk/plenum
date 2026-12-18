@@ -364,6 +364,7 @@ export interface WorkOrder {
 
 /** Maintenance profile → generates PM work orders in the listed months (GPP "Maint Profiles"). */
 export interface MaintProfile {
+  handoverKey?: string;
   id: number; name: string; contractId: number; buildingId: number;
   months: number[];            // 1–12
   hours: number;               // estimated hours per visit
@@ -449,7 +450,13 @@ export type ProjectItem = {
   state: "Open" | "Submitted" | "Accepted" | "Declined" | "Closed";
   due?: string; ownerId?: number; amountCents?: number;
 };
+export interface Reservation { id:string; resource:string; start:string; end:string; hours:number; note:string }
+export interface CostPlan {code:string; budget:number; committed:number; remaining:number}
 export interface Project {
+  allocations?:Reservation[];
+  forecast?:CostPlan[];
+  baseValue?:number;
+  handover?:{contract:number;month:number;interval:number;hours:number;tech:number;sites:number[]};
   register?: ProjectItem[];
   id: number; name: string; status: ProjectStatus; ownerId?: number; orgId?: number;
   start?: string; due?: string; budget?: number;

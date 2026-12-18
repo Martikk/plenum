@@ -1,4 +1,5 @@
 "use client";
+import {RecordSheet} from "@/components/record-sheet";
 import { SiteCodes } from "@/components/site-codes";
 import Link from "next/link";
 import { KeyRound, MapPin, Search, Wrench } from "lucide-react";
@@ -47,6 +48,7 @@ function Buildings({ layout, setLayout, id }: { layout: Layout; setLayout: (l: L
         <LocateAll />
         <Link href="/map" className="btn btn-sm ml-auto"><MapPin size={13} />Map</Link>
       </div>
+      <RecordSheet kind="building" records={list}/>
       {list.length === 0 && <div className="card"><Empty>No buildings match these filters.<div className="mt-3"><button className="btn btn-sm" onClick={() => { setQ(""); setOrg(""); setZone(""); setDupOnly(false); }}>Clear filters</button></div></Empty></div>}
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
         {list.map((b) => {

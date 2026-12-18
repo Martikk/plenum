@@ -1,4 +1,5 @@
 "use client";
+import {RecordSheet} from "@/components/record-sheet";
 import { HoursSummary } from "@/components/hours-summary";
 import { Tasks } from "@/components/tasks";
 import { hasPerm } from "@/lib/perms";
@@ -49,6 +50,7 @@ function PeopleList() {
           {(["all", "staff", "contact"] as const).map((k) => <Chip key={k} active={kind === k} onClick={() => setKind(k)} count={s.people.filter((p) => k === "all" || p.kind === k).length}>{k === "all" ? "All" : k === "staff" ? "Staff" : "Customer contacts"}</Chip>)}
           {dups.size > 0 && <Chip active={dupOnly} onClick={() => setDupOnly(!dupOnly)} count={dups.size}>Possible duplicates</Chip>}
         </div>
+      <RecordSheet kind="contact" records={list.filter(p=>p.kind==="contact"&&!p.anonymizedAt)}/>
         <table className="tbl">
           <thead><tr><th>Name</th><th>Title</th><th>Organization</th><th>Email</th><th>Phone</th></tr></thead>
           <tbody>{list.map((p) => (

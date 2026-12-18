@@ -29,6 +29,7 @@ import type { MaterialType, QuoteStatus, RoleStatus, RoleType, TimeType, WorkOrd
 import { SCHEDULE_COLORS, SKILLS, TECH_ROLES } from "@/lib/types";
 import type { Skill } from "@/lib/types";
 import { roleSkills } from "@/lib/logic";
+import {OfficeLinks} from "@/components/shared-office";
 import { WOFiles } from "@/components/files";
 import { CloseJob } from "@/components/close-job";
 import { EmailButton } from "@/components/email";
@@ -195,7 +196,7 @@ function WODetail() {
           {tab === "materials" && <Materials w={w} />}
           {tab === "time" && <Time w={w} />}
           {tab === "invoices" && <Billing w={w} />}
-          {tab === "files" && <WOFiles woId={w.id} linkedId={w.quoteId} />}
+          {tab === "files" && <><OfficeLinks scope={w.kind+" "+w.id}/><WOFiles woId={w.id} linkedId={w.quoteId} /></>}
           {tab === "history" && <HistoryPanel w={w} since={since} />}
         </div>
 
@@ -801,7 +802,7 @@ function ClassicWO({ w, since, setLayout }: { w: WorkOrder; since?: string | nul
       case "time": return <Time w={w} />;
       case "invoices": return <Billing w={w} />;
       case "past": return s.workOrders.some((x) => x.id !== w.id && x.buildingId === w.buildingId) ? <PastWork buildingId={w.buildingId} equipmentIds={w.equipmentIds} exclude={w.id} /> : <p className="text-ink-3 text-[13.5px]">No other work orders or quotes at this site.</p>;
-      case "history": return <div className="space-y-4"><HistoryPanel w={w} since={since} /><WOFiles woId={w.id} linkedId={w.quoteId} /></div>;
+      case "history": return <div className="space-y-4"><HistoryPanel w={w} since={since} /><><OfficeLinks scope={w.kind+" "+w.id}/><WOFiles woId={w.id} linkedId={w.quoteId} /></></div>;
     }
   };
   return (

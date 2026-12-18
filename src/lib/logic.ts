@@ -817,17 +817,21 @@ export function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng
 /** Roll-up of a project's work orders: progress, hours, cost, value, invoiced, budget use and late milestones. */
 export function projectRollup(p: Project, ctx: { workOrders: WorkOrder[]; contracts: Contract[]; people: Person[]; invoices: Invoice[] }, today = ymd(new Date())) {
   const wos = p.woIds.map((id) => ctx.workOrders.find((w) => w.id === id)).filter((w): w is WorkOrder => !!w);
-  let hours = 0, cost = 0, value = 0, invoiced = 0, quotedHours = 0;
+  const converted = new Set(wos.filter(w=>w.kind==="WO").map(w=>w.quoteId));
+  let hours = 0, cost = 0, value = 0, invoiced = 0, quotedHours = 0, labour=0, materials=0;
   for (const w of wos) {
     const c = ctx.contracts.find((k) => k.id === w.contractId); if (!c) continue;
     const e = economics(w, c, ctx.people, ctx.invoices);
+    if(w.kind==="QO"&&converted.has(w.id))continue;
+    labour+=e.actual.labourCost;
+    materials+=e.actual.matCostPst;
     hours += w.time.reduce((s, t) => s + t.hours, 0); quotedHours += w.quotedTime.reduce((s, t) => s + t.hours, 0);
     cost += e.actual.totalCostPst; invoiced += e.invoiced; value += billing(w, c, ctx.people, ctx.invoices).value;
   }
   const done = wos.filter((w) => w.closed || deriveStatus(w) === "Complete").length;
   const late = p.milestones.filter((m) => !m.done && m.due && m.due < today);
   const msDone = p.milestones.filter((m) => m.done).length;
-  return { wos, done, open: wos.length - done, hours, quotedHours, cost, value, invoiced, margin: invoiced > 0 ? (invoiced - cost) / invoiced : null,
+  return { wos, labour, materials, done, open: wos.length - done, hours, quotedHours, cost, value, invoiced, margin: invoiced > 0 ? (invoiced - cost) / invoiced : null,
     budgetUsed: p.budget ? cost / p.budget : null, late, msDone, overdue: !!p.due && p.due < today && p.status !== "Done" && p.status !== "Cancelled" };
 }
 

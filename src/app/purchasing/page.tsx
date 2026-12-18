@@ -1,4 +1,5 @@
 "use client";
+import {Sheet,validDay} from "@/components/sheet";
 import { orderQueue } from "@/lib/purchasing";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -105,6 +106,7 @@ export default function Purchasing() {
         })}
       </div>
 
+      {["order","onorder"].includes(tab)&&<Sheet name="Edit purchases" columns={["ETA","Order reference"]} rows={rows.filter(r=>!r.w.closed).map(r=>({id:key(r),label:"#"+r.w.id+" "+r.m.item,cells:[r.m.eta||"",r.m.orderRef||""]}))} validate={([date,ref])=>!validDay(date)?"Use YYYY-MM-DD":ref.length>100?"Reference too long":""} save={items=>items.forEach(({id,cells})=>{const [woId,matId]=id.split(":").map(Number);s.updateMaterials([{woId,matId}],{eta:cells[0]||undefined,orderRef:cells[1]||undefined})})}/>}
       {chosen.length > 0 && (
         <section className="card p-3 flex flex-wrap items-end gap-2" aria-label="Actions on selected lines">
           <span className="text-[13px] font-medium self-center">{chosen.length} selected</span>

@@ -1,4 +1,5 @@
 "use client";
+import {RecordSheet} from "@/components/record-sheet";
 import { RecordFiles } from "@/components/record-files";
 import { useCan } from "@/lib/perms";
 import { BuildingLink } from "@/components/building-ui";
@@ -164,6 +165,7 @@ function Maintenance({ layout, setLayout }: { layout: Layout; setLayout: (l: Lay
       )}
 
       {editing != null && s.profiles.find((p) => p.id === editing) && <div className="mb-4"><ProfileEditor key={editing} p={s.profiles.find((p) => p.id === editing)!} onClose={() => setEditing(null)} /></div>}
+      <RecordSheet kind="profile" records={s.profiles.filter(p=>!p.invoiceOnly)}/>
       {layout !== "classic" && <div className="card overflow-x-auto">
         <table className="tbl">
           <thead><tr><th>Profile</th><th>Contract · building</th><th>Months</th><th className="text-right">Hours</th><th>Tech</th><th>{M[month - 1]}</th><th>Active</th></tr></thead>

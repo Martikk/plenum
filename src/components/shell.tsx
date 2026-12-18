@@ -7,7 +7,7 @@ import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "
 import { ViewTracker } from "@/components/activity";
 import clsx from "clsx";
 import {
-  LayoutDashboard, CalendarRange, ClipboardList, FileText, Receipt, ScrollText, Building2, Search,
+  MessageSquare, LayoutDashboard, CalendarRange, ClipboardList, FileText, Receipt, ScrollText, Building2, Search,
   ShoppingCart, Sun, Moon, Monitor, RotateCcw, ChevronDown, Smartphone, CalendarClock, Settings as SettingsIcon, Globe, BarChart3, Tags, Wrench, Landmark, Users, ClipboardCheck, BookOpen, ShieldCheck,
 } from "lucide-react";
 import { PERSONAS, useHydrated, useStore, type Persona } from "@/lib/store";
@@ -45,6 +45,8 @@ const TECH_NAV = ["/my", "/map", "/dispatch", "/knowledge", "/help"];
 const NAV = [
   { href: "/", label: "Today", icon: LayoutDashboard },
   { href: "/my", label: "My jobs", icon: Smartphone },
+  {href:"/inbox",label:"Inbox",icon:MessageSquare,perm:"office.records" as const},
+  {href:"/documents",label:"Documents",icon:FolderKanban,perm:"office.records" as const},
   { href: "/dispatch", label: "Dispatch", icon: CalendarRange },
   { href: "/map", label: "Assignments map", icon: MapIcon },
   { href: "/work-orders", label: "Work orders", icon: ClipboardList },
@@ -303,7 +305,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </Link>
         <nav className="p-2 flex-1 space-y-0.5 overflow-y-auto">
           {[
-            ["Workspace", ["/", "/my", "/search"]],
+            ["Workspace", ["/", "/inbox", "/documents", "/my", "/search"]],
             ["Operations", ["/dispatch", "/map", "/work-orders", "/projects", "/maintenance", "/issues"]],
             ["Customers", ["/orgs", "/people", "/buildings", "/equipment", "/portal"]],
             ["Commercial", ["/quotes", "/contracts", "/purchasing", "/invoices", "/pricebook", "/exports"]],

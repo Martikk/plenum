@@ -1,4 +1,5 @@
 "use client";
+import { handoverRows } from "./planning";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { deferredStorage } from "./idbstore";
@@ -93,7 +94,7 @@ interface State extends Data {
   raisePmFees: (pct: number) => number[];
   /** Approved PM proposal → maintenance profile. Returns profile id. */
   proposalToProfile: (woId: number) => number;
-  createInvoice: (woId: number) => number;
+  createInvoice: (woId: number, lines?: Invoice["lines"]) => number;
   /** Progress invoice for pct% of the contract value, optionally withholding holdbackPct%. */
   createProgressInvoice: (woId: number, pct: number, holdbackPct: number) => number;
   /** Final invoice: full value less previous billing, plus release of held holdback. */
@@ -373,9 +374,9 @@ export const useStore = create<State>()(
           patchWO(woId, (x) => ({ ...x, closed: true, history: [hist("Change", `Maintenance profile #${id} created from approved PM proposal`), ...x.history] }));
           return id;
         },
-        createInvoice: (woId) => {
+        createInvoice: (woId, lines) => {
           const id = nextIdAbove(get().invoices.map((i) => i.id), ID_FLOOR.invoice);
-          set((s) => ({ invoices: [{ id, woId, date: ymd(new Date()), status: "Draft", progress: false, lines: [{ kind: "Work Noted Above", description: "Per work performed", amount: 0 }] }, ...s.invoices] }));
+          set((s) => ({ invoices: [{ id, woId, date: ymd(new Date()), status: "Draft", progress: !!lines, lines: lines ?? [{ kind: "Work Noted Above", description: "Per work performed", amount: 0 }] }, ...s.invoices] }));
           patchWO(woId, (w) => ({ ...w, history: [hist("Change", `Invoice ${id} created`), ...w.history] }));
           return id;
         },
@@ -567,7 +568,14 @@ export const useStore = create<State>()(
           const id = p.id ?? Math.max(0, ...get().projects.map((x) => x.id)) + 1;
           const now = new Date().toISOString(); const prev = get().projects.find((x) => x.id === id);
           const item: Project = { ...p, id, createdAt: prev?.createdAt ?? p.createdAt ?? now, updatedAt: now, updatedBy: me() };
-          set((s) => ({ projects: s.projects.some((x) => x.id === id) ? s.projects.map((x) => (x.id === id ? item : x)) : [...s.projects, item] }));
+          const st=get(), h=item.handover;
+          const jobs=st.workOrders.filter(w=>item.woIds.includes(w.id));
+          const contract=st.contracts.find(c=>c.active&&c.id===h?.contract&&(!item.orgId||c.orgId===item.orgId));
+          const create=item.status==="Done"&&h&&contract&&jobs.length===item.woIds.length&&
+            (prev?.status!=="Done"||prev.handover!==h);
+          let last=Math.max(700,...st.profiles.map(x=>x.id));
+          const newProfiles=create?handoverRows(item,jobs).filter(row=>contract.buildingIds.includes(row.buildingId)&&jobs.some(w=>w.buildingId===row.buildingId)&&!st.profiles.some(x=>x.handoverKey===row.handoverKey)).map(row=>({...row,id:++last,generated:[]})):[];
+          set((s) => ({ profiles:newProfiles.length?[...s.profiles,...newProfiles]:s.profiles, projects: s.projects.some((x) => x.id === id) ? s.projects.map((x) => (x.id === id ? item : x)) : [...s.projects, item] }));
           return id;
         },
         // Sub-projects of a deleted project move up to the top level.

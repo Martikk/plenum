@@ -1,4 +1,5 @@
 "use client";
+import {OfficeLinks} from "./shared-office";
 import { useCan } from "@/lib/perms";
 import { useCallback, useEffect, useState } from "react";
 import { FileText, Image as ImageIcon, Loader2, MessageSquarePlus, Paperclip, Trash2 } from "lucide-react";
@@ -30,11 +31,12 @@ export function RecordFiles({ kind, id, title = "Files & notes" }: { kind: Recor
     if (office) recordFiles.versions(kind, id).then(setChanges).catch(() => setChanges([]));
   }, [kind, id, office]);
   useEffect(() => { if (apiEnabled) void load(); }, [load]);
-  if (!apiEnabled) return null;
+  const links=office&&kind!=="project"?<OfficeLinks scope={kind[0].toUpperCase()+kind.slice(1)+" "+id}/>:null;
+  if (!apiEnabled) return links;
   const openFlagged = notes.filter((n) => n.flag && !n.resolvedAt).sort((a, b) => Number(b.flag === "alert") - Number(a.flag === "alert") || b.at.localeCompare(a.at));
   const open = async (f: FileRow) => window.open(await files.url(f.id), "_blank");
   return (
-    <section aria-label={title} className="card">
+    <section aria-label={title} className="card">{links}
       <div className="px-4 h-11 flex items-center gap-2 border-b border-line"><Paperclip size={15} /><h2 className="font-semibold">{title}</h2>
         <span className="text-ink-3 text-[12.5px]">{fl.length} file{fl.length === 1 ? "" : "s"} · {notes.length} note{notes.length === 1 ? "" : "s"}</span>
         {canAdd && (
