@@ -406,6 +406,7 @@ export function resolveOffline(useOffice: boolean) {
 function rememberServerCopies(data: Record<string, unknown>) {
   for (const [kind, coll] of Object.entries(VERSIONED)) for (const x of (data[coll!] as { id: number }[] | undefined) ?? []) serverCopies.set(`${kind}:${x.id}`, x);
 }
+export const waitingChanges=()=>Object.values(readOutbox()).map(({kind,id,at})=>({kind,id,at}))
 export const outboxSize = () => Object.keys(readOutbox()).length;
 
 /** Saves are queued per record so they reach the server in order; each one sends the latest local copy
@@ -586,9 +587,17 @@ export function startSync(onAuthRequired: () => void) {
   });
 
   useSync.getState().set({ queued: outboxSize() });
-  window.addEventListener("online", () => { flushOutbox().catch(() => {}); });
+  const recover=()=>{
+    const state=useSync.getState()
+    if(!state.ready||state.pending||!navigator.onLine||document.visibilityState==="hidden")return
+    if(outboxSize())void flushOutbox().catch(()=>{})
+    else if(state.offline)void pull(true).catch(()=>{})
+  }
+  window.addEventListener("online", recover)
+  document.addEventListener("visibilitychange",recover)
+  window.addEventListener("focus",recover)
   window.addEventListener("offline", () => useSync.getState().set({ offline: true }));
-  window.addEventListener("beforeunload", (e) => { if (useSync.getState().failed.length) e.preventDefault(); });
+  window.addEventListener("beforeunload", (e) => { if (useSync.getState().failed.length||useSync.getState().pending) e.preventDefault(); });
   setInterval(() => {
     if (document.visibilityState !== "visible" || useSync.getState().pending !== 0) return;
     if (outboxSize()) flushOutbox().catch(() => {}); else if (useSync.getState().failed.length) retryFailed().catch(() => {}); else pull(true).catch(() => {});
@@ -612,6 +621,11 @@ async function prepare(file: File): Promise<{ name: string; mime: string; data: 
 
 const blobCache = new Map<string, string>();
 export const files = {
+  downloadBlob: async (id:number)=>{
+    const res=await fetch(API_URL+"/api/files/"+id,{cache:"no-store",headers:{authorization:"Bearer "+getToken()}})
+    if(!res.ok)throw Error("Download failed · "+res.status)
+    return res.blob()
+  },
   archived: (woId: number) => call<{name:string; url:string}[]>(`/api/work-orders/${woId}/archived-files`),
   list: (woId: number) => call<FileRow[]>(`/api/work-orders/${woId}/files`),
   upload: async (woId: number, f: File, isPublic: boolean, draft?:{tenant:number;email:string;id:string}) => {

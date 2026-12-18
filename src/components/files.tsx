@@ -1,4 +1,5 @@
 "use client";
+import {SavedJobFiles} from "./saved-job-files";
 import OfflineFiles from "./offline-files";
 import { useCan } from "@/lib/perms";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -36,11 +37,11 @@ export function WOFiles({ woId, compact, linkedId }: { woId: number; compact?: b
       .catch(() => { if (active) setErr("Could not load archived files."); });
     return () => { active = false; };
   }, [woId, office, offline]);
-  const load = useCallback(() => { files.list(woId).then(setRows).catch((e) => setErr(e.message)); }, [woId]);
+  const load = useCallback(() => { if(!offline) files.list(woId).then(list=>{setRows(list);setErr(null)}).catch((e) => setErr(e.message)); }, [woId,offline]);
   useEffect(() => { if (apiEnabled) load(); }, [load]);
 
   if (!apiEnabled) return <p className="text-ink-3 text-[13px]">Photo and file upload needs the API backend.</p>;
-  if (offline) return <OfflineFiles woId={woId} refresh={load} />;
+  if (offline) return <><SavedJobFiles woId={woId}/><OfflineFiles woId={woId} refresh={load} /></>;
 
   const upload = async (list: FileList | null) => {
     if (!list?.length) return;
@@ -52,7 +53,7 @@ export function WOFiles({ woId, compact, linkedId }: { woId: number; compact?: b
 
   return (
     <div className={clsx(!compact && "card p-4")}>
-      <OfflineFiles woId={woId} refresh={load}/>
+      <SavedJobFiles woId={woId} rows={rows}/><OfflineFiles woId={woId} refresh={load}/>
       {office && archive?.id === woId && archive.rows.length > 0 && (
         <details className="mb-3 text-[13px]">
           <summary className="cursor-pointer font-medium">Archived files ({archive.rows.length}) · Office only</summary>

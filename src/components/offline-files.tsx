@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
 import { useSync, files } from "@/lib/api";
-type Draft = {
+export type Draft = {
   auto?: boolean;
   id: string;
   scope: string;
@@ -72,7 +72,7 @@ export default function OfflineFiles({
     lock(true);
     fail("");
     try {
-      await action();
+      await action();window.dispatchEvent(new Event("plenum-photo-change"));
       await reload();
     } catch (e) {
       fail(e instanceof Error ? e.message : "Could not store photo");
@@ -162,6 +162,11 @@ export default function OfflineFiles({
   );
 }
 
+export async function pendingPhotos(id:number,email:string){
+ const prefix=JSON.stringify([id,email]).slice(0,-1)+","
+ const drafts=await transact<Draft[]>("readonly",s=>s.index("scope").getAll(IDBKeyRange.bound(prefix,prefix+"\uffff")))
+ return drafts.filter(d=>{const [tenant,owner]=JSON.parse(d.scope);return tenant===id&&email===owner})
+}
 let sending = false;
 export function PhotoSync() {
   const { user, tenant, offline, ready } = useSync();
@@ -228,12 +233,12 @@ export function PhotoSync() {
     void sync();
     const timer = setInterval(sync, 60000);
     window.addEventListener("online", sync);
-    window.addEventListener("focus", sync);
+    window.addEventListener("focus", sync);window.addEventListener("plenum-retry-photos",sync);
     return () => {
       active = false;
       clearInterval(timer);
       window.removeEventListener("online", sync);
-      window.removeEventListener("focus", sync);
+      window.removeEventListener("focus", sync);window.removeEventListener("plenum-retry-photos",sync);
     };
   }, [email, id, ready, offline]);
   return message && ready ? (

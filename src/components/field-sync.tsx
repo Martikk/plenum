@@ -1,9 +1,20 @@
 "use client";
 import { useEffect, useState } from "react";
+import {
+  DownloadCloud,
+  CloudOff,
+  CloudCheck,
+  RefreshCw,
+  ChevronDown,
+} from "lucide-react";
+import { downloads, packJobs, fieldEvent } from "@/lib/field-files";
+import { pendingPhotos } from "./offline-files";
 import { deviceStorage } from "@/lib/idbstore";
-import { useStore } from "@/lib/store";
+import { PERSONAS, useStore } from "@/lib/store";
 import {
   apiEnabled,
+  waitingChanges,
+  retryFailed,
   pull,
   useSync,
   resolveOffline,
@@ -47,7 +58,79 @@ export function ConflictReview() {
     </details>
   );
 }
-export function FieldSync() {
+export function FieldSync({ jobs }: { jobs: number[] }) {
+  const { tenant, user, review } = useSync();
+  const [include, includeFiles] = useState(false),
+    [room, storage] = useState(""),
+    [photos, setPhotos] = useState<number[]>([]),
+    [saved, count] = useState(0),
+    [protectedStore, protect] = useState(false);
+  const email = user?.email,
+    id = tenant?.id;
+  useEffect(() => {
+    if (!id || !email || !apiEnabled) return;
+    let active = true;
+    async function refresh() {
+      try {
+        const [files, queue, info, keep] = await Promise.all([
+          downloads(),
+          pendingPhotos(id!, email!),
+          navigator.storage?.estimate?.(),
+          navigator.storage?.persisted?.(),
+        ]);
+        if (active) {
+          setPhotos(queue.map((d) => Number(JSON.parse(d.scope)[2])));
+          count(files.length);
+          if (info?.quota)
+            storage(
+              Math.floor(
+                (info.quota - (info.usage ?? 0)) / 1048576,
+              ).toLocaleString() + " MB available to this site",
+            );
+          protect(!!keep);
+        }
+      } catch {
+        if (active)
+          storage("Device storage unavailable. Reconnect before leaving.");
+      }
+    }
+    void refresh();
+    const events = [
+      fieldEvent,
+      "plenum-photo-change",
+      "plenum-photo-sent",
+      "focus",
+    ];
+    events.forEach((e) => window.addEventListener(e, refresh));
+    return () => {
+      active = false;
+      events.forEach((e) => window.removeEventListener(e, refresh));
+    };
+  }, [email, id]);
+  async function sync() {
+    check(true);
+    note("Checking connection…");
+    try {
+      if (queued) await flushOutbox();
+      if (useSync.getState().failed.length) await retryFailed();
+      if (!useSync.getState().queued) await pull(true);
+      window.dispatchEvent(new Event("plenum-retry-photos"));
+      const state = useSync.getState();
+      note(
+        state.offline
+          ? "Still offline. Changes remain on this device."
+          : state.review
+            ? "Review conflicting edits above."
+            : state.queued || state.failed.length
+              ? "Some changes still need attention."
+              : "Job records up to date.",
+      );
+    } catch (e) {
+      note((e as Error).message);
+    } finally {
+      check(false);
+    }
+  }
   const { queued, offline, pending, failed } = useSync();
   const stamp = useStore((s) => s.deviceSync);
   const [message, note] = useState(""),
@@ -78,9 +161,42 @@ export function FieldSync() {
       const saved = await deviceStorage.getItem(entry.name);
       if (!saved || JSON.parse(saved)?.state?.deviceSync?.at !== copy.at)
         throw Error("Could not verify the device copy. Check available space.");
-      note(
-        "Saved jobs verified on this device. Files and live updates require a connection.",
-      );
+      if (include) {
+        const fresh = useStore.getState();
+        const me = PERSONAS[fresh.persona]?.personId;
+        if (!me)
+          throw Error("Check the current technician before saving files.");
+        const ids = fresh.workOrders
+          .filter(
+            (w) =>
+              w.kind === "WO" &&
+              !w.closed &&
+              w.roles.some(
+                (r) =>
+                  r.personId === me &&
+                  r.status !== "Declined" &&
+                  (r.status === "Responding" ||
+                    (r.start &&
+                      new Date(r.start).toDateString() ===
+                        new Date().toDateString())),
+              ),
+          )
+          .map((w) => w.id);
+        const { count, failed } = await packJobs(ids, note);
+        note(
+          "Jobs verified · " +
+            count +
+            " files saved" +
+            (failed
+              ? " · " +
+                failed +
+                " downloads failed. Check those jobs before leaving."
+              : ""),
+        );
+      } else
+        note(
+          "Jobs verified on this device. Download any required files before leaving.",
+        );
     } catch (e) {
       note((e as Error).message);
     } finally {
@@ -99,50 +215,134 @@ export function FieldSync() {
         .catch(() => {});
   }, []);
   if (!apiEnabled) return null;
+  const changes = waitingChanges();
+  const blocked = offline || !!failed.length || !!review;
+  const Icon = offline
+    ? CloudOff
+    : pending || checking
+      ? RefreshCw
+      : CloudCheck;
   return (
-    <details className="card p-3 text-sm space-y-2">
-      <summary className="cursor-pointer">
-        {offline
-          ? "Offline"
-          : pending
-            ? "Saving…"
-            : failed.length
-              ? "Needs attention"
-              : "Online"}{" "}
-        · {queued} {queued === 1 ? "change" : "changes"} waiting ·{" "}
-        {cached ? "Jobs page cached" : "Checking offline access"}
+    <details className="card group text-sm">
+      <summary className="cursor-pointer flex items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
+        <Icon
+          size={21}
+          style={{ color: blocked ? "var(--warn)" : "var(--ok)" }}
+        />
+        <div className="flex-1 min-w-0">
+          <b>
+            {offline
+              ? "Offline"
+              : review || failed.length
+                ? "Sync needs attention"
+                : pending
+                  ? "Saving…"
+                  : "Online"}
+          </b>
+          <span className="text-ink-2">
+            {" "}
+            · {queued} {queued === 1 ? "change" : "changes"} waiting
+            {photos.length ? " · " + photos.length + " photos" : ""}
+          </span>
+          <div className="text-ink-2 text-xs mt-1">
+            {cached ? "Jobs page cached" : "Checking offline access"}
+            {stamp
+              ? " · Updated " +
+                new Date(stamp.at).toLocaleString("en-CA", {
+                  month: "short",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })
+              : ""}
+          </div>
+        </div>
+        <ChevronDown size={18} className="group-open:rotate-180 text-ink-2" />
       </summary>
-      {stamp && <p>Last refresh · {new Date(stamp.at).toLocaleString()}</p>}
-      <button
-        className="btn"
-        disabled={
-          !cached ||
-          offline ||
-          !!queued ||
-          !!pending ||
-          checking ||
-          !!failed.length
-        }
-        onClick={prepare}
-      >
-        Prepare for offline work
-      </button>
-      {message && <p role="status">{message}</p>}
-      <p>
-        Open My jobs online before leaving. Keep this account signed in. Private
-        photos sync separately when Plenum is open with a connection.
-      </p>
-      <p>
-        Install on your phone using Share → Add to Home Screen on iPhone or
-        Install app in the Android browser menu.
-      </p>
-      <button
-        className="btn"
-        disabled={!queued || !!pending}
-        onClick={() => void flushOutbox()}
-      >
-        Retry sync
-      </button>
+      <div className="border-t border-line p-4 space-y-3">
+        <h3 className="font-semibold">Offline work</h3>
+        <p className="text-ink-2">
+          {new Set(jobs).size} jobs today · {saved} files on device
+        </p>
+        {jobs.length > 0 && (
+          <label className="flex gap-2 items-center min-h-11">
+            <input
+              type="checkbox"
+              className="size-5"
+              checked={include}
+              onChange={(e) => includeFiles(e.target.checked)}
+            />
+            Include today’s photos and PDFs for 24 hours
+          </label>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button
+            className="btn btn-primary"
+            disabled={!cached || blocked || !!queued || !!pending || checking}
+            onClick={prepare}
+          >
+            <DownloadCloud size={16} />
+            Prepare for offline work
+          </button>
+          <button
+            className="btn"
+            disabled={!!pending || checking}
+            onClick={sync}
+          >
+            <RefreshCw size={16} />
+            Sync now
+          </button>
+        </div>
+        {message && <p role="status">{message}</p>}
+        {(queued > 0 || photos.length > 0) && (
+          <div className="max-h-48 overflow-auto border-t border-line pt-2">
+            <b>Waiting to sync</b>
+            {changes.map((c, i) => (
+              <p key={i} className="py-1">
+                {c.kind === "work-orders" ? "Work order" : c.kind} #{c.id} ·{" "}
+                {new Date(c.at).toLocaleTimeString()}
+              </p>
+            ))}
+            {Array.from(new Set(photos)).map((job) => (
+              <p key={job}>
+                #{job} · {photos.filter((x) => x === job).length} private photos
+              </p>
+            ))}
+          </div>
+        )}
+        <p className="text-ink-2 text-xs">
+          {room}
+          {protectedStore ? " · Persistent storage on" : ""}
+        </p>
+        {!protectedStore &&
+          typeof navigator !== "undefined" &&
+          navigator.storage?.persist && (
+            <button
+              className="btn"
+              onClick={async () => {
+                const ok = await navigator.storage.persist().catch(() => false);
+                protect(ok);
+                note(
+                  ok
+                    ? "Persistent storage enabled."
+                    : "The browser did not grant persistent storage. Sync regularly.",
+                );
+              }}
+            >
+              Request persistent storage
+            </button>
+          )}
+        <p className="text-ink-2 text-xs">
+          Use a trusted device. Stay signed in and reopen Plenum to finish
+          uploads after reconnecting. Saved files expire after 24 hours.
+        </p>
+        <a
+          href="#field-install"
+          className="inline-flex items-center min-h-11 text-primary"
+        >
+          Install on iPhone, iPad or Android ↓
+        </a>
+      </div>
     </details>
   );
 }

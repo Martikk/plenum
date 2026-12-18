@@ -156,6 +156,8 @@ export default function MyJobs() {
 
 function JobList() {
   const visit = useSearchParams().get("visit");
+  const [query,filter]=useState("")
+  const search=query.trim().toLowerCase()
   const s = useStore();
   const me = PERSONAS[s.persona]?.personId;
   const mine = s.workOrders.filter((w) => w.kind === "WO" && !w.closed).flatMap((w) =>
@@ -164,6 +166,13 @@ function JobList() {
   const today = mine.filter(({ r }) => isToday(r.start) || r.status === "Responding").sort((a, b) => (a.r.start ?? "").localeCompare(b.r.start ?? ""));
   const open = mine.filter((x) => !today.includes(x) && x.r.status !== "Complete").sort((a, b) => (a.r.start ?? "z").localeCompare(b.r.start ?? "z"));
   const name = s.people.find((p) => p.id === me)?.name;
+  const sites=new Map(s.buildings.map(b=>[b.id,b]))
+  const matches=({w}:{w:WorkOrder})=>{
+    if(!search)return true
+    const b=sites.get(w.buildingId)
+    return [w.id,w.name,w.customerRequest,b?.name,b?.address,b?.city].join(" ").toLowerCase().includes(search)
+  }
+  const todayShown=today.filter(matches),openShown=open.filter(matches)
   // One job open at a time (T-51): the one you're on, else none until tapped.
   const [openId, setOpenId] = useState<string | null>(() => {
     const active=mine.find(({r})=>r.status==="Responding");
@@ -186,7 +195,7 @@ function JobList() {
   };
 
   return (
-    <div className="max-w-xl mx-auto space-y-4 max-sm:[&_.btn]:min-h-11">
+    <div className="max-w-6xl mx-auto space-y-4 [container-type:inline-size] [&_.btn]:min-h-11">
       <nav aria-label="Job shortcuts" className="sticky top-0 z-10 card grid grid-cols-3 p-1 text-center sm:hidden">
        <a className="py-3" href="#jobs-today">Today · {today.length}</a><a className="py-3" href="#jobs-next">Open · {open.length}</a><a className="py-3" href="#jobs-tools">Hours & tools</a>
       </nav>
@@ -194,17 +203,23 @@ function JobList() {
         <h1 className="text-[22px] font-semibold tracking-tight">My jobs</h1>
         <p className="text-ink-2">{name} · {new Date().toLocaleDateString("en-CA", { weekday: "long", month: "short", day: "numeric" })}</p>
       </div>
-      <FieldSync/>
-      <h2 id="jobs-today" className="scroll-mt-28 label uppercase tracking-wide">Today ({today.length})</h2>
+      <div className="field-workspace"><div className="space-y-4 min-w-0">
+      <FieldSync jobs={today.map(x=>x.w.id)}/>
+      <input type="search" className="field !h-11" value={query} onChange={e=>filter(e.target.value)} aria-label="Search my jobs" placeholder="Search job number, address or work…"/>
+      <h2 id="jobs-today" className="scroll-mt-28 label uppercase tracking-wide">Today ({todayShown.length})</h2>
       {today.length === 0 && <p className="text-ink-3">Nothing scheduled today.</p>}
-      {today.map(card)}
+      {search&&!todayShown.length&&!openShown.length&&<p role="status">No matching jobs on this device.</p>}
+      {todayShown.map(card)}
+
+      <div id="jobs-next" className="scroll-mt-28"/>{open.length > 0 && <h2 className="label uppercase tracking-wide pt-2">Upcoming & open ({openShown.length})</h2>}
+      {openShown.map(card)}
+      </div><div className="space-y-4 min-w-0">
+      <h2 id="jobs-tools" className="scroll-mt-28 label uppercase tracking-wide">Hours & tools</h2>
       <EndOfDay me={me} />
       {me != null && <MyTimeOff personId={me} />}
-      <div id="jobs-next" className="scroll-mt-28"/>{open.length > 0 && <h2 className="label uppercase tracking-wide pt-2">Upcoming & open ({open.length})</h2>}
-      {open.map(card)}
-      <div id="jobs-tools" className="scroll-mt-28"/>{me != null && <HoursSummary personId={me} />}
+      {me != null && <HoursSummary personId={me} />}
       <RolePool />
-      <DeviceCard />
+      <div id="field-install" className="scroll-mt-28"><DeviceCard /></div></div></div>
     </div>
   );
 }

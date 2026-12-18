@@ -181,11 +181,11 @@ function analyse(s: Store, rows: Entry[], rates: Entry[], day: string) {
     const corrected = w.time
       .filter((t) => applied.has("LAB-" + w.id + "-" + t.id))
       .reduce((n, t) => n + t.hours, 0);
-    if (h && h > corrected + 1e-6)
+    if (h && Math.abs(h-corrected)>1e-6)
       add(
         "Labour",
         Number((h - corrected).toFixed(4)) +
-          " imported hours with zero recorded cost",
+          (h<0?" h · negative time adjustment with zero cost. Verify the reversal.":" imported hours with zero recorded cost"),
       );
     for (const m of w.materials) {
       const ref = "#" + w.id + " / " + m.id;
@@ -449,7 +449,7 @@ export default function Finance({
           unbilled · {dollars(wip.reduce((n, w) => n + w.held, 0))} retained
         </summary>
         <p className="od-note">
-          Loaded completed billable jobs · estimates before tax less issued
+          Estimate only. Loaded completed billable jobs · expected amounts before tax less issued
           progress billings. Draft invoices still count as unbilled. Review
           imported jobs and credits before invoicing.
         </p>
@@ -473,7 +473,7 @@ export default function Finance({
         <summary className="cursor-pointer">
           Financial controller ·{" "}
           {projects.filter((p) => p.net !== null && p.net < 0).length} current
-          losses · {warnings.length} cost anomalies ·{" "}
+          losses · {warnings.length} {warnings.length===1?"cost anomaly":"cost anomalies"} ·{" "}
           {projects.filter((p) => (forecast(p) ?? 0) < 0).length} forecast
           losses
         </summary>
@@ -552,6 +552,8 @@ export default function Finance({
             zero-cost hours and a dated Payroll cost qualify. Review mixed and
             shared jobs manually. The original import stays intact.
           </p>
+          {rates&&!dated&&<p className="od-note">No dated rates in Payroll. <a className="text-primary underline" href="/operations?area=Time">Review pay history</a> before applying any adjustments.</p>}
+          {failed&&<p role="alert">Payroll history unavailable. Refresh before reviewing costs.</p>}
           <div className="max-h-80 overflow-auto">
             {suggestions.map((f) => (
               <div key={f.Reference} className="fc-line py-2">

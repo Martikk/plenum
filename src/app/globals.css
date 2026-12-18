@@ -233,3 +233,13 @@ main div:has(>[role=tablist].flex-1){background:var(--surface);padding:8px;borde
 .classic-search h1,.classic-home h1{letter-spacing:-.025em}
 main :is(.classic-search,.classic-card,.classic-home) .tbl th{font-weight:600;color:var(--text-2)}
 @media(max-width:640px){.classic-card .grid>div{min-width:0}.classic-panel{padding:12px}.classic-home [role=tablist],.classic-card [role=tablist]{flex-wrap:nowrap;overflow:auto}}
+
+.field-workspace {display:grid;grid-template-columns:minmax(0,1fr);gap:1.25rem;align-items:start;overflow-wrap:anywhere}
+@container (min-width: 760px) {
+  .field-workspace {grid-template-columns:minmax(0,1fr) minmax(290px,33%)}
+}
+@media(pointer:coarse){
+  .field-workspace :is(input,select,textarea){font-size:16px}
+  .field-workspace :is(button,select,input:not([type=checkbox])){min-height:48px}
+  .field-workspace {padding-bottom:env(safe-area-inset-bottom)}
+}
