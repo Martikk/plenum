@@ -214,3 +214,22 @@ main :is(button,a,summary):focus-visible{outline:2px solid var(--focus);outline-
 main .tbl th{font-variant-numeric:tabular-nums;background:var(--sunken)}
 main .tbl td{font-variant-numeric:tabular-nums}
 @media(max-width:640px){main .btn,.project-tabs button{min-height:40px}.page-heading>*{min-width:0;max-width:100%}}
+.legacy-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:12px 18px;align-items:end}
+.legacy-filters>div.grid{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:0;min-width:0}
+.legacy-filters>div.grid>div{max-width:none;min-width:0}
+.legacy-filters :is(input,select){min-width:0}
+.legacy-filters label{padding:0;text-align:left}
+.legacy-filters :has(>input[type=date]){flex-wrap:wrap}
+.legacy-filters input[type=date]{flex:1;min-width:124px}
+:is(.classic-card,.classic-home,main) [role=tablist]{gap:4px;flex-wrap:wrap;min-width:0}
+main [role=tablist] button[role=tab]{border:0;border-radius:6px;min-width:max-content;flex:0 0 auto;margin:0;padding-inline:12px;color:var(--text-2);background:transparent}
+main [role=tablist] button[aria-selected=true],main [role=tablist] button[role=tab]:hover{background:var(--primary-soft);color:var(--primary)}
+main div:has(>[role=tablist].flex-1){background:var(--surface);padding:8px;border-radius:10px;align-items:start;gap:6px}
+.classic-panel{margin-top:12px;border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow)}
+.classic-panel fieldset{box-shadow:none}
+.classic-card .field{max-width:100%}
+.classic-search #classic-results>div:has(table){border-radius:10px;max-height:65vh}
+.classic-search thead{position:sticky;top:0;z-index:1}
+.classic-search h1,.classic-home h1{letter-spacing:-.025em}
+main :is(.classic-search,.classic-card,.classic-home) .tbl th{font-weight:600;color:var(--text-2)}
+@media(max-width:640px){.classic-card .grid>div{min-width:0}.classic-panel{padding:12px}.classic-home [role=tablist],.classic-card [role=tablist]{flex-wrap:nowrap;overflow:auto}}

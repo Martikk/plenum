@@ -51,7 +51,7 @@ function Control({ fd, f, set }: { fd: FDef<unknown>; f: Filters; set: (k: strin
   return <Field label={fd.label}><input className={clsx("field", fd.type === "ids" && "font-mono")} value={v} placeholder={fd.type === "ids" ? "e.g. 43012, 43018-43020" : undefined} onChange={(e) => set(fd.key, e.target.value)} /></Field>;
 }
 
-/** Classic (GPP) filter row: label on the left, field on the right; ranges as "from - to". */
+/** Detailed filter row: label on the left, field on the right; ranges as "from - to". */
 function ClassicControl({ fd, f, set }: { fd: FDef<unknown>; f: Filters; set: (k: string, v: string) => void; }) {
   const s = useStore();
   const ctx = { workOrders: s.workOrders, invoices: s.invoices, contracts: s.contracts, people: s.people, buildings: s.buildings, orgs: s.orgs, equipment: s.equipment, settings: s.settings, timeOff: s.timeOff, procedures: s.procedures, priceBook: s.priceBook };
@@ -59,7 +59,7 @@ function ClassicControl({ fd, f, set }: { fd: FDef<unknown>; f: Filters; set: (k
   const range = fd.type === "date" || fd.type === "num";
   return (
     <div className={CROW}>
-      <label htmlFor={range ? `${id}-from` : id} className="sm:text-right text-[13.5px] sm:pt-2 text-ink-2">{fd.label}:</label>
+      <label htmlFor={range ? `${id}-from` : id} className="label sm:pt-2">{fd.label}:</label>
       <div className={range ? "max-w-[540px] flex items-center gap-1.5" : "max-w-[260px]"}>
         {fd.type === "select" ? <div className="flex gap-1.5"><select id={id} className="field min-w-0 flex-1" value={v} onChange={(e) => set(fd.key, e.target.value)}><option value=""></option>{fd.options!(ctx).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>{v && <NotOp fd={fd} f={f} set={set} />}</div>
           : fd.type === "bool" ? <select id={id} className="field" value={v} onChange={(e) => set(fd.key, e.target.value)}><option value=""></option><option value="yes">Yes</option><option value="no">No</option></select>
@@ -198,10 +198,10 @@ function Search() {
       )}
 
       {classic ? (
-        <form role="search" aria-label={`Search ${ent.gpp ?? ent.label}`} onSubmit={(e) => { e.preventDefault(); document.getElementById("classic-results")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
+        <form className="legacy-filters card p-4" role="search" aria-label={`Search ${ent.gpp ?? ent.label}`} onSubmit={(e) => { e.preventDefault(); document.getElementById("classic-results")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
           {ent.fields.map((fd) => <ClassicControl key={fd.key} fd={fd as FDef<unknown>} f={f} set={set} />)}
           <div className={CROW}><div /><div className="max-w-[260px] flex gap-2">
-            <button className="btn flex-1 justify-center" style={{ background: "#2e7d32", borderColor: "#2e7d32", color: "#fff" }}>Search</button>
+            <button className="btn btn-primary flex-1 justify-center">Search</button>
             {active > 0 && <button type="button" className="btn" onClick={() => { setF({}); setSel(new Set()); router.replace(`/search?e=${ent.key}`); }}>Clear</button>}
           </div></div>
           {msg && <p role="status" className="text-[13px]" style={{ color: "var(--ok)" }}>{msg}</p>}

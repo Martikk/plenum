@@ -53,6 +53,7 @@ const NAV = [
   { href: "/quotes", label: "Quotes", icon: FileText },
   { href: "/invoices", label: "Invoices", icon: Receipt },
   { href: "/purchasing", label: "Purchasing", icon: ShoppingCart, perm: "office.records" as const },
+  { href: "/reconcile", label: "Reconciliation", icon: Receipt, perm: "office.records" as const },
   { href: "/exports", label: "Exports", icon: FileDown, perm: "office.records" as const },
   { href: "/contracts", label: "Contracts", icon: ScrollText },
   { href: "/projects", label: "Projects", icon: FolderKanban },
@@ -308,7 +309,7 @@ export function Shell({ children }: { children: ReactNode }) {
             ["Workspace", ["/", "/inbox", "/documents", "/my", "/search"]],
             ["Operations", ["/dispatch", "/map", "/work-orders", "/projects", "/maintenance", "/issues"]],
             ["Customers", ["/orgs", "/people", "/buildings", "/equipment", "/portal"]],
-            ["Commercial", ["/quotes", "/contracts", "/purchasing", "/invoices", "/pricebook", "/exports"]],
+            ["Commercial", ["/quotes", "/contracts", "/purchasing", "/invoices", "/pricebook", "/reconcile", "/exports"]],
             ["Company", ["/reports", "/knowledge", "/procedures", "/settings", "/admin", "/platform", "/help"]]
           ].map(([title, paths]) => {
             const items = nav.filter(item => paths.includes(item.href));

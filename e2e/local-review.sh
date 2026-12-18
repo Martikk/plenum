@@ -7,3 +7,5 @@ node e2e/office-local.js
 
 node e2e/profit-local.js
 node e2e/connected-local.js
+node e2e/ledger-local.js
+node e2e/detailed-local.js

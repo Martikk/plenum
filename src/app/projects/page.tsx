@@ -108,6 +108,7 @@ const blank = (): Draft => ({ name: "", status: "Planning", woIds: [], milestone
 function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; edit: boolean; onSaved: (id: number) => void; onDeleted: () => void; classic?: (l: Layout) => void }) {
   const s = useStore(); const L = useLookups();
   const [editing, setEditing] = useState(!p);
+  const initialView=useSearchParams().get("view");
   const sourceId = Number(useSearchParams().get("from"));
   const source = !p && edit && sourceId ? s.workOrders.find(w => w.id === sourceId) : undefined;
   const [d, setD] = useState<Draft>(() => {
@@ -205,7 +206,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
               </div>
             ) : p.wiki.trim() ? <div className="whitespace-pre-wrap text-[14px] leading-relaxed">{p.wiki}</div> : <p className="text-ink-3 text-[13px]">Empty. Keep scope, site rules, contacts and decisions here.</p>}
           </section>);
-  if (classic && p && !editing) return <ClassicCard icon={FolderKanban} id={p.id} title={p.name} sub={L.org(p.orgId)?.name} back={{ href: "/projects", label: "Projects" }} sections="Project sections" setLayout={classic}
+  if (classic && p && !editing) return <ClassicCard initial={initialView==="Financials"?"operations":"main"} icon={FolderKanban} id={p.id} title={p.name} sub={L.org(p.orgId)?.name} back={{ href: "/projects", label: "Projects" }} sections="Project sections" setLayout={classic}
     badges={<><ProjectBadge s={p.status} />{r.overdue && <span className="text-[12.5px]" style={{ color: "var(--danger)" }}>overdue</span>}</>}
     actions={edit ? <><button className="btn btn-sm" onClick={() => {setD({...cur});setEditing(true)}}><Pencil size={13} />Edit</button>
       <button className="btn btn-sm" onClick={copy}><Copy size={13} />Copy To New</button>
@@ -230,6 +231,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
           <CRow label="Budget"><RO>{r.budgetUsed == null ? "no budget" : `${pct(r.budgetUsed)} of ${money(p.budget!)}`}</RO></CRow>
           <CRow label="Updated"><RO>{fmtDate(p.updatedAt)} by {p.updatedBy}</RO></CRow>
         </div>) },
+      { key: "operations",label:"Operations",render:()=><ProjectOperations project={p} jobs={r.wos} edit={edit}/> },
       { key: "wos", label: "Work Orders", count: r.wos.length, render: () => woSection },
       { key: "ms", label: "Milestones", count: p.milestones.length, render: () => msSection },
       { key: "subs", label: "Sub-Projects", count: subs.length, render: () => subSection || <p className="text-ink-3 text-[13px]">No sub-projects.</p> },

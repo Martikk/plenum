@@ -52,3 +52,17 @@ Open a project in Modern and choose New work order. The form filters eligible pr
 Gross profit uses sent and paid subtotals including credits, less labour at configured rates and direct material costs including applicable PST. Zero is a valid entered cost. Untracked materials count as used. Open orders and requests feed forecast cost separately. Missing costs suppress gross profit. Draft invoices reserve billing capacity without contributing to revenue. The figure excludes overhead and does not represent net income. Shared jobs appear at full value in each linked project.
 
 Document revisions support inline previews for PDF, PNG, JPEG, WebP and text or CSV (first 50,000 bytes). Each discussion can target a specific revision. The inbox retains the download link to that version.
+
+## Reconciliation and shared email
+
+Open Commercial → Reconciliation. Download the CSV template or paste a tab-separated ledger including the same header. Use CAD, positive decimal amounts and YYYY-MM-DD dates. These examples show the format with fictional references.
+
+```csv
+type,reference,date,number,amount,currency,vendor,order
+payment,TX-221,2026-12-05,31000,105.00,CAD,,
+bill,,2026-12-05,B-228,100.00,CAD,Example Supply,PO-14
+```
+
+Matching runs on import against the current loaded records. Payment totals include GST. Bill totals exclude tax. Supplier bills require one vendor and order on one open work order with all matching lines received and eligible. Use manual review for partial payments, mixed orders, credits and exceptions. Confirming the batch changes records individually through normal sync. Check the sync indicator before exporting. Reconciliation does not initiate a transfer or poll a bank. A matched payment locks the Paid status. Closed periods are excluded.
+
+Open Inbox → Email for the shared mailbox. Open or refresh to load the latest messages. Select a job before sharing an email as an internal discussion or sending via the configured provider. The local static demo offers a mail client draft. Server configuration is documented in the API repository.

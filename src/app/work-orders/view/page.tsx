@@ -811,8 +811,7 @@ function ClassicWO({ w, since, setLayout }: { w: WorkOrder; since?: string | nul
       <Link href={isQ ? "/quotes" : "/work-orders"} className="inline-flex items-center gap-1 text-ink-2 hover:text-ink mb-3"><ArrowLeft size={15} /> {isQ ? "Quotes" : "Work orders"}</Link>
       <VoidedBanner w={w} />
       <AlertBanner w={w} />
-      {/* Header: number badge, "<contract> • Work Order", location in brackets */}
-      <div className="flex items-start gap-3 mb-3">
+      <div className="card p-4 flex flex-wrap items-start gap-3 mb-3">
         <div className="flex flex-col items-center shrink-0 pr-3 border-r border-line">
           <ClipboardList size={26} className="text-ink-2" aria-hidden />
           <span className="num font-semibold text-[17px] leading-none mt-1 px-2 py-0.5 rounded-full border border-line-strong bg-raised">{w.id}</span>

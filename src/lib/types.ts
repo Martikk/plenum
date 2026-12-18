@@ -266,6 +266,7 @@ export interface InvoiceLine { kind: "Labour" | "Parts" | "Per Agreement" | "Ret
   noGst?: boolean; }
 
 export interface Invoice {
+  settlement?: {reference:string;date:string;cents:number};
   id: number; woId: number; date: string; status: InvoiceStatus; progress: boolean;
   lines: InvoiceLine[]; reviewNote?: string;
   /** Printed under the invoice header (T-26). */

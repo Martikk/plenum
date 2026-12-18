@@ -116,6 +116,7 @@ function Review({ inv }: { inv: Invoice }) {
           <div className="text-ink-2 mt-0.5"><Link href={`/work-orders/view?id=${w.id}`} className="text-primary num">WO #{w.id}</Link> · <BuildingLink id={b.id} /> · {L.org(w.orgId)?.name}{w.coOrgId && <> c/o {L.org(w.coOrgId)?.name}</>}</div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]"><InvoiceDate inv={inv} /></div>
           {can("office.records")&&s.projects.filter(p=>p.woIds.includes(w.id)).map(p=><Link key={p.id} className="block text-primary mt-2" href={"/projects?id="+p.id+"&view=Financials"}>Project finances · {p.name} →</Link>)}
+          {inv.settlement&&<p className="mt-2 text-ink-2">Matched payment · {inv.settlement.date} · {inv.settlement.reference}</p>}
           <div className="mt-2 empty:hidden"><QboStatus inv={inv} /></div>
           {c.accountIssue && <div className="mt-2"><AccountIssueBanner c={c} /></div>}
           {c.invoiceProcedure && <div role="note" aria-label="Invoice procedure" className="mt-2 rounded-md p-2 bg-sunken text-[13px] whitespace-pre-wrap"><span className="label block">Invoice procedure (contract)</span>{c.invoiceProcedure}</div>}

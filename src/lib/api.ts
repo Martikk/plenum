@@ -631,3 +631,5 @@ export const collaboration={
  add:(entry:SharedEntry)=>call<SharedEntry>("/api/collaboration",{method:"POST",body:JSON.stringify(entry)}),
  content:(id:string)=>call<{data:string}>("/api/collaboration/"+id)
 };
+export type IncomingMail={uid:number;from:string;subject:string;date:string;body:string};
+export const incomingMail=()=>call<{connected:boolean;messages:IncomingMail[]}>("/api/mail/inbox");

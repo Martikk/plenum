@@ -28,7 +28,7 @@ export function useLayout(): [Layout, (l: Layout) => void] {
 export function LayoutSwitch({ layout, setLayout, label = "Page layout", className }: { layout: Layout; setLayout: (l: Layout) => void; label?: string; className?: string }) {
   return (
     <div className={clsx("inline-flex rounded-md border border-line-strong overflow-hidden text-[12.5px] no-print shrink-0", className ?? "float-right")} role="group" aria-label={label}>
-      {([["modern", "Modern"], ["classic", "Classic (GPP)"]] as const).map(([k, t]) => (
+      {([["modern", "Modern"], ["classic", "Detailed"]] as const).map(([k, t]) => (
         <button key={k} aria-pressed={layout === k} className={clsx("px-2.5 h-7", layout === k ? "bg-primary-soft text-primary font-medium" : "bg-raised text-ink-2")} onClick={() => setLayout(k)}>{t}</button>))}
     </div>);
 }
@@ -38,15 +38,15 @@ export const CROW = "grid grid-cols-1 sm:grid-cols-[170px_minmax(0,1fr)] gap-x-4
 export function CRow({ label, href, children, wide }: { label: string; href?: string; children: ReactNode; wide?: boolean }) {
   return (
     <div className={CROW}>
-      <div className="sm:text-right text-[13.5px] sm:pt-2 text-ink-2">{label && <>{href ? <Link className="text-primary" href={href}>{label}</Link> : label}:</>}</div>
+      <div className="label sm:pt-2">{label && <>{href ? <Link className="text-primary" href={href}>{label}</Link> : label}:</>}</div>
       <div className={clsx("min-w-0", wide ? "max-w-[640px]" : "max-w-[260px]")}>{children}</div>
     </div>);
 }
 /** A read-only value shown in the shape of a field. */
-export const RO = ({ children }: { children: ReactNode }) => <div className="field !bg-sunken !h-auto min-h-9 py-1.5 text-ink-2">{children || " "}</div>;
+export const RO = ({ children }: { children: ReactNode }) => <div className="min-h-9 py-1.5 break-words font-medium">{children || " "}</div>;
 /** A fieldset with a legend, as GPP groups the Fees and Rates panels. */
 export function CGroup({ title, children }: { title: string; children: ReactNode }) {
-  return <fieldset className="border border-line rounded-md px-4 pb-3 pt-1 min-w-0 overflow-x-auto"><legend className="px-1 text-[13.5px] font-semibold">{title}</legend>{children}</fieldset>;
+  return <fieldset className="card px-4 pb-3 pt-1 min-w-0 overflow-x-auto"><legend className="px-1 text-[13.5px] font-semibold">{title}</legend>{children}</fieldset>;
 }
 
 export interface CTab { key: string; label: string; count?: number; render: () => ReactNode }
@@ -63,7 +63,7 @@ export function ClassicCard({ icon: Icon, id, title, sub, badges, actions, back,
     <div className="classic-card">
       <LayoutSwitch layout="classic" setLayout={setLayout} />
       <Link href={back.href} className="inline-flex items-center gap-1 text-ink-2 hover:text-ink mb-3"><ArrowLeft size={15} /> {back.label}</Link>
-      <div className="flex items-start gap-3 mb-3 flex-wrap">
+      <div className="card p-4 flex items-start gap-3 mb-3 flex-wrap">
         <div className="flex flex-col items-center shrink-0 pr-3 border-r border-line">
           <Icon size={26} className="text-ink-2" aria-hidden />
           <span className="num font-semibold text-[17px] leading-none mt-1 px-2 py-0.5 rounded-full border border-line-strong bg-raised">{id}</span>
@@ -148,14 +148,14 @@ export function ClassicSearch<T>({ title, rows, fields, cols, rowKey, href, acti
   const any = Object.values(f).some((v) => v.trim());
   return (
     <div className="classic-search">
-      <div className="flex flex-wrap items-center gap-3 mb-4">
+      <div className="page-heading flex flex-wrap items-center gap-3 mb-4">
         <h1 className="text-[22px] font-semibold">Search {title} <span className="text-primary num">({hits.length})</span></h1>
         <div className="flex flex-wrap gap-2 ml-auto items-center">{actions}<LayoutSwitch layout="classic" setLayout={setLayout} className="" /></div>
       </div>
-      <form role="search" aria-label={`Search ${title}`} className="mb-5" onSubmit={(e) => { e.preventDefault(); document.getElementById("classic-results")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
+      <form role="search" aria-label={`Search ${title}`} className="legacy-filters card p-4 mb-5" onSubmit={(e) => { e.preventDefault(); document.getElementById("classic-results")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
         {fields.map((x) => (
           <div key={x.label} className={CROW}>
-            <label htmlFor={`cs-${x.label}`} className="sm:text-right text-[13.5px] sm:pt-2 text-ink-2">{x.label}:</label>
+            <label htmlFor={`cs-${x.label}`} className="label sm:pt-2">{x.label}:</label>
             <div className="max-w-[260px]">
               {x.kind === "dates"
                 ? <div className="flex gap-1.5"><input id={`cs-${x.label}`} type="date" className="field" aria-label={`${x.label} from`} value={f[x.label] ?? ""} onChange={(e) => setF({ ...f, [x.label]: e.target.value })} />
@@ -167,7 +167,7 @@ export function ClassicSearch<T>({ title, rows, fields, cols, rowKey, href, acti
           </div>))}
         {extra}
         <div className={CROW}><div /><div className="max-w-[260px] flex gap-2">
-          <button className="btn flex-1 justify-center" style={{ background: "#2e7d32", borderColor: "#2e7d32", color: "#fff" }}>Search</button>
+          <button className="btn btn-primary flex-1 justify-center">Search</button>
           {any && <button type="button" className="btn" onClick={() => setF({})}>Clear</button>}
         </div></div>
       </form>

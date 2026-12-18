@@ -72,10 +72,11 @@ export function SharedOffice({
   }, [can, key]);
   useEffect(() => {
     void load();
+    const refresh=()=>void load();window.addEventListener("office-refresh",refresh);
     const timer = setInterval(() => {
       if (!document.hidden) void load();
     }, 30000);
-    return () => clearInterval(timer);
+    return () => {clearInterval(timer);window.removeEventListener("office-refresh",refresh)};
   }, [load]);
   if (!can) return <p>Office access required.</p>;
   const scopes = new Map<string, string>([
