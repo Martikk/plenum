@@ -10,7 +10,7 @@ export const CHANGELOG: Release[] = [
   {
     date: "2027-02-24", title: "Ready for a company's full history",
     items: [
-      "Companies moving from GamePlanPro can bring their full history: closed work orders stay closed, with their time, materials, roles, notes and invoices.",
+      "Companies switching to Plenum can bring their full history: closed work orders stay closed, with their time, materials, roles, notes and invoices.",
       "A company with years of records opens faster: data comes compressed, and the copy kept on the device moves to the browser's larger storage when it no longer fits.",
     ], for: ["office", "management"],
   },
@@ -70,16 +70,16 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
-    date: "2027-02-15", title: "Import projects from GamePlanPro", for: ["office", "management"],
+    date: "2027-02-15", title: "Import projects from CSV", for: ["office", "management"],
     items: [
-      "Import › Projects: name, status, customer, start and due dates, description, parent project and budget. GamePlanPro statuses map to Plenum's: Draft → Planning, Started → Active, Hold → On hold, Complete / Closed → Done, Cancelled → Cancelled.",
+      "Import › Projects: name, status, customer, start and due dates, description, parent project and budget. Source statuses map to Plenum's: Draft → Planning, Started → Active, Hold → On hold, Complete / Closed → Done, Cancelled → Cancelled.",
       "Importing the same file again updates the projects and keeps their work orders, milestones and wiki page.",
     ],
   },
   {
     date: "2027-02-14", title: "Import filter definitions and belts", for: ["office", "management"],
     items: [
-      "Import › Price book also takes GamePlanPro filter definitions and belts: size or belt code, media (MERV) and a cost override, which wins over the cost. They join the equipment filter and belt catalog.",
+      "Import › Price book also takes filter definitions and belts: size or belt code, media (MERV) and a cost override, which wins over the cost. They join the equipment filter and belt catalog.",
     ],
   },
   {
@@ -96,12 +96,12 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
-    date: "2027-02-11", title: "GamePlanPro import keeps more, notices to CSV", for: ["office", "management"],
+    date: "2027-02-11", title: "Expanded CSV imports, notices to CSV", for: ["office", "management"],
     items: [
       "Import › Organizations: parent organization, short name, phone and email.",
-      "Import › Contacts: GamePlanPro's First name, Last name and Salutation, and the contact's organization. Contacts have a Salutation field.",
+      "Import › Contacts: First name, Last name and Salutation, and the contact's organization. Contacts have a Salutation field.",
       "Import › Equipment: separate Manufacturer, Model and Serial columns (the combined Mfg/Model/Serial still works).",
-      "Import › Open work orders: the GamePlanPro work order name is kept, and its Location is added to the request.",
+      "Import › Open work orders: the original work order name is kept, and its Location is added to the request.",
       "Home (Classic) › Company Notices: export the list to CSV.",
     ],
   },
@@ -272,7 +272,7 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
-    date: "2027-01-22", title: "More search filters from GamePlanPro", for: ["office", "management"],
+    date: "2027-01-22", title: "More search filters", for: ["office", "management"],
     items: [
       "Work order and role searches: Bill type › Any non-billable; GP% alerted date (when the low-margin email went).",
       "Contract search: Account issue and Created date (new contracts from now on). Organization search: Status.",
@@ -304,7 +304,7 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
-    date: "2027-01-18", title: "Searches, invoice detail and work order history: more from GamePlanPro", for: ["office", "management"],
+    date: "2027-01-18", title: "Searches, invoice detail and work order history updates", for: ["office", "management"],
     items: [
       "Roles search: Business unit, Service type, Work order description, Building / address, and Scheduled during — finds bookings that overlap the dates (multi-day installs too).",
       "Time entries search: Time ID(s), Work vs quote prep, Quote vs WO, Contract ID(s), Service type and Estimate type.",
@@ -318,7 +318,7 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
-    date: "2027-01-17", title: "Buildings, equipment and purchasing: more from GamePlanPro", for: ["office", "management"],
+    date: "2027-01-17", title: "Buildings, equipment and purchasing updates", for: ["office", "management"],
     items: [
       "Buildings and equipment keep the date they were created; search them by Created date (new records from now on).",
       "Buildings: with the assistant switched on, Summarize work performed and Summarize outstanding quotes on the building.",
@@ -327,7 +327,7 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
-    date: "2027-01-16", title: "Projects, invoices and Home: more from GamePlanPro", for: ["office", "management"],
+    date: "2027-01-16", title: "Projects, invoices and Home updates", for: ["office", "management"],
     items: [
       "Projects: a Description, a Parent project with a Sub-projects list, Created date, an assignee on each milestone and Copy To New. Classic search by description, parent, due date and created date.",
       "Invoices: Copy To New makes a new draft on the same work order with the lines copied.",
@@ -336,7 +336,7 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
-    date: "2027-01-15", title: "Organizations, people, contracts and maintenance: more from GamePlanPro", for: ["office", "management"],
+    date: "2027-01-15", title: "Organizations, people, contracts and maintenance updates", for: ["office", "management"],
     items: [
       "Organizations: a Short name. Search by Vendor code and Org lineage (everything under a parent). The Contracts grid shows each contract's last work order.",
       "People: search by Org position, Org type, Building position, Building and Possible duplicates. A contact's card lists the contracts they are a party on.",
@@ -345,7 +345,7 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
-    date: "2027-01-14", title: "Buildings, equipment and work orders: more from GamePlanPro", for: ["office", "management"],
+    date: "2027-01-14", title: "Buildings, equipment and work orders updates", for: ["office", "management"],
     items: [
       "Equipment: Horsepower and Notes on the spec sheet; the office can move a unit to another building. A printable equipment report (Print report).",
       "Buildings: a Description. Nearby buildings and Nearby work (within 5 km). New filters: street number range, province, parent org, sales rep, has contacts and possible duplicates.",
@@ -355,7 +355,7 @@ export const CHANGELOG: Release[] = [
     ],
   },
   {
-    date: "2027-01-13", title: "More record fields and filters from GamePlanPro", for: ["office", "management"],
+    date: "2027-01-13", title: "More record fields and filters", for: ["office", "management"],
     items: [
       "Equipment: Voltage, Phase, Economizer and Year mfg on the spec sheet and in Advanced search.",
       "Organizations: Website, Phone 2 and a Physical address (copy from the mailing address); a Duplicates filter for similar names.",
@@ -460,7 +460,7 @@ export const CHANGELOG: Release[] = [
     items: [
       "\"Forgot password?\" on the sign-in page emails a link that works once, for an hour. Setting a new password signs you out everywhere else.",
       "\"Keep me signed in on this device\": stay signed in for 30 days of use. Settings › Signed-in devices lists your devices and signs any of them out; an admin can sign a login out of every device (Admin › Logins).",
-      "Access groups: the 17 GamePlanPro security groups are mapped to Plenum roles and can be added in one click (Settings › Access groups). Approving time off and managing account issues are now permissions of their own.",
+      "Access groups: 17 access templates are mapped to Plenum roles and can be added in one click (Settings › Access groups). Approving time off and managing account issues are now permissions of their own.",
       "Own work orders only: put a tech login in a group with this option (e.g. Contractor) and it sees only the jobs it is on.",
       "Business units can have their own letterhead and export code (Settings › Company & documents). A contract's unit picks the header on its invoices, quotes, field reports and statements; exports use the code, and QuickBooks Location can be the unit.",
     ],
@@ -543,7 +543,7 @@ export const CHANGELOG: Release[] = [
   {
     date: "2026-12-06", title: "User activity log, catalogs and more Classic screens",
     items: [
-      "User activity (like GPP's Find › User Activity): who created, changed, deleted or opened which record, and every login. Search by record type, ID or name, activity, person, user group and dates; CSV. Opening a record counts once per person every 10 minutes. Managers only.",
+      "User activity: who created, changed, deleted or opened which record, and every login. Search by record type, ID or name, activity, person, user group and dates; CSV. Opening a record counts once per person every 10 minutes. Managers only.",
       "User activity stats: a table of people × screens with totals for the same filters.",
       "New Find registers: Equipment Types (with active units and their procedure), Filter Definitions and Belts (from the price book, with how many are fitted in active units).",
       "Reports: Work order backlog — open work by contract type with the value logged so far, incomplete service and completed work not invoiced.",
@@ -555,30 +555,30 @@ export const CHANGELOG: Release[] = [
   {
     date: "2026-12-05", title: "Classic layout for Home, Schedule and Find",
     items: [
-      "Home in the Classic (GPP) layout: tabs for Your Assignments, Roles in Pool, Roles On Hold, Cust Requests, Unassigned Orders and Technicians, each with its count, and the Company Notices grid.",
-      "Work order lists on Home use GPP's columns (WO ID/Status, building and location, scheduled start, estimated and worked hours, type, city, other techs, team leader, status and parts) and are grouped by contract type.",
+      "Home in the Classic layout: tabs for Your Assignments, Roles in Pool, Roles On Hold, Cust Requests, Unassigned Orders and Technicians, each with its count, and the Company Notices grid.",
+      "Work order lists on Home show key fields (WO ID/Status, building and location, scheduled start, estimated and worked hours, type, city, other techs, team leader, status and parts) and are grouped by contract type.",
       "Schedule in the Classic layout: today, back/forward and Refresh, the day as the title, day / 7 days / week / month / list, Colour By, resource groups you can fold, and bars labelled with the WO number, name, address and description. Drag-and-drop and the Schedule… form work as before.",
-      "Advanced search in the Classic layout looks like GPP's Find screens: \"Search Roles (n)\", a Find picker for the register, every filter label-left, \"Search Results (1 to n of m)\". Saved searches, report mode and selection still work.",
+      "Advanced search in the Classic layout uses a filter panel: \"Search Roles (n)\", a Find picker for the register, every filter label-left, \"Search Results (1 to n of m)\". Saved searches, report mode and selection still work.",
       "Two new registers in Advanced search: Time Off (who, dates, days, status) and Procedures (checklists and unit tasks on work orders, done or not).",
       "Every Classic search screen has a CSV button under the results.",
     ],
   },
   {
-    date: "2026-12-02", title: "Classic (GamePlanPro) layout on every screen",
+    date: "2026-12-02", title: "Classic layout on every screen",
     items: [
-      "Buildings, organizations, people, contracts, equipment, invoices, projects, maintenance profiles, work orders and quotes can all be shown the GamePlanPro way: “Search … (count)” with the filters labelled on the left and the results grid with GPP's columns, and record cards with the number badge, GPP's tabs and label-left forms with Save.",
-      "One switch — Modern / Classic (GPP), top right of any of these screens — changes the whole app, and is remembered on this device.",
-      "Work orders and quotes can be shown the GamePlanPro way: number badge, the tab bar Main · Fees · Roles · Equipment · Materials · Time · Invoices · Past WOs · History & Files with expand-all, and the Main form with labels on the left in GPP's order.",
+      "Buildings, organizations, people, contracts, equipment, invoices, projects, maintenance profiles, work orders and quotes can all be shown in a detailed layout: “Search … (count)” with the filters labelled on the left and the results grid with sortable columns, and record cards with the number badge, section tabs and label-left forms with Save.",
+      "One switch — Modern / Classic, top right of any of these screens — changes the whole app, and is remembered on this device.",
+      "Work orders and quotes can be shown in a detailed layout: number badge, the tab bar Main · Fees · Roles · Equipment · Materials · Time · Invoices · Past WOs · History & Files with expand-all, and the Main form with labels on the left.",
       "Fees shows the contract rates beside Estimate vs Actual (costs, sell, invoices, WIP) with margins.",
-      "Switch with Modern / Classic (GPP) at the top right of any work order; your choice is remembered on that device.",
+      "Switch with Modern / Classic at the top right of any work order; your choice is remembered on that device.",
     ],
   },
   {
-    date: "2026-12-04", title: "Customer signature, automatic emails, moving from GamePlanPro",
+    date: "2026-12-04", title: "Customer signature, automatic emails, CSV imports",
     items: [
       "Customer signature on the tech's phone (works offline): it prints on the field report and shows in the customer portal.",
       "Automatic emails (Settings): quote follow-up, visit reminder the day before, weekly summary to management — each sent once, with a preview of what would go out now.",
-      "Import: open work orders and the price book, template CSVs, a step-by-step order for moving from GamePlanPro, and the skipped rows as a CSV to fix.",
+      "Import: open work orders and the price book, template CSVs, a step-by-step order for CSV imports, and the skipped rows as a CSV to fix.",
     ],
   },
   {
@@ -668,7 +668,7 @@ export const CHANGELOG: Release[] = [
       "New Purchasing page: parts to order, on order with ETA (late ones flagged), waiting for pickup, supplier invoices to match, and bills ready for QuickBooks — select lines and act on them together.",
       "Techs mark each part as from the truck, “I'll order it” or “office to order”, see when it's ordered and its ETA, and tap Picked up. Notifications: part ordered, part ready for pickup; the office hears when a part is needed.",
       "Each material line on a work order shows its status, ETA and the supplier's invoice; reconcile the cost against the invoice in one click.",
-      "QuickBooks bill export (same columns as GPP), with expense accounts and tax codes under Settings → QuickBooks.",
+      "QuickBooks bill export, with expense accounts and tax codes under Settings → QuickBooks.",
     ],
   },
   {

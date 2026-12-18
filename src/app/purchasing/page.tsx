@@ -165,7 +165,7 @@ export default function Purchasing() {
         )}
       </section>
       {rows.length > limit && <button className="btn" onClick={() => setLimit(limit + 100)}>Show more · {limit} of {rows.length} lines</button>}
-      {tab === "qb" && <p className="text-[12.5px] text-ink-3">The CSV has the same columns as GPP&apos;s QuickBooks bill export (BillNo, Supplier, BillDate, DueDate, Terms, Location, Memo, Account, LineDescription, LineAmount, LineTaxCode) — one bill per supplier invoice. Expense accounts and tax codes: Settings → QuickBooks.</p>}
+      {tab === "qb" && <p className="text-[12.5px] text-ink-3">The CSV uses the QuickBooks bill format (BillNo, Supplier, BillDate, DueDate, Terms, Location, Memo, Account, LineDescription, LineAmount, LineTaxCode) — one bill per supplier invoice. Expense accounts and tax codes: Settings → QuickBooks.</p>}
     </div>
   );
 }

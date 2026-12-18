@@ -253,7 +253,7 @@ export function build(kind: ImportKind, rows: string[][], map: Record<string, nu
         id, kind: "WO", name: v("name") || `${b.name}-${id}-WO`, contractId: contract.id, buildingId, orgId: b.orgId, createdAt: created, urgency: URG[norm(v("urgency"))] ?? "Medium",
         customerRequest: v("location") ? `${v("request")}\nLocation: ${v("location")}` : v("request"), po: v("po") || undefined, equipmentIds: [], roles, time: [], quotedTime: [], materials: [], quotedMaterials: [],
         estimate: "Firm Price", pricePending: false, billType: "Billable",
-        history: [{ id: id * 10 + 2, at: new Date().toISOString(), by: "Import", kind: "Change", text: "Imported from GamePlanPro" }],
+        history: [{ id: id * 10 + 2, at: new Date().toISOString(), by: "Import", kind: "Change", text: "Imported from CSV" }],
       } as WorkOrder);
     } else if (kind === "project") {
       const status = v("status") ? PROJECT_STATUS_MAP[norm(v("status"))] : "Planning";

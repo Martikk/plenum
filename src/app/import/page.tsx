@@ -12,14 +12,14 @@ import { downloadCSV } from "@/lib/csv";
 import { Chip, PageHeader } from "@/components/ui";
 
 const KINDS: [ImportKind, string, string][] = [
-  ["org", "Organizations", "GPP: Find → Organizations → export"],
-  ["building", "Buildings", "GPP: Find → Buildings → export"],
-  ["equipment", "Equipment", "GPP: Find → Equipment → export"],
-  ["contact", "Contacts", "GPP: Find → People → export (customer contacts)"],
-  ["contract", "Contracts", "GPP: Find → Contracts → export"],
-  ["wo", "Open work orders", "GPP: Find → Work Orders, status not Closed → export (closed history stays in GPP)"],
-  ["project", "Projects", "GPP: Find → Projects → export (status Draft / Started / Hold / Complete map to Planning / Active / On hold / Done)"],
-  ["price", "Price book", "GPP: Find → Price Book / Parts → export; Admin › Filter Definitions and belts too (size, media, cost override)"],
+  ["org", "Organizations", "Export → Organizations"],
+  ["building", "Buildings", "Export → Buildings"],
+  ["equipment", "Equipment", "Export → Equipment"],
+  ["contact", "Contacts", "Export → People (customer contacts)"],
+  ["contract", "Contracts", "Export → Contracts"],
+  ["wo", "Open work orders", "Export → Work Orders, status not Closed (open records only)"],
+  ["project", "Projects", "Export → Projects (status Draft / Started / Hold / Complete map to Planning / Active / On hold / Done)"],
+  ["price", "Price book", "Export → Price Book / Parts; include filter definitions and belts too (size, media, cost override)"],
 ];
 /** Order matters: later records point at earlier ones (buildings → organizations, work orders → buildings, contracts, staff). */
 const ORDER: ImportKind[] = ["org", "building", "contact", "contract", "equipment", "price", "wo", "project"];
@@ -63,9 +63,9 @@ export default function Import() {
 
   return (
     <div className="space-y-4 max-w-5xl">
-      <PageHeader title="Import from GamePlanPro" sub="Upload a CSV export. Columns are matched automatically; import in order: organizations → buildings → equipment, contacts, contracts. Rows with the same ID are updated." />
+      <PageHeader title="Import CSV files" sub="Upload a CSV export. Columns are matched automatically; import in order: organizations → buildings → equipment, contacts, contracts. Rows with the same ID are updated." />
       <section className="card p-4" aria-labelledby="mig-h">
-        <h2 id="mig-h" className="font-semibold mb-1">Moving from GamePlanPro — in this order</h2>
+        <h2 id="mig-h" className="font-semibold mb-1">Recommended import order</h2>
         <ol className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[13px]">
           {ORDER.map((k, i) => { const [, label, hint] = KINDS.find((x) => x[0] === k)!; const n = listOf(k).length; return (
             <li key={k}><button className={`w-full text-left rounded-lg border p-2 hover:bg-sunken ${kind === k ? "border-primary" : "border-line"}`} onClick={() => switchKind(k)} aria-pressed={kind === k}>

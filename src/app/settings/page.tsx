@@ -109,7 +109,7 @@ export default function Settings() {
       <AssistantSettings />
       {canEdit && (
         <section className="card p-5 flex items-center gap-4">
-          <div className="flex-1"><h2 className="font-semibold">Import data</h2><p className="text-[12.5px] text-ink-3">Organizations, buildings, equipment, contacts and contracts from GamePlanPro CSV exports.</p></div>
+          <div className="flex-1"><h2 className="font-semibold">Import data</h2><p className="text-[12.5px] text-ink-3">Organizations, buildings, equipment, contacts and contracts from CSV files.</p></div>
           <Link href="/import" className="btn">Open import</Link>
         </section>
       )}

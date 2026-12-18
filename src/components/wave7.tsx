@@ -241,12 +241,12 @@ export function AccessGroups() {
       </div>
       {err && <p role="alert" className="text-[13px] mt-2" style={{ color: "var(--danger)" }}>{err}</p>}
       <details className="mt-4">
-        <summary className="cursor-pointer font-medium text-[13.5px]">GamePlanPro security groups → Plenum</summary>
-        <div className="overflow-x-auto mt-2"><table className="tbl text-[12.5px]" aria-label="GamePlanPro group mapping">
-          <thead><tr><th>GPP group</th><th>Plenum role</th><th>Access group</th><th>Notes</th></tr></thead>
+        <summary className="cursor-pointer font-medium text-[13.5px]">Role and permission templates</summary>
+        <div className="overflow-x-auto mt-2"><table className="tbl text-[12.5px]" aria-label="Access group templates">
+          <thead><tr><th>Source group</th><th>Plenum role</th><th>Access group</th><th>Notes</th></tr></thead>
           <tbody>{GPP_GROUPS.map((m) => <tr key={m.gpp}><td className="font-medium">{m.gpp}</td><td className="capitalize">{m.role}</td><td>{m.group ? `${m.group.name}${m.group.ownWorkOnly ? " (own work only)" : ""}` : <span className="text-ink-3">role defaults</span>}</td><td className="text-ink-2">{m.note}</td></tr>)}</tbody>
         </table></div>
-        {missingGpp.length > 0 && <button className="btn btn-sm mt-2" onClick={addGpp}><Plus size={13} />Add the {missingGpp.length} GPP groups</button>}
+        {missingGpp.length > 0 && <button className="btn btn-sm mt-2" onClick={addGpp}><Plus size={13} />Add the {missingGpp.length} access groups</button>}
       </details>
     </section>
   );

@@ -679,7 +679,7 @@ function Time({ w }: { w: WorkOrder }) {
           </div>
         );
       })}
-      <p className="text-[12.5px] text-ink-3">An entry without a date is an estimate; with a date it's actual time (matches GPP behaviour).</p>
+      <p className="text-[12.5px] text-ink-3">An entry without a date is an estimate; with a date it's actual time.</p>
     </div>
   );
 }

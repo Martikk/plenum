@@ -526,7 +526,7 @@ export const GPP_GROUPS: { gpp: string; role: string; group?: { name: string; pe
   { gpp: "Guest", role: "tech", group: { name: "Guest (read only)", perms: [], ownWorkOnly: true }, note: "Read-mostly; sees only jobs they are put on" },
   { gpp: "Customer", role: "customer", note: "Customer portal login" },
   { gpp: "Programmer", role: "manager", note: "No equivalent needed: platform support has its own access" },
-  { gpp: "System", role: "—", note: "GPP internal account: not migrated" },
+  { gpp: "System", role: "—", note: "Source system account: not migrated" },
 ];
 /** Effective permissions. Management roles always keep users.manage + settings.edit so nobody can lock the company out. */
 export function effectivePerms(role: string, groupId: string | null | undefined, groups: AccessGroup[] | undefined): Perm[] {

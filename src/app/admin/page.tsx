@@ -214,7 +214,7 @@ function GoLive() {
         <li>Add yourself under <b>Staff</b> and create your own manager login under <b>Logins</b>.</li>
         <li>Sign out and sign in with that login, set your own password.</li>
         <li>Come back here and type <code className="font-mono">DELETE DEMO DATA</code>.</li>
-        <li>Then import your customers, buildings, equipment and contracts from GamePlanPro (Settings → Import) and add the rest of the team.</li>
+        <li>Then import your customers, buildings, equipment and contracts from CSV files (Settings → Import) and add the rest of the team.</li>
       </ol>
       {st.actingAsDemo && <p className="text-[13px] mb-2 flex items-center gap-1" style={{ color: "var(--warn)" }}><AlertTriangle size={14} />You are signed in with a demo account — complete steps 1–2 first.</p>}
       <div className="flex flex-wrap items-end gap-2">

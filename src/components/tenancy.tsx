@@ -64,7 +64,7 @@ export function GettingStarted() {
   const steps: [boolean, string, string, string][] = [
     [!!company?.address && !!company?.phone, "Company details", "Address, phone and GST number for your documents", "/settings"],
     [s.people.filter((p) => p.kind === "staff").length > 1, "Add your team", "Staff records and logins with temporary passwords", "/admin"],
-    [s.orgs.length > 0 && s.buildings.length > 0, "Customers and buildings", "Import from GamePlanPro CSV or add them by hand", "/import"],
+    [s.orgs.length > 0 && s.buildings.length > 0, "Customers and buildings", "Import from CSV or add them by hand", "/import"],
     [s.contracts.length > 0, "Contracts", "Rates and markups — every work order uses one", "/contracts"],
     [s.workOrders.length > 0, "First work order", "Log a service call and schedule it", "/work-orders/new"],
   ];
