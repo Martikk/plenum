@@ -36,8 +36,8 @@ export function Logo({ size = 26 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
       <rect width="32" height="32" rx="8" fill={brand.background} />
-      {brand.colors.map((fill, i) => (
-        <path key={i} d={brand.blade} fill={fill} transform={`rotate(${i * 90} 16 16)`} />
+      {brand.paths.map(({ fill, d }, i) => (
+        <path key={i} d={d} fill={fill} />
       ))}
     </svg>
   );
@@ -301,7 +301,7 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => { if (apiEnabled && process.env.NODE_ENV === "production" && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {}); }, []);
   usePushKeepAlive();
   useEffect(() => { installErrorReporting(); }, []);
-  useEffect(() => { if (hydrated && !isLogin && !isPublic) startSync(() => router.replace(window.location.pathname === "/" && !window.location.search ? "/features" : `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)); }, [hydrated, isLogin, isPublic, router]);
+  useEffect(() => { if (hydrated && !isLogin && !isPublic) startSync(() => router.replace(window.location.pathname === "/" && !window.location.search ? (window.location.hostname === "allied.drevark.com" ? "/login" : "/features") : `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)); }, [hydrated, isLogin, isPublic, router]);
   const ready = hydrated && (isLogin || isPublic || sync.ready);
   const isCustomer = sync.user?.role === "customer";
   useEffect(() => { if (isCustomer && path !== "/portal" && path !== "/login" && !isPublic) router.replace("/portal"); }, [isCustomer, path, router, isPublic]);
@@ -318,7 +318,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <aside className="hidden md:flex w-[220px] shrink-0 flex-col border-r border-line bg-surface sticky top-0 h-screen">
         <Link href="/" className="flex items-center gap-2.5 px-4 h-14 border-b border-line">
           <Logo />
-          <span className="min-w-0"><span className="block text-[17px] font-semibold tracking-tight leading-tight">Plenum</span>{sync.tenant && sync.tenant.plan !== "demo" && <span className="block text-[11.5px] text-ink-3 truncate leading-tight">{sync.tenant.name}</span>}</span>
+          <span className="min-w-0"><span className="block text-[17px] font-semibold tracking-tight leading-tight">Drevark</span>{sync.tenant && sync.tenant.plan !== "demo" && <span className="block text-[11.5px] text-ink-3 truncate leading-tight">{sync.tenant.name}</span>}</span>
         </Link>
         <nav className="p-2 flex-1 space-y-0.5 overflow-y-auto">
           {[
@@ -356,7 +356,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="h-14 sticky top-0 z-30 bg-surface/90 backdrop-blur border-b border-line flex items-center gap-2 sm:gap-3 px-2 sm:px-4">
-          <Link href="/" className="md:hidden" aria-label="Plenum home"><Logo /></Link>
+          <Link href="/" className="md:hidden" aria-label="Drevark home"><Logo /></Link>
           <CommandSearch nav={nav}/>
           <div className="flex-1" />
           {hydrated && <NewMenu />}

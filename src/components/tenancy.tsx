@@ -51,7 +51,7 @@ export function Subscription() {
           <div className="font-semibold">{b.plans[k].label}</div><div className="text-[13px] text-ink-2">{b.plans[k].blurb}</div>
           {t.plan === k ? <div className="text-[12.5px] mt-2" style={{ color: "var(--primary)" }}>Current plan</div> : <button className="btn btn-sm mt-2" disabled={!b.paymentProvider} title={b.paymentProvider ? "" : "Online payment is not connected yet"}>Choose</button>}
         </div>))}</div>
-      {!b.paymentProvider && <p className="text-[12.5px] text-ink-3 mt-3">Online payment isn&apos;t connected yet. To change plan or extend your trial, contact the Plenum team — it&apos;s done on our side within one business day.</p>}
+      {!b.paymentProvider && <p className="text-[12.5px] text-ink-3 mt-3">Online payment isn&apos;t connected yet. To change plan or extend your trial, contact the Drevark team — it&apos;s done on our side within one business day.</p>}
     </section>
   );
 }

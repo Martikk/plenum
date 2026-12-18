@@ -3,10 +3,10 @@ import { LegalPage } from "@/components/legal";
 export default function Privacy() {
   return (
     <LegalPage title="Privacy Policy" updated="[date]">
-      <p>[Legal name of the Plenum operator] (&quot;we&quot;) provides Plenum, field-service software used by HVAC, plumbing and mechanical contractors (&quot;customers&quot;). This policy explains how we handle personal information under Canada&apos;s PIPEDA and British Columbia&apos;s Personal Information Protection Act (PIPA).</p>
+      <p>[Legal name of the Drevark operator] (&quot;we&quot;) provides Drevark, field-service software used by HVAC, plumbing and mechanical contractors (&quot;customers&quot;). This policy explains how we handle personal information under Canada&apos;s PIPEDA and British Columbia&apos;s Personal Information Protection Act (PIPA).</p>
       <h2>Two kinds of information</h2>
       <ul>
-        <li><b>Account information</b> about the people at our customers who use Plenum (name, work email, role, sign-in times). We are responsible for this.</li>
+        <li><b>Account information</b> about the people at our customers who use Drevark (name, work email, role, sign-in times). We are responsible for this.</li>
         <li><b>Customer data</b> that a contractor enters about its own clients, sites, equipment and jobs (for example a property manager&apos;s name and phone number, building access notes, photos). The contractor controls this data and decides why it is collected; we process it only to provide the service, on their instructions.</li>
       </ul>
       <h2>What we use it for</h2>

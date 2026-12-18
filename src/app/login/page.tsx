@@ -12,12 +12,12 @@ function Frame({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen grid lg:grid-cols-[1fr_minmax(420px,0.9fr)] bg-bg">
       <main className="flex flex-col px-4 py-6">
         <div className="flex items-center justify-between max-w-sm w-full mx-auto lg:mx-0 lg:max-w-none">
-          <Link href="/features" className="text-[13px] text-ink-2 hover:text-ink">← About Plenum</Link>
+          <Link href="/features" className="text-[13px] text-ink-2 hover:text-ink">← About Drevark</Link>
         </div>
         <div className="flex-1 grid place-items-center py-8">{children}</div>
-        <p className="text-[12px] text-ink-3 text-center">© {new Date().getFullYear()} Plenum · <Link href="/legal/privacy" className="hover:underline">Privacy</Link> · <Link href="/legal/terms" className="hover:underline">Terms</Link></p>
+        <p className="text-[12px] text-ink-3 text-center">© {new Date().getFullYear()} Drevark · <Link href="/legal/privacy" className="hover:underline">Privacy</Link> · <Link href="/legal/terms" className="hover:underline">Terms</Link></p>
       </main>
-      <aside className="hidden lg:flex flex-col justify-center gap-6 p-12 bg-primary text-primary-fg" aria-label="About Plenum">
+      <aside className="hidden lg:flex flex-col justify-center gap-6 p-12 bg-[#10243b] text-white" aria-label="About Drevark">
         <JobFlow />
         <h2 className="text-[30px] leading-tight font-semibold tracking-tight max-w-md">Every job meets here.</h2>
         <ul className="space-y-2 text-[15px] opacity-90 max-w-md">
@@ -41,8 +41,8 @@ export default function Login() {
   const [code, setCode] = useState("");
   const [remember, setRemember] = useState(false);
   const [forgot, setForgot] = useState(false); const [sent, setSent] = useState<string | null>(null);
-  // Company sub-domain (acme.plenum…): show whose sign-in page this is.
-  useEffect(() => { const parts = window.location.hostname.split("."); if (parts.length > 2 && !["www", "app", "plenum-fsm", "localhost"].includes(parts[0])) tenantBySlug(parts[0]).then((t) => setCompany(t.name)).catch(() => {}); }, []);
+  // Company sub-domain (acme.drevark…): show whose sign-in page this is.
+  useEffect(() => { const parts = window.location.hostname.split("."); if (parts.length > 2 && !["www", "app", "plenum-fsm", "localhost"].includes(parts[0])) tenantBySlug(window.location.hostname === "allied.drevark.com" ? "allied-plumbing" : parts[0]).then((t) => setCompany(t.name)).catch(() => {}); }, []);
   if (!apiEnabled) return <p className="text-ink-2">Running in local demo mode: no sign-in needed.</p>;
 
   const submit = async (e: React.FormEvent) => {
@@ -94,7 +94,7 @@ export default function Login() {
   return (
     <Frame>
       <form onSubmit={submit} className="card p-6 w-full max-w-sm space-y-4">
-        <div className="flex items-center gap-2.5"><Logo size={30} /><h1 className="text-[19px] font-semibold tracking-tight">{company ?? "Plenum"}</h1></div>
+        <div className="flex items-center gap-2.5"><Logo size={30} /><h1 className="text-[19px] font-semibold tracking-tight">{company ?? "Drevark"}</h1></div>
         <Field label="Email">
           <input className="field" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
         </Field>
@@ -106,7 +106,7 @@ export default function Login() {
         {remember && <p className="text-[12px] text-ink-3 -mt-2">For 30 days. Don&apos;t tick on a shared computer.</p>}
         {err && <p className="text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
         <button className="btn btn-primary w-full justify-center" disabled={busy || !password}>{busy ? "Signing in…" : "Sign in"}</button>
-        <p className="text-[13px] text-ink-2 text-center">New to Plenum? <Link className="text-primary font-medium" href="/signup">Start a free 14-day trial</Link></p>
+        <p className="text-[13px] text-ink-2 text-center">New to Drevark? <Link className="text-primary font-medium" href="/signup">Start a free 14-day trial</Link></p>
       </form>
     </Frame>
   );

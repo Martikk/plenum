@@ -28,7 +28,7 @@ export function WhatsNewButton() {
       </button>
       <dialog ref={ref} onClose={close} onClick={(e) => { if (e.target === ref.current) close(); }} aria-labelledby="whatsnew-h"
         className="card p-0 w-[min(560px,calc(100vw-32px))] max-h-[80vh] backdrop:bg-black/30 text-ink m-auto">
-        <div className="flex items-center px-5 h-12 border-b border-line sticky top-0 bg-surface"><Sparkles size={16} className="mr-2" aria-hidden /><h2 id="whatsnew-h" className="font-semibold flex-1">What&apos;s new in Plenum</h2>
+        <div className="flex items-center px-5 h-12 border-b border-line sticky top-0 bg-surface"><Sparkles size={16} className="mr-2" aria-hidden /><h2 id="whatsnew-h" className="font-semibold flex-1">What&apos;s new in Drevark</h2>
           <button className="btn btn-ghost btn-sm" onClick={close} aria-label="Close"><X size={14} /></button></div>
         <div className="px-5 py-3 space-y-5 overflow-y-auto">
           {isOpen && mine.map((r) => (

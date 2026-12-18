@@ -154,7 +154,7 @@
   "^15 CSP violations: none$"
  ],
  "wave16-pwa-push-calendar": [
-  "^1 installability errors: \\[\\] \\| manifest: Plenum standalone 3 icons$",
+  "^1 installability errors: \\[\\] \\| manifest: Drevark standalone 3 icons$",
   "^2 device card on My jobs: 1 \\| calendar link: true$",
   "^4 subscribe status: 200 200 \\| bad endpoint: 400$",
   "^5 assign → tech push: 200 \\| New assignment: WO #\\d+ · The Larchway \\| url: /work-orders/view\\?id=\\d+ \\| VAPID valid: true \\| encoding: aes128gcm \\| dispatcher \\(did it\\) got: 0$",

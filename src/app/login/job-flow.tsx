@@ -28,10 +28,10 @@ export function JobFlow() {
           <rect x="-31" y="-31" width="62" height="62" rx="17" fill="none"
             stroke={brand.colors[1]} strokeWidth="2" className={styles.halo} />
           <rect x="-28" y="-28" width="56" height="56" rx="14" fill={brand.background} />
-          <g className={styles.rotor}>
+          <g>
             <g transform="scale(1.75) translate(-16 -16)">
-              {brand.colors.map((fill, i) => (
-                <path key={fill} fill={fill} d={brand.blade} transform={`rotate(${i * 90} 16 16)`} />
+              {brand.paths.map(({ fill, d }, i) => (
+                <path key={i} fill={fill} d={d} />
               ))}
             </g>
           </g>

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 export function LegalPage({ title, updated, children }: { title: string; updated: string; children: ReactNode }) {
   return (
     <div className="max-w-3xl mx-auto py-10 px-4 leading-relaxed">
-      <Link href="/login" className="text-primary text-[13px]">← Plenum</Link>
+      <Link href="/login" className="text-primary text-[13px]">← Drevark</Link>
       <h1 className="text-[26px] font-semibold tracking-tight mt-3">{title}</h1>
       <p className="text-[13px] text-ink-3 mb-4">Last updated {updated}</p>
       <div className="rounded-md p-3 mb-6 text-[13px]" style={{ background: "var(--warn-bg)", color: "var(--warn)" }} role="note">

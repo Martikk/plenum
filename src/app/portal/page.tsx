@@ -152,7 +152,7 @@ export default function Portal() {
           <Logo size={26} /><span className="font-semibold min-w-0 [overflow-wrap:anywhere]">{data?.company?.name ?? ""}</span><span className="text-ink-3 hidden sm:inline">· Customer portal</span>
           <div className="flex-1" />
           {isCustomer ? <><button className="btn btn-ghost" aria-label="Download my data" onClick={() => void downloadMyData().catch((e) => alert((e as Error).message))}><Download size={15} /><span className="hidden sm:inline">My data</span></button><button className="btn btn-ghost" onClick={logout}><LogOut size={15} />Sign out</button></>
-            : <Link href="/" className="btn btn-ghost"><ArrowLeft size={15} />Back to Plenum</Link>}
+            : <Link href="/" className="btn btn-ghost"><ArrowLeft size={15} />Back to Drevark</Link>}
         </div>
       </header>
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-4 [overflow-wrap:anywhere] [&_article]:max-sm:p-3 [&_article_.flex-1]:min-w-0">

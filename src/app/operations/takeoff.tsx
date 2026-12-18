@@ -37,7 +37,7 @@ export default function Takeoff() {
       );
       list(rows);
       if (!rows.length)
-        fail("No PDF, JPEG or PNG attachments stored in Plenum for this job.");
+        fail("No PDF, JPEG or PNG attachments stored in Drevark for this job.");
     } catch {
       fail("Job files unavailable. Check job number and access.");
     } finally {

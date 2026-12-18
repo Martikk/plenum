@@ -78,7 +78,7 @@ const at = (D, hm) => new Date(`${D}T${hm}:00`).toISOString();
     const sec = p.locator('section', { has: p.getByRole('heading', { name: 'Role statuses' }) });
     const txt = await sec.innerText().catch(() => '');
     const names = ['Holding', 'Posted', 'Assigned', 'Declined', 'Responding', 'Incomplete', 'Complete'].filter((n) => txt.includes(n)).length;
-    console.log('4 help: role statuses', names, '| build stamp', await p.getByText(/^Plenum build \S+/).count() > 0, '| axe:', (await axe(p)).join(',') || 'clean'); }
+    console.log('4 help: role statuses', names, '| build stamp', await p.getByText(/^Drevark build \S+/).count() > 0, '| axe:', (await axe(p)).join(',') || 'clean'); }
 
   // 5 M-005: My person record
   { await p.goto(B + '/'); await p.waitForTimeout(2000);

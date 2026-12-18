@@ -64,7 +64,7 @@ export function calendar(rows: ReturnType<typeof agenda>, scope: string) {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Plenum//Project dates//EN",
+    "PRODID:-//Drevark//Project dates//EN",
     ...entries,
     "END:VCALENDAR",
     "",

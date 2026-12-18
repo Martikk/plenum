@@ -1,25 +1,27 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import css from "./drevark.module.css";
+import { useState } from "react";
 import {
   ArrowRight, Building2, Camera, Check, CircleCheck, Clock, Database, FileCheck2, Gauge, History, Inbox, KeyRound,
-  Lock, MapPin, Receipt, Search, Send, Smartphone, TriangleAlert, Truck, UserCheck, Users, Wrench,
+  Lock, MapPin, Receipt, Menu, X, Send, Smartphone, TriangleAlert, Truck, UserCheck, Users, Wrench,
 } from "lucide-react";
 import { Logo } from "@/components/shell";
 
 const salesEmail = process.env.NEXT_PUBLIC_SALES_EMAIL;
 const WALKTHROUGH = process.env.NEXT_PUBLIC_BOOKING_URL ||
-  (salesEmail ? `mailto:${salesEmail}?subject=Plenum%20walkthrough` : "#contact");
+  (salesEmail ? `mailto:${salesEmail}?subject=Drevark%20walkthrough` : "#contact");
 
 type Step = { key: string; icon: React.ReactNode; kicker: string; title: string; body: string };
 const STEPS: Step[] = [
-  { key: "request", icon: <Inbox size={18} />, kicker: "07:42 · Request", title: "The call comes in once, and lands in one place.", body: "A property manager reports a rooftop unit that isn't cooling. The request becomes a work order with its building, contract, equipment and site access notes already attached — nobody retypes it." },
+  { key: "request", icon: <Inbox size={18} />, kicker: "07:42 · Request", title: "Turn a service call into a work order.", body: "A property manager reports a rooftop unit that isn't cooling. The request becomes a work order with its building, contract, equipment and site access notes already attached — nobody retypes it." },
   { key: "quote", icon: <Send size={18} />, kicker: "09:10 · Quote", title: "The customer approves the quote online.", body: "Labour and parts come from contract rates and your price book, so quotes don't go out unpriced. The customer approves in the portal with a name and a comment, and the work order moves on by itself." },
-  { key: "dispatch", icon: <UserCheck size={18} />, kicker: "09:25 · Dispatch", title: "Drag it onto the right technician.", body: "The dispatch board shows booked hours, skills and conflicts. Drop the job on a tech who is certified for the unit, and they get it on their phone." },
+  { key: "dispatch", icon: <UserCheck size={18} />, kicker: "09:25 · Dispatch", title: "Assign a qualified technician.", body: "The dispatch board shows booked hours, skills and conflicts. Drop the job on a tech who is certified for the unit, and they get it on their phone." },
   { key: "field", icon: <Smartphone size={18} />, kicker: "11:05 · On site", title: "The technician updates the job from the roof.", body: "On my way, on site, needs a return, complete — one tap each. Time, materials from the price book and photos go straight onto the work order, even with a weak signal." },
-  { key: "margin", icon: <Gauge size={18} />, kicker: "14:30 · Margin", title: "Margin shows up before the invoice, not after.", body: "Estimate versus actual is on every job. When it drops under your threshold, or costs are still missing, the manager sees it today — while there is still time to act." },
+  { key: "margin", icon: <Gauge size={18} />, kicker: "14:30 · Margin", title: "Check the margin before billing.", body: "Estimate versus actual is on every job. When it drops under your threshold, or costs are still missing, the manager sees it today — while there is still time to act." },
   { key: "invoice", icon: <FileCheck2 size={18} />, kicker: "16:00 · Review", title: "Invoices are checked before they're sent.", body: "PO present, work performed written, costs entered, no $0 lines, margin acceptable. Anything that fails goes back with a note instead of going out wrong." },
-  { key: "paid", icon: <CircleCheck size={18} />, kicker: "Next week · Paid", title: "Closed, reported, paid — and on the unit's history.", body: "The customer gets the service report with photos and the invoice in the portal. The visit stays on the equipment record, ready for the next call or the next maintenance round." },
+  { key: "paid", icon: <CircleCheck size={18} />, kicker: "Next week · Paid", title: "Keep a service history for the next visit.", body: "The customer gets the service report with photos and the invoice in the portal. The visit stays on the equipment record, ready for the next call or the next maintenance round." },
 ];
 
 const ROLES: { icon: React.ReactNode; who: string; gets: string[] }[] = [
@@ -44,7 +46,7 @@ function WorkOrderMock({ step }: { step: number }) {
   return (
     <div className="card p-0 overflow-hidden shadow-[var(--shadow-pop)]" aria-hidden>
       <div className="px-4 py-3 border-b border-line flex items-center gap-2">
-        <span className="font-mono text-[12.5px] text-ink-3">WO 20418 (S-H-WO)</span>
+        <span className="font-mono text-[12.5px] text-ink-3">WO 20418</span>
         <span className="flex-1" />
         <span className="inline-flex items-center gap-1 px-2 h-6 rounded-full text-[12px] font-medium transition-colors duration-500" style={{ color: `var(--s-${status.tone})`, background: `var(--s-${status.tone}-bg)` }}>{status.icon}{status.label}</span>
       </div>
@@ -81,126 +83,82 @@ function Row({ on, label }: { on: boolean; label: string }) {
   );
 }
 
-function ProductPreview() {
-  const [step,setStep]=useState(2);
-  return <div className="min-w-0">
-    <div className="flex flex-wrap gap-1 mb-3" aria-label="Example job stages">
-      {[[2,"Dispatch"],[3,"Field report"],[4,"Margin"],[6,"Paid"]].map(([index,label])=>
-        <button key={index} aria-pressed={step===index} className={step===index?"btn btn-sm btn-primary":"btn btn-sm"} onClick={()=>setStep(Number(index))}>{label}</button>)}
-    </div>
-    <WorkOrderMock step={step}/>
-    <p aria-live="polite" className="text-sm mt-2 text-ink-2">Example job · {STEPS[step].title}</p>
-  </div>
-}
-
-function useReveal() {
-  useEffect(() => {
-    const els = document.querySelectorAll<HTMLElement>("[data-reveal]");
-    if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) { els.forEach((e) => e.classList.add("pl-in")); return; }
-    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("pl-in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -10% 0px" });
-    els.forEach((e) => io.observe(e));
-    return () => io.disconnect();
-  }, []);
-}
+const systems = [
+  ["HVAC", "Rooftop unit", "RTU-3 · Service call"],
+  ["Electrical", "Panel upgrade", "Level 2 · Project"],
+  ["Plumbing", "Pump inspection", "Level 1 · Maintenance"],
+];
 
 export default function Features() {
   const [step, setStep] = useState(0);
-  const refs = useRef<(HTMLElement | null)[]>([]);
-  useReveal();
-  useEffect(() => {
-    if (!("IntersectionObserver" in window)) return;
-    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) setStep(Number((e.target as HTMLElement).dataset.step)); }), { rootMargin: "-45% 0px -45% 0px" });
-    refs.current.forEach((r) => r && io.observe(r));
-    return () => io.disconnect();
-  }, []);
-
+  const [system, setSystem] = useState(0);
+  const [open, setOpen] = useState(false);
+  const current = STEPS[step];
   return (
-    <div className="min-h-screen bg-bg text-ink">
-      <style>{`
-        [data-reveal] { opacity: 0; transform: translateY(14px); transition: opacity .6s ease, transform .6s ease; }
-        [data-reveal].pl-in { opacity: 1; transform: none; }
-        @media (prefers-reduced-motion: reduce) {  [data-reveal] { opacity: 1; transform: none; transition: none; } }
-      `}</style>
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 btn btn-primary">Skip to content</a>
-      <header className="sticky top-0 z-40 bg-surface/90 backdrop-blur border-b border-line">
-        <nav className="max-w-6xl mx-auto px-4 h-14 flex items-center gap-2" aria-label="Main">
-          <Link href="/features" className="flex items-center gap-2.5 mr-2"><Logo size={26} /><span className="text-[17px] font-semibold tracking-tight">Plenum</span></Link>
-          <div className="hidden md:flex items-center gap-1 text-[13.5px]">
-            <a href="#story" className="btn btn-ghost">How it works</a>
-            <a href="#roles" className="btn btn-ghost">Who it&apos;s for</a>
-            <a href="#switch" className="btn btn-ghost">Switching</a>
-            <a href="#pricing" className="btn btn-ghost">Pricing</a>
+    <div className={css.site}>
+      <a href="#main" className="sr-only focus:not-sr-only">Skip to content</a>
+      <header className={css.bar}>
+        <nav className={css.wrap} aria-label="Main">
+          <Link href="/features" className={css.brand}><Logo size={37} />Drevark</Link>
+          <div id="navigation" className={css.links} data-open={open} onClick={() => setOpen(false)}>
+            <a href="#story">How it works</a>
+            <a href="#roles">Teams</a>
+            <a href="#switch">Switching</a>
+            <a href="#pricing">Pricing</a>
           </div>
-          <div className="flex-1" />
-          <Link href="/login" className="btn btn-ghost">Sign in</Link>
-          <Link href="/signup" className="btn btn-primary">Start free trial</Link>
+          <Link href="/login" className={css.login}>Sign in</Link>
+          <Link href="/signup" className={css.cta}>Start free trial <ArrowRight size={17}/></Link>
+          <button className={css.menu} aria-label="Menu" aria-controls="navigation" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}</button>
         </nav>
       </header>
-
       <main id="main">
-        <section className="max-w-6xl mx-auto px-4 pt-14 pb-16 grid lg:grid-cols-[1.05fr_1fr] gap-10 items-center">
-          <div>
-            <p className="label uppercase tracking-wide">Field service for commercial HVAC &amp; plumbing</p>
-            <h1 className="text-[36px] sm:text-[50px] leading-[1.04] font-semibold tracking-tight mt-3">Service and projects in one place.</h1>
-            <p className="text-[17px] sm:text-[18px] text-ink-2 max-w-xl mt-4">Connect service calls, project schedules, purchasing and invoices — so the details stop getting lost between the office, the roof and accounting.</p>
-            <div className="flex flex-wrap gap-2 mt-7">
-              <Link href="/signup" className="btn btn-primary !h-11 !px-5 text-[15px]">Start your 14-day free trial <ArrowRight size={16} /></Link>
-              {WALKTHROUGH && <a href={WALKTHROUGH} className="btn !h-11 !px-5 text-[15px]">Request a walkthrough</a>}
-            </div>
-            <p className="text-[13px] text-ink-3 mt-3">No credit card to start. Built in Vancouver, BC.</p>
-          </div>
-          <ProductPreview />
-        </section>
-
-        <section className="bg-surface border-y border-line">
-          <div className="max-w-6xl mx-auto px-4 py-16">
-            <h2 data-reveal className="text-[26px] sm:text-[32px] font-semibold tracking-tight max-w-2xl">Older service software keeps the records. Your team still carries the job.</h2>
-            <div className="grid md:grid-cols-3 gap-4 mt-8">
-              {[
-                { icon: <Search size={18} />, t: "Forty-field search screens", b: "Finding one job means a form. In Plenum one box finds a work order, address, PO or contract." },
-                { icon: <Users size={18} />, t: "Handoffs by phone", b: "The office calls the tech, the tech calls back. In Plenum status, time and photos come from the field into the record." },
-                { icon: <Receipt size={18} />, t: "Margin found after the invoice", b: "A low-margin job is a filter you run later. In Plenum it's a warning on the job while you can still fix it." },
-              ].map((p) => (
-                <article key={p.t} data-reveal className="card p-5">
-                  <span className="grid place-items-center w-9 h-9 rounded-lg bg-primary-soft text-primary">{p.icon}</span>
-                  <h3 className="font-semibold text-[16px] mt-3">{p.t}</h3>
-                  <p className="text-ink-2 mt-1.5">{p.b}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section id="story" className="max-w-6xl mx-auto px-4 py-16 scroll-mt-16">
-          <p className="label uppercase tracking-wide">How it works</p>
-          <h2 className="text-[26px] sm:text-[32px] font-semibold tracking-tight mt-2 max-w-2xl">One work order, from the first call to paid.</h2>
-          <div className="grid lg:grid-cols-[1fr_400px] gap-10 mt-10">
-            <ol className="space-y-6 lg:space-y-[18vh] lg:pb-[16vh]">
-              {STEPS.map((s, i) => (
-                <li key={s.key} ref={(el) => { refs.current[i] = el; }} data-step={i} className={`card p-5 transition-colors duration-300 ${step === i ? "border-primary" : ""}`}>
-                  <div className="flex items-center gap-2 text-[12.5px] text-ink-3"><span className="grid place-items-center w-7 h-7 rounded-lg bg-primary-soft text-primary">{s.icon}</span>{s.kicker}</div>
-                  <h3 className="text-[19px] font-semibold mt-3 leading-snug">{s.title}</h3>
-                  <p className="text-ink-2 mt-2">{s.body}</p>
-                  <div className="lg:hidden mt-4"><WorkOrderMock step={i} /></div>
-                </li>
-              ))}
-            </ol>
-            <div className="hidden lg:block">
-              <div className="sticky top-24">
-                <WorkOrderMock step={step} />
-                <p className="text-[12px] text-ink-3 mt-2 text-center">Example work order — fictional data.</p>
+        <section className={css.hero}>
+          <div className={css.wrap}>
+            <div className={css.intro}>
+              <p className={css.tag}>Field service &amp; project management</p>
+              <h1>Service calls.<br/>Big projects.<br/>One schedule<span>.</span></h1>
+              <p className={css.lead}>Plan crews, track job costs and turn installations into recurring maintenance for your HVAC, plumbing or electrical business.</p>
+              <div className={css.actions}>
+                <Link href="/signup" className={css.cta}>Start free trial <ArrowRight size={19}/></Link>
+                <a href={WALKTHROUGH}>Book a walkthrough</a>
               </div>
+              <small>14 days free · No credit card required</small>
+            </div>
+            <figure className={css.visual}>
+              <Image src="/drevark-building.webp" priority unoptimized width={1254} height={1254} alt="Office building cutaway with rooftop units, electrical panels and plumbing"/>
+              <figcaption className={css.note} data-unit={system} aria-live="polite">
+                <strong>{systems[system][1]}</strong>{systems[system][2]}
+              </figcaption>
+              <div className={css.systems} role="group" aria-label="Explore building systems">
+                {systems.map(([name],i)=><button key={name} aria-pressed={system===i} onClick={()=>setSystem(i)}>{name}</button>)}
+              </div>
+            </figure>
+          </div>
+        </section>
+        <section className={css.story} id="story">
+          <div className={css.wrap}>
+            <p className={css.tag}>Interactive walkthrough</p>
+            <h2>Follow a job from call to payment.</h2>
+            <div className={css.steps} role="group" aria-label="Work order stages">
+              {STEPS.map((item,i)=><button key={item.key} aria-pressed={i===step} onClick={()=>setStep(i)}>{item.icon}{item.kicker.split(" · ")[1]}</button>)}
+            </div>
+            <div className={css.detail}>
+              <div aria-live="polite">
+                <small>{current.kicker}</small>
+                <h3>{current.title}</h3><p>{current.body}</p>
+                <button onClick={()=>setStep((step+1)%STEPS.length)}>{step===STEPS.length-1?"Start over":"Next step"} <ArrowRight size={17}/></button>
+              </div>
+              <WorkOrderMock step={step}/>
             </div>
           </div>
         </section>
-
         <section id="roles" className="bg-surface border-y border-line scroll-mt-16">
           <div className="max-w-6xl mx-auto px-4 py-16">
             <p className="label uppercase tracking-wide">Who it&apos;s for</p>
             <h2 className="text-[26px] sm:text-[32px] font-semibold tracking-tight mt-2">Each person sees their part of the job.</h2>
             <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4 mt-8">
               {ROLES.map((r) => (
-                <article key={r.who} data-reveal className="card p-4">
+                <article key={r.who} className="card p-4">
                   <span className="grid place-items-center w-9 h-9 rounded-lg bg-primary-soft text-primary">{r.icon}</span>
                   <h3 className="font-semibold mt-3">{r.who}</h3>
                   <ul className="mt-2 space-y-1.5">{r.gets.map((g) => <li key={g} className="flex gap-2 text-[13.5px] text-ink-2"><Check size={15} className="mt-0.5 shrink-0" style={{ color: "var(--ok)" }} />{g}</li>)}</ul>
@@ -211,12 +169,12 @@ export default function Features() {
         </section>
 
         <section id="switch" className="max-w-6xl mx-auto px-4 py-16 grid lg:grid-cols-2 gap-10 scroll-mt-16">
-          <div data-reveal>
+          <div>
             <p className="label uppercase tracking-wide">Switching</p>
             <h2 className="text-[26px] sm:text-[32px] font-semibold tracking-tight mt-2">Bring your history with you.</h2>
             <p className="text-ink-2 mt-3 text-[16px]">Your customers, buildings, equipment, contracts and years of work orders come across from your current system&apos;s exports. Open work stays open; closed jobs stay searchable on each building and unit.</p>
           </div>
-          <ul data-reveal className="card p-5 space-y-3">
+          <ul className="card p-5 space-y-3">
             {[
               { icon: <Database size={17} />, t: "Import from your current system's exports", b: "Organizations, buildings, people, equipment, contracts, maintenance plans, work orders and invoices." },
               { icon: <History size={17} />, t: "Closed jobs kept as history", b: "Old work orders open by number and show on the equipment record without slowing down today's screens." },
@@ -235,7 +193,7 @@ export default function Features() {
               { icon: <History size={17} />, t: "History on every record", b: "Who changed what and when, on every work order, quote and invoice." },
               { icon: <Camera size={17} />, t: "Works in the field", b: "Phone-first screens for technicians; changes made offline are sent when the signal returns." },
             ].map((x) => (
-              <article key={x.t} data-reveal className="p-1">
+              <article key={x.t} className="p-1">
                 <span className="grid place-items-center w-8 h-8 rounded-lg bg-primary-soft text-primary">{x.icon}</span>
                 <h3 className="font-semibold mt-2.5">{x.t}</h3>
                 <p className="text-ink-2 text-[13.5px] mt-1">{x.b}</p>
@@ -248,12 +206,12 @@ export default function Features() {
           <p className="label uppercase tracking-wide">Pricing</p>
           <h2 className="text-[26px] sm:text-[32px] font-semibold tracking-tight mt-2">Try it with your own jobs first.</h2>
           <div className="grid md:grid-cols-2 gap-4 mt-8">
-            <article data-reveal className="card p-6">
+            <article className="card p-6">
               <h3 className="font-semibold text-[17px]">14-day free trial</h3>
               <p className="text-ink-2 mt-1">Your company, your data, every feature. No credit card to start.</p>
               <Link href="/signup" className="btn btn-primary !h-10 !px-4 mt-4">Start free trial</Link>
             </article>
-            <article data-reveal className="card p-6">
+            <article className="card p-6">
               <h3 className="font-semibold text-[17px]">Plans and prices</h3>
               <p className="text-ink-2 mt-1">Tell us about your team, service calls and project workload.</p>
               <a href="#contact" className="btn !h-10 !px-4 mt-4">Contact sales for a quote</a>
@@ -280,7 +238,7 @@ export default function Features() {
         <section className="bg-primary text-primary-fg">
           <div className="max-w-6xl mx-auto px-4 py-14 flex flex-wrap items-center gap-6">
             <div className="flex-1 min-w-64">
-              <h2 className="text-[26px] sm:text-[30px] font-semibold tracking-tight">See your own work orders in Plenum.</h2>
+              <h2 className="text-[26px] sm:text-[30px] font-semibold tracking-tight">See your own work orders in Drevark.</h2>
               <p className="opacity-85 mt-1">Start a trial today, or request a walkthrough with your current workflow.</p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -292,7 +250,7 @@ export default function Features() {
       </main>
 
       <footer className="max-w-6xl mx-auto px-4 py-6 text-[12.5px] text-ink-3 flex flex-wrap gap-x-4 gap-y-1">
-        <span>© {new Date().getFullYear()} Plenum · Made in Vancouver, BC</span>
+        <span>© {new Date().getFullYear()} Drevark · Made in Vancouver, BC</span>
         <span className="flex-1" />
         <Link href="/legal/terms" className="hover:underline">Terms</Link>
         <Link href="/legal/privacy" className="hover:underline">Privacy</Link>

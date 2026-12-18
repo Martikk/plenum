@@ -209,7 +209,7 @@ export async function pull(background = false): Promise<void> {
   }
   const tenant=data.tenant as TenantInfo, owner=storedUser()?.email;
   const current=useSync.getState().user
-  if(current&&owner!==current.email)throw Error("Account changed. Reload Plenum.")
+  if(current&&owner!==current.email)throw Error("Account changed. Reload Drevark.")
   if(tenant&&owner){
     useSync.getState().set({tenant});
     if(!localStorage.getItem("plenum-device-owner")&&localStorage.getItem("plenum-outbox")&&!localStorage.getItem(outboxKey())){
@@ -325,7 +325,7 @@ async function hydrateQueue() {
   const local = localStorage.getItem(key);
   const raw =
     local ??
-    (typeof indexedDB === "undefined" ? null : await queueStorage.load(key).catch(()=>{useSync.getState().set({error:"Cannot read the offline queue. Keep Plenum online and check device storage."});return null}));
+    (typeof indexedDB === "undefined" ? null : await queueStorage.load(key).catch(()=>{useSync.getState().set({error:"Cannot read the offline queue. Keep Drevark online and check device storage."});return null}));
   mirror = JSON.parse(raw ?? "{}");
   durableKey = key;
 }
@@ -457,7 +457,7 @@ function push(kind: PushKind, item: WorkOrder | Invoice | MaintProfile | object,
   };
   const run = async () => {
     try {
-      if(s.user?.email!==storedUser()?.email){s.set({error:"Account changed. Reload Plenum."});return}
+      if(s.user?.email!==storedUser()?.email){s.set({error:"Account changed. Reload Drevark."});return}
       const waiting=readOutbox()
       if(waiting[key]){waiting[key]={...waiting[key],snapshot:latestOf()};writeOutbox(waiting)}
       if(kind==="work-orders" && id!=null && useSync.getState().review?.id===id)return

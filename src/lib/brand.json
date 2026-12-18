@@ -1,5 +1,18 @@
 {
-  "background": "#102D50",
-  "blade": "M 5 12 L 12 5 H 19 L 12 12 Z",
-  "colors": ["#FFFFFF", "#89F3DA", "#40C7F4", "#6698FF"]
+  "background": "#10243b",
+  "colors": [
+    "#ffffff",
+    "#ff782e",
+    "#95c8ee"
+  ],
+  "paths": [
+    {
+      "d": "M6 5H16A11 11 0 0 1 16 27H6L11 22H16A6 6 0 0 0 16 10H6Z",
+      "fill": "#ffffff"
+    },
+    {
+      "d": "M6 12H11V19L6 24Z",
+      "fill": "#ff782e"
+    }
+  ]
 }

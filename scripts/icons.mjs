@@ -1,16 +1,16 @@
 // One source for the interface, install icons, notification badge and favicon.
 import sharp from "sharp";
 import { readFileSync, writeFileSync } from "node:fs";
-const { background, blade, colors } = JSON.parse(
+const { background, paths: shapes } = JSON.parse(
   readFileSync("src/lib/brand.json", "utf8"),
 );
 function mark(kind = "standard") {
   const mono = kind === "badge",
     full = kind === "maskable";
-  const paths = colors
+  const paths = shapes
     .map(
-      (fill, i) =>
-        `<path d="${blade}" fill="${mono ? "white" : fill}" transform="rotate(${i * 90} 16 16)"/>`,
+      ({ fill, d }) =>
+        `<path d="${d}" fill="${mono ? "white" : fill}"/>`,
     )
     .join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${mono ? "" : `<rect width="32" height="32" rx="${full ? 0 : 8}" fill="${background}"/>`}<g transform="translate(16 16) scale(${full ? 0.92 : mono ? 1.3 : 1}) translate(-16 -16)">${paths}</g></svg>`;

@@ -9,7 +9,7 @@ export default function PlatformPage() {
   if (!apiEnabled || !isOwner) return <Empty>Platform owner only.</Empty>;
   return (
     <div className="space-y-4 max-w-6xl">
-      <PageHeader title="Platform" sub="All companies using Plenum. Change plans, extend trials or suspend a company. Company records are never shown here; error reports are stripped of tokens and email addresses." />
+      <PageHeader title="Platform" sub="All companies using Drevark. Change plans, extend trials or suspend a company. Company records are never shown here; error reports are stripped of tokens and email addresses." />
       <PlatformConsole />
       <PlatformErrors />
     </div>

@@ -63,7 +63,7 @@ export function ImportBill({
         <fieldset disabled={busy} className="space-y-3 mt-3">
           {apiEnabled && (
             <label className="block">
-              Upload invoice image to Plenum to scan{" "}
+              Upload invoice image to Drevark to scan{" "}
               <input
                 type="file"
                 accept="image/png,image/jpeg"

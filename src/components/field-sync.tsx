@@ -333,7 +333,7 @@ export function FieldSync({ jobs }: { jobs: number[] }) {
             </button>
           )}
         <p className="text-ink-2 text-xs">
-          Use a trusted device. Stay signed in and reopen Plenum to finish
+          Use a trusted device. Stay signed in and reopen Drevark to finish
           uploads after reconnecting. Saved files expire after 24 hours.
         </p>
         <a

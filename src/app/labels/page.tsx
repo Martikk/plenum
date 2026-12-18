@@ -36,7 +36,7 @@ function Labels() {
               <div className="text-[13px] font-medium">{e.type}</div>
               <div className="text-[11px] mt-1 leading-snug">{[e.manufacturer, e.model].filter(Boolean).join(" ")}{e.serial ? <><br />S/N {e.serial}</> : null}</div>
               <div className="text-[11px] mt-1 leading-snug">{L.building(e.buildingId)?.name}{e.location ? ` · ${e.location}` : ""}</div>
-              <div className="text-[10px] mt-1 text-black/60">Scan for service history · Plenum #{e.id}</div>
+              <div className="text-[10px] mt-1 text-black/60">Scan for service history · Drevark #{e.id}</div>
             </div>
           </div>
         ))}

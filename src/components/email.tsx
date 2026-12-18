@@ -186,7 +186,7 @@ export function MailSettings() {
       {st && (st.provider === "none"
         ? <p className="text-[13.5px]">{PROVIDER_NOTE} To deliver email, the server needs <code>POSTMARK_TOKEN</code> or <code>RESEND_API_KEY</code>, and <code>MAIL_FROM</code> with an address on a domain verified with that service.</p>
         : <p className="text-[13.5px]">Sending through <b>{st.provider === "postmark" ? "Postmark" : "Resend"}</b> as <b>{st.from || "— MAIL_FROM not set —"}</b>. {st.sentToday} of {st.limit} sent in the last 24 hours.</p>)}
-      <button className="btn btn-sm" onClick={async () => { setMsg(null); try { const r = await sendEmail({ kind: "test", to: [], subject: "Plenum test message", body: "This is a test message from Plenum. If you can read it, email is working." }); setMsg(r.status === "sent" ? "Test sent to your address." : "Recorded, not sent: no provider."); load(); } catch (e) { setMsg((e as Error).message); } }}><Send size={13} />Send me a test</button>
+      <button className="btn btn-sm" onClick={async () => { setMsg(null); try { const r = await sendEmail({ kind: "test", to: [], subject: "Drevark test message", body: "This is a test message from Drevark. If you can read it, email is working." }); setMsg(r.status === "sent" ? "Test sent to your address." : "Recorded, not sent: no provider."); load(); } catch (e) { setMsg((e as Error).message); } }}><Send size={13} />Send me a test</button>
       {msg && <p role="status" className="text-[13px]">{msg}</p>}
       {log.length > 0 && (
         <div className="max-h-72 overflow-auto border border-line rounded-lg" tabIndex={0} role="region" aria-label="Email log">

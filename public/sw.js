@@ -1,4 +1,4 @@
-/* Plenum service worker: lets the app open and run without a connection.
+/* Drevark service worker: lets the app open and run without a connection.
  * - Pages and the app's JS/CSS are cached at install from /precache.json (written at build time).
  * - Pages: network first, cached copy when offline (query strings ignored, e.g. /work-orders/view?id=…).
  * - Hashed build assets: cache first.
@@ -54,8 +54,8 @@ self.addEventListener("fetch", (event) => {
 // ---- Push notifications (sent encrypted by the Plenum API; see /api/me/push)
 self.addEventListener("push", (event) => {
   let m = {};
-  try { m = event.data ? event.data.json() : {}; } catch { m = { title: "Plenum", body: event.data ? event.data.text() : "" }; }
-  event.waitUntil(self.registration.showNotification(m.title || "Plenum", {
+  try { m = event.data ? event.data.json() : {}; } catch { m = { title: "Drevark", body: event.data ? event.data.text() : "" }; }
+  event.waitUntil(self.registration.showNotification(m.title || "Drevark", {
     body: m.body || "", tag: m.tag, renotify: !!m.tag, icon: "/icons/icon-192.png", badge: "/icons/badge-96.png",
     data: { url: m.url || "/" },
   }));

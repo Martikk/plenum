@@ -30,7 +30,7 @@ const GUIDES: Guide[] = [
     ] },
   { key: "coordinator", label: "Service coordinator", intro: "Quotes, parts and invoices — from the customer's request to the money in.",
     tasks: [
-      { title: "Choose a workspace layout", steps: [["Select Detailed at the top right of a list or record to see more fields, search filters and tabs. This preference applies across Plenum on this device."]] },
+      { title: "Choose a workspace layout", steps: [["Select Detailed at the top right of a list or record to see more fields, search filters and tabs. This preference applies across Drevark on this device."]] },
       { title: "Quote", steps: [[L("New quote", "/quotes/new"), ": site, request, hours and parts. Missing prices go to pricing; Send posts the quote to the customer portal."], ["Pick document text (scope, exclusions, terms) on the quote under Document text; defaults come from ", L("Settings", "/settings"), "."]] },
       { title: "Parts", steps: [[L("Purchasing", "/purchasing"), ": order what techs need, set the ETA, mark received; match supplier invoices and export bills for QuickBooks."]] },
       { title: "Invoice", steps: [["On the work order, Create invoice; progress billing and holdback are supported. Approved invoices export to QuickBooks."], ["When everything's billed, a manager closes the job with Close job (it lists anything still open)."]] },
@@ -80,7 +80,7 @@ function Help() {
       </section>
       <section className="card p-5 space-y-2" aria-labelledby="a11y-h">
         <h2 id="a11y-h" className="font-semibold">Accessibility</h2>
-        <p className="text-[14px] text-ink-2">Plenum aims at WCAG 2.1 level AA. Every page is checked automatically (axe-core) in light and dark themes, and pages reflow to a 320-pixel-wide screen without sideways scrolling.</p>
+        <p className="text-[14px] text-ink-2">Drevark aims at WCAG 2.1 level AA. Every page is checked automatically (axe-core) in light and dark themes, and pages reflow to a 320-pixel-wide screen without sideways scrolling.</p>
         <ul className="list-disc pl-5 text-[14px] space-y-1">
           <li>Everything works from the keyboard. Scheduling, which uses drag and drop, also has a Schedule… form on each backlog card.</li>
           <li>Ctrl/⌘ K opens search; ? lists shortcuts.</li>
@@ -106,7 +106,7 @@ function Help() {
           <li>Every download and removal is recorded in the activity log. Passwords and two-factor secrets are never exported.</li>
         </ul>
       </section>
-      <p className="text-[12px] text-ink-3 px-1">Plenum build {process.env.NEXT_PUBLIC_BUILD ?? "dev"}</p>
+      <p className="text-[12px] text-ink-3 px-1">Drevark build {process.env.NEXT_PUBLIC_BUILD ?? "dev"}</p>
     </div>
   );
 }

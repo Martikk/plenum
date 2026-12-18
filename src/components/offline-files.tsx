@@ -84,7 +84,7 @@ export default function OfflineFiles({
     <section className="card p-3 mb-3 text-sm space-y-2">
       <b>Private photo drafts · #{woId}</b>
       <p>
-        New photos upload privately when Plenum reconnects. Older drafts need
+        New photos upload privately when Drevark reconnects. Older drafts need
         manual upload.
       </p>
       {offline && (

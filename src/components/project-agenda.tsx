@@ -34,7 +34,7 @@ export function ProjectAgenda() {
         type: "text/calendar;charset=utf-8",
       }),
     );
-    link.download = "Plenum-projects.ics";
+    link.download = "Drevark-projects.ics";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 10000);
   }
