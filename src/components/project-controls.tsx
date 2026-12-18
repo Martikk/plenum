@@ -2,6 +2,7 @@
 import { Gantt } from "./gantt";
 import { schedule } from "@/lib/planning";
 
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useStore, useLookups } from "@/lib/store";
 import { money2, ymd } from "@/lib/logic";
@@ -16,9 +17,17 @@ type Props = { project: Project; edit: boolean };
 export function ProjectRegister({ project, edit }: Props) {
   const s = useStore(),
     L = useLookups();
-  const [kind, setKind] = useState<ProjectItem["kind"]>("Change order");
   const entries = project.register ?? [];
+  const requested = Number(useSearchParams().get("entry"));
+  const focused = entries.find((item) => item.id === requested);
+  const [kind, setKind] = useState<ProjectItem["kind"]>(
+    focused?.kind ?? "Change order",
+  );
   const rows = entries.filter((x) => x.kind === kind);
+  if (focused)
+    rows.sort(
+      (a, b) => Number(b.id === requested) - Number(a.id === requested),
+    );
   const priced = kind === "Change order" || kind === "Progress claim";
   const total = rows
     .filter((x) => x.state === "Accepted")
@@ -125,6 +134,9 @@ export function ProjectRegister({ project, edit }: Props) {
         >
           <div className="flex-1 min-w-40">
             <p className="whitespace-pre-wrap break-words">
+              {x.id === requested && (
+                <strong className="text-primary">Linked entry · </strong>
+              )}
               #{x.id} · {x.text}
             </p>
             <span className="label">

@@ -558,7 +558,8 @@ export default function Finance({
                               href={
                                 "/projects?id=" +
                                 note.projectId +
-                                "&view=Register"
+                                "&view=Register&entry=" +
+                                note.id
                               }
                             >
                               Register #{note.id} · {note.state}
