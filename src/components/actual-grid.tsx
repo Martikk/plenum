@@ -452,7 +452,15 @@ export function MaterialGrid({
                   >
                     #{m.id}
                   </button>{" "}
-                  <a className="text-primary" href={`/work-orders/view?id=${w.id}&tab=materials&grid=1&material=${m.id}`} target="_blank" rel="noopener" aria-label={"Open material "+m.id+" in new tab"}>↗</a>{" "}
+                  <a
+                    className="text-primary"
+                    href={`/work-orders/view?id=${w.id}&tab=materials&grid=1&material=${m.id}`}
+                    target="_blank"
+                    rel="noopener"
+                    aria-label={"Open material " + m.id + " in new tab"}
+                  >
+                    ↗
+                  </a>{" "}
                   {!w.closed && (
                     <button disabled={!!draft} onClick={() => start(m, true)}>
                       Copy

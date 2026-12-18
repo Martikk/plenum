@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
-import { docError, tradeBalance, type Trade } from "../src/lib/trades";
+import {
+  settlementError,
+  docError,
+  tradeBalance,
+  type Trade,
+} from "../src/lib/trades";
 import {
   safeSource,
   pending,
@@ -71,11 +76,52 @@ assert.equal(
   ).length,
   1,
 );
+
+const settled = {
+  ...t,
+  docs: [
+    { ...t.docs[0], kind: "Award / PO", cents: 50000 },
+    { ...t.docs[1], kind: "Bill", cents: 50000 },
+    { ...t.docs[2], kind: "Holdback", cents: 5000 },
+    { ...t.docs[3], kind: "Payment", cents: 45000 },
+  ],
+};
+assert.equal(tradeBalance(settled).payable, 0);
+assert.equal(tradeBalance(settled).held, 5000);
+assert.ok(
+  docError([settled], settled, {
+    ...t.docs[0],
+    ref: "new",
+    kind: "Release",
+    cents: 6000,
+  }),
+);
+assert.ok(
+  docError([settled], settled, {
+    ...t.docs[0],
+    ref: "new",
+    kind: "Payment",
+    cents: 1,
+  }),
+);
+settled.docs.push({ ...t.docs[0], kind: "Release", ref: "r1", cents: 5000 });
+assert.equal(tradeBalance(settled).payable, 5000);
+
+assert.equal(settlementError(settled), "");
+assert.ok(
+  settlementError({
+    ...settled,
+    docs: settled.docs.map((d) =>
+      d.kind === "Bill" ? { ...d, voidReason: "cancel" } : d,
+    ),
+  }),
+);
+assert.ok(
+  docError([settled], settled, {
+    ...t.docs[0],
+    ref: "credit",
+    kind: "Credit",
+    cents: 5001,
+  }),
+);
 console.log("Control checks passed");
-const settled={...t,docs:[{...t.docs[0],kind:"Award / PO",cents:50000},{...t.docs[1],kind:"Bill",cents:50000},{...t.docs[2],kind:"Holdback",cents:5000},{...t.docs[3],kind:"Payment",cents:45000}]}
-assert.equal(tradeBalance(settled).payable,0)
-assert.equal(tradeBalance(settled).held,5000)
-assert.ok(docError([settled],settled,{...t.docs[0],ref:"new",kind:"Release",cents:6000}))
-assert.ok(docError([settled],settled,{...t.docs[0],ref:"new",kind:"Payment",cents:1}))
-settled.docs.push({...t.docs[0],kind:"Release",ref:"r1",cents:5000})
-assert.equal(tradeBalance(settled).payable,5000)

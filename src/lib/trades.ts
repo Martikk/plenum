@@ -83,6 +83,15 @@ export function tradeTotals(rows: Trade[]) {
     billed: totals.billed / 100,
   };
 }
+export function settlementError(t: Trade) {
+  const { payment, held, billed } = tradeBalance(t);
+  if (![payment, held, billed, payment + held].every(Number.isSafeInteger))
+    return "Amounts are too large to reconcile accurately.";
+  if (held < 0) return "Void the release before removing its holdback.";
+  if (payment + held > Math.max(0, billed))
+    return "Payments and holdback exceed net bills. Review related entries first.";
+  return "";
+}
 export function docError(rows: Trade[], t: Trade, d: TradeDoc) {
   const after = tradeBalance({ ...t, docs: [...t.docs, d] });
   if (d.kind === "Release" && after.held < 0)
@@ -91,6 +100,8 @@ export function docError(rows: Trade[], t: Trade, d: TradeDoc) {
     return "Payment exceeds the currently payable amount.";
   if (d.kind === "Holdback" && after.held > after.billed - after.payment)
     return "Holdback exceeds unpaid bills.";
+  const balanceError = settlementError({ ...t, docs: [...t.docs, d] });
+  if (balanceError) return balanceError;
   if (!key(d.ref) || !Number.isSafeInteger(d.cents) || d.cents <= 0)
     return "Use a reference and a positive amount.";
   if (

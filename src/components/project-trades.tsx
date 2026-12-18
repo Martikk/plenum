@@ -5,6 +5,7 @@ import { useStore, useLookups } from "@/lib/store";
 import { money2, ymd } from "@/lib/logic";
 import {
   compareTrade,
+  settlementError,
   sourceTrades,
   docError,
   tradeBalance,
@@ -37,6 +38,11 @@ export function Trades({
       .includes(q.trim().toLowerCase()),
   );
   function save(t: Trade) {
+    const invalid = settlementError(t);
+    if (invalid) {
+      fail(invalid);
+      return false;
+    }
     const current = useStore.getState().projects.find((x) => x.id === p.id);
     if (!current || current.updatedAt !== p.updatedAt) {
       fail(
