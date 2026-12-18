@@ -1,4 +1,5 @@
 "use client";
+import {usePaging} from "@/components/paging";
 import { BuildingLink } from "@/components/building-ui";
 import Link from "next/link";
 import { useState } from "react";
@@ -26,6 +27,7 @@ function Quotes() {
   const fuDays = s.settings.quoteFollowUpDays ?? 7;
   const qs = s.workOrders.filter((w) => w.kind === "QO");
   const list = qs.filter((q) => f === "all" || (f === "follow" ? !!quoteFollowUp(q, fuDays) : q.quoteStatus === f)).sort((a, b) => ORDER.indexOf(a.quoteStatus!) - ORDER.indexOf(b.quoteStatus!) || b.id - a.id);
+  const paged=usePaging(list);
   return (
     <div>
       <PageHeader title="Quotes" sub="Techs initiate · Service Coordinator fills missing costs · sending posts the quote to the customer portal."
@@ -39,11 +41,12 @@ function Quotes() {
           <Chip active={f === "follow"} onClick={() => setF("follow")} count={qs.filter((q) => quoteFollowUp(q, fuDays)).length}>Needs follow-up</Chip>
           {ORDER.map((st) => <Chip key={st} active={f === st} onClick={() => setF(st)} count={qs.filter((q) => q.quoteStatus === st).length}>{st === "Pricing" ? "Needs pricing" : st === "Sent" ? "Awaiting customer" : st}</Chip>)}
         </div>
+      {paged.controls}
         <div className="overflow-x-auto">
           <table className="tbl">
             <thead><tr><th>Quote</th><th>Building · work recommended</th><th>Stage</th><th>By</th><th>Urgency</th><th className="text-right">Sell</th><th>Expected GP</th><th>Age</th></tr></thead>
             <tbody>
-              {list.map((q) => {
+              {paged.visible.map((q) => {
                 const c = L.contract(q.contractId)!; const b = L.building(q.buildingId);
                 const e = economics(q, c, s.people, s.invoices);
                 const tech = L.person(q.roles.find((r) => r.type === "Primary Tech")?.personId);

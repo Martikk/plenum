@@ -1,4 +1,5 @@
 "use client";
+import {usePaging} from "@/components/paging";
 import {RecordSheet} from "@/components/record-sheet";
 import { SiteCodes } from "@/components/site-codes";
 import Link from "next/link";
@@ -36,6 +37,7 @@ function Buildings({ layout, setLayout, id }: { layout: Layout; setLayout: (l: L
   useEffect(() => { if (id) document.getElementById(`b${id}`)?.scrollIntoView({ block: "center" }); }, [id]);
   const qq = q.trim().toLowerCase();
   const list = s.buildings.filter((b) => !dupOnly || dups.has(b.id)).filter((b) => (!org || String(b.orgId) === org) && (!zone || (zone === "-" ? !b.zone : b.zone === zone)) && (!qq || `${b.name} ${b.address} ${b.city} ${L.org(b.orgId)?.name ?? ""} ${b.access ?? ""}`.toLowerCase().includes(qq)));
+  const paged=usePaging(list,id,36);
   return (
     <div>
       <PageHeader title="Buildings" sub="Sites, access notes, equipment and recent work." actions={<><NewBuildingButton onCreated={(nid) => { setQ(""); setOrg(""); setZone(""); setTimeout(() => document.getElementById(`b${nid}`)?.scrollIntoView({ block: "center" }), 50); }} /><LayoutSwitch layout={layout} setLayout={setLayout} className="" /></>} />
@@ -50,8 +52,9 @@ function Buildings({ layout, setLayout, id }: { layout: Layout; setLayout: (l: L
       </div>
       <RecordSheet kind="building" records={list}/>
       {list.length === 0 && <div className="card"><Empty>No buildings match these filters.<div className="mt-3"><button className="btn btn-sm" onClick={() => { setQ(""); setOrg(""); setZone(""); setDupOnly(false); }}>Clear filters</button></div></Empty></div>}
+      {paged.controls}
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {list.map((b) => {
+        {paged.visible.map((b) => {
           const eq = s.equipment.filter((e) => e.buildingId === b.id);
           const recent = s.workOrders.filter((w) => w.buildingId === b.id && w.kind === "WO").sort((a, c) => c.id - a.id).slice(0, 3);
           return (

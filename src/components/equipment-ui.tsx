@@ -1,4 +1,5 @@
 "use client";
+import {usePaging} from "@/components/paging";
 import {RecordSheet} from "@/components/record-sheet";
 import { useCan, hasPerm } from "@/lib/perms";
 import { BuildingLink } from "@/components/building-ui";
@@ -163,6 +164,7 @@ export function EquipmentList() {
   }).sort((a, b) => (L.building(a.buildingId)?.name ?? "").localeCompare(L.building(b.buildingId)?.name ?? "") || a.tag.localeCompare(b.tag));
   const dups = s.equipment.filter(isDup).length;
 
+  const paged=usePaging(list);
   return (
     <div className="space-y-4">
       <PageHeader title="Equipment" sub="Every unit across all buildings. Search by tag, model, serial, refrigerant, filter size or address."
@@ -196,10 +198,11 @@ export function EquipmentList() {
           {dups > 0 && <Chip active={dupOnly} onClick={() => setDupOnly(!dupOnly)} count={dups}>Possible duplicates</Chip>}
           <span className="text-ink-3 text-[12.5px] ml-auto">{list.length} of {s.equipment.length}</span>
         </div>
+      {paged.controls}
         <div className="overflow-x-auto">
           <table className="tbl">
             <thead><tr><th>Tag</th><th>Type</th><th>Make / model</th><th>Serial</th><th>Building · location</th><th>Refrigerant</th><th>Filters</th></tr></thead>
-            <tbody>{list.map((e) => (
+            <tbody>{paged.visible.map((e) => (
               <tr key={e.id} className="cursor-pointer" onClick={() => (window.location.href = `/equipment?id=${e.id}`)}>
                 <td><Link href={`/equipment?id=${e.id}`} className="font-mono text-primary font-medium">{e.tag}</Link></td>
                 <td>{e.type}</td>

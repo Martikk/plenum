@@ -1,4 +1,5 @@
 "use client";
+import {usePaging} from "@/components/paging";
 import {RecordSheet} from "@/components/record-sheet";
 import { BuildingLink } from "@/components/building-ui";
 import Link from "next/link";
@@ -38,6 +39,7 @@ function ModernContracts({ layout, setLayout }: { layout: Layout; setLayout: (l:
   const parents = [...new Set(s.contracts.map((c) => parentOf(c.orgId)).filter((x): x is number => !!x))].map((id) => L.org(id)).filter((o): o is NonNullable<typeof o> => !!o).sort((a, b) => a.name.localeCompare(b.name));
   const reps = [...new Set(s.contracts.map((c) => c.salesRepId).filter((x): x is number => !!x))].map((id) => L.person(id)).filter((p): p is NonNullable<typeof p> => !!p);
   const units = [...new Set(s.contracts.map((c) => c.businessUnit).filter((x): x is string => !!x))].sort();
+  const paged=usePaging(list);
   return (
     <div>
       <PageHeader title="Contracts" sub="Contracts carry the business rules: rates, markups, PO policy, default roles and buildings." actions={<div className="flex flex-wrap gap-2 items-center"><LayoutSwitch layout={layout} setLayout={setLayout} className="" /><CanEditContracts><button className="btn btn-primary" onClick={() => setAdding(!adding)}><Plus size={15} />New contract</button></CanEditContracts><button className="btn" onClick={() => downloadCSV("contracts", ["ID", "Type", "Service", "Customer", "Buildings", "Journeyman rate", "Apprentice rate", "Material markup", "Subtrade markup", "Installation markup", "Quote markup", "PO required", "All-inclusive", "Rates locked", "Start", "End", "Active", "Customer code", "BU code", "Business unit", "Description"],
@@ -54,10 +56,11 @@ function ModernContracts({ layout, setLayout }: { layout: Layout; setLayout: (l:
           <span className="text-ink-3 text-[12.5px] ml-auto">{list.length} of {s.contracts.length}</span>
         </div>
       <RecordSheet kind="contract" records={list}/>
+      {paged.controls}
         <table className="tbl">
           <thead><tr><th>ID</th><th>Contract</th><th>Buildings</th><th className="text-right">Journeyman</th><th className="text-right">Mat. markup</th><th>Rules</th><th>Open WOs</th><th>Start</th></tr></thead>
           <tbody>
-            {list.map((c) => {
+            {paged.visible.map((c) => {
               const o = L.org(c.orgId)!;
               const open = s.workOrders.filter((w) => w.contractId === c.id && !w.closed).length;
               return (
