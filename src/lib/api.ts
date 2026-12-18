@@ -131,8 +131,9 @@ export async function saveAccessGroups(accessGroups: import("./logic").AccessGro
 }
 export interface DeviceRow { id: number; label: string; createdAt: string; lastUsed: string; current?: boolean }
 /** M-650: which bell notifications this login has read, kept on the server so every device agrees. */
+export interface PortalApproval { id: number; wo_id: number; name: string; at: string }
 export const seenNotes = {
-  get: () => call<{ seen: string[] }>("/api/me/seen"),
+  get: () => call<{ seen: string[]; approvals?: PortalApproval[] }>("/api/me/seen"),
   add: (ids: string[]) => call<{ seen: string[] }>("/api/me/seen", { method: "POST", body: JSON.stringify({ ids }) }),
 };
 
@@ -421,7 +422,7 @@ export function startSync(onAuthRequired: () => void) {
 }
 
 // ---- Files (photos / PDFs)
-export interface FileRow { id: number; wo_id: number; name: string; mime: string; size: number; public: boolean; created_at: string; uploaded_by: string | null }
+export interface FileRow { approved_at?: string | null; id: number; wo_id: number; name: string; mime: string; size: number; public: boolean; created_at: string; uploaded_by: string | null }
 
 /** Downscale photos on the device so uploads stay fast on mobile data (max 1600 px, JPEG 0.82). */
 async function prepare(file: File): Promise<{ name: string; mime: string; data: string }> {

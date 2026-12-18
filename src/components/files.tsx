@@ -63,6 +63,7 @@ export function WOFiles({ woId, compact, linkedId }: { woId: number; compact?: b
           {rows.map((f) => (
             <figure key={f.id} className="relative group">
               <Thumb id={f.id} mime={f.mime} name={f.name} className="w-full aspect-square" />
+              {f.approved_at && <div className="text-xs mt-1" style={{color:"var(--ok)"}}>Customer approved · {new Date(f.approved_at).toLocaleDateString()}</div>}
               <figcaption className="flex items-center gap-1 mt-1 text-[11.5px] text-ink-3">
                 <button title={f.public ? "Visible on customer portal — click to hide" : "Internal — click to show to customer"}
                   onClick={() => files.setPublic(f.id, !f.public).then(load).catch((e) => setErr(e.message))}

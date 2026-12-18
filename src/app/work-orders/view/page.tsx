@@ -63,7 +63,12 @@ import type { NoteFlag } from "@/lib/types";
 type Tab = "overview" | "roles" | "materials" | "time" | "invoices" | "files" | "history";
 
 export default function Page() {
-  return <Suspense><StackLabels /><WODetail /></Suspense>;
+  return <Suspense><StackLabels /><RoutedDetail /></Suspense>;
+}
+
+function RoutedDetail() {
+  const params = useSearchParams();
+  return <WODetail key={params.toString()} />;
 }
 
 function WODetail() {
@@ -75,7 +80,7 @@ function WODetail() {
   const w = L.wo(Number(id));
   // Older closed work orders aren't loaded at sign-in: fetch this one on demand.
   const arch = useArchive(!w && Number(id) > 0 ? { id: Number(id) } : null);
-  const [tab, setTab] = useState<Tab>(params.get("tab") === "materials" ? "materials" : "overview");
+  const [tab, setTab] = useState<Tab>(params.get("tab") === "files" ? "files" : params.get("tab") === "materials" ? "materials" : "overview");
   const canNote = useCan();
   const [layout, setLayout] = useLayout();
   const since = useLastSeen(Number(id), s.persona);
@@ -96,12 +101,19 @@ function WODetail() {
     ["time", "Time", (isQ ? w.quotedTime : w.time).length], ["invoices", "Invoices", invs.length], ["files", "Photos & files"], ["history", "History", w.history.length],
   ];
 
-  if (layout === "classic") return <ClassicWO w={w} since={since} setLayout={setLayout} />;
+  const request = w.requestedOnline;
+  const portalInfo = request && <section className="card p-4 mb-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+    <strong>Portal request · {request.by}</strong>
+    {request.phone && <a className="text-primary underline" href={`tel:${request.phone.replace(/[^+0-9]/g, "")}`}>{request.phone}</a>}
+    {request.preferred && <span className="break-words min-w-0">Preferred time / access · {request.preferred}</span>}
+  </section>;
+  if (layout === "classic") return <>{portalInfo}<ClassicWO w={w} since={since} setLayout={setLayout} /></>;
   return (
     <div>
       <LayoutSwitch layout={layout} setLayout={setLayout} label="Work order layout" />
       <Link href={isQ ? "/quotes" : "/work-orders"} className="inline-flex items-center gap-1 text-ink-2 hover:text-ink mb-3"><ArrowLeft size={15} /> {isQ ? "Quotes" : "Work orders"}</Link>
 
+      {portalInfo}
       <VoidedBanner w={w} />
       <AlertBanner w={w} />
       <WhatsNew w={w} since={since} me={L.person(PERSONAS[s.persona]?.personId)?.name} />
@@ -228,7 +240,7 @@ function WODetail() {
           {w.kind === "WO" ? <UnitTasks w={w} /> : w.equipmentIds.length > 0 && (
             <div className="card p-4">
               <div className="flex items-center gap-2 font-semibold mb-2"><Wrench size={15} className="text-ink-3" />Equipment</div>
-              <ul className="space-y-1.5">{w.equipmentIds.map((id) => { const q = L.equip(id)!; return (
+              <ul className="space-y-1.5">{w.equipmentIds.map((id) => { const q = L.equip(id); if (!q) return <li key={id}>Equipment #{id} unavailable</li>; return (
                 <li key={id} className="text-[13px]"><Link href={`/equipment?id=${id}`} className="hover:text-primary"><span className="font-mono text-ink-2 mr-1.5">{q.tag}</span>{q.type}</Link><div className="text-ink-3 text-[12px]">{[q.manufacturer, q.model, q.location].filter(Boolean).join(" · ")}</div></li>); })}</ul>
             </div>
           )}
@@ -791,7 +803,7 @@ function HistoryPanel({ w, since }: { w: WorkOrder; since?: string | null }) {
 type CTab = "main" | "fees" | "roles" | "equipment" | "materials" | "time" | "invoices" | "past" | "history";
 function ClassicWO({ w, since, setLayout }: { w: WorkOrder; since?: string | null; setLayout: (l: Layout) => void }) {
   const s = useStore(); const L = useLookups(); const can = useCan(); const router = useRouter();
-  const [tab, setTab] = useState<CTab>("main");
+  const [tab, setTab] = useState<CTab>(useSearchParams().get("tab") === "files" ? "history" : "main");
   const [all, setAll] = useState(false);
   const c = L.contract(w.contractId)!; const b = L.building(w.buildingId)!;
   const isQ = w.kind === "QO"; const st = deriveStatus(w);

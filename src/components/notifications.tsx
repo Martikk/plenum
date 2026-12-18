@@ -5,7 +5,7 @@ import clsx from "clsx";
 import { Bell, ThumbsUp, ThumbsDown, Calculator, XCircle, Eye, AlertTriangle, CalendarPlus } from "lucide-react";
 import { PERSONAS, useStore } from "@/lib/store";
 import { deriveStatus, economics, relTime, marginThresholdFor, quoteFollowUp, ymd } from "@/lib/logic";
-import { apiEnabled, seenNotes } from "@/lib/api";
+import { apiEnabled, seenNotes, type PortalApproval } from "@/lib/api";
 
 interface Note { id: string; at: string; icon: React.ReactNode; tone: string; text: string; href: string }
 
@@ -16,6 +16,7 @@ const readSeen = (): Set<string> => { try { return new Set(JSON.parse(localStora
  *  this browser's copy as the fallback when offline or in the local demo. */
 export function Notifications({inline=false}:{inline?:boolean}={}) {
   const s = useStore();
+  const [approvals, setApprovals] = useState<PortalApproval[]>([]);
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -23,8 +24,15 @@ export function Notifications({inline=false}:{inline?:boolean}={}) {
     if (!apiEnabled) return;
     let live = true;
     // Read on another device counts here too; anything read here while offline is sent up.
-    seenNotes.get().then((r) => { if (!live) return; const all = new Set([...local, ...r.seen]); setSeen(all); const up = [...local].filter((x) => !r.seen.includes(x)).slice(-100); if (up.length) seenNotes.add(up).catch(() => {}); }).catch(() => {});
-    return () => { live = false; };
+    seenNotes.get().then((r) => { if (!live) return; setApprovals(r.approvals ?? []); const all = new Set([...local, ...r.seen]); setSeen(all); const up = [...local].filter((x) => !r.seen.includes(x)).slice(-100); if (up.length) seenNotes.add(up).catch(() => {}); }).catch(() => {});
+    const refresh = () => {
+      if (!document.hidden) seenNotes.get().then(r => {
+        if (live) setApprovals(r.approvals ?? []);
+      }).catch(() => {});
+    };
+    const timer = window.setInterval(refresh, 60000);
+    window.addEventListener("focus", refresh);
+    return () => { live = false; clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, []);
   const remember = (next: Set<string>, added: string[]) => {
     setSeen(next); try { localStorage.setItem(KEY, JSON.stringify([...next].slice(-500))); } catch {}
@@ -41,6 +49,11 @@ export function Notifications({inline=false}:{inline?:boolean}={}) {
     const out: Note[] = [];
     const persona = s.persona; const me = PERSONAS[persona]?.personId;
     const office = persona !== "tech";
+    if (office) for (const file of approvals) {
+      out.push({ id: `doc${file.id}`, at: file.at, icon: <ThumbsUp size={14} />, tone: "complete",
+        text: `Document approved on portal · #${file.wo_id} · ${file.name}`,
+        href: `/work-orders/view?id=${file.wo_id}&tab=files` });
+    }
     const week = Date.now() - 7 * 864e5;
     const bname = (id: number) => s.buildings.find((b) => b.id === id)?.name ?? "";
     // M-631: buildings, organizations and contracts I follow.
@@ -85,8 +98,8 @@ export function Notifications({inline=false}:{inline?:boolean}={}) {
           out.push({ id: `wn${w.id}-${h.id}`, at: h.at, icon: <Eye size={14} />, tone: "assigned", text: `Watching ${followed}: note on #${w.id}: ${h.text.length > 60 ? h.text.slice(0, 60) + "…" : h.text} (${h.by})`, href });
       }
       if (office) for (const h of w.history) {
-        if (h.by === "Customer Portal" && new Date(h.at).getTime() > week) {
-          const ok = /approved/i.test(h.text);
+        if (h.by === "Customer Portal" && h.kind === "Status" && /^Quote (approved|declined) on portal /i.test(h.text) && new Date(h.at).getTime() > week) {
+          const ok = /^Quote approved/i.test(h.text);
           out.push({ id: `p${h.id}`, at: h.at, icon: ok ? <ThumbsUp size={14} /> : <ThumbsDown size={14} />, tone: ok ? "complete" : "declined", text: `Quote #${w.id} ${ok ? "approved" : "declined"} on portal · ${bname(w.buildingId)}`, href });
         }
       }
@@ -128,7 +141,7 @@ export function Notifications({inline=false}:{inline?:boolean}={}) {
       out.push({ id: `i${i.id}-rr`, at: i.date, icon: <Eye size={14} />, tone: "posted", text: `Invoice ${i.id} waiting for your review`, href: `/invoices?open=${i.id}` });
     }
     return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30);
-  }, [s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.orgs, s.persona, s.tasks, s.dayDone, s.settings.quoteFollowUpDays, s.settings.safetyCheckHours]);
+  }, [approvals, s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.orgs, s.persona, s.tasks, s.dayDone, s.settings.quoteFollowUpDays, s.settings.safetyCheckHours]);
 
   const unread = notes.filter((n) => !seen.has(n.id)).length;
   const markAll = () => { const added = notes.map((n) => n.id).filter((x) => !seen.has(x)); remember(new Set([...seen, ...added]), added); };
