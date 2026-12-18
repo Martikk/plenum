@@ -57,7 +57,7 @@ export default function Purchasing() {
       && (!filters.tech || m.personId === Number(filters.tech))
       && (!filters.supplier || m.vendor === filters.supplier)
       && (!filters.cost || (filters.cost === "missing" ? m.unitCost == null : m.unitCost === 0))
-      && (!q || [w.id, L.building(w.buildingId)?.name, m.item, m.orderRef, m.vendorInvoice].join(" ").toLowerCase().includes(q)));
+      && (!q || [w.id, m.id, L.building(w.buildingId)?.name, m.item, m.orderRef, m.vendorInvoice, m.note, m.vendor].join(" ").toLowerCase().includes(q)));
   }, [all, filters, s.projects, L]);
   const lists = useMemo(() => Object.fromEntries(TABS.map(([k, , f]) => [k, filtered.filter(f).filter(r => k !== "order" || !filters.owner || r.m.status === filters.owner)])) as Record<Tab, Row[]>, [filtered, filters.owner]);
   if (!can("office.records")) return <Empty>Purchasing is for the office.</Empty>;

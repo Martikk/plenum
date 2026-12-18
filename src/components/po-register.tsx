@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
 import { money2, materialCost } from "@/lib/logic";
 import type { MaterialEntry, WorkOrder } from "@/lib/types";
+import { PurchaseHistory } from "./purchase-history";
+import { apiEnabled } from "@/lib/api";
 import Link from "next/link";
 type Row = { w: WorkOrder; m: MaterialEntry };
 export function PurchaseRegister({ rows }: { rows: Row[] }) {
@@ -42,7 +44,7 @@ export function PurchaseRegister({ rows }: { rows: Row[] }) {
   return (
     <section className="card p-3 space-y-2">
       <div className="flex flex-wrap gap-2 items-center">
-        <strong>Supplier POs · {groups.size} groups</strong>
+        <strong>Create supplier PO</strong>
         <input
           aria-label="Work order number"
           placeholder="WO number"
@@ -77,9 +79,10 @@ export function PurchaseRegister({ rows }: { rows: Row[] }) {
         Choose an open WO, select materials, enter or generate a supplier PO
         number. The customer PO stays on the work order.
       </p>
-      <details open={!!scope}>
+      {apiEnabled && <PurchaseHistory key={scope} scope={scope} />}
+      <details open={!!scope && groups.size > 0}>
         <summary className="text-primary cursor-pointer">
-          Browse purchase orders by supplier and work order
+          Supplier PO PDFs · {groups.size} groups in loaded jobs
         </summary>
         <input
           className="field my-2"

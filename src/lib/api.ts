@@ -869,3 +869,12 @@ export const operations = {
 };
 
 export const authorizeQbo=(data:{start:true}|{code:string;state:string;realmId:string})=>call<{url?:string;ok?:boolean}>("/api/qbo/connect",{method:"POST",body:JSON.stringify(data)});
+
+export type PurchaseHistoryRow = {
+ wo:number; job:string; closed:string; day:string; material:string|null; ref:string|null;
+ vendor:string|null; item:string|null; invoice:string|null; invoiced:string|null; status:string|null;
+ qty:string|null; cost:string|null; note:string|null; customer:string|null
+}
+export function purchaseHistory(params:URLSearchParams, signal:AbortSignal){
+ return call<{total:number;rows:PurchaseHistoryRow[]}>("/api/purchase-history?"+params.toString(),{signal})
+}
