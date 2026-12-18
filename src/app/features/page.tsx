@@ -7,12 +7,9 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/shell";
 
-/**
- * Public sales page. Lists only features that exist in this build.
- * PLACEHOLDERS to fill before launch: SALES_EMAIL, the pricing block (no prices invented), customer quotes/logos (none shown).
- */
-const SALES_EMAIL = "hello@example.com"; // PLACEHOLDER: real sales inbox
-const WALKTHROUGH = `mailto:${SALES_EMAIL}?subject=Plenum%20walkthrough`;
+const salesEmail = process.env.NEXT_PUBLIC_SALES_EMAIL;
+const WALKTHROUGH = process.env.NEXT_PUBLIC_BOOKING_URL ||
+  (salesEmail ? `mailto:${salesEmail}?subject=Plenum%20walkthrough` : "#contact");
 
 type Step = { key: string; icon: React.ReactNode; kicker: string; title: string; body: string };
 const STEPS: Step[] = [
@@ -84,30 +81,16 @@ function Row({ on, label }: { on: boolean; label: string }) {
   );
 }
 
-/** Hero art: three flows (request, field, billing) meeting in one chamber — the plenum. */
-function Flows() {
-  return (
-    <svg viewBox="0 0 520 260" className="w-full h-auto" role="img" aria-label="Requests, field work and billing flowing into one system">
-      <defs>
-        <linearGradient id="pl-ch" x1="0" x2="1"><stop offset="0" stopColor="var(--primary-soft)" /><stop offset="1" stopColor="var(--primary-soft)" stopOpacity=".4" /></linearGradient>
-      </defs>
-      {[
-        { d: "M10 40 C 140 40, 170 112, 250 112", c: "var(--s-assigned)", t: "Requests", y: 30 },
-        { d: "M10 130 C 140 130, 170 130, 250 130", c: "var(--s-responding)", t: "Field work", y: 120 },
-        { d: "M10 220 C 140 220, 170 148, 250 148", c: "var(--s-complete)", t: "Billing", y: 238 },
-      ].map((f, i) => (
-        <g key={f.t}>
-          <path d={f.d} stroke="var(--border-strong)" strokeWidth="14" fill="none" strokeLinecap="round" />
-          <path d={f.d} stroke={f.c} strokeWidth="4" fill="none" strokeLinecap="round" className="pl-flow" style={{ animationDelay: `${i * 0.25}s` }} />
-          <text x="14" y={f.y} fontSize="13" fill="var(--text-2)" className="font-medium">{f.t}</text>
-        </g>
-      ))}
-      <rect x="250" y="88" width="150" height="84" rx="18" fill="url(#pl-ch)" stroke="var(--primary)" strokeWidth="2" />
-      <text x="325" y="136" textAnchor="middle" fontSize="18" fontWeight="600" fill="var(--primary)">Plenum</text>
-      <path d="M400 130 H 505" stroke="var(--primary)" strokeWidth="14" strokeLinecap="round" />
-      <path d="M400 130 H 505" stroke="var(--primary-fg)" strokeWidth="3" strokeLinecap="round" className="pl-flow" style={{ animationDelay: "0.9s" }} />
-    </svg>
-  );
+function ProductPreview() {
+  const [step,setStep]=useState(2);
+  return <div className="min-w-0">
+    <div className="flex flex-wrap gap-1 mb-3" aria-label="Example job stages">
+      {[[2,"Dispatch"],[3,"Field report"],[4,"Margin"],[6,"Paid"]].map(([index,label])=>
+        <button key={index} aria-pressed={step===index} className={step===index?"btn btn-sm btn-primary":"btn btn-sm"} onClick={()=>setStep(Number(index))}>{label}</button>)}
+    </div>
+    <WorkOrderMock step={step}/>
+    <p aria-live="polite" className="text-sm mt-2 text-ink-2">Example job · {STEPS[step].title}</p>
+  </div>
 }
 
 function useReveal() {
@@ -134,11 +117,9 @@ export default function Features() {
   return (
     <div className="min-h-screen bg-bg text-ink">
       <style>{`
-        .pl-flow { stroke-dasharray: 18 14; animation: pl-dash 1.6s linear infinite; }
-        @keyframes pl-dash { to { stroke-dashoffset: -64; } }
         [data-reveal] { opacity: 0; transform: translateY(14px); transition: opacity .6s ease, transform .6s ease; }
         [data-reveal].pl-in { opacity: 1; transform: none; }
-        @media (prefers-reduced-motion: reduce) { .pl-flow { animation: none; } [data-reveal] { opacity: 1; transform: none; transition: none; } }
+        @media (prefers-reduced-motion: reduce) {  [data-reveal] { opacity: 1; transform: none; transition: none; } }
       `}</style>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 btn btn-primary">Skip to content</a>
       <header className="sticky top-0 z-40 bg-surface/90 backdrop-blur border-b border-line">
@@ -160,15 +141,15 @@ export default function Features() {
         <section className="max-w-6xl mx-auto px-4 pt-14 pb-16 grid lg:grid-cols-[1.05fr_1fr] gap-10 items-center">
           <div>
             <p className="label uppercase tracking-wide">Field service for commercial HVAC &amp; plumbing</p>
-            <h1 className="text-[36px] sm:text-[50px] leading-[1.04] font-semibold tracking-tight mt-3">Every job meets here.</h1>
-            <p className="text-[17px] sm:text-[18px] text-ink-2 max-w-xl mt-4">Requests, quotes, dispatch, field work and invoices in one system — so the details stop getting lost between the office, the roof and accounting.</p>
+            <h1 className="text-[36px] sm:text-[50px] leading-[1.04] font-semibold tracking-tight mt-3">Service and projects in one place.</h1>
+            <p className="text-[17px] sm:text-[18px] text-ink-2 max-w-xl mt-4">Connect service calls, project schedules, purchasing and invoices — so the details stop getting lost between the office, the roof and accounting.</p>
             <div className="flex flex-wrap gap-2 mt-7">
               <Link href="/signup" className="btn btn-primary !h-11 !px-5 text-[15px]">Start your 14-day free trial <ArrowRight size={16} /></Link>
-              <a href={WALKTHROUGH} className="btn !h-11 !px-5 text-[15px]">Book a walkthrough</a>
+              {WALKTHROUGH && <a href={WALKTHROUGH} className="btn !h-11 !px-5 text-[15px]">Request a walkthrough</a>}
             </div>
             <p className="text-[13px] text-ink-3 mt-3">No credit card to start. Built in Vancouver, BC.</p>
           </div>
-          <div data-reveal className="card p-5"><Flows /></div>
+          <ProductPreview />
         </section>
 
         <section className="bg-surface border-y border-line">
@@ -272,24 +253,39 @@ export default function Features() {
               <p className="text-ink-2 mt-1">Your company, your data, every feature. No credit card to start.</p>
               <Link href="/signup" className="btn btn-primary !h-10 !px-4 mt-4">Start free trial</Link>
             </article>
-            {/* PLACEHOLDER: pricing not set. Replace with real plans (CAD) — do not publish invented prices. */}
-            <article data-reveal data-placeholder="pricing" className="rounded-xl border-2 border-dashed border-line-strong p-6">
+            <article data-reveal className="card p-6">
               <h3 className="font-semibold text-[17px]">Plans and prices</h3>
-              <p className="text-ink-2 mt-1">[Placeholder — pricing to be added]</p>
-              <a href={WALKTHROUGH} className="btn !h-10 !px-4 mt-4">Ask about pricing</a>
+              <p className="text-ink-2 mt-1">Tell us about your team, service calls and project workload.</p>
+              <a href="#contact" className="btn !h-10 !px-4 mt-4">Contact sales for a quote</a>
             </article>
           </div>
+        </section>
+
+        <section id="contact" className="max-w-6xl mx-auto px-4 pb-16 scroll-mt-20 grid md:grid-cols-2 gap-6">
+          <div>
+            <h2 className="text-2xl font-semibold">Talk to sales</h2>
+            <p className="mt-2 text-ink-2">Request pricing or a walkthrough of your workflow. We’ll reply by email.</p>
+          </div>
+          <form name="plenum-sales" method="POST" action="/thanks.html" data-netlify="true" data-netlify-honeypot="bot-field" className="space-y-3">
+            <input type="hidden" name="form-name" value="plenum-sales" />
+            <label hidden>Leave this blank<input name="bot-field" tabIndex={-1} autoComplete="off" /></label>
+            <label className="block">Company<input className="field mt-1" name="company" autoComplete="organization" maxLength={150} required /></label>
+            <label className="block">Work email<input className="field mt-1" name="email" autoComplete="email" type="email" maxLength={254} required /></label>
+            <label className="block">Interested in<select className="field mt-1" name="interest"><option>Pricing and walkthrough</option><option>Pricing</option><option>Walkthrough</option></select></label>
+            <label className="block">What would you like to improve? (optional)<textarea className="field mt-1 min-h-24" name="message" maxLength={1500} /></label>
+            <button type="submit" className="btn btn-primary">Send request</button>
+          </form>
         </section>
 
         <section className="bg-primary text-primary-fg">
           <div className="max-w-6xl mx-auto px-4 py-14 flex flex-wrap items-center gap-6">
             <div className="flex-1 min-w-64">
               <h2 className="text-[26px] sm:text-[30px] font-semibold tracking-tight">See your own work orders in Plenum.</h2>
-              <p className="opacity-85 mt-1">Start a trial today, or book a walkthrough with your current workflow.</p>
+              <p className="opacity-85 mt-1">Start a trial today, or request a walkthrough with your current workflow.</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Link href="/signup" className="btn !h-11 !px-5 !bg-[var(--primary-fg)] !text-[var(--primary)] !border-transparent">Start free trial</Link>
-              <a href={WALKTHROUGH} className="btn !h-11 !px-5 !bg-transparent !text-[var(--primary-fg)] !border-[color-mix(in_srgb,var(--primary-fg)_50%,transparent)]">Book a walkthrough</a>
+              {WALKTHROUGH && <a href={WALKTHROUGH} className="btn !h-11 !px-5 !bg-transparent !text-[var(--primary-fg)] !border-[color-mix(in_srgb,var(--primary-fg)_50%,transparent)]">Request a walkthrough</a>}
             </div>
           </div>
         </section>

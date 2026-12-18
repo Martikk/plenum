@@ -4,6 +4,8 @@ import { useMemo } from "react";
 import { ArrowRight, CalendarClock, Calculator, Eye, Inbox, Send, Truck } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { deriveStatus, economics, fmtDateTime, invoiceSubtotal, money, relTime, MARGIN_THRESHOLD, marginThresholdFor } from "@/lib/logic";
+import { orderQueue } from "@/lib/purchasing";
+import { materialStage, ymd } from "@/lib/logic";
 import { Notices } from "@/components/notices";
 import { Tasks } from "@/components/tasks";
 import { PendingNotes } from "@/components/wo-extra";
@@ -68,7 +70,18 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
     const todays = wos.flatMap((w) => w.roles.filter((r) => r.start && new Date(r.start).toDateString() === today && r.personId).map((r) => ({ w, r })))
       .sort((a, b) => a.r.start!.localeCompare(b.r.start!));
     const mine = wos.filter((w) => w.roles.some((r) => r.personId === me && r.status !== "Complete" && r.status !== "Declined"));
-    return { unassigned, requests, onsite, pricing, awaiting, review, lowMargin, todays, mine };
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const risks = wos.flatMap(w => {
+      if (w.closed || w.onHold) return [];
+      const visit = w.roles.filter(r => r.personId && r.start && r.status !== "Complete" && r.status !== "Declined"
+        && new Date(r.start).getTime() >= Date.now() && ymd(new Date(r.start)) <= ymd(tomorrow))
+        .sort((a,b) => Date.parse(a.start!) - Date.parse(b.start!))[0];
+      if (!visit) return [];
+      const parts = w.materials.filter(m => orderQueue(m) === "order" || materialStage(m) === "ordered" || m.status === "Tech to Pickup");
+      return parts.length ? [{w, start:visit.start!, parts}] : [];
+    }).sort((a,b) => Date.parse(a.start) - Date.parse(b.start));
+    return { risks, unassigned, requests, onsite, pricing, awaiting, review, lowMargin, todays, mine };
   }, [s.workOrders, s.invoices, s.people, me, L]);
 
   const hour = new Date().getHours();
@@ -118,7 +131,7 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
       </Section>
     ),
     manager: (
-      <Section title={`Invoices to review (${d.review.length})`} action={<Link href="/invoices" className="btn btn-sm">Review queue</Link>}>
+      <Section title={`Invoices to review (${d.review.length})`} action={<Link href="/invoices?review=1" className="btn btn-sm">Review queue</Link>}>
         {d.review.length === 0 ? <p className="p-4 text-ink-3">Queue is clear.</p> :
           d.review.map((i) => { const w = L.wo(i.woId)!; return row(w, <><span className="num font-semibold">{money(invoiceSubtotal(i))}</span><InvoiceStatusBadge s={i.status} size="sm" /></>); })}
       </Section>
@@ -140,13 +153,22 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
       <PendingNotes />
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <Stat href="/dispatch" icon={<Inbox size={17} />} label="Unassigned work orders" value={d.unassigned.length} tone="holding" />
+        <Stat href="/work-orders?f=Unassigned" icon={<Inbox size={17} />} label="Unassigned work orders" value={d.unassigned.length} tone="holding" />
         <Stat href="/dispatch" icon={<Truck size={17} />} label="On site now" value={d.onsite.length} tone="responding" />
         <Stat href="/quotes" icon={<Calculator size={17} />} label="Quotes need pricing" value={d.pricing.length} tone="incomplete" />
         <Stat href="/quotes" icon={<Send size={17} />} label="Awaiting customer" value={d.awaiting.length} tone="assigned" />
-        <Stat href="/invoices" icon={<Eye size={17} />} label="Invoices to review" value={d.review.length} tone="posted" />
+        <Stat href="/invoices?review=1" icon={<Eye size={17} />} label="Invoices to review" value={d.review.length} tone="posted" />
       </div>
 
+      {d.risks.length > 0 && <Section title={`Check parts before visits today and tomorrow (${d.risks.length})`} action={<Link className="btn btn-sm" href="/purchasing">Purchasing</Link>}>
+        <div className="max-h-60 overflow-auto">{d.risks.map(({w, start, parts}) =>
+          <Link key={w.id} href={`/work-orders/view?id=${w.id}&tab=materials`} className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-line hover:bg-sunken">
+            <span className="text-primary font-medium">#{w.id}</span>
+            <span>{fmtDateTime(start)}</span>
+            <span className="truncate flex-1">{L.building(w.buildingId)?.name}</span>
+            <span style={{color:"var(--warn)"}}>{parts.length} outstanding · {parts[0].status}</span>
+          </Link>)}</div>
+      </Section>}
       <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_1fr] gap-5 items-start">
         <div className="space-y-5">
           {queues[persona === "ceo" ? "manager" : persona]}

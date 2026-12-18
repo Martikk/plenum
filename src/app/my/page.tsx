@@ -1,4 +1,5 @@
 "use client";
+import { FieldLog } from "@/components/field-log";
 import { HoursSummary } from "@/components/hours-summary";
 import { PreAuthNote } from "@/components/contract-parties";
 import { SiteCodes } from "@/components/site-codes";
@@ -84,6 +85,11 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
             <textarea className="field mt-1 !min-h-24" value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (w.workPerformed ?? "") && s.updateWO(w.id, { workPerformed: notes })} placeholder="What you found and what you did" />
           </label>
 
+          <FieldLog job={w} append={text=>{
+            const next = [notes.trim(), text].filter(Boolean).join("\n\n");
+            setNotes(next);
+            s.updateWO(w.id, {workPerformed:next});
+          }}/>
           <UnitTasks w={w} compact />
 
           {w.invoiceOnly ? <p className="text-[12.5px] text-ink-3">Fixed-price PM visit: no time or materials to enter.</p> : <>

@@ -1,4 +1,5 @@
 "use client";
+import { ProjectOperations } from "@/components/project-operations";
 import { RecordFiles } from "@/components/record-files";
 import { linkableOrgs } from "@/lib/logic";
 import Link from "next/link";
@@ -27,6 +28,7 @@ function Projects() {
   const can = useCan(); const edit = can("office.records");
   const [st, setSt] = useState<"open" | ProjectStatus | "all">("open");
   const [layout, setLayout] = useLayout();
+  if (isNew && !edit) return <Empty>Project creation requires office access.</Empty>;
   if (isNew || id) {
     const p = s.projects.find((x) => x.id === id);
     if (!isNew && !p) return <Empty>Project not found. <Link className="text-primary" href="/projects">All projects</Link></Empty>;
@@ -103,7 +105,15 @@ const blank = (): Draft => ({ name: "", status: "Planning", woIds: [], milestone
 function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; edit: boolean; onSaved: (id: number) => void; onDeleted: () => void; classic?: (l: Layout) => void }) {
   const s = useStore(); const L = useLookups();
   const [editing, setEditing] = useState(!p);
-  const [d, setD] = useState<Draft>(p ? { ...p } : blank());
+  const sourceId = Number(useSearchParams().get("from"));
+  const source = !p && edit && sourceId ? s.workOrders.find(w => w.id === sourceId) : undefined;
+  const [d, setD] = useState<Draft>(() => {
+    if (p) return { ...p };
+    if (!source) return blank();
+    const site = L.building(source.buildingId)?.name;
+    return { ...blank(), name: [site, source.customerRequest || "#" + source.id].filter(Boolean).join(" · ").slice(0, 200),
+      orgId: source.orgId, description: source.customerRequest.slice(0, 2000), woIds: [source.id] };
+  });
   const [addWo, setAddWo] = useState(""); const [ms, setMs] = useState({ text: "", due: "" });
   const [wiki, setWiki] = useState<string | null>(null);
   const cur = p ?? ({ ...d, id: 0, updatedAt: "", updatedBy: "" } as Project);
@@ -169,7 +179,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
                       <option value="">Unassigned</option>{office.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
                       : m.ownerId ? <span className="text-[12px] text-ink-3">{L.person(m.ownerId)?.name}</span> : null}
                     {m.due && <span className="num text-[12px]" style={late ? { color: "var(--warn)" } : { color: "var(--text-3)" }}>{late && <AlertTriangle size={11} className="inline mr-0.5" />}{fmtDate(m.due + "T12:00")}</span>}
-                    {edit && <button className="text-ink-3 hover:text-ink" aria-label={`Remove milestone ${m.text}`} onClick={() => save({ milestones: p.milestones.filter((x) => x.id !== m.id) })}><X size={13} /></button>}
+                    {edit && <button className="text-ink-3 hover:text-ink" aria-label={`Remove milestone ${m.text}`} onClick={() => save({ milestones: p.milestones.filter((x) => x.id !== m.id).map(x => x.afterId === m.id ? {...x, afterId: undefined} : x) })}><X size={13} /></button>}
                   </li>);
               })}
               {p.milestones.length === 0 && <li className="text-ink-3 text-[13px]">No milestones.</li>}
@@ -230,6 +240,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
       {editing ? (
         <section className="card p-4 space-y-3">
           <h1 className="text-lg font-semibold">{p ? "Edit project" : "New project"}</h1>
+          {source && <p>Saving links this project to {source.kind === "QO" ? "quote" : "work order"} #{source.id}. The original record stays unchanged.</p>}
           <div className="grid sm:grid-cols-3 gap-3">
             <Field label="Name" className="sm:col-span-2"><input className="field" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} autoFocus /></Field>
             <Field label="Status"><select className="field" value={d.status} onChange={(e) => setD({ ...d, status: e.target.value as ProjectStatus })}>{STATUSES.map((x) => <option key={x}>{x}</option>)}</select></Field>
@@ -281,6 +292,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
 
       {p && (
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-4">
+          <div className="lg:col-span-2 min-w-0"><ProjectOperations project={p} jobs={r.wos} edit={edit} /></div>
           {woSection}
           {msSection}
           {subSection}

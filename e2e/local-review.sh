@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+# Start the frontend without NEXT_PUBLIC_API_URL on port 3127 first.
+node e2e/dispatch-scroll-local.js
+node e2e/project-operations-local.js

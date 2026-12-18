@@ -5,15 +5,6 @@ import { Logo } from "@/components/shell";
 import { Field } from "@/components/ui";
 import { apiEnabled, login, login2fa, passwordReset, storedUser, tenantBySlug } from "@/lib/api";
 
-const DEMO = [
-  ["dispatch@plenum.demo", "Dispatch"],
-  ["coordinator@plenum.demo", "Service Coordinator"],
-  ["tech@plenum.demo", "Senior Tech"],
-  ["manager@plenum.demo", "Coordination Manager"],
-  ["ceo@plenum.demo", "CEO"],
-  ["customer@plenum.demo", "Customer (portal)"],
-];
-
 /** Sign-in layout: the form, and on wide screens a short product panel beside it. */
 function Frame({ children }: { children: React.ReactNode }) {
   return (
@@ -45,7 +36,7 @@ function Frame({ children }: { children: React.ReactNode }) {
 }
 
 export default function Login() {
-  const [email, setEmail] = useState(DEMO[0][0]);
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -112,8 +103,7 @@ export default function Login() {
       <form onSubmit={submit} className="card p-6 w-full max-w-sm space-y-4">
         <div className="flex items-center gap-2.5"><Logo size={30} /><h1 className="text-[19px] font-semibold tracking-tight">{company ?? "Plenum"}</h1></div>
         <Field label="Email">
-          <input className="field" type="email" list="demo-accounts" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
-          <datalist id="demo-accounts">{DEMO.map(([e, l]) => <option key={e} value={e}>{l}</option>)}</datalist>
+          <input className="field" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
         </Field>
         <Field label="Password"><input type="password" className="field" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus autoComplete="current-password" /></Field>
         <div className="flex items-center justify-between gap-2 text-[13px]">

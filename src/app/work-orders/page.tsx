@@ -2,7 +2,8 @@
 import { hasPerm } from "@/lib/perms";
 import { BuildingLink } from "@/components/building-ui";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, Download, Bookmark, Link2, Plus } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
 import { LayoutSwitch, useLayout } from "@/components/classic";
@@ -22,6 +23,10 @@ export default function WorkOrdersPage() {
 }
 
 function WorkOrders() {
+  const router = useRouter();
+  const drawer = useRef<HTMLDialogElement>(null);
+  const [preview, setPreview] = useState<number | null>(null);
+  const [limit, setLimit] = useState(100);
   const s = useStore();
   const L = useLookups();
   const [f, setF] = useState<F>("open");
@@ -51,7 +56,7 @@ function WorkOrders() {
 
   const test: Record<F, (r: (typeof rows)[number]) => boolean> = {
     open: (r) => r.st !== "Closed",
-    Unassigned: (r) => r.st === "Unassigned",
+    Unassigned: (r) => !r.w.onHold && r.st === "Unassigned",
     active: (r) => ["Assigned", "Responding", "Incomplete"].includes(r.st),
     Complete: (r) => r.st === "Complete",
     low: (r) => r.w.billType === "Billable" && r.e.actual.sell > 0 && (r.e.actual.margin ?? 1) < marginThresholdFor(r.c?.type),
@@ -67,6 +72,8 @@ function WorkOrders() {
     return `${r.w.id} ${r.w.customerRequest} ${b?.name} ${b?.address} ${r.w.po ?? ""} ${L.org(r.w.orgId)?.name}`.toLowerCase().includes(qq);
   }).sort((a, b) => b.w.id - a.w.id);
 
+  const index = list.findIndex(r => r.w.id === preview);
+  const current = list[index];
   const count = (k: F) => rows.filter(test[k]).length;
   const techs = (w: WorkOrder) => w.roles.filter((r) => r.personId && ["Primary Tech", "Secondary Tech", "Team Leader"].includes(r.type) && r.status !== "Declined").map((r) => L.person(r.personId)!);
 
@@ -109,12 +116,13 @@ function WorkOrders() {
               <th className="text-right">Quoted</th><th className="text-right">Cost to date</th><th>GP%</th><th>Created</th>
             </tr></thead>
             <tbody>
-              {list.map(({ w, c, e, st }) => {
+              {list.slice(0, limit).map(({ w, c, e, st }) => {
                 const b = L.building(w.buildingId);
                 return (
-                  <tr key={w.id} className="cursor-pointer" onClick={() => (window.location.href = `/work-orders/view?id=${w.id}`)}>
+                  <tr key={w.id} className="cursor-pointer" onClick={event => { if (!(event.target as HTMLElement).closest("a, button, input")) router.push(`/work-orders/view?id=${w.id}`); }}>
                     <td className="whitespace-nowrap">
                       <Link href={`/work-orders/view?id=${w.id}`} className="num font-semibold text-primary">{w.id}</Link>
+                      <button className="block text-xs text-primary hover:underline" aria-label={`Preview work order ${w.id}`} onClick={() => { setPreview(w.id); drawer.current?.showModal(); }}>Preview</button>
                       <div className="text-[11.5px] text-ink-3 font-mono">{typeCode(c, "WO")}</div>
                     </td>
                     <td className="max-w-[420px]">
@@ -136,6 +144,23 @@ function WorkOrders() {
           {list.length === 0 && <Empty>No work orders match{f !== "all" || q || ctype ? " these filters" : ""}.{(f !== "all" || q || ctype) && <div className="mt-3"><button className="btn btn-sm" onClick={() => { setF("all"); setQ(""); setCtype(""); }}>Clear filters</button></div>}</Empty>}
         </div>
       </div>
+      {limit < list.length && <button className="btn mt-3" onClick={()=>setLimit(limit+100)}>Show more · {limit} of {list.length}</button>}
+      <dialog ref={drawer} aria-label="Work order preview" className="fixed ml-auto mr-0 my-0 h-dvh max-h-none w-full max-w-lg bg-surface text-ink p-5 shadow-pop backdrop:bg-black/25" onClose={()=>setPreview(null)}>
+        <div className="flex gap-2 items-center">
+          <button className="btn" disabled={index <= 0} onClick={()=>setPreview(list[index-1].w.id)}>Previous</button>
+          <button className="btn" disabled={!current || index >= list.length-1} onClick={()=>setPreview(list[index+1].w.id)}>Next</button>
+          <button className="btn ml-auto" onClick={()=>drawer.current?.close()}>Close</button>
+        </div>
+        {current && <div className="space-y-4 mt-6 break-words" aria-live="polite">
+          <h2 className="font-semibold text-xl">#{current.w.id} · {L.building(current.w.buildingId)?.name}</h2>
+          <div className="flex gap-2"><WOStatusBadge s={current.st}/><UrgencyTag u={current.w.urgency}/></div>
+          <p className="whitespace-pre-wrap">{current.w.customerRequest}</p>
+          <p>Team · {techs(current.w).map(p=>p?.name).join(", ") || "Unassigned"}</p>
+          <PartsCount w={current.w}/>
+          <p>Quoted {money(current.e.quote.sell)} · Cost to date {money(current.e.actual.totalCostPst)}</p>
+          <Link className="btn btn-primary" href={`/work-orders/view?id=${current.w.id}`}>Open work order</Link>
+        </div>}
+      </dialog>
     </div>
   );
 }

@@ -441,9 +441,16 @@ export type ProjectStatus = "Planning" | "Active" | "On hold" | "Done" | "Cancel
 /** M-586: GPP sub-project statuses. `done` stays the source of truth for Done (older records only have it). */
 export const MILESTONE_STATUSES = ["Not started", "In progress", "On hold", "Done"] as const;
 export type MilestoneStatus = (typeof MILESTONE_STATUSES)[number];
-export interface Milestone { id: number; text: string; due?: string; done?: boolean; ownerId?: number; status?: Exclude<MilestoneStatus, "Done"> }
+export interface Milestone { start?: string; afterId?: number; id: number; text: string; due?: string; done?: boolean; ownerId?: number; status?: Exclude<MilestoneStatus, "Done"> }
 /** A project groups work orders (phases, change orders) with an owner, a due date, milestones and a wiki page. */
+export const PROJECT_ITEMS = ["Change order", "RFI", "Submittal", "Deficiency", "Daily report", "Progress claim", "Warranty"] as const;
+export type ProjectItem = {
+  id: number; kind: typeof PROJECT_ITEMS[number]; text: string;
+  state: "Open" | "Submitted" | "Accepted" | "Declined" | "Closed";
+  due?: string; ownerId?: number; amountCents?: number;
+};
 export interface Project {
+  register?: ProjectItem[];
   id: number; name: string; status: ProjectStatus; ownerId?: number; orgId?: number;
   start?: string; due?: string; budget?: number;
   woIds: number[]; milestones: Milestone[]; wiki: string;

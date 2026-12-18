@@ -52,6 +52,68 @@ export default function Dispatch() {
   }), [s.buildings, s.people]);
   const keysFor = (w: WorkOrder, personId?: number): ColorKeys => ({ ...colorKeys, city: s.buildings.find((b) => b.id === w.buildingId)?.city, personId });
   const bal = useBalance();
+  const [collapsed, setCollapsed] = useState(false);
+  const [zoom, setZoom] = useState(1900);
+  const [fullscreen, setFullscreen] = useState(false);
+  const page = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const changed = () => setFullscreen(document.fullscreenElement === page.current);
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
+  const workspace = useRef<HTMLDivElement>(null);
+  const slider = useRef<HTMLInputElement>(null);
+  const timeline = view === "day" || view === "week" || view === "7days";
+  useEffect(() => {
+    const grid = workspace.current;
+    const control = slider.current;
+    const board = grid?.querySelector<HTMLElement>("section[data-timeline]");
+    if (!grid || !control || !board) return;
+
+    // Measure after wrapping toolbars, banners and the time-off panel.
+    const positionKey = "plenum:dispatch:position:" + view;
+    const sync = () => { control.value = String(board.scrollLeft); };
+    const remember = () => {
+      try { sessionStorage.setItem(positionKey, JSON.stringify([board.scrollLeft, board.scrollTop])); } catch {}
+    };
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(positionKey) || "null");
+      if (Array.isArray(saved) && saved.length === 2 && saved.every(Number.isFinite)) board.scrollTo(saved[0], saved[1]);
+    } catch {}
+    window.addEventListener("pagehide", remember);
+    const measure = () => {
+      const top = grid.getBoundingClientRect().top + (fullscreen ? page.current?.scrollTop ?? 0 : window.scrollY);
+      grid.style.setProperty("--board-height", Math.max(260, window.innerHeight - top - 16) + "px");
+      const max = board.scrollWidth - board.clientWidth;
+      control.hidden = max <= 0;
+      control.max = String(max);
+      sync();
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(board);
+    if (board.firstElementChild) observer.observe(board.firstElementChild);
+    // Use a non-passive listener so a single Shift-wheel does not scroll twice.
+    const wheel = (event: WheelEvent) => {
+      if (!event.shiftKey || event.deltaX || !event.deltaY || board.scrollWidth <= board.clientWidth) return;
+      event.preventDefault();
+      board.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? board.clientWidth : 1);
+    };
+    board.addEventListener("wheel", wheel, { passive: false });
+    observer.observe(grid.parentElement!);
+    observer.observe(document.body);
+    measure();
+    window.addEventListener("resize", measure);
+    board.addEventListener("scroll", sync);
+    return () => {
+      remember();
+      window.removeEventListener("pagehide", remember);
+      observer.disconnect();
+      board.removeEventListener("wheel", wheel);
+      window.removeEventListener("resize", measure);
+      board.removeEventListener("scroll", sync);
+    };
+  }, [view, fullscreen, collapsed, zoom]);
+
   const timer = useRef<number | undefined>(undefined);
 
   const me = s.people.find((p) => p.id === PERSONAS[s.persona].personId)!;
@@ -66,11 +128,31 @@ export default function Dispatch() {
     w.roles.filter((r) => r.personId && r.start && r.end && sameDay(new Date(r.start), day)).map((r) => ({ w, r }))), [s.workOrders, day]);
 
   const backlog = useMemo(() => s.workOrders.filter((w) => w.kind === "WO" && !w.closed && !w.onHold).flatMap((w) =>
-    w.roles.filter((r) => ["Primary Tech", "Secondary Tech", "Team Leader"].includes(r.type) && (!r.personId || !r.start || r.status === "Declined" || r.status === "Holding" || r.status === "Posted"))
+    w.roles.filter((r) => ["Primary Tech", "Secondary Tech", "Team Leader"].includes(r.type) && r.status !== "Complete" && (!r.personId || !r.start || r.status === "Declined" || r.status === "Holding" || r.status === "Posted"))
       .map((r) => ({ w, r })))
     .sort((a, b) => ({ High: 0, Medium: 1, Low: 2 }[a.w.urgency] - { High: 0, Medium: 1, Low: 2 }[b.w.urgency])), [s.workOrders]);
 
-  const zoned = zone ? backlog.filter(({ w }) => L.building(w.buildingId)?.zone === zone) : backlog;
+  const [project, setProject] = useState("");
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const date = params.get("date");
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date))) setDay(new Date(date + "T00:00"));
+    setProject(params.get("project") || "");
+  }, []);
+  const projectJobs = useMemo(() => project ? new Set(s.projects.find(p => p.id === Number(project))?.woIds ?? []) : null, [project, s.projects]);
+  const [search, setSearch] = useState("");
+  const projectsByJob = useMemo(() => {
+    const index = new Map<number, string[]>();
+    for (const project of s.projects) for (const id of project.woIds)
+      index.set(id, [...(index.get(id) ?? []), project.name]);
+    return index;
+  }, [s.projects]);
+  const query = search.trim().toLowerCase();
+  const zoned = backlog.filter(({ w }) => {
+    const building = L.building(w.buildingId);
+    return (!projectJobs || projectJobs.has(w.id)) && (!zone || building?.zone === zone) && (!query ||
+      [w.id, building?.name, w.customerRequest, ...(projectsByJob.get(w.id) ?? [])].join(" ").toLowerCase().includes(query));
+  });
   const flash = (text: string, tone: "warn" | "ok" = "ok") => {
     setToast({ text, tone }); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setToast(null), 3800);
   };
@@ -122,7 +204,11 @@ export default function Dispatch() {
     const d = new Date(iso); const m = (d.getHours() - START_H) * 60 + d.getMinutes();
     return Math.min(Math.max(m / (SPAN * 60), 0), 1) * 100;
   };
-  const now = new Date();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const ticker = window.setInterval(() => setNow(new Date()), 60000);
+    return () => window.clearInterval(ticker);
+  }, []);
   const nowMin = (now.getHours() - START_H) * 60 + now.getMinutes();
   const nowPct = sameDay(now, day) && nowMin >= 0 && nowMin <= SPAN * 60 ? (nowMin / (SPAN * 60)) * 100 : null;
 
@@ -168,6 +254,7 @@ export default function Dispatch() {
             <UrgencyTag u={w.urgency} />
             <span className="ml-auto"><RoleStatusBadge s={r.status} size="sm" /></span>
           </div>
+          {projectsByJob.has(w.id) && <div className="text-xs text-primary truncate">{projectsByJob.get(w.id)?.join(", ")}</div>}
           <div className="font-medium truncate mt-0.5">{b?.name}{b?.zone && <span className="ml-1.5 text-[11px] font-normal px-1 rounded bg-sunken text-ink-3">{b.zone}</span>}</div>
           <div className="text-[12.5px] text-ink-2 line-clamp-2">{w.customerRequest}</div>
           <AccountIssueBanner c={L.contract(w.contractId)} compact />
@@ -223,7 +310,7 @@ export default function Dispatch() {
     </div>);
 
   return (
-    <div>
+    <div ref={page} className={fullscreen ? "bg-surface overflow-auto p-3" : undefined}>
       {classic ? ClassicBar() : <PageHeader title="Dispatch"
         sub={selfOnly ? (me.canSelfSchedule ? "Self-scheduling: drag a job onto your own row." : "Your account can't self-schedule.") : readOnly ? "Read-only view for this persona." : "Drag jobs from the backlog onto a technician's row. Drag blocks to move them."}
         actions={<div className="flex flex-wrap items-center gap-1">
@@ -242,24 +329,50 @@ export default function Dispatch() {
         </div>} />}
       {holiday && view === "day" && <div className="card px-4 py-2 mb-3 text-[13.5px]" style={{ background: "var(--s-posted-bg)", color: "var(--s-posted)" }}>Stat holiday: {holiday.note ?? "company closed"}. Scheduling asks to confirm a stat-day call-out.</div>}
       {showOff && <TimeOffPanel />}
-      {(view === "day" || view === "week" || view === "7days") && <div className="mb-2"><ColorLegend mode={colorMode} units={units} keys={colorKeys} /></div>}
+      {timeline && <div className="mb-2 flex flex-wrap gap-2 items-center">
+        <div className="mr-auto"><ColorLegend mode={colorMode} units={units} keys={colorKeys} /></div>
+        <button className="btn btn-sm" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? "Show backlog" : "Hide backlog"}</button>
+        {view === "day" && <select className="field !h-8 !w-auto !py-0" aria-label="Timeline zoom" value={zoom} onChange={e=>setZoom(Number(e.target.value))}>
+          <option value={1350}>Zoom 70%</option><option value={1900}>Zoom 100%</option><option value={2760}>Zoom 150%</option>
+        </select>}
+        {typeof document !== "undefined" && document.fullscreenEnabled && <button className="btn btn-sm" onClick={async () => {
+          try { if (fullscreen) await document.exitFullscreen(); else await page.current?.requestFullscreen(); }
+          catch { flash("Full screen is unavailable in this browser.", "warn"); }
+        }}>{fullscreen ? "Exit full screen" : "Full screen"}</button>}
+      </div>}
 
-      <div className="grid xl:grid-cols-[320px_1fr] gap-4 items-start">
-        <aside className="card overflow-hidden xl:sticky xl:top-20">
-          <div className="px-3 h-11 flex items-center justify-between border-b border-line">
+      <div ref={workspace} className={clsx("grid grid-cols-1 gap-4 items-start", !(timeline && collapsed) && "xl:grid-cols-[320px_minmax(0,1fr)]", timeline && "xl:h-[var(--board-height,70dvh)] xl:grid-rows-[minmax(0,1fr)]")}>
+        <aside className={clsx("card overflow-hidden", timeline ? collapsed ? "hidden" : "flex flex-col xl:h-full" : "xl:sticky xl:top-20")}>
+          <div className="px-3 shrink-0 h-11 flex items-center justify-between border-b border-line">
             <span className="font-semibold">{classic ? "Unassigned" : "Backlog"}</span>
             {(s.settings.zones ?? []).length > 0 && <select className="field !w-auto !h-7 !py-0 !text-[12.5px] ml-auto mr-2" aria-label="Backlog zone" value={zone} onChange={(e) => setZone(e.target.value)}><option value="">All zones</option>{(s.settings.zones ?? []).map((z) => <option key={z}>{z}</option>)}</select>}
             <span className="num text-[12px] text-ink-3">{zoned.length} roles</span>
           </div>
-          <div className="p-2 space-y-2 max-h-[70vh] overflow-auto bg-sunken/40">
+          {s.projects.length > 0 && <div className="px-2 pb-2"><select className="field" aria-label="Backlog project" value={project} onChange={e=>setProject(e.target.value)}>
+            <option value="">All projects and service</option>{s.projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+          </select></div>}
+          <div className="px-2 pb-2"><input className="field" type="search" aria-label="Search backlog" placeholder="Job, site, project or request" value={search} onChange={e => setSearch(e.target.value)} /></div>
+          <div className={clsx("p-2 space-y-2 overflow-auto bg-sunken/40", timeline ? "max-h-[30dvh] xl:max-h-none" : "max-h-[70vh]")}>
             {zoned.length === 0 ? <p className="p-3 text-ink-3">Nothing waiting{zone ? ` in ${zone}` : ""}.</p> : zoned.map(({ w, r }) => card(w, r))}
           </div>
         </aside>
 
-        {view === "month" ? <MonthView day={day} onPick={(d) => { setDay(d); setView("day"); }} /> : view === "list" ? <ListView from={day} /> : view === "week" || view === "7days" ? (
-          <section className="card overflow-x-auto">
+        {view === "month" ? <MonthView day={day} onPick={(d) => { setDay(d); setView("day"); }} /> : view === "list" ? <ListView from={day} /> : (
+        <div className="flex flex-col min-w-0 h-[70dvh] xl:h-full" onDragOverCapture={e => {
+          if (!drag) return;
+          const board = e.currentTarget.querySelector<HTMLElement>("section[data-timeline]");
+          if (!board) return;
+          const rect = board.getBoundingClientRect();
+          const edge = rect.left + (board.querySelector(".sticky.left-0")?.clientWidth ?? 0);
+          if (e.clientX > rect.right - 48) board.scrollLeft += 28;
+          else if (e.clientX < edge + 36) board.scrollLeft -= 28;
+          if (e.clientY > rect.bottom - 44) board.scrollTop += 24;
+          else if (e.clientY < rect.top + 64) board.scrollTop -= 24;
+        }}>
+        {view === "week" || view === "7days" ? (
+          <section data-timeline className="card flex-1 min-h-0 overflow-auto" aria-label="Weekly schedule" tabIndex={0}>
             <table className="w-full min-w-[900px] border-collapse">
-              <thead><tr><th className="w-52 text-left label px-3 h-10 border-b border-line">{classic ? "Resource" : "Technician"}</th>
+              <thead className="sticky top-0 z-10 bg-surface"><tr><th className="sticky left-0 z-10 bg-surface w-52 text-left label px-3 h-10 border-b border-line">{classic ? "Resource" : "Technician"}</th>
                 {weekDays.map((d) => { const hol = offOn(s.timeOff.filter((t) => t.personId === 0), 0, ymd(d)); return (
                   <th key={d.toISOString()} className="text-left px-2 border-b border-l border-line text-[12px] font-semibold" style={sameDay(d, new Date()) ? { color: "var(--primary)" } : undefined}>
                     <button className="hover:underline" onClick={() => { setDay(d); setView("day"); }}>{d.toLocaleDateString("en-CA", { weekday: "short", day: "numeric" })}</button>
@@ -270,7 +383,7 @@ export default function Dispatch() {
                 const allowed = canDropOn(p);
                 return (
                   <tr key={p.id}>
-                    <td className="px-3 py-2 border-b border-line"><span className="inline-flex items-center gap-2"><Avatar initials={p.initials} size={24} /><span className="font-medium">{p.name}</span></span>
+                    <td className="sticky left-0 z-[2] bg-surface px-3 py-2 border-b border-line"><span className="inline-flex items-center gap-2"><Avatar initials={p.initials} size={24} /><span className="font-medium">{p.name}</span></span>
                       {(() => { const h = bal.load.get(p.id) ?? 0; const f = h / bal.capacity; return <div className="mt-1" title={`${h.toFixed(1)} of ${bal.capacity} h this week`}><div className="h-1.5 rounded-full bg-sunken overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.min(100, f * 100)}%`, background: f > 1 ? "var(--danger)" : f > 0.9 ? "var(--warn)" : f < 0.5 ? "var(--s-posted)" : "var(--primary)" }} /></div><div className="text-[11px] text-ink-3 num">{h.toFixed(0)} / {bal.capacity} h{f < 0.5 ? " · has room" : f > 1 ? " · overbooked" : ""}</div></div>; })()}</td>
                     {weekDays.map((d) => {
                       const off = offOn(s.timeOff, p.id, ymd(d));
@@ -303,10 +416,10 @@ export default function Dispatch() {
             </table>
           </section>
         ) : (
-        <section className="card overflow-x-auto" aria-label="Schedule board, 24 hours" tabIndex={0}
-          ref={(el) => { if (el && !el.dataset.scrolled) { el.scrollLeft = ((el.scrollWidth - 208) * (DEFAULT_H - START_H)) / SPAN; el.dataset.scrolled = "1"; } }}>
-          <div className="min-w-[1900px]">
-            <div className="flex border-b border-line sticky top-0 bg-surface z-10">
+        <section key="day" data-timeline className="card flex-1 min-h-0 overflow-auto" aria-label="Schedule board, 24 hours" tabIndex={0}
+          ref={(el) => { if (el && !el.dataset.scrolled) { el.scrollLeft = ((el.scrollWidth - (el.querySelector(".sticky.left-0")?.clientWidth ?? 182)) * (DEFAULT_H - START_H)) / SPAN; el.dataset.scrolled = "1"; } }}>
+          <div style={{ minWidth: zoom }}>
+            <div className="flex border-b border-line sticky top-0 bg-surface z-[25]">
               <div className="w-52 shrink-0 px-3 h-10 flex items-center label sticky left-0 z-20 bg-surface">{classic ? "Resource" : "Technician"}</div>
               <div className="flex-1 relative h-10">
                 {Array.from({ length: SPAN }).map((_, i) => (
@@ -393,6 +506,14 @@ export default function Dispatch() {
             ))}
           </div>
         </section>
+        )}
+        <input ref={slider} type="range" min="0" defaultValue="0" aria-label="Scroll schedule horizontally"
+          className="h-7 w-full shrink-0 cursor-ew-resize accent-primary"
+          onInput={(e) => {
+            const board = workspace.current?.querySelector<HTMLElement>("section[data-timeline]");
+            if (board) board.scrollLeft = e.currentTarget.valueAsNumber;
+          }} />
+        </div>
         )}
       </div>
 

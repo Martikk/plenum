@@ -11,7 +11,8 @@ import {
   ShoppingCart, Sun, Moon, Monitor, RotateCcw, ChevronDown, Smartphone, CalendarClock, Settings as SettingsIcon, Globe, BarChart3, Tags, Wrench, Landmark, Users, ClipboardCheck, BookOpen, ShieldCheck,
 } from "lucide-react";
 import { PERSONAS, useHydrated, useStore, type Persona } from "@/lib/store";
-import { deriveStatus, etaLate, materialStage } from "@/lib/logic";
+import { orderQueue } from "@/lib/purchasing";
+import { deriveStatus } from "@/lib/logic";
 import { Avatar } from "./ui";
 import { Hotkeys } from "@/components/wave8";
 import { Force2FA, ForcePassword } from "@/components/account";
@@ -74,10 +75,10 @@ const NAV = [
 function useCounts() {
   const { workOrders, invoices } = useStore();
   return useMemo(() => ({
-    "/dispatch": workOrders.filter((w) => w.kind === "WO" && deriveStatus(w) === "Unassigned").length,
+    "/dispatch": workOrders.filter((w) => w.kind === "WO" && !w.onHold && deriveStatus(w) === "Unassigned").length,
     "/quotes": workOrders.filter((w) => w.kind === "QO" && w.quoteStatus === "Pricing").length,
     "/invoices": invoices.filter((i) => i.status === "Review Reqd").length,
-    "/purchasing": workOrders.flatMap((w) => w.materials).filter((m) => materialStage(m) === "to-order" || etaLate(m)).length,
+    "/purchasing": workOrders.filter(w => w.kind === "WO").flatMap(w => w.materials).filter(m => orderQueue(m) === "order").length,
   } as Record<string, number>), [workOrders, invoices]);
 }
 
@@ -281,7 +282,7 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => { if (apiEnabled && process.env.NODE_ENV === "production" && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {}); }, []);
   usePushKeepAlive();
   useEffect(() => { installErrorReporting(); }, []);
-  useEffect(() => { if (hydrated && !isLogin && !isPublic) startSync(() => router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)); }, [hydrated, isLogin, isPublic, router]);
+  useEffect(() => { if (hydrated && !isLogin && !isPublic) startSync(() => router.replace(window.location.pathname === "/" && !window.location.search ? "/features" : `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)); }, [hydrated, isLogin, isPublic, router]);
   const ready = hydrated && (isLogin || isPublic || sync.ready);
   const isCustomer = sync.user?.role === "customer";
   useEffect(() => { if (isCustomer && path !== "/portal" && path !== "/login" && !isPublic) router.replace("/portal"); }, [isCustomer, path, router, isPublic]);
@@ -301,7 +302,18 @@ export function Shell({ children }: { children: ReactNode }) {
           <span className="min-w-0"><span className="block text-[17px] font-semibold tracking-tight leading-tight">Plenum</span>{sync.tenant && sync.tenant.plan !== "demo" && <span className="block text-[11.5px] text-ink-3 truncate leading-tight">{sync.tenant.name}</span>}</span>
         </Link>
         <nav className="p-2 flex-1 space-y-0.5 overflow-y-auto">
-          {nav.map(({ href, label, icon: Icon }) => {
+          {[
+            ["Workspace", ["/", "/my", "/search"]],
+            ["Operations", ["/dispatch", "/map", "/work-orders", "/projects", "/maintenance", "/issues"]],
+            ["Customers", ["/orgs", "/people", "/buildings", "/equipment", "/portal"]],
+            ["Commercial", ["/quotes", "/contracts", "/purchasing", "/invoices", "/pricebook", "/exports"]],
+            ["Company", ["/reports", "/knowledge", "/procedures", "/settings", "/admin", "/platform", "/help"]]
+          ].map(([title, paths]) => {
+            const items = nav.filter(item => paths.includes(item.href));
+            if (!items.length) return null;
+            return <details key={String(title)} open>
+              <summary className="cursor-pointer px-3 py-1.5 label">{title}</summary>
+              {items.map(({ href, label, icon: Icon }) => {
             const active = href === "/" ? path === "/" : path.startsWith(href) || (href === "/quotes" && isQuotePath) || false;
             const suppress = href === "/work-orders" && isQuotePath;
             const c = hydrated ? counts[href] : undefined;
@@ -315,6 +327,8 @@ export function Shell({ children }: { children: ReactNode }) {
                   style={{ background: "var(--s-responding-bg)", color: "var(--s-responding)" }}>{c}</span>}
               </Link>
             );
+              })}
+            </details>;
           })}
         </nav>
         <div className="p-3 text-[11.5px] text-ink-3 border-t border-line inline-flex items-center gap-1.5">

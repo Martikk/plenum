@@ -65,14 +65,15 @@ export default function Page() {
 }
 
 function WODetail() {
-  const id = useSearchParams().get("id") ?? "";
+  const params = useSearchParams();
+  const id = params.get("id") ?? "";
   const s = useStore();
   const L = useLookups();
   const router = useRouter();
   const w = L.wo(Number(id));
   // Older closed work orders aren't loaded at sign-in: fetch this one on demand.
   const arch = useArchive(!w && Number(id) > 0 ? { id: Number(id) } : null);
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>(params.get("tab") === "materials" ? "materials" : "overview");
   const canNote = useCan();
   const [layout, setLayout] = useLayout();
   const since = useLastSeen(Number(id), s.persona);
@@ -122,21 +123,28 @@ function WODetail() {
             <h1 className="text-[22px] font-semibold tracking-tight mt-1.5"><span className="num text-ink-3 mr-2">#{w.id}{isQ && w.quoteRevision ? <span className="text-[14px]"> rev {w.quoteRevision}</span> : null}</span><BuildingLink id={b.id} /></h1>
             {!isQ && <div className="mt-1"><CardWarning c={c} compact /></div>}
             <div className="mt-2 space-y-2 empty:hidden"><AccountIssueBanner c={c} />{!isQ && <PreAuthNote w={w} c={c} />}</div>
+            {hasPerm(s, "office.records") && !w.voided && !s.projects.some(p => p.woIds.includes(w.id)) &&
+              <Link href={`/projects?new=1&from=${w.id}`} className="inline-block mt-1 mr-2 text-[13px] font-medium text-primary hover:underline">Create project</Link>}
             {s.projects.filter((p) => p.woIds.includes(w.id)).map((p) => <Link key={p.id} href={`/projects?id=${p.id}`} className="inline-block mt-1 mr-2 text-[12.5px] px-1.5 py-0.5 rounded bg-primary-soft text-primary">Project: {p.name}</Link>)}
             <p className="text-ink-2">{b.address}, {b.city}{b.zone && b.zone !== b.city ? ` (${b.zone})` : ""} · {o.name}{w.po ? <> · PO <span className="font-mono">{w.po}</span></> : c.poRequired ? <span style={{ color: "var(--danger)" }}> · PO required</span> : null}</p>
           </div>
           <div className="flex gap-2 flex-wrap">
             <Link className="btn" href={`/print?doc=${isQ ? "quote" : "wo"}&id=${w.id}`}><FileDown size={15} />{isQ ? "Quote PDF" : "Field report"}</Link>{isQ && <Link className="btn" href={`/print?doc=worksheet&id=${w.id}`}><FileDown size={15} />Worksheet</Link>}
-            {canNote("office.records") && <button className="btn" title="Copy to a new record (same site and scope, no actuals)" onClick={() => { const id = s.copyWO(w.id); router.push(`/work-orders/view?id=${id}`); }}><Copy size={15} />Copy</button>}
             <QuoteFromWO w={w} />
-            <RelinkButton w={w} />
-            <VoidButton w={w} />
-            <WatchButton w={w} />
             <EmailButton w={w} />
-            {canNote("office.records") && <button className="btn" onClick={() => s.toggleHold(w.id)}><PauseCircle size={15} />{w.onHold ? "Release hold" : "Hold"}</button>}
-            {!isQ && canNote("schedule.others") && <button className="btn" onClick={() => s.completeAllRoles(w.id)}><CheckCheck size={15} />Complete all</button>}
-            <CloseJob w={w} c={c} />
             {!isQ && !w.closed && canNote("invoices.edit") && <InvoiceButton w={w} />}
+            <details>
+              <summary className="btn cursor-pointer">More actions ▾</summary>
+              <div className="flex flex-wrap gap-2 max-w-md py-2">
+                {canNote("office.records") && <button className="btn" title="Copy to a new record (same site and scope, no actuals)" onClick={() => { const id = s.copyWO(w.id); router.push(`/work-orders/view?id=${id}`); }}><Copy size={15} />Copy</button>}
+                <WatchButton w={w} />
+                <RelinkButton w={w} />
+                {canNote("office.records") && <button className="btn" onClick={() => s.toggleHold(w.id)}><PauseCircle size={15} />{w.onHold ? "Release hold" : "Hold"}</button>}
+                {!isQ && canNote("schedule.others") && <button className="btn" onClick={() => s.completeAllRoles(w.id)}><CheckCheck size={15} />Complete all</button>}
+                <CloseJob w={w} c={c} />
+                <VoidButton w={w} />
+              </div>
+            </details>
           </div>
         </div>
 
@@ -813,6 +821,8 @@ function ClassicWO({ w, since, setLayout }: { w: WorkOrder; since?: string | nul
           <p className="text-ink-2 text-[16px]">[{b.address} {b.city} {b.name}]</p>
           <div className="flex flex-wrap items-center gap-2 mt-1">{isQ ? w.quoteStatus && <QuoteStatusBadge s={w.quoteStatus} /> : <WOStatusBadge s={st} />}<UrgencyTag u={w.urgency} />
             {w.onHold && <span className="text-[12px] font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}>On hold</span>}
+            {hasPerm(s, "office.records") && !w.voided && !s.projects.some(p => p.woIds.includes(w.id)) &&
+              <Link href={`/projects?new=1&from=${w.id}`} className="inline-block mt-1 mr-2 text-[13px] font-medium text-primary hover:underline">Create project</Link>}
             {s.projects.filter((p) => p.woIds.includes(w.id)).map((p) => <Link key={p.id} href={`/projects?id=${p.id}`} className="text-[12.5px] text-primary">Project: {p.name}</Link>)}</div>
         </div>
         <div className="flex flex-wrap gap-1.5 justify-end">

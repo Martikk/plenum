@@ -226,7 +226,7 @@ function InvoicesInner() {
   const s = useStore();
   const L = useLookups();
   const params = useSearchParams();
-  const [f, setF] = useState<(typeof FILTERS)[number]>("queue");
+  const [f, setF] = useState<(typeof FILTERS)[number]>(params.get("review") === "1" ? "Review Reqd" : "queue");
   const [sel, setSel] = useState<number | null>(null);
   const [coOnly, setCoOnly] = useState(false); const [notQbo, setNotQbo] = useState(false); const [card, setCard] = useState(false);
   useEffect(() => { const o = params.get("open"); if (o) { setSel(Number(o)); setF("all"); } }, [params]);
@@ -241,7 +241,7 @@ function InvoicesInner() {
         list.map((i) => { const w = L.wo(i.woId); const sub = invoiceSubtotal(i); return [i.id, i.status, i.date, i.woId, L.building(w?.buildingId)?.name, L.org(w?.orgId)?.name, w?.po, i.progress ? "yes" : "", sub.toFixed(2), invoiceGst(i).toFixed(2), invoiceTotal(i).toFixed(2)]; }))}><Download size={15} />CSV</button>} />
       <div className="flex flex-wrap justify-end gap-2 -mt-2 mb-2"><QboExport collapsible /><GlExport /></div>
       <div className="flex flex-wrap gap-2 mb-3">
-        {FILTERS.map((k) => <Chip key={k} active={f === k} onClick={() => setF(k)} count={s.invoices.filter((i) => (k === "all" ? true : k === "queue" ? inQueue(i) : i.status === k)).length}>{k === "queue" ? "Review queue" : k === "all" ? "All" : k}</Chip>)}
+        {FILTERS.map((k) => <Chip key={k} active={f === k} onClick={() => setF(k)} count={s.invoices.filter((i) => (k === "all" ? true : k === "queue" ? inQueue(i) : i.status === k)).length}>{k === "queue" ? "Before sending" : k === "all" ? "All" : k}</Chip>)}
         <label className="inline-flex items-center gap-1.5 text-[13px] ml-auto"><input type="checkbox" checked={coOnly} onChange={(e) => setCoOnly(e.target.checked)} />Billed c/o only</label>
         <label className="inline-flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={card} onChange={(e) => setCard(e.target.checked)} />Paid by card</label>
         <label className="inline-flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={notQbo} onChange={(e) => { setNotQbo(e.target.checked); if (e.target.checked) setF("all"); }} />Not yet in QuickBooks</label>

@@ -1,6 +1,7 @@
 "use client";
+import { orderQueue } from "@/lib/purchasing";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { AlertTriangle, Check, CreditCard, Download, PackageCheck, ShoppingCart, Truck } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
@@ -11,9 +12,11 @@ import { Empty, Field, PageHeader } from "@/components/ui";
 import type { MaterialEntry, Org, WorkOrder } from "@/lib/types";
 
 type Row = { w: WorkOrder; m: MaterialEntry };
-type Tab = "order" | "onorder" | "pickup" | "invoice" | "qb" | "exported";
+type Tab = "returns" | "quantity" | "order" | "onorder" | "pickup" | "invoice" | "qb" | "exported";
 const TABS: [Tab, string, (r: Row) => boolean][] = [
-  ["order", "To order", ({ m }) => materialStage(m) === "to-order"],
+  ["order", "To order", ({ m }) => orderQueue(m) === "order"],
+  ["returns", "Returns to review", ({ m }) => orderQueue(m) === "returns"],
+  ["quantity", "Check quantity", ({ m }) => orderQueue(m) === "quantity"],
   ["onorder", "On order", ({ m }) => materialStage(m) === "ordered"],
   ["pickup", "For pickup", ({ m }) => m.status === "Tech to Pickup" || m.status === "Office Received"],
   ["invoice", "Needs supplier invoice", ({ m }) => needsBill(m) && !m.reconciledAt],
@@ -26,11 +29,32 @@ const today = () => ymd(new Date());
 export default function Purchasing() {
   const s = useStore(); const L = useLookups(); const can = useCan();
   const [tab, setTab] = useState<Tab>("order");
+  const [filters, setFilters] = useState({ search: "", project: "", tech: "", supplier: "", owner: "", cost: "" });
+  useEffect(() => {
+    const project = new URLSearchParams(window.location.search).get("project");
+    if (project) setFilters(prev => ({ ...prev, project }));
+  }, []);
+  const [limit, setLimit] = useState(100);
+  function filter(key: keyof typeof filters, value: string) {
+    setFilters(prev => ({ ...prev, [key]: value }));
+    setSel(new Set());
+    setLimit(100);
+  }
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [form, setForm] = useState({ vendor: "", orderRef: "", eta: "", inv: "", invDate: today() });
   const [msg, setMsg] = useState<string | null>(null);
   const all = useMemo(() => s.workOrders.filter((w) => w.kind === "WO").flatMap((w) => w.materials.map((m) => ({ w, m }))), [s.workOrders]);
-  const lists = useMemo(() => Object.fromEntries(TABS.map(([k, , f]) => [k, all.filter(f)])) as Record<Tab, Row[]>, [all]);
+  const suppliers = useMemo(() => Array.from(new Set(all.map(r => r.m.vendor).filter((x): x is string => !!x))).sort(), [all]);
+  const filtered = useMemo(() => {
+    const project = filters.project ? new Set(s.projects.find(p => p.id === Number(filters.project))?.woIds ?? []) : null;
+    const q = filters.search.trim().toLowerCase();
+    return all.filter(({w,m}) => (!project || project.has(w.id))
+      && (!filters.tech || m.personId === Number(filters.tech))
+      && (!filters.supplier || m.vendor === filters.supplier)
+      && (!filters.cost || (filters.cost === "missing" ? m.unitCost == null : m.unitCost === 0))
+      && (!q || [w.id, L.building(w.buildingId)?.name, m.item, m.orderRef, m.vendorInvoice].join(" ").toLowerCase().includes(q)));
+  }, [all, filters, s.projects, L]);
+  const lists = useMemo(() => Object.fromEntries(TABS.map(([k, , f]) => [k, filtered.filter(f).filter(r => k !== "order" || !filters.owner || r.m.status === filters.owner)])) as Record<Tab, Row[]>, [filtered, filters.owner]);
   if (!can("office.records")) return <Empty>Purchasing is for the office.</Empty>;
 
   const rows = [...lists[tab]].sort((a, b) => (tab === "onorder" ? (a.m.eta ?? "9999").localeCompare(b.m.eta ?? "9999") : b.w.id - a.w.id));
@@ -50,11 +74,30 @@ export default function Purchasing() {
   return (
     <div className="space-y-4">
       <PageHeader title="Purchasing" sub="Parts from order to supplier invoice: what to order, what's on the way (ETA), what's waiting for pickup, which supplier invoices still need matching, and bills ready for QuickBooks." />
+      <div className="flex flex-wrap gap-2">
+        <input className="field !w-60" type="search" aria-label="Search purchases" placeholder="WO, site, item, PO or invoice" value={filters.search} onChange={e => filter("search", e.target.value)} />
+        <select className="field !w-44" aria-label="Supplier filter" value={filters.supplier} onChange={e => filter("supplier", e.target.value)}>
+          <option value="">All suppliers</option>{suppliers.map(name => <option key={name}>{name}</option>)}
+        </select>
+        <select className="field !w-44" aria-label="Project filter" value={filters.project} onChange={e => filter("project", e.target.value)}>
+          <option value="">All projects</option>{s.projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        <select className="field !w-44" aria-label="Technician filter" value={filters.tech} onChange={e => filter("tech", e.target.value)}>
+          <option value="">All technicians</option>{s.people.filter(p => p.kind === "staff").map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        <select className="field !w-40" aria-label="Cost filter" value={filters.cost} onChange={e => filter("cost", e.target.value)}>
+          <option value="">All costs</option><option value="missing">Missing cost</option><option value="zero">Zero cost</option>
+        </select>
+        {tab === "order" && <select className="field !w-44" aria-label="Order responsibility" value={filters.owner} onChange={e => filter("owner", e.target.value)}>
+          <option value="">All responsibilities</option><option>Office to Order</option><option>Tech to Order</option>
+        </select>}
+        {Object.values(filters).some(Boolean) && <button className="btn" onClick={() => { setFilters({search:"",project:"",tech:"",supplier:"",owner:"",cost:""}); setSel(new Set()); setLimit(100); }}>Clear filters</button>}
+      </div>
       <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Purchasing queues">
         {TABS.map(([k, label]) => {
           const n = lists[k].length; const late = k === "onorder" ? lists[k].filter((r) => etaLate(r.m)).length : 0;
           return (
-            <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setSel(new Set()); }}
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setLimit(100); setSel(new Set()); }}
               className={clsx("inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-[13px] font-medium", tab === k ? "bg-primary-soft border-primary text-primary" : "border-line-strong text-ink-2 hover:bg-sunken")}>
               {label}<span className="num text-[11.5px] rounded-full px-1.5 bg-sunken text-ink-3">{n}</span>
               {late > 0 && <span className="num text-[11.5px] rounded-full px-1.5" style={{ background: "var(--danger-bg)", color: "var(--danger)" }}>{late} late</span>}
@@ -97,11 +140,11 @@ export default function Purchasing() {
         {rows.length === 0 ? <Empty>Nothing here.</Empty> : (
           <table className="tbl text-[13px]">
             <thead><tr>
-              <th className="w-8"><input type="checkbox" aria-label="Select all" checked={rows.every((r) => sel.has(key(r)))} onChange={(e) => setSel(e.target.checked ? new Set(rows.map(key)) : new Set())} /></th>
+              <th className="w-8"><input type="checkbox" aria-label={`Select all ${rows.length} matching lines`} title={`Select all ${rows.length} matching lines`} checked={rows.every((r) => sel.has(key(r)))} onChange={(e) => setSel(e.target.checked ? new Set(rows.map(key)) : new Set())} /></th>
               <th>WO</th><th>Site</th><th>Material</th><th className="text-right">Qty</th><th>Status</th><th>Supplier</th>{(tab === "onorder" || tab === "order") && <th>ETA</th>}
               {["invoice", "qb", "exported"].includes(tab) && <th>Supplier inv.</th>}<th className="text-right">Unit cost</th><th className="text-right">Ext.</th><th>Tech</th>
             </tr></thead>
-            <tbody>{rows.map((r) => { const late = etaLate(r.m); return (
+            <tbody>{rows.slice(0, limit).map((r) => { const late = etaLate(r.m); return (
               <tr key={key(r)} className={clsx(sel.has(key(r)) && "bg-primary-soft/40")}>
                 <td><input type="checkbox" aria-label={`Select ${r.m.item} on ${r.w.id}`} checked={sel.has(key(r))} onChange={(e) => { const n = new Set(sel); if (e.target.checked) n.add(key(r)); else n.delete(key(r)); setSel(n); }} /></td>
                 <td><Link className="num text-primary font-medium" href={`/work-orders/view?id=${r.w.id}`}>{r.w.id}</Link></td>
@@ -119,6 +162,7 @@ export default function Purchasing() {
           </table>
         )}
       </section>
+      {rows.length > limit && <button className="btn" onClick={() => setLimit(limit + 100)}>Show more · {limit} of {rows.length} lines</button>}
       {tab === "qb" && <p className="text-[12.5px] text-ink-3">The CSV has the same columns as GPP&apos;s QuickBooks bill export (BillNo, Supplier, BillDate, DueDate, Terms, Location, Memo, Account, LineDescription, LineAmount, LineTaxCode) — one bill per supplier invoice. Expense accounts and tax codes: Settings → QuickBooks.</p>}
     </div>
   );
