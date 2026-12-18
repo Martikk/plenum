@@ -1,4 +1,5 @@
 "use client";
+import { RecordPicker } from "./record-picker";
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import {
@@ -52,6 +53,7 @@ export function SharedOffice({
     sync = useSync();
   const me = sync.user?.email ?? PERSONAS[s.persona].label;
   const key = "plenum:seen:" + sync.tenant?.id + ":" + me;
+  const [link, linkTo] = useState("Company");
   const [entries, setEntries] = useState<SharedEntry[]>([]),
     [seen, setSeen] = useState<string[]>([]);
   const [q, setQ] = useState(""),
@@ -72,11 +74,15 @@ export function SharedOffice({
   }, [can, key]);
   useEffect(() => {
     void load();
-    const refresh=()=>void load();window.addEventListener("office-refresh",refresh);
+    const refresh = () => void load();
+    window.addEventListener("office-refresh", refresh);
     const timer = setInterval(() => {
       if (!document.hidden) void load();
     }, 30000);
-    return () => {clearInterval(timer);window.removeEventListener("office-refresh",refresh)};
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("office-refresh", refresh);
+    };
   }, [load]);
   if (!can) return <p>Office access required.</p>;
   const scopes = new Map<string, string>([
@@ -202,7 +208,10 @@ export function SharedOffice({
       form.reset();
       setQ("");
       setUnread(false);
-      if (!scope) setFilter("");
+      if (!scope) {
+        setFilter("");
+        linkTo("Company");
+      }
       await load();
       setSelected(row.root);
       mark([row, ...(group || [])]);
@@ -239,18 +248,13 @@ export function SharedOffice({
       }}
     >
       {!scope && !group && (
-        <select
+        <RecordPicker
           name="scope"
-          className="field !w-48"
-          aria-label="Link to"
-          defaultValue={filter || "Company"}
-        >
-          {[...scopes].map(([v, label]) => (
-            <option key={v} value={v}>
-              {label}
-            </option>
-          ))}
-        </select>
+          label="Link to"
+          records={scopes}
+          value={link}
+          onChange={linkTo}
+        />
       )}
       {docs ? (
         <input
@@ -338,7 +342,10 @@ export function SharedOffice({
             className="field !w-44"
             aria-label="Filter records"
             value={filter}
-            onChange={(e) => setFilter(e.target.value)}
+            onChange={(e) => {
+              setFilter(e.target.value);
+              linkTo(e.target.value || "Company");
+            }}
           >
             <option value="">All records</option>
             {Array.from(new Set(entries.map((e) => e.scope))).map((v) => (

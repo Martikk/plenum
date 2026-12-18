@@ -1,4 +1,5 @@
 "use client";
+import { RecordPicker } from "./record-picker";
 import { useState } from "react";
 import {
   apiEnabled,
@@ -82,21 +83,20 @@ export function MailDesk() {
           </button>
         )}
       </div>
-      <label className="label">
-        Link email to work
-        <select
-          className="field block"
-          value={id}
-          onChange={(e) => select(+e.target.value)}
-        >
-          <option value={0}>Choose a work order or quote</option>
-          {jobs.map((j) => (
-            <option key={j.id} value={j.id}>
-              {j.kind} #{j.id} · {j.customerRequest.slice(0, 55)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="label">Link email to work</div>
+      <RecordPicker
+        label="Link email to work"
+        value={String(id)}
+        onChange={(v) => select(Number(v))}
+        records={
+          new Map(
+            jobs.map((j) => [
+              String(j.id),
+              j.kind + " · " + j.customerRequest.slice(0, 60),
+            ]),
+          )
+        }
+      />
       {messages.length > 0 && (
         <input
           className="field"
