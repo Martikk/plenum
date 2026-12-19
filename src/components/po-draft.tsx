@@ -10,6 +10,7 @@ import {
   pastedLines,
   parseLine,
   supplierText,
+  spreadsheetText,
 } from "@/lib/po-draft";
 import { nextMaterialNumber, poNumber } from "@/lib/po-number";
 import type { MaterialEntry, WorkOrder } from "@/lib/types";
@@ -127,6 +128,26 @@ function Editor({
       fail("Select the text below to copy it manually.");
     }
   }
+  function insert(text: string, i: number) {
+    try {
+      const batch = pastedLines(text),
+        next = [
+          ...rows.slice(0, i),
+          ...batch,
+          ...rows.slice(
+            i +
+              (rows[i]?.item || rows[i]?.price || rows[i]?.quantity !== "1"
+                ? 0
+                : 1),
+          ),
+        ];
+      if (next.length > 100) throw Error("Add up to 100 lines at a time.");
+      setRows(next);
+      fail("");
+    } catch (e) {
+      fail((e as Error).message);
+    }
+  }
   async function save() {
     if (!valid || busy) return;
     lock(true);
@@ -237,6 +258,29 @@ function Editor({
               Paste Excel rows into Item, one line per part. Leave unknown
               prices blank.
             </p>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={async () => {
+                try {
+                  const text = await navigator.clipboard.readText();
+                  insert(
+                    text,
+                    rows.at(-1)?.item ||
+                      rows.at(-1)?.price ||
+                      rows.at(-1)?.quantity !== "1"
+                      ? rows.length
+                      : rows.length - 1,
+                  );
+                } catch {
+                  fail(
+                    "Clipboard unavailable. Select Item and paste with Ctrl+V or ⌘V.",
+                  );
+                }
+              }}
+            >
+              Paste rows
+            </button>
             <div className="po-rows">
               <b>Item</b>
               <b>Qty</b>
@@ -270,22 +314,7 @@ function Editor({
                         const text = e.clipboardData.getData("text");
                         if (k !== "item" || !/[\t\n]/.test(text)) return;
                         e.preventDefault();
-                        try {
-                          const batch = pastedLines(text),
-                            next = [
-                              ...rows.slice(0, i),
-                              ...batch,
-                              ...rows.slice(
-                                i + (row.item || row.price ? 0 : 1),
-                              ),
-                            ];
-                          if (next.length > 100)
-                            throw Error("Add up to 100 lines at a time.");
-                          setRows(next);
-                          fail("");
-                        } catch (e) {
-                          fail((e as Error).message);
-                        }
+                        insert(text, i);
                       }}
                     />
                   ))}
@@ -342,6 +371,36 @@ function Editor({
                 <Copy size={15} />
                 Copy order
               </button>
+              <button
+                className="btn"
+                onClick={() => copy(spreadsheetText(lines), "Rows")}
+              >
+                Copy for Excel
+              </button>
+              {!w.closed &&
+                !w.voided &&
+                lines.length <= 100 &&
+                lines.every((m) => m.type === "Parts" && m.qty >= 0) && (
+                  <button
+                    className="btn"
+                    disabled={blocked}
+                    onClick={() => {
+                      setRows(
+                        lines.map((m) => ({
+                          item: m.item,
+                          quantity: String(m.qty),
+                          price: m.unitCost == null ? "" : String(m.unitCost),
+                        })),
+                      );
+                      setRef("");
+                      setCopied("");
+                      setEmail("");
+                      fail("");
+                    }}
+                  >
+                    Duplicate as new
+                  </button>
+                )}
               <button
                 className="btn"
                 disabled={blocked || !vendor}

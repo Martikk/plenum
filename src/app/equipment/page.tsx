@@ -68,7 +68,7 @@ function EquipmentView() {
             {e.warrantyUntil && <p className="text-[12.5px] text-ink-3">Warranty until {fmtDate(e.warrantyUntil)}{underWarranty(e) ? " — bill as Warranty where it applies" : " (expired)"}</p>}
             <p className="text-ink-2">{[e.manufacturer, e.model].filter(Boolean).join(" ") || "Make/model not recorded"}{e.location ? ` · ${e.location}` : ""} · <BuildingLink id={b.id} />, {b.city}</p>
           </div>
-          <div className="flex gap-2 flex-wrap">{hasPerm(s, "office.records") && <Link className="btn btn-primary" href={`/work-orders/new?equipment=${e.id}`}><Plus size={15} />Work order for this unit</Link>}<Link className="btn" href="/quotes/new"><Plus size={15} />Quote</Link><CopyEquipment e={e} /></div>
+          <div className="flex gap-2 flex-wrap">{hasPerm(s, "office.records") && <Link className="btn btn-primary" href={`/work-orders/new?equipment=${e.id}`}><Plus size={15} />Work order for this unit</Link>}<Link className="btn" href={`/quotes/new?building=${e.buildingId}&equip=${e.id}`}><Plus size={15} />Quote</Link><CopyEquipment e={e} /></div>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-line rounded-lg overflow-hidden border border-line mt-4">
           {[["Last inspected", e.lastInspected ? fmtDate(e.lastInspected) : "—"], ["Last service", lastService ? `#${lastService.id} · ${fmtDate(lastService.createdAt)}` : "—"],

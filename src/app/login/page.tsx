@@ -45,7 +45,8 @@ export default function Login() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
     try {
-      const r = await login(email, password, remember);
+      const data=new FormData(e.currentTarget as HTMLFormElement);
+      const r = await login(String(data.get("email")||"").trim(),String(data.get("password")||""),remember);
       if ("twoFactor" in r) { setTicket(r.ticket); return; }
       const u = r; const next = new URLSearchParams(window.location.search).get("next"); window.location.href = u.role === "customer" ? "/portal" : next && next.startsWith("/") && !next.startsWith("//") ? next : u.role === "tech" ? "/my" : "/"; }
     catch (x) { setErr((x as Error).message); }
@@ -93,16 +94,16 @@ export default function Login() {
       <form onSubmit={submit} className="card p-6 w-full max-w-sm space-y-4">
         <div className="flex items-center gap-2.5"><Logo size={30} /><h1 className="text-[19px] font-semibold tracking-tight">{company ?? "Drevark"}</h1></div>
         <Field label="Email">
-          <input className="field" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
+          <input className="field" type="email" name="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
         </Field>
-        <Field label="Password"><input type="password" className="field" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus autoComplete="current-password" /></Field>
+        <Field label="Password"><input type="password" name="password" required className="field" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus autoComplete="current-password" /></Field>
         <div className="flex items-center justify-between gap-2 text-[13px]">
           <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />Keep me signed in on this device</label>
           <button type="button" className="text-primary hover:underline" onClick={() => { setForgot(true); setErr(null); }}>Forgot password?</button>
         </div>
         {remember && <p className="text-[12px] text-ink-3 -mt-2">For 30 days. Don&apos;t tick on a shared computer.</p>}
         {err && <p className="text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
-        <button className="btn btn-primary w-full justify-center" disabled={busy || !password}>{busy ? "Signing in…" : "Sign in"}</button>
+        <button className="btn btn-primary w-full justify-center" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
         {!company && <p className="text-[13px] text-ink-2 text-center">New to Drevark? <Link className="text-primary font-medium" href="/signup">Start a free 14-day trial</Link></p>}
       </form>
     </Frame>

@@ -10,7 +10,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw, GripVertical, Lock, 
 import { downloadCSV } from "@/lib/csv";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { missingSkills, roleSkills } from "@/lib/logic";
-import { customerVisit, nextFreeSlot, offDuring, offHours, offOn, offPartial, offWindow, timeOffBlocks, ymd } from "@/lib/logic";
+import { customerVisit, offDuring, offHours, offOn, offPartial, offWindow, timeOffBlocks, ymd } from "@/lib/logic";
 import { TimeOffPanel } from "@/components/timeoff";
 import { Avatar, RoleStatusBadge, UrgencyTag, PageHeader } from "@/components/ui";
 import type { Person, Role, WorkOrder } from "@/lib/types";
@@ -199,7 +199,8 @@ export default function Dispatch() {
     if (clash && !window.confirm(`${p.name} is already booked on #${clash.x.id} ${hm(clash.y.start!)}–${hm(clash.y.end!)}. Double-book anyway?`)) return;
     s.scheduleRole(w.id, r.id, p.id, start.toISOString(), end.toISOString());
     const skillNote = r.skill && !p.skills?.includes(r.skill) ? ` · note: preferred skill ${r.skill}` : "";
-    flash(`#${w.id} → ${p.name}, ${start.toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}${skillNote}`, skillNote ? "warn" : "ok");
+    flash(`#${w.id} → ${p.name}, ${ymd(start)} ${start.toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}${skillNote}`, skillNote ? "warn" : "ok");
+    return true;
   };
 
   const pct = (iso: string) => {
@@ -267,10 +268,10 @@ export default function Dispatch() {
               e.preventDefault(); const p = techs.find((x) => String(x.id) === kb.pid); if (!p) return;
               const [hh, mm] = kb.time.split(":").map(Number); const min = (hh - START_H) * 60 + mm;
               if (min < 0 || min > SPAN * 60 - 30) { flash(`Pick a start between ${START_H}:00 and ${END_H - 1}:30`, "warn"); return; }
-              place({ woId: w.id, roleId: r.id, durMin: Math.round(kb.hours * 60) }, p, min, new Date(kb.date + "T00:00")); setKb(null);
+              if(place({ woId: w.id, roleId: r.id, durMin: Math.round(kb.hours * 60) }, p, min, new Date(kb.date + "T00:00"))) setKb(null);
             }}>
               {!selfOnly&&<MatchTech role={r} staff={techs} date={kb.date} hours={kb.hours} pick={(pid,date,time)=>setKb({...kb,pid,date,time})}/>}
-              <label className="col-span-2"><span className="label">Technician</span><select className="field !h-8" value={kb.pid} disabled={selfOnly} onChange={(e) => { const pid = e.target.value; if (!pid) return setKb({ ...kb, pid }); const sl = new Date(nextFreeSlot(Number(pid), s.workOrders, new Date(Math.max(Date.now(), new Date(kb.date + "T00:00").getTime())), kb.hours).start); setKb({ ...kb, pid, date: ymd(sl), time: `${String(sl.getHours()).padStart(2, "0")}:${String(sl.getMinutes()).padStart(2, "0")}` }); }} required><option value="">Choose…</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+              <label className="col-span-2"><span className="label">Technician</span><select className="field !h-8" value={kb.pid} disabled={selfOnly} onChange={(e) => setKb({...kb,pid:e.target.value})} required><option value="">Choose…</option>{techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
               <label><span className="label">Date</span><input type="date" className="field !h-8" value={kb.date} onChange={(e) => setKb({ ...kb, date: e.target.value })} required /></label>
               <label><span className="label">Start</span><input type="time" step={1800} className="field !h-8" value={kb.time} onChange={(e) => setKb({ ...kb, time: e.target.value })} required /></label>
               <label><span className="label">Hours</span><input type="number" min={0.5} max={12} step={0.5} className="field !h-8 num" value={kb.hours} onChange={(e) => setKb({ ...kb, hours: Number(e.target.value) || 0.5 })} /></label>
@@ -348,7 +349,7 @@ export default function Dispatch() {
           <div className="px-3 shrink-0 h-11 flex items-center justify-between border-b border-line">
             <span className="font-semibold">{classic ? "Unassigned" : "Backlog"}</span>
             {(s.settings.zones ?? []).length > 0 && <select className="field !w-auto !h-7 !py-0 !text-[12.5px] ml-auto mr-2" aria-label="Backlog zone" value={zone} onChange={(e) => setZone(e.target.value)}><option value="">All zones</option>{(s.settings.zones ?? []).map((z) => <option key={z}>{z}</option>)}</select>}
-            <span className="num text-[12px] text-ink-3">{zoned.length} roles</span>
+            <span className="num text-[12px] text-ink-3">{zoned.length} {zoned.length===1?"role":"roles"}</span>
           </div>
           {s.projects.length > 0 && <div className="px-2 pb-2"><select className="field" aria-label="Backlog project" value={project} onChange={e=>setProject(e.target.value)}>
             <option value="">All projects and service</option>{s.projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}

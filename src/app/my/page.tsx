@@ -1,4 +1,5 @@
 "use client";
+import {useAddMaterial} from "@/components/use-add-material";
 import {PoNumber} from "@/components/po-number";
 import {FieldSync} from "@/components/field-sync";
 import { directions, stopLocation } from "@/lib/bc-routes";
@@ -30,6 +31,7 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
   const [draftNotes, setNotes] = useState<string | null>(null);
   const notes = draftNotes ?? w.workPerformed ?? "";
   const [van,setVan]=useState("");
+  const createLine=useAddMaterial(w.id);
   const [mat, setMat] = useState({ item: "", qty: 1 });
   const [src, setSrc] = useState<"Taken from Truck" | "Tech to Order" | "Office to Order">("Taken from Truck");
   const [custom, setCustom] = useState("");
@@ -139,9 +141,9 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
               <select className="field !h-10 !w-auto" aria-label="Where it comes from" value={src} onChange={(e) => setSrc(e.target.value as typeof src)}>
                 <option value="Taken from Truck">From my truck</option><option value="Tech to Order">I&apos;ll order it</option><option value="Office to Order">Office to order</option></select>
               {src==="Taken from Truck"&&<input className="field !h-10 !w-40" maxLength={64} placeholder="Van / stock ID" aria-label="Van ID for stock deduction" value={van} onChange={e=>setVan(e.target.value)}/>}
-              <button className="btn !h-10" disabled={!mat.item.trim() || !(mat.qty>0)} onClick={() => { const hit = findPrice(s.priceBook, mat.item); s.addMaterial(w.id, withStatus({ id: 0, type: hit?.type ?? "Parts", item: hit?.name ?? mat.item, qty: mat.qty, unitCost: hit?.unitCost ?? null, vendor: hit?.vendor, stockSource:src==="Taken from Truck"&&van.trim()?van.trim().toUpperCase():undefined,personId: me }, src), false); setMat({ item: "", qty: 1 }); }}>Add</button>
+              <button className="btn !h-10" disabled={createLine.busy||!mat.item.trim() || !(mat.qty>0)} onClick={async () => { const hit = findPrice(s.priceBook, mat.item); if(await createLine.add(withStatus({ id: 0, type: hit?.type ?? "Parts", item: hit?.name ?? mat.item, qty: mat.qty, unitCost: hit?.unitCost ?? null, vendor: hit?.vendor, stockSource:src==="Taken from Truck"&&van.trim()?van.trim().toUpperCase():undefined,personId: me }, src), false)) setMat({ item: "", qty: 1 }); }}>Add</button>
             </div>
-            <datalist id="pricebook-my">{s.priceBook.map((p) => <option key={p.id} value={p.name} />)}</datalist>
+            {createLine.error&&<p role="alert">{createLine.error}</p>}<datalist id="pricebook-my">{s.priceBook.map((p) => <option key={p.id} value={p.name} />)}</datalist>
             <p className="text-[12px] text-ink-3 mt-1">Enter the van ID to deduct stock using the part name as SKU. Leave blank for untracked stock. Pick from the list to use the price book cost; anything else the office prices from the supplier invoice.</p>
           </div>
           </>}

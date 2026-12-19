@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
-import { pastedLines, parseLine, supplierText } from "../src/lib/po-draft";
+import {
+  spreadsheetText,
+  pastedLines,
+  parseLine,
+  supplierText,
+} from "../src/lib/po-draft";
 import { poNumber, nextMaterialNumber } from "../src/lib/po-number";
 import type { MaterialEntry } from "../src/lib/types";
 const rows = pastedLines("Item\tQty\tCost\r\nValve\t2\t$1,200.50\nPipe\t0\t");
@@ -28,4 +33,20 @@ for (let i = 0; i < 1000; i++)
 assert.equal(used.size, 1000);
 console.log(
   "PO numbers, paste validation, prices and supplier-only text passed",
+);
+import { pricingDue } from "../src/lib/pricing-due";
+import { ymd } from "../src/lib/logic";
+assert.equal(ymd(pricingDue(new Date(2026, 11, 18), 2, [])), "2026-12-22");
+assert.equal(ymd(pricingDue(new Date(2026, 11, 24), 1, [])), "2026-12-28");
+assert.deepEqual(
+  pastedLines(
+    spreadsheetText([{ ...m, item: "Valve", qty: 2, unitCost: null }]),
+  ),
+  [{ item: "Valve", quantity: "2", price: "" }],
+);
+assert.equal(
+  spreadsheetText([{ ...m, item: " =x\t\n", qty: 2, unitCost: 0 }]).split(
+    "\n",
+  )[1],
+  "'=x\t2\t0",
 );

@@ -31,7 +31,7 @@ function PrintBtn({ id }: { id: string }) {
 }
 
 function Totals({ sub, gst, gstAmount }: { sub: number; gst: number; gstAmount?: number }) {
-  const g = gstAmount ?? Math.round(sub * gst * 100) / 100;
+  const g = gstAmount ?? Math.sign(sub) * Math.round(Math.round(Math.abs(sub)*100) * gst) / 100;
   return (
     <div className="flex justify-end"><table className="num text-[13.5px] w-60"><tbody>
       <tr><td className="text-ink-2 py-0.5">Subtotal</td><td className="text-right">{money2(sub)}</td></tr>

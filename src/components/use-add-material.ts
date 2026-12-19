@@ -2,11 +2,11 @@
 import { useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { reserveMaterialNumber } from "@/lib/api";
-import { useCan } from "@/lib/perms";
+
 import type { MaterialEntry } from "@/lib/types";
 
 export function useAddMaterial(wo: number) {
-  const office = useCan()("office.records");
+
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, fail] = useState("");
@@ -16,7 +16,7 @@ export function useAddMaterial(wo: number) {
     setBusy(true);
     fail("");
     try {
-      const id = office && !quoted ? await reserveMaterialNumber() : undefined;
+      const id = !quoted && line.status!=="Taken from Truck" ? await reserveMaterialNumber(wo) : undefined;
       const state = useStore.getState();
       const job = state.workOrders.find((j) => j.id === wo);
       if (!job || job.closed || job.voided || (!quoted && job.kind !== "WO"))

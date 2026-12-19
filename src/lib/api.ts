@@ -915,9 +915,9 @@ export type PendingEquipment = { id:number;reason:string;type:string;ref:string;
 export const unassignedImports = () => call<PendingEquipment[]>("/api/equipment/unassigned-imports");
 
 // Offline and field users can still record work using a separate local ID range.
-export async function reserveMaterialNumber() {
+export async function reserveMaterialNumber(wo?:number) {
   if (!apiEnabled || !navigator.onLine || useSync.getState().offline) return;
-  const {id}=await call<{id:number}>("/api/material-number",{method:"POST",body:"{}",signal:AbortSignal.timeout(10000)});
+  const {id}=await call<{id:number}>("/api/material-number",{method:"POST",body:JSON.stringify({wo}),signal:AbortSignal.timeout(10000)});
   if(!Number.isSafeInteger(id)||id<1000000) throw new Error("No PO number returned");
   return id;
 }

@@ -205,7 +205,7 @@ function Review({ inv }: { inv: Invoice }) {
             <div className="space-y-2">
               <p className="text-[12.5px] text-ink-2">Approved — not sent to the customer yet.</p>
               {apiEnabled && <button className="btn btn-primary w-full justify-center" onClick={approveAndEmail}><Send size={15} />Email to customer</button>}
-              <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Sent", "Sent outside Plenum")}>Mark as sent (sent another way)</button>
+              <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Sent", "Sent outside Drevark")}>Mark as sent (sent another way)</button>
             </div>
           )}
           {canApprove && !inv.credit && ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved"].includes(inv.status) && (

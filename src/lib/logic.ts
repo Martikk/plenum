@@ -341,7 +341,12 @@ export function economics(wo: WorkOrder, contract: Contract, people: Person[], i
 export const invoiceSubtotal = (i: Invoice) => i.lines.reduce((s, l) => s + l.amount, 0);
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 /** GST on the taxable lines only, rounded once per invoice (T-26). */
-export const invoiceGst = (i: Pick<Invoice, "lines">, rate = GST) => round2(i.lines.reduce((s, l) => s + (l.noGst ? 0 : l.amount), 0) * rate);
+export const invoiceGst = (i: Pick<Invoice, "lines">, rate = GST) => {
+  // Round the magnitude once, then restore the sign so a credit reverses its invoice.
+  const cents = i.lines.reduce((s,l)=>s+(l.noGst?0:Math.round(l.amount*100)),0);
+  const tax = Math.round(Math.abs(cents)*rate);
+  return tax && cents < 0 ? -tax/100 : tax/100;
+};
 export const invoiceTotal = (i: Pick<Invoice, "lines">, rate = GST) => round2(i.lines.reduce((s, l) => s + l.amount, 0) + invoiceGst(i, rate));
 /** A line's amount from quantity × rate. */
 export const lineAmount = (qty: number, rate: number) => round2(qty * rate);
@@ -950,7 +955,7 @@ export function docTextFor(s: DocState, company: { name: string; phone: string }
   const vals = {
     customer: s.orgs.find((o) => o.id === w.orgId)?.name, site: b?.name, address: b ? `${b.address}, ${b.city}` : undefined, wo: String(w.id), po: w.po,
     date: fmtDate(new Date().toISOString()), valid_until: w.validUntil ? fmtDate(w.validUntil + (w.validUntil.length === 10 ? "T12:00" : "")) : undefined,
-    total: total != null ? money2(total) : undefined, contact: s.people.find((p) => p.id === contactRole?.personId)?.name, company: company.name, phone: company.phone,
+    total: total != null ? money2(total) : undefined, contact: s.people.find((p) => p.id === contactRole?.personId)?.name || s.orgs.find((o) => o.id === w.orgId)?.name || "Customer", company: company.name, phone: company.phone,
   };
   const out: Partial<Record<DocSlot, string>> = {};
   for (const slot of DOC_SLOTS[doc]) { const t = pickTemplate(s.docTemplates, doc, slot, w.docText, c); if (t) out[slot] = mergeFields(t.body, vals); }

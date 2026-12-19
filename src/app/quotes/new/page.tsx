@@ -4,6 +4,7 @@ import { Suspense, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { PERSONAS, useStore } from "@/lib/store";
 import { Field, PageHeader } from "@/components/ui";
+import {pricingDue} from "@/lib/pricing-due";
 import { findPrice } from "@/lib/price";
 import type { MaterialEntry, MaterialType, Urgency, Role } from "@/lib/types";
 
@@ -30,26 +31,32 @@ function NewQuote() {
   const [urgency, setUrgency] = useState<Urgency>("Medium");
   const [lines, setLines] = useState<Line[]>([{ type: "Parts", item: "", qty: 1, cost: "" }]);
   const [subtrade, setSubtrade] = useState({ need: false, what: "", cost: "" });
-  const [coordinator, setCoordinator] = useState<number>(20);
+  const [choice, setCoordinator] = useState<number>(0);
   const [alertDays, setAlertDays] = useState(2);
 
-  const coordinators = s.people.filter((p) => p.title === "Service Coordinator");
+  const office = s.people.filter(p=>p.kind==="staff"&&(p.group==="Office"||p.title==="Service Coordinator"));
+  const coordinators = [...office].sort((a,b)=>Number(b.title==="Service Coordinator")-Number(a.title==="Service Coordinator"));
+  const coordinator=choice||coordinators.find(p=>p.title==="Service Coordinator")?.id||0;
+  const alertAt=pricingDue(new Date(),alertDays,s.timeOff);
   const equip = s.equipment.filter((e) => e.buildingId === buildingId);
   const missing = lines.filter((l) => l.item && l.cost === "").length + (subtrade.need && subtrade.cost === "" ? 1 : 0);
-  const techId = !me || me.group === "Office" ? s.people.find((p) => p.kind === "staff" && p.group !== "Office")?.id ?? me?.id ?? 0 : me.id;
+  const fieldStaff=s.people.filter(p=>p.kind==="staff"&&p.group!=="Office");
+  const [techId,chooseTech]=useState(me && me.group!=="Office"?me.id:0);
 
+  const invalid = !request.trim() || !contracts.some(c=>c.id===cid) || !techId || !Number.isInteger(techs) || techs<1 || techs>4 || hours<0 || equipIds.some(id=>!equip.some(e=>e.id===id));
   const submit = (needsPricing: boolean) => {
+    if(invalid || (needsPricing&&!coordinators.some(p=>p.id===coordinator)))return;
     const b = s.buildings.find((b) => b.id === buildingId)!;
     const mats: MaterialEntry[] = lines.filter((l) => l.item).map((l, i) => ({ id: i + 1, type: l.type, item: l.item, qty: l.qty, unitCost: l.cost === "" ? null : Number(l.cost) }));
     if (subtrade.need) mats.push({ id: 99, type: "Subtrade", item: subtrade.what || "Subtrade", qty: 1, unitCost: subtrade.cost === "" ? null : Number(subtrade.cost) });
     const roles: Role[] = [{ id: Date.now(), type: "Primary Tech", personId: techId, status: "Complete" }];
     if (needsPricing) roles.push({ id: Date.now() + 1, type: "Service Coordinator", personId: coordinator, status: "Assigned", instruction: "Source and price missing materials / subtrade" });
-    const alertAt = new Date(); alertAt.setDate(alertAt.getDate() + alertDays);
+
     const id = s.createQuote({
       kind: "QO", contractId: cid!, buildingId, orgId: b.orgId, equipmentIds: equipIds, urgency, billType: "Billable", estimate: "Firm Price",
       pricePending: needsPricing, customerRequest: request, workRecommended: recommended, quoteStatus: needsPricing ? "Pricing" : "Draft",
       pricingAlertAt: needsPricing ? alertAt.toISOString() : undefined,
-      roles, quotedTime: Array.from({ length: techs }, (_, i) => ({ id: i + 1, personId: i === 0 ? techId : 7, hours, type: "Regular" as const })),
+      roles, quotedTime: Array.from({ length: techs }, (_, i) => ({ id: i + 1, personId: techId, hours, type: "Regular" as const })),
       time: [], quotedMaterials: mats, materials: [],
     });
     if (pre.issue) { const iss = s.issues.find((x) => x.id === pre.issue); if (iss) s.saveIssue({ ...iss, quoteId: id, status: iss.status === "Open" ? "In progress" : iss.status }); }
@@ -83,6 +90,12 @@ function NewQuote() {
                 </label>
               ))}
             </div>
+          </Field>
+          <Field label="Estimating technician" hint="Choose whose labour rate to use for the estimate">
+            <select className="field" value={techId} onChange={e=>chooseTech(Number(e.target.value))}>
+              <option value={0}>Choose technician…</option>
+              {fieldStaff.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}
+            </select>
           </Field>
           <Field label="Work recommended" className="md:col-span-2"><textarea className="field" value={recommended} onChange={(e) => setRecommended(e.target.value)} /></Field>
         </section>
@@ -123,15 +136,15 @@ function NewQuote() {
         <section className="rounded-lg p-4 bg-sunken/60 border border-line grid md:grid-cols-[1fr_auto] gap-4 items-end">
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label="Service Coordinator for pricing">
-              <select className="field" value={coordinator} onChange={(e) => setCoordinator(Number(e.target.value))}>{coordinators.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <select className="field" value={coordinator} onChange={(e) => setCoordinator(Number(e.target.value))}><option value={0}>Select a coordinator</option>{coordinators.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
             </Field>
-            <Field label="Alert me if pricing isn't done in" hint="You get a reminder if the quote is still waiting for prices">
+            <Field label="Alert me if pricing isn't done in" hint={"Pricing reminder · "+alertAt.toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric"})}>
               <select className="field" value={alertDays} onChange={(e) => setAlertDays(Number(e.target.value))}>{[1, 2, 3, 5].map((d) => <option key={d} value={d}>{d} business day{d > 1 ? "s" : ""}</option>)}</select>
             </Field>
           </div>
           <div className="flex gap-2">
-            <button className="btn" disabled={!request || !cid} onClick={() => submit(false)}>Save draft</button>
-            <button className="btn btn-primary" disabled={!request || !cid} onClick={() => submit(true)}>Request pricing{missing ? ` (${missing})` : ""}</button>
+            <button className="btn" disabled={invalid} onClick={() => submit(false)}>Save draft</button>
+            <button className="btn btn-primary" disabled={invalid||!coordinator} onClick={() => submit(true)}>Request pricing{missing ? ` (${missing})` : ""}</button>
           </div>
         </section>
       </div>

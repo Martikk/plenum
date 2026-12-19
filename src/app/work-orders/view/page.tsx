@@ -308,7 +308,7 @@ function QuoteFlow({ w }: { w: WorkOrder }) {
           {canSend && missing > 0 && <span className="text-[12.5px]" style={{ color: "var(--warn)" }}>Fill {missing} missing cost(s) in Materials first</span>}
         </>}
         {cur === "Sent" && <>
-          <button className="btn" onClick={() => s.setQuoteStatus(w.id, "Approved")}><ThumbsUp size={15} />Record approval (email/phone)</button>
+          <button className="btn" disabled={!!w.validUntil && w.validUntil < new Intl.DateTimeFormat("en-CA",{timeZone:"America/Vancouver"}).format(new Date())} onClick={() => s.setQuoteStatus(w.id, "Approved")}><ThumbsUp size={15} />Record approval (email/phone)</button>
           <DeclineQuote w={w} />
           <ReviseQuote w={w} />
           <LogFollowUp w={w} />
@@ -584,8 +584,8 @@ function Materials({ w }: { w: WorkOrder }) {
         const rows = w[key];
         return (
           <div key={key} className="card overflow-hidden">
-            <div className="px-4 py-2 flex flex-wrap items-center border-b border-line font-semibold gap-2"><span className="mr-auto">{title}</span>{!quoted&&<PurchaseDialog w={w}/>}{!quoted&&<button className="btn btn-sm" onClick={()=>setGrid(!grid)}>{grid?"Standard view":"Table / Group PO"}</button>}</div>
-            {!quoted&&grid?<MaterialGrid w={w} types={MAT_TYPES}/>:<>
+            <div className="px-4 py-2 flex flex-wrap items-center border-b border-line font-semibold gap-2"><span className="mr-auto">{title}</span>{!quoted&&<PurchaseDialog w={w}/>}{!quoted&&w.invoiceOnly&&<small>Fixed-price visit · materials disabled</small>}{!quoted&&!w.invoiceOnly&&<button className="btn btn-sm" onClick={()=>setGrid(!grid)}>{grid?"Standard view":"Table / Group PO"}</button>}</div>
+            {!quoted&&!w.invoiceOnly&&grid?<MaterialGrid w={w} types={MAT_TYPES}/>:<>
             <table className="tbl tbl-stack">
               <thead><tr><th>{quoted?"Type":"PO # / Type"}</th><th>Item</th>{!quoted && <th>Purchasing</th>}<th className="text-right">Qty</th><th className="text-right">Unit cost</th><th className="text-right">Cost +PST</th><th className="text-right">Sell</th><th></th></tr></thead>
               <tbody>

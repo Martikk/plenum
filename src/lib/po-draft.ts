@@ -58,3 +58,16 @@ export function supplierText(ref: string, lines: MaterialEntry[]) {
       " on delivery slips and invoices.",
   ].join("\n");
 }
+
+export function spreadsheetText(lines: MaterialEntry[]) {
+  return [
+    "Item\tQty\tUnit cost",
+    ...lines.map((m) => {
+      const item = m.item
+        .replace(/[\r\n\t]/g, " ")
+        .trim()
+        .replace(/^[=+@-]/, "'$&");
+      return [item, m.qty, m.unitCost ?? ""].join("\t");
+    }),
+  ].join("\n");
+}
