@@ -17,7 +17,7 @@ import { Receipt, Download, FileDown, CheckCircle2, XCircle, Send, Undo2, UserRo
 import { useLookups, useStore } from "@/lib/store";
 import { downloadCSV } from "@/lib/csv";
 import { INVOICE_STATUS_FILTERS, invoiceStatusKeys } from "@/lib/search-defs";
-import { invoicePo, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, lineAmount, money2, GST, marginThresholdFor, round2, unitCode, ymd } from "@/lib/logic";
+import { issuedAmounts, invoiceRounding, invoicePo, economics, fmtDate, invoiceGst, invoiceSubtotal, invoiceTotal, lineAmount, money2, GST, marginThresholdFor, round2, unitCode, ymd } from "@/lib/logic";
 import { Chip, Empty, InvoiceStatusBadge, MarginMeter, PageHeader } from "@/components/ui";
 import type { Invoice, InvoiceLine, InvoiceStatus } from "@/lib/types";
 import { ClassicCard, ClassicSearch, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
@@ -126,6 +126,9 @@ function Review({ inv }: { inv: Invoice }) {
           <div className="num text-[22px] font-semibold">{money2(invoiceTotal(inv))}</div>
           <div className="flex flex-wrap items-center justify-end gap-1"><Link href={`/print?doc=invoice&id=${inv.id}`} className="text-[12.5px] text-primary inline-flex items-center gap-1"><FileDown size={13} />PDF</Link><StorePdf inv={inv} onDone={() => setFilesKey((k) => k + 1)} /></div>
           <div className="text-[12px] text-ink-3 num">{money2(sub)} + GST {money2(invoiceGst(inv))}</div>
+          {issuedAmounts(inv) && <p className="text-xs text-ink-2 mt-1">Original invoice totals · CAD
+            {invoiceRounding(inv) !== 0 && <span className="block">Subtotal rounding {money2(invoiceRounding(inv))}</span>}
+          </p>}
         </div>
       </div>
 

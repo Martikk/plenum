@@ -270,6 +270,8 @@ export interface InvoiceLine { kind: "Labour" | "Parts" | "Per Agreement" | "Ret
   noGst?: boolean; }
 
 export interface Invoice {
+  /** Issued amounts retained during migration. Never inherited by new invoices. */
+  issuedAmounts?: { invoiceId: number; woId: number; subtotal: number; tax: number; total: number; lineKey: string };
   settlement?: {reference:string;date:string;cents:number};
   id: number; woId: number; date: string; status: InvoiceStatus; progress: boolean;
   lines: InvoiceLine[]; reviewNote?: string;

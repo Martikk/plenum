@@ -3,7 +3,7 @@
  * the PDF that is attached to the email and kept in the work order's files (T-24); it mirrors the print page.
  * Pure: no browser, no database.
  */
-import { invoiceDetailParts, invoicePo, ratesFor, companyForUnit, DEFAULT_COMPANY, docTextFor, economics, fmtDate, GST, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, timeRate, timeSell, typeCode, orgFamily, type CalcSettings, type CompanyInfo } from "./logic";
+import { issuedAmounts, invoiceRounding, invoiceDetailParts, invoicePo, ratesFor, companyForUnit, DEFAULT_COMPANY, docTextFor, economics, fmtDate, GST, invoiceGst, invoiceSubtotal, invoiceTotal, round2, materialSell, money2, timeRate, timeSell, typeCode, orgFamily, type CalcSettings, type CompanyInfo } from "./logic";
 import type { Building, Contract, DocTemplate, Equipment, Invoice, Org, Person, WorkOrder } from "./types";
 
 export interface DocData { settings: CalcSettings; workOrders: WorkOrder[]; invoices: Invoice[]; contracts: Contract[]; buildings: Building[]; orgs: Org[]; people: Person[]; equipment: Equipment[]; docTemplates: DocTemplate[] }
@@ -47,7 +47,7 @@ function parties(d: DocData, w: WorkOrder, po = w.po) {
 export function invoiceDoc(d: DocData, id: number, opts: { detail?: boolean } = {}): DocModel | null {
   const inv = d.invoices.find((i) => i.id === id); const w = d.workOrders.find((x) => x.id === inv?.woId);
   if (!inv || !w) return null;
-  const c = d.contracts.find((k) => k.id === w.contractId); const L = head(d, unitOf(d, w)); const sub = invoiceSubtotal(inv);
+  const c = d.contracts.find((k) => k.id === w.contractId); const L = head(d, unitOf(d, w)); const sub = invoiceSubtotal(inv); const rounding = invoiceRounding(inv);
   const dt = docTextFor(d, L, "invoice", w, sub);
   const dp = invoiceDetailParts(inv, c, opts.detail); const detail = (dp.labour || dp.parts) && !w.invoiceOnly && c;
   const person = (pid?: number) => d.people.find((p) => p.id === pid);
@@ -55,8 +55,8 @@ export function invoiceDoc(d: DocData, id: number, opts: { detail?: boolean } = 
   return {
     kind: "invoice", title, no: String(inv.id), date: fmtDate(inv.date), letterhead: L, parties: parties(d, w, invoicePo(inv, w)), woId: w.id,
     blocks: [...(inv.creditFor ? [{ text: `Issued against invoice #${inv.creditFor}` }] : []), ...tx(undefined, dt.intro), { label: "Work order", text: `#${w.id} ${typeCode(c, "WO")}` }, ...tx(undefined, inv.note), ...tx("Your request", w.customerRequest), ...tx("Caller", w.caller), ...eqBlock(d, w), ...tx("Work performed", w.workPerformed),
-      { table: { head: ["Item", "Description", "Amount"], right: [2], rows: inv.lines.map((l) => [l.kind, [l.description, lineDetail(l)].filter(Boolean).join("\n"), money2(l.amount)]) } }],
-    totals: totals(sub, invoiceGst(inv)),
+      { table: { head: ["Item", "Description", "Amount"], right: [2], rows: inv.lines.map((l) => [l.kind, [l.description, lineDetail(l)].filter(Boolean).join("\n"), money2(l.amount)]).concat(rounding ? [["Rounding", "Original invoice subtotal", money2(rounding)]] : []) } }],
+    totals: totals(sub, invoiceGst(inv)).map((row,i) => i === 1 && issuedAmounts(inv) ? {...row, label:"GST"} : row),
     after: [
       ...(detail ? [...(!dp.labour ? [] : [{ table: { label: "Detail · labour", head: ["Date", "Technician", "Type", "Hours", "Rate", "Amount"], right: [3, 4, 5], rows: w.time.map((t) => [t.date ? fmtDate(t.date) : "", person(t.personId)?.name ?? "", t.type, t.hours.toFixed(2), money2(timeRate(t, person(t.personId), ratesFor(w, c!))), money2(timeSell(t, person(t.personId), ratesFor(w, c!)))]) } }]),
         ...(w.materials.length && dp.parts ? [{ table: { label: "Detail · materials", head: ["Item", "Type", "Qty", "Amount"], right: [2, 3], rows: w.materials.map((m) => [m.item, m.type, String(m.qty), money2(materialSell(m, c!))]), note: "Detail is for reference; the invoice total above is the amount due." } }] : [])] : []),

@@ -362,16 +362,36 @@ export function economics(wo: WorkOrder, contract: Contract, people: Person[], i
   return { quote, actual: { ...actual, sell: actualSell, margin: actualMargin }, invoiced, wip, wipNoPst };
 }
 
-export const invoiceSubtotal = (i: Invoice) => i.lines.reduce((s, l) => s + l.amount, 0);
+type InvoiceAmounts = Pick<Invoice,"lines"> & Partial<Pick<Invoice,"id"|"woId"|"issuedAmounts">>;
+export const invoiceLineKey = (i: InvoiceAmounts) => JSON.stringify(i.lines.map(l=>[l.amount,!!l.noGst]));
+export function issuedAmounts(i: InvoiceAmounts) {
+  const v = i.issuedAmounts;
+  if (!v || v.invoiceId !== i.id || v.woId !== i.woId || v.lineKey !== invoiceLineKey(i)) return undefined;
+  if (![v.subtotal,v.tax,v.total].every(Number.isSafeInteger) || v.subtotal + v.tax !== v.total) return undefined;
+  return v;
+}
+export const invoiceSubtotal = (i: InvoiceAmounts) => {
+  const original = issuedAmounts(i);
+  return original ? original.subtotal / 100 : i.lines.reduce((s, l) => s + l.amount, 0);
+};
+export function invoiceRounding(i: InvoiceAmounts) {
+  const original = issuedAmounts(i);
+  return original ? (original.subtotal - i.lines.reduce((s,l)=>s+Math.round(l.amount*100),0)) / 100 : 0;
+}
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 /** GST on the taxable lines only, rounded once per invoice (T-26). */
-export const invoiceGst = (i: Pick<Invoice, "lines">, rate = GST) => {
+export const invoiceGst = (i: InvoiceAmounts, rate = GST) => {
+  const original = issuedAmounts(i);
+  if (original) return original.tax / 100;
   // Round the magnitude once, then restore the sign so a credit reverses its invoice.
   const cents = i.lines.reduce((s,l)=>s+(l.noGst?0:Math.round(l.amount*100)),0);
   const tax = Math.round(Math.abs(cents)*rate);
   return tax && cents < 0 ? -tax/100 : tax/100;
 };
-export const invoiceTotal = (i: Pick<Invoice, "lines">, rate = GST) => round2(i.lines.reduce((s, l) => s + l.amount, 0) + invoiceGst(i, rate));
+export const invoiceTotal = (i: InvoiceAmounts, rate = GST) => {
+  const original = issuedAmounts(i);
+  return original ? original.total / 100 : round2(invoiceSubtotal(i) + invoiceGst(i, rate));
+};
 /** A line's amount from quantity × rate. */
 export const lineAmount = (qty: number, rate: number) => round2(qty * rate);
 
