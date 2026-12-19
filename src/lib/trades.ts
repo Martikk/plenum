@@ -9,6 +9,7 @@ export type TradeDoc = {
   voidReason?: string;
 };
 export type Trade = {
+  insurance?:string; clearance?:string; agreement?:string;
   id: string;
   vendor: string;
   scope: string;

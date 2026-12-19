@@ -927,4 +927,6 @@ export type SourceNotes = { date: string; scope: string | null; instructions: st
 export const getSourceNotes = (id: number) =>
   call<{ notes: SourceNotes | null }>(`/api/work-orders/${id}/source-notes`);
 
-export const projectAssistant=(id:number,mode:"email"|"risk",input:string)=>call<{text:string}>("/api/ai/projects/"+id,{method:"POST",body:JSON.stringify({mode,input})})
+export const projectAssistant=(id:number,mode:"email"|"risk"|"commitment",input:string)=>call<{text:string}>("/api/ai/projects/"+id,{method:"POST",body:JSON.stringify({mode,input})})
+export type Evidence={id:string;project:number;source:"UCora"|"Dropbox"|"Email";title:string;detail:string;files?:string[];url?:string;date?:string;ref?:string;wo?:number;material?:number}
+export const projectEvidence=()=>call<Evidence[]>("/api/projects/evidence")

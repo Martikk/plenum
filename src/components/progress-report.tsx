@@ -121,6 +121,50 @@ export function ProgressReport({ project: p }: { project: Project }) {
       }}
     >
       <h2 className="font-semibold">Client progress reports</h2>
+      <button
+        type="button"
+        className="btn btn-sm"
+        onClick={(e) => {
+          const form = e.currentTarget.form!;
+          const weekly = p.milestones.filter(
+            (m) =>
+              m.due &&
+              m.due >= datePlus(today, -6) &&
+              m.due <= datePlus(today, 7),
+          );
+          const upcoming = weekly.filter((m) => !m.done && m.due! > today);
+          const recent = weekly.filter((m) => m.due! <= today);
+          const fill = (key: string, value: string) => {
+            const el = form.elements.namedItem(key) as HTMLTextAreaElement;
+            if (!el.value.trim()) el.value = value;
+          };
+          fill(
+            "update",
+            recent.length
+              ? recent.filter((m) => m.done).length +
+                  " of " +
+                  recent.length +
+                  " milestones due this week are marked complete."
+              : "No milestones scheduled for this reporting week.",
+          );
+          fill(
+            "Next steps",
+            upcoming.map((m) => m.text + " · " + m.due).join("\n"),
+          );
+          choose((v) => ({
+            ...Object.fromEntries(weekly.map((m) => [m.id, m.text])),
+            ...v,
+          }));
+          begin(datePlus(today, -6));
+          finish(today);
+          setPeriod(7);
+          show(
+            "Weekly draft ready. Review client labels, notes and approved photos before generating the PDF.",
+          );
+        }}
+      >
+        Prepare weekly draft
+      </button>
       <p>
         {last
           ? "Next report due " +

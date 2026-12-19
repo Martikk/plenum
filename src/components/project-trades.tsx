@@ -92,6 +92,9 @@ export function Trades({
                 next: v("next"),
                 owner: Number(v("owner")),
                 due: v("due"),
+                insurance: v("insurance"),
+                clearance: v("clearance"),
+                agreement: v("agreement"),
                 wo: Number(v("wo")) || undefined,
                 docs: form.docs || [],
               })
@@ -153,6 +156,33 @@ export function Trades({
               name="due"
               defaultValue={form.due || today}
               required
+            />
+          </label>
+          <label>
+            Insurance expiry
+            <input
+              type="date"
+              name="insurance"
+              className="field"
+              defaultValue={form.insurance}
+            />
+          </label>
+          <label>
+            WorkSafeBC clearance review
+            <input
+              type="date"
+              name="clearance"
+              className="field"
+              defaultValue={form.clearance}
+            />
+          </label>
+          <label>
+            Contract reference
+            <input
+              name="agreement"
+              maxLength={140}
+              className="field"
+              defaultValue={form.agreement}
             />
           </label>
           <label>
@@ -284,6 +314,11 @@ export function Trades({
               <div className="flex justify-between gap-2">
                 <strong>
                   {t.vendor} · {t.scope}
+                  <small className="block font-normal">
+                    Contract {t.agreement || "missing"} · Insurance{" "}
+                    {t.insurance || "unverified"} · WorkSafeBC review{" "}
+                    {t.clearance || "missing"}
+                  </small>
                 </strong>
                 <button
                   className="btn btn-sm"

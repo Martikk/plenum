@@ -1,0 +1,101 @@
+.panel,
+.source {
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.panel header,
+.panel nav,
+.source nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 12px 15px;
+}
+.panel header div {
+  margin-right: auto;
+}
+.panel header :is(input, select) {
+  width: min(245px, 100%);
+}
+.panel small,
+.source small {
+  display: block;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.panel nav button,
+.source nav button {
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: var(--bg);
+  font-size: 13px;
+  cursor: pointer;
+}
+.panel nav button[aria-pressed="true"],
+.source nav button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+.panel b {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.row,
+.record {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 15px;
+  border-top: 1px solid var(--border);
+}
+.row {
+  grid-template-columns: 115px minmax(0, 1fr) minmax(115px, 18%);
+  color: var(--text);
+  text-decoration: none;
+}
+.row:hover,
+.source summary:hover {
+  background: var(--primary-soft);
+}
+.row strong,
+.source summary {
+  color: var(--primary);
+  font-weight: 600;
+}
+.warn {
+  font-weight: 700;
+}
+.panel p,
+.source p,
+.source summary {
+  padding: 12px 15px;
+}
+.source {
+  margin: 10px;
+  max-height: 440px;
+  overflow: auto;
+}
+.source summary {
+  cursor: pointer;
+}
+.record {
+  gap: 5px;
+  justify-items: start;
+}
+@media (max-width: 660px) {
+  .row {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+  .row small {
+    display: inline;
+    margin-left: 5px;
+  }
+  .panel header :is(input, select) {
+    width: 100%;
+  }
+}

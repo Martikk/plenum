@@ -1,4 +1,9 @@
 "use client";
+import { useSearchParams } from "next/navigation";
+import { Sources } from "./command-center";
+import { Manuals, CompareDrawings } from "./project-tools";
+import { materialStage } from "@/lib/logic";
+import { chain, forecastDelay } from "@/lib/command";
 import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
@@ -43,6 +48,7 @@ const label = (k: Kind) =>
       Inspection: "Inspections",
       Rigging: "Crane & rigging",
       Shutdown: "Shutdowns",
+      "Follow-up": "Message follow-ups",
       "Daily report": "Daily reports",
     }) as Partial<Record<Kind, string>>
   )[k] || k;
@@ -159,6 +165,7 @@ const dates: Partial<Record<Kind, string>> = {
   Package: "RFQ date",
   Submittal: "Submitted",
   Warranty: "Warranty expires",
+  "Follow-up": "Message date",
   "Daily report": "Report date",
   Shutdown: "Shutdown date",
   Rigging: "Crane booking",
@@ -185,7 +192,7 @@ function Editor({
     [note, reason] = useState(""),
     [email, paste] = useState(""),
     [busy, wait] = useState(false),
-    [suggest, suggested] = useState<Record<string,string>>({});
+    [suggest, suggested] = useState<Record<string, string>>({});
   const link = x.kind === "Link",
     unit = x.kind === "Equipment",
     pkg = x.kind === "Package";
@@ -282,6 +289,8 @@ function Editor({
         onSubmit={(e) => {
           e.preventDefault();
           const draft = { ...x, id: x.id || crypto.randomUUID() };
+          if (x.kind === "Follow-up" && x.state === "Waiting" && !x.follow)
+            return error("Set the next follow-up date.");
           if (changed) {
             draft.ack = "";
             if (!note.trim())
@@ -293,7 +302,9 @@ function Editor({
             !approval &&
             !draft.approval &&
             draft.state !== "Planned" &&
-            (!initial.id || initial.po !== draft.po)
+            (!initial.id ||
+              initial.po !== draft.po ||
+              initial.state === "Planned")
           )
             return error(
               "Enter approval or exception reference before recording this PO.",
@@ -364,6 +375,27 @@ function Editor({
             <>
               {field("rev", "Revision", "text", x.state === "IFC")}
               {field("review", "Reviewed by")}
+              {initial.id && !changed && (
+                <button
+                  className="btn btn-sm"
+                  type="button"
+                  onClick={() =>
+                    patch({
+                      ack:
+                        (s.people.find(
+                          (a) => a.id === PERSONAS[s.persona].personId,
+                        )?.name || "Office") +
+                        " · " +
+                        day() +
+                        " · " +
+                        (x.rev || "current"),
+                    })
+                  }
+                >
+                  Acknowledge this revision as me
+                </button>
+              )}
+              <CompareDrawings />
               {!changed && field("ack", "Foreman acknowledgment reference")}
               {field("impact", "Cost and schedule impact", "area")}
             </>
@@ -524,6 +556,13 @@ function Editor({
             "Commissioning",
             "Site readiness",
           ].includes(x.kind) && field("window", "Time window / access")}
+          {pkg && <p className={css.full}>{chain(x, jobs)}</p>}
+          {unit &&
+            forecastDelay(p, x).map((d, i) => (
+              <p key={i} className={css.full}>
+                {d.name} · {d.before} → {d.after} (+{d.days} days, preview only)
+              </p>
+            ))}
           {!link && field("ref", "Reference / permit")}
           {field(
             "notes",
@@ -669,6 +708,15 @@ export function DeliveryDesk({ project: p, jobs, open }: Props) {
         )
         .map((m) => ({ w, m })),
     );
+  const focus = useSearchParams().get("focus");
+  const used = useRef("");
+  useEffect(() => {
+    if (!focus || used.current === focus) return;
+    used.current = focus;
+    if (focus === "equipment") show(label("Equipment"));
+    const entry = p.desk?.find((v) => v.id === focus);
+    if (entry) set(entry);
+  }, [focus, p.desk]);
   const owner = (x: Entry) => L.person(Number(x.owner))?.name || "Check owner";
   const start = (kind: Kind, fields: Partial<Entry> = {}) =>
     set({ ...blank(kind), owner: String(p.ownerId || me), ...fields });
@@ -943,6 +991,8 @@ export function DeliveryDesk({ project: p, jobs, open }: Props) {
           <Plus size={15} /> Equipment
         </button>
       </header>
+      <Sources p={p} start={start} />
+      <Manuals p={p} />
       {!!links.length && (
         <div className={css.links}>
           {links.map((x) => (
@@ -1133,6 +1183,8 @@ export function DeliveryDesk({ project: p, jobs, open }: Props) {
                   eta: m.eta || "",
                   date: m.orderedAt?.slice(0, 10) || "",
                   arrived: m.received?.slice(0, 10) || "",
+                  state:
+                    materialStage(m) === "received" ? "Delivered" : "Planned",
                 })
               }
             >

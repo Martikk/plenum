@@ -37,6 +37,7 @@ export const groups = {
   Inspection: ["Requested", "Booked", "Failed", "Passed"],
   Commissioning: ["Planned", "Failed", "Passed"],
   Warranty: ["Active", "Claim", "Closed"],
+  "Follow-up": ["Waiting", "Answered", "Closed"],
   "Daily report": ["Draft", "Filed"],
 } as const;
 export type Kind = keyof typeof groups;
@@ -277,7 +278,7 @@ export function nextAction(x: Entry, today: string) {
   else if (x.kind === "Submittal" && x.state === "Submitted")
     add(shift(start, 5, true), "Request consultant decision");
   else if (
-    !["Link", "Daily report"].includes(x.kind) &&
+    !["Link", "Daily report", "Follow-up"].includes(x.kind) &&
     ![
       "Passed",
       "Complete",
@@ -289,6 +290,7 @@ export function nextAction(x: Entry, today: string) {
     ].includes(x.state)
   )
     add(x.date, "Check " + x.kind.toLowerCase());
+  if (x.kind === "Follow-up" && x.state !== "Waiting") return;
   add(x.follow, "Follow up");
   const n = a.sort((b, c) => b.date.localeCompare(c.date))[0];
   if (!n) return;

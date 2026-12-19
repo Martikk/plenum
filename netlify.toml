@@ -40,3 +40,8 @@
   to = "https://drevark.com/:splat"
   status = 301
   force = true
+
+[[headers]]
+  for = "/_next/static/media/*.mjs"
+  [headers.values]
+    Content-Type = "application/javascript"
