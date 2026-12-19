@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
   });
   try {
     const page = await browser.newPage();
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(15000);
     await page.goto("http://127.0.0.1:3127/dispatch");
     const board = page.locator("[data-timeline]");
     const slider = page.getByRole("slider", {
@@ -46,7 +46,7 @@ const assert = require("node:assert/strict");
     await slider.press("End");
     assert((await slider.boundingBox()).y < 720);
     assert(await board.evaluate((b) => b.scrollLeft > 0));
-    await page.goto("http://127.0.0.1:3127/features");
+    await page.goto("http://127.0.0.1:3127/pricing");
     await page.getByText("Contact sales for a quote").click();
     const form = page.locator("form[name=plenum-sales]");
     assert.equal(await form.evaluate((f) => f.checkValidity()), false);

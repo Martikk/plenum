@@ -36,6 +36,7 @@ export default function Purchasing() {return <Suspense fallback={<p>Opening purc
 function PurchasingRoute(){const params=useSearchParams();return <PurchasingDesk key={params.toString()}/>}
 function PurchasingDesk() {
   const s = useStore(); const L = useLookups(); const can = useCan();
+  const [lateOnly, setLateOnly] = useState(false);
   const [tab, setTab] = useState<Tab>("order");
   const [filters, setFilters] = useState({ search: "", project: "", tech: "", supplier: "", owner: "", cost: "" });
   useEffect(() => {
@@ -43,6 +44,7 @@ function PurchasingDesk() {
     const query = new URLSearchParams(window.location.search);
     const queue = TABS.find(([name]) => name === query.get("tab"));
     if (queue) setTab(queue[0]);
+    setLateOnly(queue?.[0] === "onorder" && query.get("late") === "1");
     const term = query.get("material") || query.get("wo");
     if (term) setFilters(prev => ({ ...prev, search: term }));
     if (project) setFilters(prev => ({ ...prev, project }));
@@ -70,7 +72,7 @@ function PurchasingDesk() {
   const lists = useMemo(() => Object.fromEntries(TABS.map(([k, , f]) => [k, filtered.filter(f).filter(r => k !== "order" || !filters.owner || r.m.status === filters.owner)])) as Record<Tab, Row[]>, [filtered, filters.owner]);
   if (!can("office.records")) return <Empty>Purchasing is for the office.</Empty>;
 
-  const rows = [...lists[tab]].sort((a, b) => (tab === "onorder" ? (a.m.eta ?? "9999").localeCompare(b.m.eta ?? "9999") : b.w.id - a.w.id));
+  const rows = lists[tab].filter(r => !lateOnly || (!r.w.closed && etaLate(r.m))).sort((a, b) => (tab === "onorder" ? (a.m.eta ?? "9999").localeCompare(b.m.eta ?? "9999") : b.w.id - a.w.id));
   const key = (r: Row) => `${r.w.id}:${r.m.id}`;
   const reviewOnly = tab === "returns" || tab === "verify" || tab === "quantity";
   const chosen = rows.filter((r) => sel.has(key(r)));
@@ -112,7 +114,7 @@ function PurchasingDesk() {
         {TABS.map(([k, label]) => {
           const n = lists[k].length; const late = k === "onorder" ? lists[k].filter((r) => etaLate(r.m)).length : 0;
           return (
-            <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setLimit(100); setSel(new Set()); }}
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setLateOnly(false); setLimit(100); setSel(new Set()); }}
               className={clsx("inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-[13px] font-medium", tab === k ? "bg-primary-soft border-primary text-primary" : "border-line-strong text-ink-2 hover:bg-sunken")}>
               {label}<span className="num text-[11.5px] rounded-full px-1.5 bg-sunken text-ink-3">{n}</span>
               {late > 0 && <span className="num text-[11.5px] rounded-full px-1.5" style={{ background: "var(--danger-bg)", color: "var(--danger)" }}>{late} late</span>}
@@ -121,6 +123,7 @@ function PurchasingDesk() {
       </div>
 
       {tab === "returns" && <p className="text-ink-2">Negative quantities in loaded work orders. Use the PO archive for older jobs. Check the supplier invoice and work order before confirming a credit. Amounts exclude tax.</p>}
+      {tab === "onorder" && <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={lateOnly} onChange={e => { setLateOnly(e.target.checked); setSel(new Set()); setLimit(100); }} />Late deliveries on open jobs only</label>}
       {tab==="verify" && <p className="text-ink-2">Review held items and possible repeat orders. Check the notes, receipts and bills on the work order before releasing a hold.</p>}
       {["order","onorder"].includes(tab)&&<Sheet name="Edit purchases" columns={["ETA","Order reference"]} rows={rows.filter(r=>!r.w.closed).map(r=>({id:key(r),label:"#"+r.w.id+" "+r.m.item,cells:[r.m.eta||"",r.m.orderRef||""]}))} validate={([date,ref])=>!validDay(date)?"Use YYYY-MM-DD":ref.length>100?"Reference too long":""} save={items=>items.forEach(({id,cells})=>{const [woId,matId]=id.split(":").map(Number);s.updateMaterials([{woId,matId}],{eta:cells[0]||undefined,orderRef:cells[1]||undefined})})}/>}
       {chosen.length > 0 && (

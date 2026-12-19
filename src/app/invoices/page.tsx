@@ -230,11 +230,11 @@ function Review({ inv }: { inv: Invoice }) {
   );
 }
 
-function InvoicesInner() {
+function InvoicesInner({ initial }: { initial?: InvoiceStatus }) {
   const s = useStore();
   const L = useLookups();
   const params = useSearchParams();
-  const [f, setF] = useState<(typeof FILTERS)[number]>(params.get("review") === "1" ? "Review Reqd" : "queue");
+  const [f, setF] = useState<(typeof FILTERS)[number]>(initial ?? "queue");
   const [sel, setSel] = useState<number | null>(()=>Number(params.get("open")) || null);
   const [coOnly, setCoOnly] = useState(false); const [notQbo, setNotQbo] = useState(false); const [card, setCard] = useState(false);
   useEffect(() => { const o = params.get("open"); if (o) { setSel(Number(o)); setF("all"); } }, [params]);
@@ -279,25 +279,27 @@ function InvoicesInner() {
 
 function Switcher() {
   const [layout, setLayout] = useLayout();
-  const requested = useSearchParams().get("open");
+  const query = useSearchParams();
+  const requested = query.get("open");
+  const initial = query.get("review") === "1" ? "Review Reqd" : query.get("status") === "Sent" ? "Sent" : undefined;
   const open = Number(requested);
   const found = useStore(s => !requested || s.invoices.some(i => i.id === open));
   const valid = Number.isSafeInteger(open) && open > 0 && open <= 2147483647;
   const archive = useArchive(!found && valid ? {invoiceId:open} : null);
   if (requested !== null && !valid) return <Empty>Invalid invoice number. <Link href="/invoices">All invoices</Link></Empty>;
   if (!found) return <Empty>{archive.loading ? "Checking the invoice archive…" : archive.error || ("Invoice #" + open + " unavailable.")} <Link href="/invoices">All invoices</Link></Empty>;
-  if (layout === "classic") return open ? <ClassicInvoiceCard key={open} id={open} setLayout={setLayout} /> : <ClassicInvoiceSearch setLayout={setLayout} />;
-  return <><LayoutSwitch layout={layout} setLayout={setLayout} className="float-right ml-3" /><InvoicesInner key={open} /></>;
+  if (layout === "classic") return open ? <ClassicInvoiceCard key={open} id={open} setLayout={setLayout} /> : <ClassicInvoiceSearch key={initial} initial={initial} setLayout={setLayout} />;
+  return <><LayoutSwitch layout={layout} setLayout={setLayout} className="float-right ml-3" /><InvoicesInner key={open || initial} initial={initial} /></>;
 }
 export default function Invoices() {
   return <Suspense><Switcher /></Suspense>;
 }
 
 /* ---------- Classic (GamePlanPro) layout: invoice search and invoice card ---------- */
-function ClassicInvoiceSearch({ setLayout }: { setLayout: (l: Layout) => void }) {
+function ClassicInvoiceSearch({ setLayout, initial }: { initial?: InvoiceStatus; setLayout: (l: Layout) => void }) {
   const s = useStore(); const L = useLookups();
   const wo = (i: Invoice) => L.wo(i.woId); const con = (i: Invoice) => L.contract(wo(i)?.contractId); const org = (i: Invoice) => L.org(wo(i)?.orgId);
-  return <ClassicSearch title="Invoices" setLayout={setLayout} rows={[...s.invoices].sort((a, b) => b.id - a.id)} rowKey={(i) => i.id} href={(i) => `/invoices?open=${i.id}`}
+  return <ClassicSearch initial={initial ? { Status: initial } : undefined} title="Invoices" setLayout={setLayout} rows={[...s.invoices].sort((a, b) => b.id - a.id)} rowKey={(i) => i.id} href={(i) => `/invoices?open=${i.id}`}
     extra={<div className="pt-2"><QboExport /></div>}
     match={{ Status: (i, v) => invoiceStatusKeys(i, con(i), wo(i)).includes(v) }}
     fields={[

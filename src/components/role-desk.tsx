@@ -76,10 +76,10 @@ export function RoleDesk() {
     const late: Card = [
       "Late deliveries",
       parts.filter(etaLateSafe).length,
-      "/purchasing",
+      "/purchasing?tab=onorder&late=1",
     ];
     function etaLateSafe(m: (typeof parts)[number]) {
-      return etaLate(m, today);
+      return m.qty >= 0 && etaLate(m, today);
     }
     const alerts: Card = [
       "Subtrade alerts",
@@ -125,17 +125,17 @@ export function RoleDesk() {
       [
         "Draft quotes",
         quotes.filter((w) => w.quoteStatus === "Draft").length,
-        "/quotes",
+        "/quotes?status=Draft",
       ],
       [
         "Pricing",
         quotes.filter((w) => w.quoteStatus === "Pricing").length,
-        "/quotes",
+        "/quotes?status=Pricing",
       ],
       [
         "Awaiting client",
         quotes.filter((w) => w.quoteStatus === "Sent").length,
-        "/quotes",
+        "/quotes?status=Sent",
       ],
     ];
     v.Foreman = [
@@ -178,11 +178,11 @@ export function RoleDesk() {
     ];
     if (finance) {
       v.Accounting = [
-        ["Sent invoices", approved.length, "/invoices"],
+        ["Sent invoices", approved.length, "/invoices?status=Sent"],
         [
           "Supplier bills to check",
           parts.filter((m) => needsBill(m) && !m.reconciledAt).length,
-          "/purchasing",
+          "/purchasing?tab=invoice",
         ],
         [
           "Subtrades payable",
@@ -200,7 +200,7 @@ export function RoleDesk() {
         [
           "Invoices in review",
           s.invoices.filter((i) => i.status === "Review Reqd").length,
-          "/invoices",
+          "/invoices?review=1",
         ],
       ];
     }

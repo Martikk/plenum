@@ -50,7 +50,7 @@ const { chromium } = require("playwright");
     }
     await page.getByRole("button", { name: "Inventory & POs" }).click();
     await page
-      .getByLabel("Action", { exact: true })
+      .getByRole("combobox", { name: "Action", exact: true })
       .selectOption({ label: "Opening stock" });
     await page.getByLabel("SKU", { exact: true }).fill("QA-" + Date.now());
     await page.getByLabel("Quantity", { exact: true }).fill("7");
@@ -61,10 +61,10 @@ const { chromium } = require("playwright");
     const ref = "TEST-" + Date.now();
     async function submit(action, fields) {
       await page
-        .getByLabel("Action", { exact: true })
+        .getByRole("combobox", { name: "Action", exact: true })
         .selectOption({ label: action });
       for (const [label, value] of Object.entries(fields))
-        await page.getByLabel(label, { exact: true }).fill(value);
+        await page.locator("input:not([type=checkbox]), textarea").and(page.getByLabel(label, { exact: true })).fill(value);
       await page
         .getByRole("button", {
           name: "Save " + action.toLowerCase(),

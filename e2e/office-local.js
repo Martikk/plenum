@@ -22,20 +22,17 @@ const assert = require("node:assert/strict");
   try {
     await go("projects?id=2");
     await tab("Timeline");
-    const bar = p.locator('button[aria-label^="Move "]').first();
-    const date = p
-      .getByRole("region", { name: "Project operations" })
-      .locator("input[type=date]")
-      .nth(1);
-    const before = await date.inputValue();
+    const bar = p.locator('[aria-label="Milestone chart"] button[aria-label^="Move "]:enabled').first();
+    const before = await bar.getAttribute("title");
+    const dates = before.match(/\d{4}-\d{2}-\d{2}/g);
+    assert.equal(dates.length, 2);
     await bar.press("ArrowRight");
-    await p.waitForFunction(
-      (old) =>
-        document.querySelectorAll(
-          '[aria-label="Project operations"] input[type=date]',
-        )[1].value !== old,
-      before,
-    );
+    const expected = before.replace(/\d{4}-\d{2}-\d{2}/g, day =>
+      new Date(Date.parse(day) + 86400000).toISOString().slice(0, 10));
+    await p.waitForFunction(({ label, expected }) =>
+      [...document.querySelectorAll('[aria-label="Milestone chart"] button')].some(b =>
+        b.getAttribute("aria-label") === label && b.title === expected),
+      { label: await bar.getAttribute("aria-label"), expected });
     await tab("Resources");
     await p.getByPlaceholder("New asset ID").fill("VAN-22");
     await button("Reserve").click();

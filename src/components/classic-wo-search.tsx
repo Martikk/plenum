@@ -11,7 +11,7 @@ import { ClassicSearch, type Layout } from "@/components/classic";
 
 const status = (w: WorkOrder) => (w.kind === "QO" ? w.quoteStatus ?? "Draft" : deriveStatus(w));
 
-export function ClassicWoSearch({ kind, setLayout }: { kind: "WO" | "QO"; setLayout: (l: Layout) => void }) {
+export function ClassicWoSearch({ kind, setLayout, initialStatus }: { initialStatus?: WorkOrder["quoteStatus"]; kind: "WO" | "QO"; setLayout: (l: Layout) => void }) {
   const s = useStore(); const L = useLookups();
   const tech = (w: WorkOrder) => L.person(w.roles.find((r) => r.type === "Primary Tech")?.personId)?.name;
   const con = (w: WorkOrder) => L.contract(w.contractId);
@@ -19,7 +19,7 @@ export function ClassicWoSearch({ kind, setLayout }: { kind: "WO" | "QO"; setLay
   const quoted = (w: WorkOrder) => { const c = con(w); return c && w.kind === "QO" ? economics(w, c, s.people, s.invoices).quote.sell : null; };
   const invoiced = (w: WorkOrder) => { const c = con(w); return c && w.kind === "WO" ? economics(w, c, s.people, s.invoices).invoiced : 0; };
   return <ClassicSearch title="Work Orders & Quotes" setLayout={setLayout} rows={[...s.workOrders].sort((a, b) => b.id - a.id)} rowKey={(w) => w.id} href={(w) => `/work-orders/view?id=${w.id}`}
-    initial={{ "WO/Quote": kind === "QO" ? "Quote" : "Work Order", ...(kind === "WO" ? { Closed: "No" } : {}) }}
+    initial={{ ...(initialStatus ? { Status: initialStatus } : {}), "WO/Quote": kind === "QO" ? "Quote" : "Work Order", ...(kind === "WO" ? { Closed: "No" } : {}) }}
     actions={hasPerm(s, "office.records") ? <><Link className="btn btn-sm btn-primary" href="/work-orders/new"><Plus size={14} />Work order</Link><Link className="btn btn-sm" href="/quotes/new"><Plus size={14} />Quote</Link></> : undefined}
     fields={[
       { label: "ID(s)", kind: "text", get: (w) => String(w.id) },
@@ -37,7 +37,9 @@ export function ClassicWoSearch({ kind, setLayout }: { kind: "WO" | "QO"; setLay
       { label: "Urgency", kind: "select", get: (w) => w.urgency },
       { label: "Hold", kind: "select", get: (w) => (w.onHold ? "Yes" : "No"), options: ["Yes", "No"] },
       { label: "Closed", kind: "select", get: (w) => (w.closed ? "Yes" : "No"), options: ["Yes", "No"] },
-      { label: "Status", kind: "select", get: status },
+      { label: "Status", kind: "select", get: status,
+        // Keep a dashboard filter visible even when the queue has no matching rows.
+        options: initialStatus ? [...new Set([initialStatus, ...s.workOrders.map(status)])].sort() : undefined },
       { label: "Technician", kind: "select", get: tech },
       { label: "PO #", kind: "text", get: (w) => w.po },
       { label: "Description", kind: "text", get: (w) => `${w.customerRequest} ${w.workRecommended ?? ""} ${w.workPerformed ?? ""}` },

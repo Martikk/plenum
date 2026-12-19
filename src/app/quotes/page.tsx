@@ -2,7 +2,8 @@
 import {usePaging} from "@/components/paging";
 import { BuildingLink } from "@/components/building-ui";
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { Plus, Download } from "lucide-react";
 import { downloadCSV } from "@/lib/csv";
 import { LayoutSwitch, useLayout } from "@/components/classic";
@@ -15,15 +16,21 @@ import type { QuoteStatus } from "@/lib/types";
 const ORDER: QuoteStatus[] = ["Draft", "Pricing", "Sent", "Approved", "Declined"];
 
 export default function QuotesPage() {
-  const [layout, setLayout] = useLayout();
-  if (layout === "classic") return <ClassicWoSearch kind="QO" setLayout={setLayout} />;
-  return <><LayoutSwitch layout={layout} setLayout={setLayout} className="float-right ml-3" /><Quotes /></>;
+  return <Suspense fallback={<p>Opening quotes…</p>}><QuoteRoute /></Suspense>;
 }
 
-function Quotes() {
+function QuoteRoute() {
+  const status = useSearchParams().get("status");
+  const initial = ORDER.find(x => x === status);
+  const [layout, setLayout] = useLayout();
+  if (layout === "classic") return <ClassicWoSearch key={initial} initialStatus={initial} kind="QO" setLayout={setLayout} />;
+  return <><LayoutSwitch layout={layout} setLayout={setLayout} className="float-right ml-3" /><Quotes key={initial} initial={initial} /></>;
+}
+
+function Quotes({ initial }: { initial?: QuoteStatus }) {
   const s = useStore();
   const L = useLookups();
-  const [f, setF] = useState<QuoteStatus | "all" | "follow">(s.persona === "coordinator" ? "Pricing" : "all");
+  const [f, setF] = useState<QuoteStatus | "all" | "follow">(initial ?? (s.persona === "coordinator" ? "Pricing" : "all"));
   const fuDays = s.settings.quoteFollowUpDays ?? 7;
   const qs = s.workOrders.filter((w) => w.kind === "QO");
   const list = qs.filter((q) => f === "all" || (f === "follow" ? !!quoteFollowUp(q, fuDays) : q.quoteStatus === f)).sort((a, b) => ORDER.indexOf(a.quoteStatus!) - ORDER.indexOf(b.quoteStatus!) || b.id - a.id);

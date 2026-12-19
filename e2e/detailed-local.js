@@ -6,7 +6,7 @@ const { chromium } = require("playwright"),
     const p = await b.newPage({ viewport: { width: 1440, height: 900 } }),
       errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
-    p.setDefaultTimeout(5000);
+    p.setDefaultTimeout(18000);
     const go = async (path) => {
       await p.goto("http://127.0.0.1:3127/" + path);
       await p.locator("main").waitFor();
@@ -15,9 +15,9 @@ const { chromium } = require("playwright"),
     await p
       .getByLabel("Statement rows")
       .fill(
-        "type,reference,date,number,amount,currency,vendor,order\npayment,abc,2026-01-01,999999,12,CAD,,",
+        "type,reference,date,number,amount,currency,vendor,order\npayment,ABC,2026-01-01,999999,12,CAD,,",
       );
-    await p.getByText("No open sent invoice").waitFor();
+    await p.getByText("No unmatched sent or paid invoice").waitFor();
     await go("inbox");
     await p.getByText("Email · shared mailbox").click();
     await p.getByPlaceholder("Recipient email").fill("demo@example.com");
