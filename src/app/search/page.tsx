@@ -101,6 +101,8 @@ function Search() {
   const st = useStore();
   const meId = PERSONAS[st.persona].personId;
   const saved = st.savedSearches.filter((x) => x.entity === ent.key).sort((a, b) => Number(a.ownerId !== meId) - Number(b.ownerId !== meId) || a.name.localeCompare(b.name));
+  const [editingSearch, editSearch] = useState<number | "new" | null>(null);
+  const editing = saved.find(v => v.id === editingSearch && v.ownerId === meId);
   const [msg, setMsg] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   useEffect(() => { setSel(new Set()); setLimit(PAGE); }, [ek]);
@@ -182,19 +184,41 @@ function Search() {
             return (
               <span key={v.id} className={clsx(CHIP, "border-line-strong text-ink-2")} title={`${v.description ? `${v.description}\n` : ""}${mine ? (v.shared ? "Yours, shared with the team" : "Yours, private") : `Shared by ${owner?.name ?? "a colleague"}`}${v.shortcut ? ` · Ctrl Alt ${v.shortcut}` : ""}`}>
                 {v.shared && <Users size={11} aria-label="shared" />}<Link href={`/search?${v.qs}`}>{v.name}</Link>{!mine && <span className="text-ink-3 text-[11px]">· {owner?.initials ?? "?"}</span>}{mine && v.shortcut ? <kbd className="text-ink-3 text-[10.5px] font-mono">⌃⌥{v.shortcut}</kbd> : null}
-                {mine && <button className="text-ink-3 hover:text-ink px-0.5 text-[11px]" aria-label={`Describe ${v.name}`} onClick={() => {
-                  const d = prompt(`What is "${v.name}" for? (shown when you point at it)`, v.description ?? ""); if (d == null) return;
-                  const k = prompt("Shortcut: a digit 1–9 to open it with Ctrl Alt + that digit (blank for none)", v.shortcut ? String(v.shortcut) : ""); if (k == null) return;
-                  const n = Number(k.trim()); const shortcut = /^[1-9]$/.test(k.trim()) ? n : undefined;
-                  for (const x of saved) if (shortcut && x.id !== v.id && x.ownerId === meId && x.shortcut === shortcut) st.saveSearch({ ...x, shortcut: undefined });
-                  st.saveSearch({ ...v, description: d.trim().slice(0, 300) || undefined, shortcut }); flash(shortcut ? `Saved. Ctrl Alt ${shortcut} opens it.` : "Saved.");
-                }}>edit</button>}
+                {mine && <button className="text-ink-3 hover:text-ink px-0.5 text-[11px]" aria-label={`Describe ${v.name}`} onClick={() => editSearch(v.id)}>edit</button>}
                 {mine && <button className="text-ink-3 hover:text-ink px-0.5 text-[11px]" aria-label={`${v.shared ? "Stop sharing" : "Share"} ${v.name}`} onClick={() => st.saveSearch({ ...v, shared: !v.shared })}>{v.shared ? "unshare" : "share"}</button>}
                 {(mine || officeCan("office.records")) && <button className="text-ink-3 hover:text-ink px-0.5" aria-label={`Remove saved search ${v.name}`} onClick={() => st.removeSearch(v.id)}>×</button>}</span>);
           })}
-          {active > 0 && <button className="btn btn-ghost btn-sm" onClick={() => { const name = prompt("Name this search")?.trim(); if (!name) return; const shared = confirm("Share this search with the team? (Cancel keeps it private.)"); const ex = saved.find((x) => x.ownerId === meId && x.name === name); st.saveSearch({ ...(ex ? { id: ex.id } : {}), entity: ent.key, name, qs: qs(f), shared }); flash(shared ? "Saved and shared." : "Saved."); }}><Bookmark size={12} />Save search</button>}
+          {active > 0 && <button className="btn btn-ghost btn-sm" onClick={() => editSearch("new")}><Bookmark size={12} />Save search</button>}
           {active > 0 && <button className="btn btn-ghost btn-sm" onClick={() => navigator.clipboard?.writeText(window.location.href).then(() => flash("Link copied."))}><Link2 size={12} />Copy link</button>}
         </div>
+      )}
+
+      {(editing || editingSearch === "new") && (
+        <form key={editingSearch} className="card p-4 flex flex-wrap items-end gap-3" aria-label="Saved search settings"
+          onKeyDown={e => { if (e.key === "Escape") editSearch(null); }}
+          onSubmit={e => {
+            e.preventDefault();
+            const data = new FormData(e.currentTarget);
+            const name = String(data.get("name")).trim();
+            const shortcut = Number(data.get("shortcut")) || undefined;
+            if (!name) return;
+            const others = st.savedSearches.filter(x => x.ownerId === meId && x.id !== editing?.id);
+            if (others.some(x => x.entity === ent.key && x.name === name)) return flash("Name in use. Edit the existing search or choose another name.");
+            if (shortcut && others.some(x => x.shortcut === shortcut)) return flash("Shortcut already assigned. Choose another digit.");
+            const shared = data.has("shared");
+            st.saveSearch({ id: editing?.id, entity: ent.key, name, qs: editing?.qs ?? qs(f), shared, shortcut,
+              description: String(data.get("description")).trim() || undefined });
+            editSearch(null);
+            flash(shared ? "Saved and shared." : "Saved.");
+          }}>
+          <label className="flex-1 min-w-40">Search name<input name="name" required autoFocus maxLength={80} pattern=".*\S.*" className="field" defaultValue={editing?.name}/></label>
+          <label className="flex-1 min-w-40">Description<input name="description" maxLength={300} className="field" defaultValue={editing?.description}/></label>
+          <label>Ctrl + Alt<select className="field" name="shortcut" defaultValue={editing?.shortcut ?? ""}>
+            <option value="">None</option>{[1,2,3,4,5,6,7,8,9].map(n => <option key={n}>{n}</option>)}</select></label>
+          <label className="py-2"><input name="shared" type="checkbox" defaultChecked={editing?.shared}/> Share with team</label>
+          <button className="btn btn-primary">Save view</button>
+          <button type="button" className="btn" onClick={() => editSearch(null)}>Cancel</button>
+        </form>
       )}
 
       {classic ? (

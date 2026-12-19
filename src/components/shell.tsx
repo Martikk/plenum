@@ -201,14 +201,16 @@ function CommandSearch({nav}:{nav:typeof NAV}) {
     }
     const per: Record<string, number> = {};
     const push = (r: (typeof out)[number], cap = 6) => { per[r.kind] = (per[r.kind] ?? 0) + 1; if (per[r.kind] <= cap) out.push(r); };
-    if(office && /^(?:po\s*#?\s*|#?\d{4,})/i.test(s))push({title:"Search PO history · "+q.trim(),href:"/purchasing?po="+encodeURIComponent(q.trim().slice(0,100)),kind:"Purchasing",sub:"Material IDs, supplier invoices and closed work orders"});
+    const exactJob = /^#?\d+$/.test(s) ? workOrders.find(w => String(w.id) === s.replace(/^#/, "")) : undefined;
+    if (exactJob) push({href: `/work-orders/view?id=${exactJob.id}`, title: `${exactJob.id} · ${bOf(exactJob.buildingId)?.name}`, sub: exactJob.customerRequest, kind: exactJob.kind === "QO" ? "Quote" : "WO"});
+    if(office && /^(?:p\.?o\.?(?:[\s#\d-]|$)|#?\d{4,})/i.test(s))push({title:"Search PO history · "+q.trim(),href:"/purchasing?po="+encodeURIComponent(q.trim().slice(0,100)),kind:"Purchasing",sub:"Material IDs, supplier invoices and closed work orders"});
     if(nav.some(x=>x.href==="/issues"))for(const issue of issues)if((issue.id+" "+issue.title).toLowerCase().includes(s))push({title:issue.title,href:"/issues?id="+issue.id,kind:"Issue",sub:issue.status+" · "+issue.severity});
     if(office)for(const i of invoices)if(("invoice "+i.id+" "+i.woId).includes(s))push({title:"Invoice #"+i.id,href:"/invoices?open="+i.id,kind:"Invoice",sub:i.status+" · WO #"+i.woId});
     if(nav.some(x=>x.href==="/projects"))for(const p of projects)if((p.id+" "+p.name).toLowerCase().includes(s)) push({href:"/projects?id="+p.id,title:p.name,sub:p.status+" · "+(p.due||"No deadline"),kind:"Project"});
     for (const w of workOrders) {
       const b = bOf(w.buildingId);
       const hay = `${w.id} ${w.name} ${w.customerRequest} ${b?.address} ${b?.name} ${w.po ?? ""}`.toLowerCase();
-      if (hay.includes(s)) push({ href: `/work-orders/view?id=${w.id}`, title: `${w.id} · ${b?.name}`, sub: w.customerRequest, kind: w.kind === "QO" ? "Quote" : "WO" }, 8);
+      if (w !== exactJob && hay.includes(s)) push({ href: `/work-orders/view?id=${w.id}`, title: `${w.id} · ${b?.name}`, sub: w.customerRequest, kind: w.kind === "QO" ? "Quote" : "WO" }, 8);
     }
     for (const b of buildings) if (`${b.name} ${b.address} ${b.city}`.toLowerCase().includes(s)) push({ href: `/buildings?id=${b.id}#b${b.id}`, title: b.name, sub: `${b.address}, ${b.city}`, kind: "Building" });
     for (const c of contracts) {
