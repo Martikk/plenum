@@ -19,6 +19,8 @@ import {
 import { orderQueue } from "@/lib/purchasing";
 import { MaterialRecord } from "./material-record";
 import {useAddMaterial} from "./use-add-material";
+import {PoNumber} from "./po-number";
+import {PurchaseDialog} from "./po-draft";
 import {poNumber} from "@/lib/po-number";
 import Link from "next/link";
 
@@ -52,11 +54,11 @@ export function MaterialGrid({
         (mode === "Unpriced" && !m.unitCost) ||
         (mode === "Unreconciled" && !m.reconciledAt)) &&
       (/^#\d+$/.test(q.trim())
-        ? q.trim() === "#" + m.id
+        ? q.trim() === "#" + m.id || q.trim() === "#" + poNumber(m)
         : [m.id, m.vendor, m.item, m.note, m.orderRef, m.vendorInvoice]
             .join(" ")
             .toLowerCase()
-            .includes(q.toLowerCase().trim())),
+            .includes(q.toLowerCase().trim().replace(/^po\s*#?\s*(?=\d+$)/,""))),
   );
   const today = ymd(new Date()),
     me = PERSONAS[s.persona].personId;
@@ -196,6 +198,10 @@ export function MaterialGrid({
           {money2(rows.reduce((a, m) => a + materialSell(m, c), 0))}
         </span>
       </div>
+      {before && draft && before.status !== "Taken from Truck" && <div className="flex flex-wrap items-center gap-3 px-3 pt-2">
+        <PoNumber m={before}/>
+        <span className="text-xs text-ink-2">{before.orderRef?.trim() ? "Saved supplier reference" : "Material number used as PO"} · {before.status || "Order status untracked"}</span>
+      </div>}
       {draft && (
         <form
           className="bg-sunken p-3 rounded-lg space-y-3"
@@ -355,6 +361,7 @@ export function MaterialGrid({
                   }
                   maxLength={4096}
                   className="field"
+                  placeholder={k === "orderRef" ? (before ? String(before.id) : "Assigned on save") : undefined}
                   value={draft[k] || ""}
                   onChange={(e) => patch({ [k]: e.target.value || undefined })}
                 />
@@ -464,6 +471,7 @@ export function MaterialGrid({
                   >
                     ↗
                   </a>{" "}
+                  {m.status!=="Taken from Truck" && <div className="text-xs"><PoNumber m={m}/>{!draft && <PurchaseDialog w={w} line={m}/>}</div>}
                   {!w.closed && (
                     <button disabled={!!draft} onClick={() => start(m, true)}>
                       Copy
