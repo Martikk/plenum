@@ -33,15 +33,22 @@ export function Resources({
   const visits = useMemo(
     () =>
       s.workOrders.flatMap((w) =>
-        w.kind !== "WO" || w.closed || w.onHold
+        w.kind !== "WO" || w.closed || w.onHold || w.voided
           ? []
           : w.roles.flatMap((r) =>
-              r.personId && r.start && r.end && r.status !== "Declined"
+              r.personId &&
+              r.start &&
+              !r.quoteOnly &&
+              !["Declined", "Complete"].includes(r.status) &&
+              Number.isFinite(Date.parse(r.start))
                 ? [
                     {
                       resource: "staff:" + r.personId,
                       start: Date.parse(r.start),
-                      end: Date.parse(r.end),
+                      end:
+                        r.end && Date.parse(r.end) > Date.parse(r.start)
+                          ? Date.parse(r.end)
+                          : 0,
                       id: w.id,
                     },
                   ]
@@ -53,6 +60,9 @@ export function Resources({
   function load(resource: string, d: string) {
     const lo = Date.parse(d + "T00:00"),
       hi = Date.parse(datePlus(d, 1) + "T00:00");
+    const unknown = visits.filter(
+      (v) => v.resource === resource && !v.end && v.start >= lo && v.start < hi,
+    );
     const rows = visits.filter(
       (v) => v.resource === resource && v.end > lo && v.start < hi,
     );
@@ -73,11 +83,13 @@ export function Resources({
     );
     return {
       work,
+      uncertain: unknown.length > 0,
       planned,
       off,
       total: work + planned,
       details: [
         ...rows.map((r) => "#" + r.id),
+        ...unknown.map((r) => "#" + r.id + " · End unconfirmed"),
         ...holds.map((r) => r.project + " · " + r.hours + "h"),
         ...(off ? ["Time off (check partial days)"] : []),
       ].join(", "),
@@ -118,7 +130,8 @@ export function Resources({
       </div>
       <p className="text-sm text-ink-2">
         Scheduled + reserved hours. Reservations cover each calendar day.
-        Release a reservation when you book its visits.
+        Release a reservation when you book its visits. Visits without an end
+        time flag their start day and add no assumed hours.
       </p>
       <div className="overflow-auto max-h-80 rounded border border-line">
         <table className="tbl min-w-[670px]">
@@ -141,7 +154,8 @@ export function Resources({
                 <td className="sticky left-0 bg-surface">{name}</td>
                 {days.map((d) => {
                   const r = load(id, d);
-                  const over = r.total > capacity || (r.off && r.total > 0);
+                  const over =
+                    r.uncertain || r.total > capacity || (r.off && r.total > 0);
                   return (
                     <td
                       key={d}
@@ -156,6 +170,7 @@ export function Resources({
                       className="whitespace-nowrap num"
                     >
                       {over ? "⚠ " : ""}
+                      {r.uncertain && "End unknown · "}
                       {r.total
                         ? Number(r.work.toFixed(1)) + " + " + r.planned
                         : r.off
@@ -198,12 +213,12 @@ export function Resources({
               datePlus(row.start, i),
             ).filter((d) => {
               const r = load(resource, d);
-              return r.off || r.total + row.hours > capacity;
+              return r.uncertain || r.off || r.total + row.hours > capacity;
             });
             if (
               conflicts.length &&
               !confirm(
-                "Capacity or time-off conflict on " +
+                "Check unknown visit ends, capacity or time off on " +
                   conflicts.slice(0, 5).join(", ") +
                   ". Reserve anyway?",
               )

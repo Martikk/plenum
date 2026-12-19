@@ -1,5 +1,5 @@
 "use client";
-import {ProjectReview} from "./project-review";
+import { ProjectReview } from "./project-review";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { connections, jobModel, apiEnabled, type FitReport } from "@/lib/api";
@@ -9,10 +9,12 @@ function Score({
   unit,
   model,
   available,
+  check,
 }: {
   unit: string;
   model: FitReport | null;
   available: number;
+  check?: import("@/lib/learn").ModelCheck;
 }) {
   return (
     <section className="bg-sunken rounded-lg p-4 space-y-2">
@@ -34,7 +36,11 @@ function Score({
         <p>
           {available < 24
             ? "Fewer than 24 usable jobs."
-            : "No validated improvement. The time split needs enough distinct dates and at least a 5% reduction in error."}
+            : check?.reason === "dates"
+              ? `Only ${check.training} earlier jobs and ${check.heldOut} later jobs. Need at least 18 earlier and 5 later, split by date.`
+              : check?.reason === "accuracy"
+                ? `Estimate withheld. Average error on ${check.heldOut} later jobs was ${check.error?.toFixed(2)} ${unit.toLowerCase()} versus ${check.baseline?.toFixed(2)} for the median. A reduction above 5% is required.`
+                : "No validated improvement. The time split needs enough distinct dates and at least a 5% reduction in error."}
         </p>
       )}
     </section>
@@ -90,7 +96,7 @@ export function ProjectChecks({ p, jobs }: { p: Project; jobs: WorkOrder[] }) {
         </button>
       </header>
       <p>Read-only review. No invoices, payments or messages are sent.</p>
-      <ProjectReview p={p} jobs={jobs} reload={reload}/>
+      <ProjectReview p={p} jobs={jobs} reload={reload} />
       <header>
         <h3 className="mr-auto">Work order benchmarks</h3>
         {work.length > 0 && (
@@ -118,11 +124,13 @@ export function ProjectChecks({ p, jobs }: { p: Project; jobs: WorkOrder[] }) {
           <div className="grid gap-3 sm:grid-cols-2">
             <Score
               unit="Crew hours"
+              check={fit.checks?.hours}
               model={fit.hours}
               available={fit.withHours}
             />
             <Score
               unit="Calendar days"
+              check={fit.checks?.days}
               model={fit.days}
               available={fit.available}
             />
@@ -166,6 +174,12 @@ export function ProjectChecks({ p, jobs }: { p: Project; jobs: WorkOrder[] }) {
                     new Date(status.progress.at).toLocaleString() +
                     (status.progress.more ? " · More pending" : "")}
             </p>
+            {status.mail && status.mailScheduled != null && (
+              <p>
+                Automatic inbox checks ·{" "}
+                {status.mailScheduled ? "Enabled" : "Off"}
+              </p>
+            )}
             {status.progress && (
               <p>
                 {status.matches.length} possible matches by explicit WO or PO.
@@ -210,6 +224,12 @@ export function ProjectChecks({ p, jobs }: { p: Project; jobs: WorkOrder[] }) {
                       " matches to verify."
                     : "No completed payment check. Verify QuickBooks access and scheduling."}
               </p>
+              {status.books !== "off" && status.booksScheduled != null && (
+                <p>
+                  Automatic payment checks ·{" "}
+                  {status.booksScheduled ? "Enabled" : "Off"}
+                </p>
+              )}
               {status.payments.map((v) => {
                 const [, ref, date, invoice, amount] = v.split(",");
                 return (

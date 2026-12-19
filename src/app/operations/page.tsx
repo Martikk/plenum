@@ -1,4 +1,6 @@
 "use client";
+import {renewalGap} from "@/lib/launch-controls";
+import {supplyReview} from "@/lib/supply-review";
 import Link from "next/link";
 import {
   useState,
@@ -938,10 +940,11 @@ function Summary({ area, rows, choose, save, busy }: Props) {
       <Finance rows={rows} choose={choose} payroll={can("payroll.approve")} />
     );
   if (area === "Supply") {
+    const orders = supplyReview(rows,day);
     const bins = new Map<string, Fields>();
     for (const { fields: f } of rows)
       for (const loc of [f.Source, f.Destination])
-        if (loc) bins.set(JSON.stringify([loc, f.SKU]), { loc, sku: f.SKU });
+        if (loc && f.SKU) bins.set(JSON.stringify([loc, f.SKU]), { loc, sku: f.SKU });
     return (
       <>
         <p className="od-note">
@@ -1007,7 +1010,8 @@ function Summary({ area, rows, choose, save, busy }: Props) {
             "Location",
             "On hand",
             "Minimum",
-            "To replenish",
+            "Inbound",
+            "Short after deliveries",
             "Action",
           ]}
           rows={[...bins.values()].map(({ loc, sku }) => {
@@ -1022,72 +1026,38 @@ function Summary({ area, rows, choose, save, busy }: Props) {
                   )
                   .at(-1)?.fields.Minimum || 0,
               );
+            const incoming=orders.filter(o=>o.f.SKU===sku&&o.f.Destination===loc).reduce((sum,o)=>sum+o.due,0);
+            const short=Math.max(0,+(min-qty-incoming).toFixed(2));
             return [
               sku,
               loc,
               qty,
               min,
-              Math.max(0, min - qty).toFixed(2),
-              qty < min
+              +incoming.toFixed(2),
+              short,
+              short>0
                 ? edit("Order", {
                     SKU: sku,
                     Destination: loc,
-                    Quantity: String(+(min - qty).toFixed(2)),
+                    Quantity: String(short),
                   })
-                : edit("Transfer", { SKU: sku, Source: loc }),
+                : qty<min ? "Check incoming PO" : edit("Transfer", { SKU: sku, Source: loc }),
             ];
           })}
         />
         <h3>Purchase orders</h3>
+        <p className="od-note">{orders.filter(o=>o.late).length} late · {orders.filter(o=>o.credit>0).length} credit checks. Returns reduce the quantity eligible for billing. Replacement deliveries require a separate order.</p>
         <Table
-          heads={[
-            "Order",
-            "Supplier",
-            "Item",
-            "Received",
-            "Before tax",
-            "Next",
-          ]}
-          rows={rows
-            .filter((e) => e.action === "Order")
-            .map(({ fields: f }) => {
-              const po = rows.filter((e) => e.fields.PO === f.PO),
-                qty =
-                  po
-                    .filter((e) => e.action === "Receive")
-                    .reduce(
-                      (v, e) => v + Math.round(+e.fields.Quantity * 100),
-                      0,
-                    ) / 100;
-              const amount = Math.round(+f.Quantity * +f.UnitCost * 100) / 100;
-              const billed = po
-                .filter((e) => e.action === "Match bill")
-                .reduce((n, e) => n + Number(e.fields.Quantity), 0);
-              return [
-                [f.Group, f.PO].filter(Boolean).join(" / "),
-                f.Supplier,
-                f.SKU,
-                qty + " / " + f.Quantity,
-                cash(amount),
-                billed + 1e-8 >= +f.Quantity
-                  ? "Matched"
-                  : qty < +f.Quantity
-                    ? edit("Receive", {
-                        PO: f.PO,
-                        Quantity: (+f.Quantity - qty).toFixed(2),
-                      })
-                    : can("invoices.approve")
-                      ? edit("Match bill", {
-                          PO: f.PO,
-                          Quantity: (+f.Quantity - billed).toFixed(2),
-                          Subtotal: (
-                            (+f.Quantity - billed) *
-                            +f.UnitCost
-                          ).toFixed(2),
-                        })
-                      : "Awaiting review",
-              ];
-            })}
+          heads={["Order","Supplier","Item","Expected","Ordered","Received","Returned","Net","Billed","Before tax","Status","Next"]}
+          rows={orders.map(({f,received,returned,net,billed,due,billable,credit,status}) => [
+            [f.Group,f.PO].filter(Boolean).join(" / "),f.Supplier,f.SKU,f.Expected||"—",+f.Quantity,
+            received,returned,net,billed,cash(+f.Quantity * +f.UnitCost),credit ? status+" · "+credit : status,
+            <div className="flex flex-wrap gap-2" key={f.PO}>
+              {due>0 && edit("Receive",{PO:f.PO,Quantity:due.toFixed(2)})}
+              {billable>0 && (can("invoices.approve") ? edit("Match bill",{PO:f.PO,Quantity:billable.toFixed(2),Subtotal:(Math.round(billable*+f.UnitCost*100)/100).toFixed(2)}) : "Awaiting review")}
+              {credit>0 && "Verify credit with accounting"}
+            </div>
+          ])}
         />
       </>
     );
@@ -1126,7 +1096,7 @@ function Summary({ area, rows, choose, save, busy }: Props) {
                     (+f.Odometer - +history[0].fields.Odometer),
                 )
               : "—",
-            km == null
+            service?.Due && service.Due<=day ? "Service due by date" : km == null
               ? "Set interval"
               : km <= 0
                 ? "Service now"
@@ -1380,6 +1350,7 @@ function Summary({ area, rows, choose, save, busy }: Props) {
             "Revenue",
             "Cost",
             "Margin",
+            "Target price · same scope",
             "Scheduled fees to date",
             "Renewal stage",
             "Next step",
@@ -1402,7 +1373,7 @@ function Summary({ area, rows, choose, save, busy }: Props) {
                 )
                 .at(-1)?.fields;
               const jobs = s.workOrders.filter(
-                (w) => w.kind === "WO" && w.contractId === c.id,
+                (w) => w.kind === "WO" && !w.voided && w.contractId === c.id,
               );
               const rev = s.invoices
                 .filter(
@@ -1415,7 +1386,8 @@ function Summary({ area, rows, choose, save, busy }: Props) {
                   (w) => economics(w, c, s.people, []).actual,
                 ),
                 cost = costs.reduce((v, x) => v + x.totalCostPst, 0),
-                unknown = costs.some((x) => x.missingCost);
+                gap = renewalGap(jobs,s.people,s.projects),
+                unknown = !!gap || costs.some((x) => x.missingCost);
               return [
                 "#" +
                   c.id +
@@ -1424,10 +1396,11 @@ function Summary({ area, rows, choose, save, busy }: Props) {
                 due(c.end),
                 c.responseTimeHrs ? c.responseTimeHrs + " h" : "—",
                 cash(rev),
-                unknown ? "Missing cost" : cash(cost),
-                unknown || !rev
+                unknown ? gap || "Missing cost" : cash(cost),
+                unknown || rev<=0 || cost<=0
                   ? "—"
                   : (((rev - cost) / rev) * 100).toFixed(1) + "%",
+                unknown || cost<=0 || target>=1 || target<0 ? "Review costs" : cash(cost/(1-target)),
                 fee
                   ? cash(feeSchedule(fee, day).length * +fee.Amount)
                   : edit("Fixed fee", {
@@ -1448,7 +1421,7 @@ function Summary({ area, rows, choose, save, busy }: Props) {
                   Due: c.end || day,
                   Stage: "New",
                   Amount:
-                    unknown || !cost ? "" : (cost / (1 - target)).toFixed(2),
+                    unknown || cost<=0 || target>=1 || target<0 ? "" : (cost / (1 - target)).toFixed(2),
                   ...renewal,
                 }),
               ];

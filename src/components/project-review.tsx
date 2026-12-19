@@ -52,7 +52,9 @@ export function ProjectReview({
     () => projectReview(p, jobs, projects, events, today),
     [p, jobs, projects, events, today],
   );
-  const filtered = rows.filter(
+  const [urgent, prioritize] = useState(false);
+  const candidates = urgent ? rows.filter((r) => r.priority) : rows;
+  const filtered = candidates.filter(
     (r) =>
       r.area === area &&
       [r.item, r.source, r.action]
@@ -74,7 +76,7 @@ export function ProjectReview({
             aria-current={x === area ? "page" : undefined}
             href={"/projects?id=" + p.id + "&view=Checks&area=" + x}
           >
-            {x} · {rows.filter((r) => r.area === x).length}
+            {x} · {candidates.filter((r) => r.area === x).length}
           </Link>
         ))}
       </nav>
@@ -103,6 +105,17 @@ export function ProjectReview({
         </p>
       )}
       <div className="flex gap-2 flex-wrap items-center">
+        <button
+          className="btn btn-sm"
+          aria-pressed={urgent}
+          onClick={() => {
+            prioritize(!urgent);
+            more(12);
+          }}
+        >
+          {urgent ? "Show all" : "Priority only"} ·{" "}
+          {rows.filter((r) => r.area === area && r.priority).length}
+        </button>
         <input
           className="field flex-1 min-w-0"
           aria-label="Search review items"
@@ -156,7 +169,17 @@ export function ProjectReview({
             href={r.href}
           >
             <div className="min-w-0 [overflow-wrap:anywhere]">
-              <strong>{r.item}</strong>
+              <strong>
+                {r.priority && (
+                  <span
+                    className="text-xs mr-2"
+                    style={{ color: "var(--warn)" }}
+                  >
+                    Review first
+                  </span>
+                )}
+                {r.item}
+              </strong>
               <div className="text-sm text-ink-2">{r.source}</div>
             </div>
             <span className="text-sm text-primary sm:text-right [overflow-wrap:anywhere]">
@@ -166,7 +189,7 @@ export function ProjectReview({
         ))}
         {!filtered.length && (
           <p className="py-3">
-            {term
+            {term || urgent
               ? "No matching items."
               : partial
                 ? "No exceptions in available records."

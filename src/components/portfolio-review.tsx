@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { downloadCSV } from "@/lib/csv";
 import { useStore } from "@/lib/store";
 import { projectRollup, money2 } from "@/lib/logic";
 import { quality } from "@/lib/project-insight";
@@ -16,7 +17,7 @@ export function PortfolioReview() {
         .map((p) => {
           const r = projectRollup(p, s),
             q = quality(p, r, s.projects);
-          const gross = q.shared.length || q.empty ? null : r.profit;
+          const gross = q.hold ? null : r.profit;
           return { p, r, q, gross };
         })
         .sort((a, b) => (a.gross ?? Infinity) - (b.gross ?? Infinity)),
@@ -50,13 +51,20 @@ export function PortfolioReview() {
       className="card p-4 space-y-3"
       aria-label="Project financial review"
     >
+      <div className="flex flex-wrap justify-between gap-2 items-center">
+        <h3 className="font-semibold">Project financial review</h3>
+        <span className="text-sm">
+          {included.length} of {projects.length} projects in totals ·{" "}
+          {projects.filter((x) => x.q.hold && !x.q.empty).length} need checks
+        </span>
+      </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {(
           [
             ["Issued", "invoiced"],
-            ["Paid", "collected"],
+            ["Marked paid", "collected"],
             ["Direct costs", "cost"],
-            ["Recorded gross", "profit"],
+            ["Gross after checks", "profit"],
           ] as const
         ).map(([name, key]) => (
           <div key={key}>
@@ -67,15 +75,63 @@ export function PortfolioReview() {
       </div>
       <details>
         <summary className="cursor-pointer text-sm text-primary">
-          Review {losses.length} losses · {included.length}/{projects.length}{" "}
-          projects in recorded totals
+          Review {losses.length} losses and outstanding cost checks
         </summary>
         <p className="text-sm text-ink-2 my-2">
-          All projects, including completed work. Excludes unavailable or shared
-          totals and separate finance postings. Zero-cost entries may overstate
-          profit.
+          Totals include only projects that pass cost checks, including
+          completed work. Shared jobs, missing costs and separate finance
+          postings are excluded.
         </p>
         <div className="flex flex-wrap gap-2 mb-3">
+          <button
+            className="btn btn-sm"
+            disabled={!list.length}
+            onClick={() =>
+              downloadCSV(
+                "project-cost-review",
+                [
+                  "Project ID",
+                  "Name",
+                  "Coverage",
+                  "Issued CAD",
+                  "Marked paid CAD",
+                  "Recorded direct cost CAD",
+                  "Gross after checks CAD",
+                  "Unpriced hours",
+                  "Unpriced materials",
+                  "Jobs with revenue but no cost",
+                  "Shared jobs",
+                  "Checks",
+                ],
+                list.map(({ p, r, q, gross }) => [
+                  p.id,
+                  /^\s*[=+@-]/.test(p.name) ? "'" + p.name : p.name,
+                  q.empty
+                    ? "No jobs"
+                    : q.shared.length
+                      ? "Shared"
+                      : r.incomplete
+                        ? "Incomplete"
+                        : q.hold
+                          ? "Check costs"
+                          : "Included",
+                  ...[r.invoiced, r.collected, r.cost].map((v) =>
+                    r.incomplete || q.shared.length || q.empty
+                      ? null
+                      : v.toFixed(2),
+                  ),
+                  gross?.toFixed(2),
+                  q.hours,
+                  q.items,
+                  q.noCost.join(" "),
+                  q.shared.join(" "),
+                  location.origin + "/projects?id=" + p.id + "&view=Checks",
+                ]),
+              )
+            }
+          >
+            Export {list.length} projects
+          </button>
           {["All projects", "Losses", "Check costs"].map((k) => (
             <button
               className={"btn btn-sm " + (filter === k ? "btn-primary" : "")}
@@ -108,13 +164,7 @@ export function PortfolioReview() {
               >
                 {p.name}
                 <small className="block text-ink-2">
-                  {q.empty
-                    ? "No jobs"
-                    : gross == null
-                      ? "Review linked jobs"
-                      : q.hold
-                        ? "Check costs"
-                        : p.status}
+                  {q.empty ? "No jobs" : q.hold ? "Check costs" : p.status}
                 </small>
               </Link>
               <strong
@@ -134,7 +184,7 @@ export function PortfolioReview() {
                 <p>
                   {r.jobs.length} jobs · {p.status}
                 </p>
-                {gross != null && (
+                {!q.empty && !q.shared.length && !r.incomplete && (
                   <>
                     <p>
                       Issued · {money2(r.invoiced)}
@@ -146,11 +196,19 @@ export function PortfolioReview() {
                       <br />
                       Materials · {money2(r.materials)}
                     </p>
-                    <strong>Recorded gross · {money2(gross)}</strong>
+                    {gross != null && (
+                      <strong>Gross after checks · {money2(gross)}</strong>
+                    )}
                   </>
                 )}
                 {q.hold && (
                   <p className="review-note">
+                    <Link
+                      className="block text-primary"
+                      href={"/projects?id=" + p.id + "&view=Checks&area=Costs"}
+                    >
+                      Review cost sources →
+                    </Link>
                     {q.empty
                       ? "No linked work orders"
                       : q.shared.length

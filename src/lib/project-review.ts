@@ -2,7 +2,7 @@ import type { Project, WorkOrder } from "./types";
 import type { SiteRecord } from "./api";
 import { key, tradeBalance, compareTrade } from "./trades";
 import { sections, complete } from "./follow-ups";
-import { received, safeURL } from "./project-desk";
+import { received, safeURL, shift, validDay } from "./project-desk";
 import { materialCostKey, timeCostKey, money2 } from "./logic";
 
 export const areas = ["Costs", "Subtrades", "Equipment", "Documents"] as const;
@@ -154,6 +154,21 @@ export function projectReview(
         po = m.orderRef?.trim(),
         bill = m.vendorInvoice?.trim();
       const missing = m.qty !== 0 && !m.unitCost;
+      const outside = ledger && !Object.hasOwn(ledger.materials, m.id);
+      if (outside && m.qty === 0)
+        add(
+          "Costs",
+          m.item || "Unnamed material",
+          [
+            wo,
+            "Material " + m.id,
+            vendor || "Supplier unknown",
+            "Outside imported ledger · Qty 0",
+          ].join(" · "),
+          "Verify quantity and source",
+          href,
+          true,
+        );
       if (missing)
         add(
           "Costs",
@@ -162,7 +177,7 @@ export function projectReview(
             wo,
             "Material " + m.id,
             vendor || "Supplier unknown",
-            "Qty " + m.qty,
+            "Qty " + m.qty + (outside ? " · Outside imported ledger" : ""),
             po ? "PO " + po : "PO unconfirmed",
             bill ? "Bill " + bill : "Bill unconfirmed",
           ].join(" · "),
@@ -239,8 +254,23 @@ export function projectReview(
   }
   for (const t of packages) {
     const b = tradeBalance(t);
+    const expired = !!t.insurance && t.insurance <= today;
     const issues = [
       b.warning,
+      !t.agreement?.trim() && "Contract reference missing",
+      !t.insurance
+        ? "Verify insurance"
+        : expired
+          ? "Insurance due or expired · " + t.insurance
+          : t.insurance <= shift(today, 30) &&
+            "Insurance expires " + t.insurance,
+      !t.clearance && "Review WorkSafeBC clearance",
+      t.docs.filter(
+        (d) =>
+          !d.voidReason &&
+          !d.file &&
+          ["Quote", "Award / PO", "Bill", "Credit"].includes(d.kind),
+      ).length > 0 && "Check supporting files",
       !t.owner && "Assign owner",
       t.due && t.due < today && t.next && "Follow up overdue",
       b.payable > 0 && "Check outstanding balance",
@@ -272,15 +302,28 @@ export function projectReview(
           money2(b.held / 100),
         issues.join(" · "),
         link("Subtrades"),
-        !!b.warning,
+        !!b.warning || expired || !!(t.due && t.due < today && t.next),
       );
   }
   const units = (p.desk || []).filter((x) => x.kind === "Equipment");
   for (const x of units) {
+    const releaseBy =
+      !received(x) &&
+      !x.po &&
+      x.required &&
+      validDay(x.required) &&
+      x.lead &&
+      +x.lead > 0
+        ? shift(x.required, -Math.min(3650, Math.ceil(+x.lead)))
+        : "";
     const late =
       !received(x) &&
-      !!x.eta &&
-      (x.eta < today || (!!x.required && x.eta > x.required));
+      !!(
+        (x.eta && x.eta < today) ||
+        (x.required &&
+          (x.required <= today || (x.eta && x.eta > x.required))) ||
+        (releaseBy && releaseBy <= today)
+      );
     const issues = [
       !x.owner && "Assign owner",
       ...(received(x)
@@ -291,7 +334,7 @@ export function projectReview(
             !x.proof && "Closeout evidence",
           ]
         : [
-            !x.po && "PO",
+            !x.po && (releaseBy ? "Confirm release by " + releaseBy : "PO"),
             !x.required && "Required date",
             !x.eta ? "Request ETA" : !x.confirmed ? "Confirm ETA" : "",
             late && "Check delivery risk",
@@ -303,6 +346,7 @@ export function projectReview(
         x.title,
         [
           x.party,
+          x.po && "PO " + x.po,
           x.state,
           x.eta && "ETA " + x.eta,
           x.required && "Required " + x.required,

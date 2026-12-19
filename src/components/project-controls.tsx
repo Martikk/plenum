@@ -1,4 +1,5 @@
 "use client";
+import { constraints } from "@/lib/launch-controls";
 import { Gantt } from "./gantt";
 import { schedule } from "@/lib/planning";
 
@@ -285,6 +286,7 @@ export function ProjectRegister({ project, edit }: Props) {
 export function ProjectTimeline({ project, edit }: Props) {
   const s = useStore();
   const items = project.milestones;
+  const checks=constraints(items,new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Vancouver"}).format(new Date()));
   const [cascade, setCascade] = useState(true);
   function update(id: number, patch: Partial<Milestone>) {
     s.saveProject({
@@ -316,6 +318,10 @@ export function ProjectTimeline({ project, edit }: Props) {
           Shift dependent work when dates overlap
         </label>
       )}
+      {!!checks.length && <details className="bg-sunken p-3 rounded">
+        <summary className="cursor-pointer">{checks.length} milestones need review</summary>
+        {checks.map(x=><p className="py-1" key={x.id}><b>{x.text}</b> · {x.issues}</p>)}
+      </details>}
       <Gantt items={items} edit={edit} update={update} />
       {items.map((m) => {
         const start = m.start || m.due;

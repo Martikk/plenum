@@ -29,7 +29,7 @@ targets:
         NSCameraUsageDescription: Scan parts and capture photos and videos for your assigned work orders.
         NSMicrophoneUsageDescription: Include audio when recording a visit video.
         NSFaceIDUsageDescription: Unlock the saved work orders on this device.
-        CFBundleDisplayName: Plenum Field
+        CFBundleDisplayName: Drevark Field
         UILaunchScreen: {}
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [ca.plenum.field.sync]

@@ -10,7 +10,7 @@ import SwiftUI
       Group {
         if !field.unlocked {
           VStack {
-            Button("Unlock Plenum Field") { Task { await field.unlock() } }
+            Button("Unlock Drevark Field") { Task { await field.unlock() } }
             Text(field.message)
           }
         } else if field.token == nil {
@@ -74,7 +74,7 @@ struct SignIn: View {
           Text(field.message)
         }
         if field.busy { ProgressView() }
-      }.disabled(field.busy).navigationTitle("Plenum Field")
+      }.disabled(field.busy).navigationTitle("Drevark Field")
     }
   }
 }
@@ -83,7 +83,13 @@ struct Jobs: View {
   @State var selected: Int?
   @State var query = ""
   @State var pending = false
+  @State private var onlyPending = false
   var body: some View {
+    let counts = Dictionary(grouping: field.data.notes, by: { $0.job }).mapValues { $0.count }
+    let visible = field.jobs.filter { j in
+      (!onlyPending || counts[j.id] != nil) && (query.isEmpty ||
+        "\(j.site) \(j.address) \(j.id) \(j.task)".localizedCaseInsensitiveContains(query))
+    }
     NavigationSplitView {
       List(selection: $selected) {
         Section {
@@ -97,16 +103,15 @@ struct Jobs: View {
           Text(field.message)
           if let date = field.data.updated { Text("Updated \(date.formatted())") }
         }
-        ForEach(
-          field.jobs.filter { j in
-            query.isEmpty
-              || "\(j.site) \(j.address) \(j.id)".localizedCaseInsensitiveContains(query)
-          }
-        ) { job in
+        Toggle("Only jobs with unsent changes", isOn: $onlyPending)
+        ForEach(visible) { job in
           NavigationLink(value: job.id) {
             VStack(alignment: .leading, spacing: 5) {
               Text(job.site).font(.headline)
               Text("#\(job.id) · \(job.status)").foregroundStyle(.blue)
+              if let count = counts[job.id] {
+                Label("Unsent changes · \(count)", systemImage: "arrow.triangle.2.circlepath").font(.subheadline)
+              }
               Text(job.address).foregroundStyle(.secondary)
               if let d = ISO8601DateFormatter().date(from: job.start) {
                 Text(d.formatted())
@@ -116,8 +121,13 @@ struct Jobs: View {
             }.padding(.vertical, 5)
           }
         }
-        if field.jobs.isEmpty { Text("No open assignments") }
-      }.searchable(text: $query, prompt: "Site, address or work order")
+        if visible.isEmpty {
+          Text(field.jobs.isEmpty ? "No open assignments" : "No matching jobs")
+          if onlyPending || !query.isEmpty {
+            Button("Clear filters") { query = ""; onlyPending = false }
+          }
+        }
+      }.searchable(text: $query, prompt: "Site, task, address or work order")
         .navigationTitle("My jobs").refreshable { await field.sync() }
         .toolbar {
           Menu {
@@ -160,6 +170,11 @@ struct Queue: View {
         ForEach(field.data.notes) { n in
           VStack(alignment: .leading) {
             Text("#\(n.job)").bold()
+            if let job = field.jobs.first(where: { $0.id == n.job }) {
+              Text(job.site).font(.subheadline)
+            } else {
+              Text("Outside current assignments. Verify with dispatch before discarding.").font(.subheadline)
+            }
             Text(n.text).textSelection(.enabled)
             Button("Discard", role: .destructive) { remove = n.id }.disabled(field.busy)
           }

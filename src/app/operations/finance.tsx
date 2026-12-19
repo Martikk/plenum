@@ -1,4 +1,5 @@
 import { quality } from "@/lib/project-insight";
+import { coverage } from "@/lib/launch-controls";
 import { costSignals, forecastNet } from "@/lib/control-model";
 import { projectLinks, reviewKey, relatedDecisions } from "@/lib/cost-review";
 import Link from "next/link";
@@ -384,6 +385,7 @@ export default function Finance({
       }),
     );
   }, [rates, s.projects, s.workOrders, rows]);
+  const audit=useMemo(()=>payroll && rates ? coverage(s.projects,s.workOrders,rates):[],[payroll,rates,s.projects,s.workOrders]);
   const dated = rates && posted(rates).some((e) => e.action === "Set rate");
   const matches = flags.filter(
     (f) =>
@@ -554,6 +556,13 @@ export default function Finance({
             zero-cost hours and a dated Payroll cost qualify. Review mixed and
             shared jobs manually. The original import stays intact.
           </p>
+          {audit.length>0&&<details className="py-2">
+            <summary className="cursor-pointer">Payroll coverage · {audit.filter(x=>x.unrated||x.undated||x.missing).length} projects need records</summary>
+            <p>Approved rates are matched on the date worked. Imported hours remain on their original ledger. Shared jobs can appear in several rows.</p>
+            <div className="overflow-auto max-h-80"><table className="tbl"><thead><tr>{["Project","Covered hours","No rate","Undated","Imported","Jobs missing"].map(h=><th key={h}>{h}</th>)}</tr></thead>
+            <tbody>{audit.map(x=><tr key={x.id}><td><a className="text-primary" href={"/projects?id="+x.id+"&view=Checks"}>{x.name}</a></td>
+              {[x.covered,x.unrated,x.undated,x.imported].map((n,i)=><td key={i}>{n.toFixed(2)}</td>)}<td>{x.missing}</td></tr>)}</tbody></table></div>
+          </details>}
           {rates&&!dated&&<p className="od-note">No dated rates in Payroll. <a className="text-primary underline" href="/operations?area=Time">Review pay history</a> before applying any adjustments.</p>}
           {failed&&<p role="alert">Payroll history unavailable. Refresh before reviewing costs.</p>}
           <div className="max-h-80 overflow-auto">

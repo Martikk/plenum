@@ -965,6 +965,6 @@ export const recordSite=(id:number,b:object)=>call<{id:number}>("/api/siteworks/
 
 export const issuePDF=async(id:number,event:number,file:File)=>call<{hash:string}>("/api/siteworks/"+id+"?pdf="+event,{method:"POST",body:JSON.stringify({data:(await prepare(file)).data})})
 export const fetchPDF=(id:number,event:number)=>call<{data:string;hash:string}>("/api/siteworks/"+id+"?pdf="+event)
-export const connections=(id:number)=>call<{mail:boolean;progress?:{at:string;checked:number;skipped:number;more:boolean};matches:{uid:number;date:string;jobs:number[];orders:string[];bills:string[];dates:string[];conflict:boolean;skipped:boolean}[];books:string;checkedAt?:string;payments:string[]}>("/api/projects/"+id+"/connections")
+export const connections=(id:number)=>call<{mail:boolean;mailScheduled?:boolean;booksScheduled?:boolean;progress?:{at:string;checked:number;skipped:number;more:boolean};matches:{uid:number;date:string;jobs:number[];orders:string[];bills:string[];dates:string[];conflict:boolean;skipped:boolean}[];books:string;checkedAt?:string;payments:string[]}>("/api/projects/"+id+"/connections")
 export type FitReport={value:number;low:number;high:number;count:number;heldOut:number;error:number;baseline:number}
-export const jobModel=(id:number,wo:number)=>call<{job:number;available:number;withHours:number;hours:FitReport|null;days:FitReport|null}>("/api/projects/"+id+"/labour-model?wo="+wo)
+export const jobModel=(id:number,wo:number)=>call<{job:number;available:number;withHours:number;checks?:Partial<Record<"hours"|"days",import("./learn").ModelCheck>>;hours:FitReport|null;days:FitReport|null}>("/api/projects/"+id+"/labour-model?wo="+wo)

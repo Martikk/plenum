@@ -30,7 +30,7 @@ class MainActivity: ComponentActivity(){
  }
  private fun unlock(enable:Boolean=false){
   try{
-   val prompt=android.hardware.biometrics.BiometricPrompt.Builder(this).setTitle("Unlock Plenum Field")
+   val prompt=android.hardware.biometrics.BiometricPrompt.Builder(this).setTitle("Unlock Drevark Field")
    if(android.os.Build.VERSION.SDK_INT>=30)prompt.setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
    else if(android.os.Build.VERSION.SDK_INT==29)prompt.setDeviceCredentialAllowed(true)
    else prompt.setNegativeButton("Cancel",mainExecutor){_,_->}
@@ -79,7 +79,7 @@ class MainActivity: ComponentActivity(){
     Surface(Modifier.fillMaxSize()){
      Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
       Spacer(Modifier.height(4.dp))
-      Text(if(state.signed)"My jobs" else "Plenum Field",style=MaterialTheme.typography.headlineLarge)
+      Text(if(state.signed)"My jobs" else "Drevark Field",style=MaterialTheme.typography.headlineLarge)
       if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
       if(message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.primary)
       if(ready){if(!state.signed)Login() else Jobs()}
@@ -130,6 +130,8 @@ class MainActivity: ComponentActivity(){
   var selected by remember{mutableStateOf<Int?>(null)}
   var filter by remember{mutableStateOf("")}
   var settings by remember{mutableStateOf(false)}
+  var onlyPending by remember{mutableStateOf(false)}
+  val counts=state.notes.groupingBy{it.job}.eachCount()
   var showQueue by remember{mutableStateOf(false)}
   var discard by remember{mutableStateOf<Pending?>(null)}
   val job=state.jobs.find{it.getInt("id")==selected}
@@ -151,6 +153,7 @@ class MainActivity: ComponentActivity(){
     if(state.notes.isEmpty())item{Text("All changes sent")}
     items(state.notes,key={it.key}){n->
      Text("WO #${n.job}",style=MaterialTheme.typography.titleMedium)
+     Text(state.jobs.find{it.getInt("id")==n.job}?.optString("site")?:"Outside current assignments. Verify with dispatch before discarding.")
      androidx.compose.foundation.text.selection.SelectionContainer { Text(n.text) }
      TextButton({discard=n},enabled=!busy){Text("Discard")}
     }
@@ -163,13 +166,19 @@ class MainActivity: ComponentActivity(){
    Row(horizontalArrangement=Arrangement.spacedBy(20.dp)){
     if(wide||job==null)LazyColumn(if(wide)Modifier.width(315.dp) else Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
      item{Text("Updated "+DateFormat.getDateTimeInstance().format(Date(state.updated)),style=MaterialTheme.typography.bodySmall)}
-     item{OutlinedTextField(filter,{filter=it},Modifier.fillMaxWidth(),label={Text("Site, address or job number")},singleLine=true)}
-     if(state.jobs.isEmpty())item{Text("No open assignments")}
-     items(state.jobs.filter{j->listOf("site","address","id").any{j.optString(it).contains(filter,true)}},key={it.getInt("id")}){j->
+     item{OutlinedTextField(filter,{filter=it},Modifier.fillMaxWidth(),label={Text("Site, task, address or job number")},singleLine=true)}
+     item{FilterChip(selected=onlyPending,onClick={onlyPending=!onlyPending},label={Text("Only jobs with unsent changes")})}
+     val visible=state.jobs.filter{j->(!onlyPending||counts.containsKey(j.getInt("id")))&&listOf("site","address","id","task").any{j.optString(it).contains(filter,true)}}
+     if(visible.isEmpty())item{Column{
+      Text(if(state.jobs.isEmpty())"No open assignments" else "No matching jobs")
+      if(onlyPending||filter.isNotEmpty())TextButton({onlyPending=false;filter=""}){Text("Clear filters")}
+     }}
+     items(visible,key={it.getInt("id")}){j->
       ElevatedCard({selected=j.getInt("id")},Modifier.fillMaxWidth()){
        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         Text(j.getString("site"),style=MaterialTheme.typography.titleMedium)
         Text("#"+j.getInt("id")+" · "+j.optString("phase",j.getString("status")),color=MaterialTheme.colorScheme.primary)
+        counts[j.getInt("id")]?.let{Text("Unsent changes · $it",style=MaterialTheme.typography.bodyMedium)}
         Text(j.getString("address"))
         val start=j.optString("start")
         if(start.isNotEmpty())Text(runCatching{DateFormat.getDateTimeInstance().format(Date.from(java.time.Instant.parse(start)))}.getOrDefault(start))

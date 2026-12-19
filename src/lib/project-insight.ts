@@ -27,7 +27,8 @@ export function quality(p: Project, r: Rollup, projects: Project[]) {
   for (const w of r.jobs) {
     const old = p.importedCosts?.[w.id];
     hours += old?.zeroHours ?? 0;
-    items += old?.zeroItems ?? 0;
+    const importedGaps = old ? w.materials.filter(m=>m.qty!==0 && !m.unitCost && Object.hasOwn(old.materials,m.id)).length : 0;
+    items += Math.max(old?.zeroItems ?? 0, importedGaps);
     items += w.materials.filter(
       (m) =>
         m.qty !== 0 &&

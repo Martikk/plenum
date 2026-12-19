@@ -21,7 +21,7 @@ class Alerts: FirebaseMessagingService(){
  override fun onMessageReceived(message:RemoteMessage){
   val intent=PendingIntent.getActivity(this,1,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE)
   val n=Notification.Builder(this,"jobs").setSmallIcon(android.R.drawable.ic_dialog_info)
-   .setContentTitle("Plenum Field").setContentText("Refresh your assignments").setContentIntent(intent).setAutoCancel(true).build()
+   .setContentTitle("Drevark Field").setContentText("Refresh your assignments").setContentIntent(intent).setAutoCancel(true).build()
   if(getSystemService(NotificationManager::class.java).areNotificationsEnabled())getSystemService(NotificationManager::class.java).notify(7,n)
   Store.schedule(this)
  }
