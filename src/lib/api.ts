@@ -310,7 +310,14 @@ export async function resetRemote() {
 }
 
 export interface UserRow { id: number; email: string; role: Role; person_id: number; org_id: number | null; group_id?: string | null; must_change?: boolean; disabled?: boolean; last_login?: string | null; totp_enabled?: boolean }
+export type Review={key:string,type:string,message:string,due:string,reply?:string}
+export const reviews={
+ list:(id:number)=>call<(Review&{org:number;withdrawn?:string})[]>("/api/project-reviews/"+id),
+ publish:(id:number,data:{org:number,type:string,message:string,due:string}|{key:string})=>call("/api/project-reviews/"+id,{method:"POST",body:JSON.stringify(data)}),
+ answer:(key:string,reply:string)=>call("/api/portal/review",{method:"POST",body:JSON.stringify({key,reply})})
+}
 export interface PortalData {
+ reviews?:Review[];
   plans?:{unit:string;building:string;year:string;amount:number;proposal:string}[];
   org: { id: number; name: string }; gst: number; company?: { name: string; phone: string };
   quotes: { id: number; status: "Sent" | "Approved" | "Declined"; sentAt?: string; building: string; address: string; request: string; recommended?: string; equipment: string[]; estimate: boolean; validUntil?: string; expired?: boolean; lines: { description: string; amount: number }[]; subtotal: number }[];

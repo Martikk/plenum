@@ -207,6 +207,10 @@ function CommandSearch({nav}:{nav:typeof NAV}) {
     if(office && /^(?:p\.?o\.?(?:[\s#\d-]|$)|#?\d{4,})/i.test(s))push({title:"Search PO history · "+q.trim(),href:"/purchasing?po="+encodeURIComponent(q.trim().slice(0,100)),kind:"Purchasing",sub:"Material IDs, supplier invoices and closed work orders"});
     if(nav.some(x=>x.href==="/issues"))for(const issue of issues)if((issue.id+" "+issue.title).toLowerCase().includes(s))push({title:issue.title,href:"/issues?id="+issue.id,kind:"Issue",sub:issue.status+" · "+issue.severity});
     if(office)for(const i of invoices)if(("invoice "+i.id+" "+i.woId).includes(s))push({title:"Invoice #"+i.id,href:"/invoices?open="+i.id,kind:"Invoice",sub:i.status+" · WO #"+i.woId});
+    if(office&&s.length>=2) for(const p of projects){
+      for(const a of p.workplan||[])if([a.title,a.ref,a.party,a.note].join(" ").toLowerCase().includes(s))push({href:"/projects?id="+p.id+"&view=Workbook",title:a.title,kind:"Action",sub:p.name+" · "+a.state})
+      for(const x of p.desk||[])if([x.title,x.party,x.serial,x.model,x.ref,x.po].join(" ").toLowerCase().includes(s))push({href:"/projects?id="+p.id+"&view=Delivery",title:x.title,kind:"Register",sub:p.name+" · "+x.kind})
+    }
     if(nav.some(x=>x.href==="/projects"))for(const p of projects)if((p.id+" "+p.name).toLowerCase().includes(s)) push({href:"/projects?id="+p.id,title:p.name,sub:p.status+" · "+(p.due||"No deadline"),kind:"Project"});
     for (const w of workOrders) {
       const b = bOf(w.buildingId);

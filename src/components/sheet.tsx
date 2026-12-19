@@ -48,6 +48,14 @@ export function Sheet({
   }
   function patch(r: number, c: number, values: string[][]) {
     const pos = visible.findIndex((x) => x.r === r);
+    if(allowAdd && !filter && !sort && pos>=0 && values.length+pos>draft.length && values.length+pos<=1000 && values.every(v=>v.length+c<=columns.length)){
+      const next=draft.slice();
+      values.forEach((v,i)=>{
+        const index=pos+i,row=next[index]||{id:"new"+index,label:String(index+1),cells:columns.map(()=>"")};
+        const cells=row.cells.slice();cells.splice(c,v.length,...v);next[index]={...row,cells};
+      });
+      change(next);return;
+    }
     if (
       values.some(
         (v, i) => i + pos >= visible.length || v.length + c > columns.length,

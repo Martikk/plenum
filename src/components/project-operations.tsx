@@ -1,4 +1,5 @@
 "use client";
+import { Workspace, Workbook, Cash, Reviews } from "./workspace";
 import { Decisions } from "./project-decisions";
 import { SiteLog } from "./site-log";
 import { useSearchParams } from "next/navigation";
@@ -40,6 +41,8 @@ export function ProjectOperations({
     ? {
         Overview: [
           "Overview",
+          "Lookahead",
+          "Workbook",
           "Delivery",
           "Performance",
           "Follow-ups",
@@ -58,8 +61,8 @@ export function ProjectOperations({
         Site: ["Site"],
         Subtrades: ["Subtrades"],
         Purchasing: ["Procurement"],
-        Finance: ["Financials"],
-        Files: ["Documents", "Discussion"],
+        Finance: ["Financials","Cash flow"],
+        Files: ["Documents", "Discussion","Reviews"],
       }
     : {
         Work: ["Schedule", "Timeline", "Resources", "Tasks", "Register"],
@@ -160,6 +163,10 @@ export function ProjectOperations({
           ))}
         </nav>
       )}
+      {edit&&view==="Lookahead"&&<Workspace p={project} jobs={jobs} open={setView}/>}
+      {edit&&view==="Workbook"&&<Workbook p={project} jobs={jobs} open={setView}/>}
+      {edit&&view==="Cash flow"&&<Cash p={project} jobs={jobs} open={setView}/>}
+      {edit&&view==="Reviews"&&<Reviews p={project}/>}
       {view !== "Tasks" &&
         tasks.some((t) => !t.done && t.text.startsWith("Site blocker · ")) && (
           <button
@@ -178,7 +185,8 @@ export function ProjectOperations({
       {edit && view === "Overview" && (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2 items-center justify-between">
-            <h2 className="font-semibold">Project overview</h2>
+            <h2 className="font-semibold mr-auto">Project overview</h2>
+            <button className="btn btn-sm" onClick={()=>setView("Lookahead")}>Next 3 weeks</button>
             {!["Done", "Cancelled"].includes(project.status) && (
               <Link
                 className="btn btn-primary btn-sm"

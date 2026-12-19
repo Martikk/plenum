@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Wrench, Plus, ThumbsUp, ThumbsDown, Printer, LogOut, FileText, ClipboardCheck, Receipt, ArrowLeft, Check, Download, Cog, CalendarCheck } from "lucide-react";
-import { apiEnabled, logout, portal, storedUser, type PortalData } from "@/lib/api";
+import { apiEnabled, logout, portal, reviews, storedUser, type PortalData } from "@/lib/api";
 import { DECLINE_REASONS } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { fmtDate, money2 } from "@/lib/logic";
@@ -183,6 +183,10 @@ export default function Portal() {
               </svg>
             </section>
             {flash && <div role="status" className="card p-3 flex items-center gap-2" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}><Check size={16} />{flash}</div>}
+            {data.reviews?.map(r=><article className="card p-4 space-y-2" key={r.key}>
+              <h2 className="font-semibold">{r.type} review · Due {r.due}</h2><p className="whitespace-pre-wrap">{r.message}</p>
+              {r.reply?<p>Your reply · {r.reply}</p>:isCustomer&&<form className="flex flex-wrap gap-2" onSubmit={async e=>{e.preventDefault();const f=e.currentTarget;const button=f.querySelector("button")!; button.disabled=true;try{await reviews.answer(r.key,String(new FormData(f).get("reply")));load()}catch(ex){setErr((ex as Error).message);button.disabled=false}}}><input required maxLength={1200} className="field flex-1" aria-label="Project response" placeholder="Reply to the project team" name="reply"/><button className="btn btn-primary">Post reply</button></form>}
+            </article>)}
             {!!data.visits?.length && <Visits visits={data.visits} canAnswer={isCustomer} onDone={(m) => { setFlash(m); load(); }} />}
             <div className="portal-workspace">
             <nav aria-label="Customer portal" className="flex flex-wrap gap-1 border-b border-line no-print">

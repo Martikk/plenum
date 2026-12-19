@@ -14,6 +14,7 @@ import {
 import { PurchaseDialog } from "./po-draft";
 import { CompareDrawings } from "./project-tools";
 import { TicketSign } from "./field-ticket";
+import { CrewEntry } from "./crew-entry";
 import { SiteOffice } from "./site-office";
 
 const advance: Record<string, string> = {
@@ -74,6 +75,42 @@ export function FieldHome({
   sites: { id: number; name: string }[];
 }) {
   const [selected, set] = useState(sites[0]?.id);
+  const [preparing, lock] = useState(false),
+    [progress, report] = useState("");
+  async function prepare() {
+    const scope = fieldScope();
+    if (!scope || preparing) return;
+    lock(true);
+    let ready = 0;
+    const failed: string[] = [];
+    try {
+      for (const site of sites) {
+        if (fieldScope() !== scope) return;
+        report("Saving " + site.name);
+        try {
+          const log = await siteLog(site.id);
+          if (fieldScope() !== scope) return;
+          await cacheSite(scope, site.id, log);
+          if ((await readCache(scope, site.id))?.version !== log.version)
+            throw Error();
+          ready++;
+        } catch {
+          failed.push(site.name);
+        }
+      }
+      report(
+        ready +
+          " of " +
+          sites.length +
+          " site logs saved on this device." +
+          (failed.length
+            ? " Retry · " + failed.join(", ")
+            : " External links still need a connection."),
+      );
+    } finally {
+      lock(false);
+    }
+  }
   const id = sites.some((x) => x.id === selected) ? selected : sites[0]?.id;
   return (
     <main className="dv-field h-dvh overflow-auto bg-surface p-4">
@@ -98,6 +135,10 @@ export function FieldHome({
                 </option>
               ))}
             </select>
+            <button className="btn" disabled={preparing} onClick={prepare}>
+              Save all assigned site logs offline
+            </button>
+            {progress && <p role="status">{progress}</p>}
             <SiteLog field key={id} id={id} />
           </>
         ) : (
@@ -673,6 +714,7 @@ export function SiteLog({
                   maxLength={200}
                 />
               </label>
+              {kind === "Daily" && <CrewEntry persist={inputDraft} />}
               <label>
                 {kind === "Daily"
                   ? "Crew names"

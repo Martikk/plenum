@@ -277,6 +277,8 @@ export function RoleDesk() {
           ))}
         </select>
       </label>
+      {office&&<label className="font-medium">Project workspace<select className="field block max-w-56" aria-label="Open project workspace" value="" onChange={e=>{if(e.target.value)location.assign("/projects?id="+e.target.value+"&view="+encodeURIComponent(({"Accounting":"Cash flow","Purchasing":"Workbook","Foreman":"Site","Subtrade manager":"Subtrades","Service & O&M":"O&M"} as Record<string,string>)[role]||"Lookahead"))}}>
+      <option value="">Choose active project</option>{s.projects.filter(p=>!["Cancelled","Done"].includes(p.status)).sort((a,b)=>a.name.localeCompare(b.name)).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
       {views[role].map(([label, n, href]) => (
         <Link
           href={href}

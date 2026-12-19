@@ -923,8 +923,8 @@ export function projectRollup(p: Project, ctx: { workOrders: WorkOrder[]; contra
   const cost=labour+materials, invoiced=lines.reduce((n,x)=>n+x.revenue,0), collected=lines.reduce((n,x)=>n+x.paid,0);
   const profit=incomplete||missing?null:round2(invoiced-cost);
   const done = jobs.filter((w) => w.closed || deriveStatus(w) === "Complete").length;
-  const late = p.milestones.filter((m) => !m.done && m.due && m.due < today);
-  const msDone = p.milestones.filter((m) => m.done).length;
+  const late = (p.milestones ?? []).filter((m) => !m.done && m.due && m.due < today);
+  const msDone = (p.milestones ?? []).filter((m) => m.done).length;
   return { wos,jobs,lines,profit,missing,incomplete,collected,pendingReview,outstanding,planned, labour, materials, done, open: jobs.length - done, hours, quotedHours, cost, value, invoiced, margin: invoiced > 0 && profit!=null ? profit / invoiced : null,
     budgetUsed: p.budget ? cost / p.budget : null, late, msDone, overdue: !!p.due && p.due < today && p.status !== "Done" && p.status !== "Cancelled" };
 }
