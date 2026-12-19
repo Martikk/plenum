@@ -1,4 +1,5 @@
 "use client";
+import { MediaArchive, useArchiveConnected } from "./media-archive";
 import {SavedJobFiles} from "./saved-job-files";
 import OfflineFiles from "./offline-files";
 import { useCan } from "@/lib/perms";
@@ -29,14 +30,15 @@ export function WOFiles({ woId, compact, linkedId }: { woId: number; compact?: b
   const cam = useRef<HTMLInputElement>(null);
   const pick = useRef<HTMLInputElement>(null);
   const offline = useSync((x) => x.offline);
+  const connected = useArchiveConnected();
   const [archive, setArchive] = useState<{id:number; rows:{name:string; url:string}[]}>();
   useEffect(() => {
-    if (!apiEnabled || !office || offline || !woId) return;
+    if (connected || !apiEnabled || !office || offline || !woId) return;
     let active = true;
     files.archived(woId).then(rows => { if (active) setArchive({id:woId, rows}); })
       .catch(() => { if (active) setErr("Could not load archived files."); });
     return () => { active = false; };
-  }, [woId, office, offline]);
+  }, [woId, office, offline, connected]);
   const load = useCallback(() => { if(!offline) files.list(woId).then(list=>{setRows(list);setErr(null)}).catch((e) => setErr(e.message)); }, [woId,offline]);
   useEffect(() => { if (apiEnabled) load(); }, [load]);
 
@@ -54,7 +56,8 @@ export function WOFiles({ woId, compact, linkedId }: { woId: number; compact?: b
   return (
     <div className={clsx(!compact && "card p-4")}>
       <SavedJobFiles woId={woId} rows={rows}/><OfflineFiles woId={woId} refresh={load}/>
-      {office && archive?.id === woId && archive.rows.length > 0 && (
+      <MediaArchive kind="wo" id={woId}/>
+      {!connected && office && archive?.id === woId && archive.rows.length > 0 && (
         <details className="mb-3 text-[13px]">
           <summary className="cursor-pointer font-medium">Archived files ({archive.rows.length}) · Office only</summary>
           <p className="text-ink-3 my-2">Originals open in the external archive. Access may require sign-in.</p>
@@ -80,7 +83,7 @@ export function WOFiles({ woId, compact, linkedId }: { woId: number; compact?: b
         {msg && <span role="status" className="text-[13px] text-ink-2">{msg}</span>}
       </div>
       {err && <p className="text-[13px] mb-2" style={{ color: "var(--danger)" }}>{err}</p>}
-      {rows.length === 0 ? <p className="text-ink-3 text-[13px]">No photos or files yet.</p> : (
+      {rows.length === 0 ? <p className="text-ink-3 text-[13px]">No files uploaded to Plenum yet.</p> : (
         <div className={clsx("grid gap-2", compact ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4 lg:grid-cols-6")}>
           {rows.map((f) => (
             <figure key={f.id} className="relative group">
