@@ -5,8 +5,8 @@ import { useSync } from "@/lib/api";
 import { useCan } from "@/lib/perms";
 import { coverage, sections, pending } from "@/lib/follow-ups";
 import { nextAction, received } from "@/lib/project-desk";
-import { tradeBalance } from "@/lib/trades";
-import { ymd, deriveStatus, etaLate, needsBill } from "@/lib/logic";
+import { sourceTrades, tradeBalance } from "@/lib/trades";
+import { deriveStatus, etaLate, needsBill } from "@/lib/logic";
 import { orderQueue } from "@/lib/purchasing";
 import Link from "next/link";
 export function RoleDesk() {
@@ -24,7 +24,7 @@ export function RoleDesk() {
       return "";
     }
   });
-  const today = ymd(new Date());
+  const today = new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Vancouver"}).format(new Date());
   const views = useMemo(() => {
     type Card = [string, number, string];
     const v: Record<string, Card[]> = {};
@@ -84,10 +84,26 @@ export function RoleDesk() {
     function etaLateSafe(m: (typeof parts)[number]) {
       return m.qty >= 0 && etaLate(m, today);
     }
+    const index = new Map(
+      s.workOrders.filter((w) => !w.voided).map((w) => [w.id, w]),
+    );
+    const linked = all.flatMap((p) =>
+      sourceTrades(p.woIds.flatMap((id) => index.get(id) ?? [])),
+    );
+    const scopes: Card = [
+      "Subtrade lines",
+      linked.length,
+      "/projects?desk=Subtrades&filter=Linked",
+    ];
+    const toPrice: Card = [
+      "Unpriced subcontract work",
+      linked.filter((x) => !x.quote && x.m.qty !== 0 && !x.m.unitCost).length,
+      "/projects?desk=Subtrades&filter=Unpriced",
+    ];
     const alerts: Card = [
       "Subtrade alerts",
       b.filter((x) => x.warning).length,
-      "/projects",
+      "/projects?desk=Subtrades&filter=Alerts",
     ];
     const unassigned: Card = [
       "Unassigned jobs",
@@ -115,7 +131,10 @@ export function RoleDesk() {
         .length,
       "/projects?queue=Deliveries",
     ];
+    const blockers=open.reduce((n,p)=>n+s.tasks.filter(t=>!t.done && t.woId && p.woIds.includes(t.woId) && t.text.startsWith("Site blocker · ")).length,0);
     v["Project manager"] = [
+      ["Site blockers",blockers,"/projects?queue=Blockers"],
+      scopes,
       followEquipment,
       [
         "Active & planning",
@@ -153,6 +172,7 @@ export function RoleDesk() {
       ],
     ];
     v.Foreman = [
+      ["Open site boards", open.length, "/projects?desk=Foreman"],
       onhold,
       [
         "Past due active jobs",
@@ -182,13 +202,19 @@ export function RoleDesk() {
       ],
     ];
     v["Subtrade manager"] = [
+      scopes,
+      toPrice,
       alerts,
       [
         "Packages due",
         trades.filter((t) => t.due <= today).length,
-        "/projects",
+        "/projects?desk=Subtrades&filter=Due",
       ],
-      ["Held balances", b.filter((x) => x.held > 0).length, "/projects"],
+      [
+        "Held balances",
+        b.filter((x) => x.held > 0).length,
+        "/projects?desk=Subtrades&filter=Held",
+      ],
     ];
     if (finance) {
       v.Accounting = [
@@ -201,7 +227,7 @@ export function RoleDesk() {
         [
           "Subtrades payable",
           b.filter((x) => x.payable > 0).length,
-          "/projects",
+          "/projects?desk=Subtrades&filter=Payable",
         ],
       ];
       v.Owner = [

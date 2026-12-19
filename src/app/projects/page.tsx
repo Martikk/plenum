@@ -1,4 +1,5 @@
 "use client";
+import {SiteBoard,DeskLinks} from "@/components/site-board";
 import {CommandCenter} from "@/components/command-center";
 import { PortfolioChart } from "@/components/project-insights";
 import { checkedRollup } from "@/lib/project-insight";
@@ -36,13 +37,15 @@ function Projects() {
   const [risk,focusRisk]=useState(false);
   const [st, setSt] = useState<"open" | ProjectStatus | "all">("open");
   const [layout, setLayout] = useLayout();
+  const desk=sp.get("desk");
+  if(!id && !isNew && (desk==="Foreman" || desk==="Subtrades"))return edit?<SiteBoard key={desk} field={desk==="Foreman"}/>:<Empty>Office project access required. <Link href="/my">My jobs</Link></Empty>;
   if (isNew && !edit) return <Empty>Project creation requires office access.</Empty>;
   if (isNew || id) {
     const p = s.projects.find((x) => x.id === id);
     if (!isNew && !p) return <Empty>Project not found. <Link className="text-primary" href="/projects">All projects</Link></Empty>;
-    return <ProjectView key={id || "new"} p={p} edit={edit} classic={layout === "classic" ? setLayout : undefined} onSaved={(nid) => router.replace(`/projects?id=${nid}`)} onDeleted={() => router.replace("/projects")} />;
+    return <><div className="mb-3">{edit&&p&& !isNew&& <DeskLinks id={p.id}/>}</div><ProjectView key={id || "new"} p={p} edit={edit} classic={layout === "classic" ? setLayout : undefined} onSaved={(nid) => router.replace(`/projects?id=${nid}`)} onDeleted={() => router.replace("/projects")} /></>;
   }
-  if (layout === "classic") return <>{edit&&<CommandCenter/>}<ProjectAgenda/>{edit&&<PortfolioActions/>}<ClassicSearch title="Projects" setLayout={setLayout} rows={[...s.projects].sort((a, b) => b.id - a.id)} rowKey={(p) => p.id} href={(p) => `/projects?id=${p.id}`}
+  if (layout === "classic") return <>{edit&&<><DeskLinks/><CommandCenter/></>}<ProjectAgenda/>{edit&&<PortfolioActions/>}<ClassicSearch title="Projects" setLayout={setLayout} rows={[...s.projects].sort((a, b) => b.id - a.id)} rowKey={(p) => p.id} href={(p) => `/projects?id=${p.id}`}
     actions={edit ? <Link className="btn btn-sm btn-primary" href="/projects?new=1"><Plus size={14} />New project</Link> : undefined}
     fields={[
       { label: "Project ID", kind: "text", get: (p) => String(p.id) },
@@ -82,7 +85,7 @@ function Projects() {
     <div className="space-y-4">
       <PageHeader title="Projects" sub="Compare billing, costs and schedule risks. Open a project to review individual jobs."
         actions={<><LayoutSwitch layout={layout} setLayout={setLayout} className="" />{edit && <Link className="btn btn-primary" href="/projects?new=1"><Plus size={15} />New project</Link>}</>} />
-      {edit&&<CommandCenter/>}<ProjectAgenda/>{edit&&<PortfolioActions/>}
+      {edit&&<><DeskLinks/><CommandCenter/></>}<ProjectAgenda/>{edit&&<PortfolioActions/>}
       <div className="flex flex-wrap gap-1.5">
         <Chip active={st === "open"} onClick={() => setSt("open")}>Open</Chip>
         {STATUSES.map((x) => <Chip key={x} active={st === x} onClick={() => setSt(x)} count={s.projects.filter((p) => p.status === x).length}>{x}</Chip>)}
@@ -225,7 +228,7 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
               </div>
             ) : p.wiki.trim() ? <div className="whitespace-pre-wrap text-[14px] leading-relaxed">{p.wiki}</div> : <p className="text-ink-3 text-[13px]">Empty. Keep scope, site rules, contacts and decisions here.</p>}
           </section>);
-  if (classic && p && !editing) return <ClassicCard initial={(initialView==="Financials"||initialView==="Register"||initialView==="Overview")?"operations":"main"} icon={FolderKanban} id={p.id} title={p.name} sub={L.org(p.orgId)?.name} back={{ href: "/projects", label: "Projects" }} sections="Project sections" setLayout={classic}
+  if (classic && p && !editing) return <ClassicCard initial={initialView?"operations":"main"} icon={FolderKanban} id={p.id} title={p.name} sub={L.org(p.orgId)?.name} back={{ href: "/projects", label: "Projects" }} sections="Project sections" setLayout={classic}
     badges={<><ProjectBadge s={p.status} />{r.overdue && <span className="text-[12.5px]" style={{ color: "var(--danger)" }}>overdue</span>}</>}
     actions={edit ? <><button className="btn btn-sm" onClick={() => {setD({...cur});setEditing(true)}}><Pencil size={13} />Edit</button>
       <button className="btn btn-sm" onClick={copy}><Copy size={13} />Copy To New</button>

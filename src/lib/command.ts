@@ -56,7 +56,7 @@ export function chain(x: Entry, jobs: WorkOrder[]) {
 }
 export function command(
   projects: Project[],
-  ctx: Parameters<typeof projectRollup>[1],
+  ctx: Parameters<typeof projectRollup>[1] & { tasks?: import("./types").Task[] },
   sources: Evidence[],
   today: string,
   plans: Record<number, string> = {},
@@ -95,6 +95,10 @@ export function command(
         urgent: risk || (!!due && due < today),
         target,
       });
+    for(const task of ctx.tasks||[]){
+      if(!task.done && task.woId && p.woIds.includes(task.woId) && task.text.startsWith("Site blocker · "))
+        add("Site blockers",task.text+" · WO #"+task.woId,task.due,task.assigneeId,"Tasks",true);
+    }
     if (q.hold || r.missing)
       add(
         "Financials",

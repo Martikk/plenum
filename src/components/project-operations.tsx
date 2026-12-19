@@ -46,7 +46,8 @@ export function ProjectOperations({
           "O&M",
           "Handover",
         ],
-        Purchasing: ["Procurement", "Subtrades"],
+        Subtrades: ["Subtrades"],
+        Purchasing: ["Procurement"],
         Finance: ["Financials"],
         Files: ["Documents", "Discussion"],
       }
@@ -130,7 +131,7 @@ export function ProjectOperations({
           Open dispatch →
         </Link>
       </div>
-      {groups[activeGroup].length > 1 && (
+      {(groups[activeGroup].length > 1 || activeGroup === "Purchasing") && (
         <nav className="project-subnav" aria-label={activeGroup + " sections"}>
           {groups[activeGroup].map((name) => (
             <button
@@ -143,6 +144,7 @@ export function ProjectOperations({
           ))}
         </nav>
       )}
+      {view!=="Tasks" && tasks.some(t=>!t.done&&t.text.startsWith("Site blocker · "))&&<button className="review-note block w-full text-left" onClick={()=>setView("Tasks")}>Review open site blockers ({tasks.filter(t=>!t.done&&t.text.startsWith("Site blocker · ")).length}) →</button>}
       {edit && view === "Overview" && (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2 items-center justify-between">

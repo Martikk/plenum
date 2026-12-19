@@ -265,3 +265,9 @@ dialog.record-preview{margin:0 0 0 auto;inset:0;width:min(450px,100%);height:100
 .record-preview p{line-height:1.55}
 @media(prefers-reduced-motion:no-preference){.record-preview[open]{animation:reveal-record .18s ease-out}@keyframes reveal-record{from{transform:translateX(24px);opacity:.6}}}
 @media(max-width:640px){.project-subnav button,.record-preview .btn{min-height:44px}dialog.record-preview{padding:18px}}
+.site-board small,.site-row small{display:block;font-size:13px;color:var(--text-2);line-height:1.6}
+.site-board h2{font-weight:600;font-size:16px}
+.site-board{overflow-wrap:anywhere}
+.site-board .btn,.site-board .field{min-height:44px}
+.site-row{display:grid;grid-template-columns:1.2fr 1fr .8fr;gap:16px;align-items:center;padding:16px;font-size:14px}
+@media(max-width:760px){.site-row{grid-template-columns:1fr;gap:5px}.site-board nav{gap:6px}.site-board .field{min-width:0;max-width:100%}}

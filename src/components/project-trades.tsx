@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { files, recordFiles, apiEnabled } from "@/lib/api";
 import { useStore, useLookups } from "@/lib/store";
-import { money2, ymd } from "@/lib/logic";
+import { money2 } from "@/lib/logic";
 import {
   compareTrade,
   settlementError,
@@ -25,18 +25,43 @@ export function Trades({
   const rows = p.trades || [],
     s = useStore(),
     L = useLookups(),
-    today = ymd(new Date());
+    today = new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Vancouver"}).format(new Date());
   const [form, edit] = useState<Partial<Trade> | null>(null),
     [busy, set] = useState(false),
     [error, fail] = useState(""),
     [q, find] = useState("");
-  const source = sourceTrades(jobs);
-  const filtered = source.filter(({ wo, m }) =>
-    [wo, m.item, m.vendor, m.vendorInvoice, m.orderRef]
-      .join(" ")
-      .toLowerCase()
-      .includes(q.trim().toLowerCase()),
-  );
+  const source = sourceTrades(jobs.filter((w) => !w.voided));
+  const [kind, select] = useState("All");
+  const actual = source.filter((x) => !x.quote);
+  const missing = actual.filter((x) => x.m.qty !== 0 && !x.m.unitCost);
+  const contractors=new Map<string,{actual:number;estimate:number;bills:Set<string>;missing:number}>();
+  for(const {m,quote} of source){
+    const vendor=m.vendor?.trim()||"Unknown vendor";
+    const summary=contractors.get(vendor)||{actual:0,estimate:0,bills:new Set<string>(),missing:0};
+    if(quote)summary.estimate++;
+    else{
+      summary.actual++;
+      if(m.vendorInvoice?.trim())summary.bills.add(m.vendorInvoice.trim());
+      if(m.qty!==0&&!m.unitCost)summary.missing++;
+    }
+    contractors.set(vendor,summary);
+  }
+  const filtered = source
+    .filter(
+      (x) =>
+        kind === "All" ||
+        (kind === "Estimates"
+          ? x.quote
+          : kind === "Actual"
+            ? !x.quote
+            : missing.includes(x)),
+    )
+    .filter(({ wo, m }) =>
+      [wo, m.item, m.vendor?.trim()||"Unknown vendor", m.vendorInvoice, m.orderRef]
+        .join(" ")
+        .toLowerCase()
+        .includes(q.trim().toLowerCase()),
+    );
   function save(t: Trade) {
     const invalid = settlementError(t);
     if (invalid) {
@@ -61,7 +86,7 @@ export function Trades({
     <div className="space-y-3">
       <div className="flex justify-between flex-wrap gap-2">
         <h2 id="trade-start" className="font-semibold">
-          Subtrades · {rows.length} packages
+          Subtrades · {source.length} linked lines · {rows.length} packages
         </h2>
         {!form && (
           <button className="btn btn-primary" onClick={() => edit({})}>
@@ -69,6 +94,21 @@ export function Trades({
           </button>
         )}
       </div>
+      <Link href="/projects?desk=Subtrades" className="text-primary">
+        All project subtrades →
+      </Link>
+      {!rows.length && source.length > 0 && (
+        <p className="review-note">
+          The job records below have not been organized into packages. Choose a
+          line to start a package, then attach the quote, PO or bill. Check the
+          company and scope first.
+        </p>
+      )}
+      {jobs.length !== p.woIds.length && (
+        <p role="alert">
+          Some linked records are unavailable. Counts may be incomplete.
+        </p>
+      )}
       <p className="text-ink-2">
         CAD before tax · Latest quote compared with the award and approved
         extras. Bills less credits are tracked here for review. Post costs only
@@ -211,7 +251,14 @@ export function Trades({
           </div>
         </form>
       )}
-      <input
+      {!!contractors.size&&<details className="rounded-lg border border-line p-3">
+        <summary className="cursor-pointer">Companies on linked lines · {contractors.size} groups</summary>
+        <div className="max-h-72 overflow-auto">{Array.from(contractors).sort(([a],[b])=>a.localeCompare(b)).map(([vendor,x])=><button key={vendor} className="block w-full border-t border-line text-left py-3" onClick={()=>{select("All");find(vendor);document.getElementById("find-trade")?.focus()}}>
+          <strong className="text-primary">{vendor} →</strong>
+          <span className="block">{x.actual} actual · {x.estimate} estimate · {x.bills.size} bill references · {x.missing} actuals to price</span>
+        </button>)}</div>
+      </details>}
+      <input id="find-trade"
         type="search"
         aria-label="Find subtrade"
         className="field"
@@ -219,8 +266,30 @@ export function Trades({
         value={q}
         onChange={(e) => find(e.target.value)}
       />
+      {!!source.length && (
+        <div className="flex flex-wrap gap-2">
+          {Object.entries({
+            All: source.length,
+            Actual: actual.length,
+            Estimates: source.length - actual.length,
+            "Unpriced actuals": missing.length,
+          }).map(([k, n]) => (
+            <button
+              className={"btn btn-sm " + (kind === k ? "btn-primary" : "")}
+              key={k}
+              aria-pressed={kind === k}
+              onClick={() => select(k)}
+            >
+              {k} · {n}
+            </button>
+          ))}
+        </div>
+      )}
       {source.length > 0 && (
-        <details open={!rows.length} className="rounded-lg p-3 bg-sunken">
+        <details
+          open={!rows.length || !!q || kind !== "All"}
+          className="rounded-lg p-3 bg-sunken"
+        >
           <summary className="cursor-pointer font-medium">
             Linked work & quote lines · {filtered.length} ·{" "}
             {filtered.filter((x) => !x.m.unitCost).length} without price
@@ -239,7 +308,12 @@ export function Trades({
                 <div>
                   <Link
                     className="text-primary"
-                    href={"/work-orders/view?id=" + wo}
+                    href={
+                      "/work-orders/view?id=" +
+                      wo +
+                      "&tab=materials" +
+                      (quote ? "" : "&grid=1&material=" + m.id)
+                    }
                   >
                     #{wo} · {quote ? "Estimate" : "Work order"} →
                   </Link>
@@ -323,7 +397,12 @@ export function Trades({
                 <button
                   className="btn btn-sm"
                   disabled={busy || !!form}
-                  onClick={() => edit(t)}
+                  onClick={() => {
+                    edit(t);
+                    document
+                      .getElementById("trade-start")
+                      ?.scrollIntoView({ block: "start" });
+                  }}
                 >
                   Edit
                 </button>

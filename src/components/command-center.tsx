@@ -47,7 +47,7 @@ export function CommandCenter() {
   const queue = useSearchParams().get("queue");
   const [expanded, expand] = useState(queue === "Deliveries");
   const [filter, pick] = useState(
-      queue === "Deliveries" ? "Deliveries" : "All",
+      queue==="Blockers"?"Site blockers":queue === "Deliveries" ? "Deliveries" : "All",
     ),
     [query, search] = useState(""),
     [pid, select] = useState(""),
@@ -144,6 +144,7 @@ export function CommandCenter() {
           "Unassigned",
           "No date",
           "Waiting on",
+          ...(filter==="Site blockers" || rows.some(x=>x.category==="Site blockers")?["Site blockers"]:[]),
           ...(expanded
             ? [
                 "Attention",

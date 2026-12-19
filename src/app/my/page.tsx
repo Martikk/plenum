@@ -208,6 +208,18 @@ function JobList() {
       </div>
       <div className="field-workspace"><div className="space-y-4 min-w-0">
       <FieldSync jobs={today.map(x=>x.w.id)}/>
+      <details className="card p-3">
+        <summary className="cursor-pointer font-medium">Foreman · my assigned sites</summary>
+        <p className="text-sm text-ink-2 mt-2">Open visits only. Subtrade lines are references, not scheduled visits.</p>
+        {Array.from(new Map([...todayShown,...openShown].filter(({r,w})=>r.status!=="Complete"&&!r.quoteOnly&&!w.voided).map(x=>[x.w.id,x])).values()).map(({w,r})=>
+          <div className="py-3 border-b border-line" key={w.id}>
+           <strong>{sites.get(w.buildingId)?.name || w.name} · #{w.id}</strong>
+           <p>{w.onHold?"On hold · ":""}{r.instruction || w.customerRequest}</p>
+           {w.materials.filter(m=>m.type==="Subtrade" || (m.eta && !m.received)).map(m=><p key={m.id} className="text-sm">{m.type==="Subtrade"?"Subtrade":"Delivery"} · {m.vendor || m.item} · {m.eta||"No ETA"}</p>)}
+           <button className="btn btn-sm mt-2" onClick={()=>{const k=w.id+"-"+r.id;setOpenId(k);requestAnimationFrame(()=>document.getElementById("visit-"+k)?.scrollIntoView({block:"start"}))}}>Open visit →</button>
+          </div>)}
+        {!todayShown.concat(openShown).some(({r,w})=>r.status!=="Complete"&&!r.quoteOnly&&!w.voided)&&<p>No open assignments match.</p>}
+      </details>
       <input type="search" className="field !h-11" value={query} onChange={e=>filter(e.target.value)} aria-label="Search my jobs" placeholder="Search job number, address or work…"/>
       <h2 id="jobs-today" className="scroll-mt-28 label uppercase tracking-wide">Today ({todayShown.length})</h2>
       {today.length === 0 && <p className="text-ink-3">Nothing scheduled today.</p>}
