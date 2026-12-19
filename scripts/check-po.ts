@@ -64,3 +64,7 @@ for (const status of [undefined, "Office Received", "Tech to Order", "Ordered-Te
 }
 assert.equal(orderQueue({ ...held, qty: -1 }), "verify");
 assert.equal(orderQueue({ ...held, qty: 0, status: "Tech to Order" }), "quantity");
+
+import { money2 } from "../src/lib/logic";
+assert.equal(money2(382.8), "$382.80");
+assert.equal(money2(382.8 * -1), "-$382.80");

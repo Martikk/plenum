@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { AlertTriangle, Check, CreditCard, Download, PackageCheck, ShoppingCart, Truck } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
-import { BILL_HEADERS, billRows, billSupplier, supplierOrg, DEFAULT_BILL, etaLate, fmtDate, materialStage, money, needsBill, ymd } from "@/lib/logic";
+import { BILL_HEADERS, billRows, billSupplier, supplierOrg, DEFAULT_BILL, etaLate, fmtDate, materialStage, money2, needsBill, ymd } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { useCan } from "@/lib/perms";
 import { PurchaseRegister } from "@/components/po-register";
@@ -174,8 +174,8 @@ function PurchasingDesk() {
                 <td>{r.m.vendor ?? <span className="text-ink-3">—</span>}</td>
                 {(tab === "onorder" || tab === "order") && <td className="num whitespace-nowrap" style={late ? { color: "var(--danger)", fontWeight: 600 } : undefined}>{r.m.eta ? <>{late && <AlertTriangle size={12} className="inline mr-1 -mt-0.5" aria-label="late" />}{fmtDate(r.m.eta + "T12:00:00")}</> : "—"}</td>}
                 {["verify", "returns", "invoice", "qb", "exported"].includes(tab) && <td className="font-mono">{r.m.vendorInvoice ?? "—"}{r.m.vendorInvoiceDate && <div className="text-[11.5px] text-ink-3 font-sans">{fmtDate(r.m.vendorInvoiceDate + "T12:00:00")}</div>}</td>}
-                <td className="text-right num" style={r.m.unitCost == null ? { color: "var(--warn)" } : undefined}>{r.m.unitCost == null ? "missing" : money(r.m.unitCost)}</td>
-                <td className="text-right num">{r.m.unitCost == null ? "" : money(r.m.unitCost * r.m.qty)}</td>
+                <td className="text-right num" style={r.m.unitCost == null ? { color: "var(--warn)" } : undefined}>{r.m.unitCost == null ? "missing" : money2(r.m.unitCost)}</td>
+                <td className="text-right num">{r.m.unitCost == null ? "" : money2(r.m.unitCost * r.m.qty)}</td>
                 <td>{tab === "returns" ? L.person(r.m.personId)?.name ?? "—" : L.person(r.m.personId)?.initials ?? ""}</td>
               </tr>); })}</tbody>
           </table>
