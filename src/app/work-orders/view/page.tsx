@@ -64,9 +64,19 @@ import { HandoffRole, Versions } from "@/components/wave7";
 import { SiteArticles, useStaffLabel } from "@/components/wave8";
 import { CardWarning, PastWork } from "@/components/wave9";
 import { AlertBanner, EncryptedNote, FlagChip, PmProposal, WhatsNew, useLastSeen } from "@/components/wo-extra";
-import { addEncryptedNote, apiEnabled, pull } from "@/lib/api";
+import { addEncryptedNote, apiEnabled, pull, useSync } from "@/lib/api";
 import type { NoteFlag } from "@/lib/types";
-type Tab = "overview" | "roles" | "materials" | "time" | "invoices" | "files" | "history";
+const tabsModern = ["overview","roles","materials","time","invoices","files","history"] as const;
+type Tab = typeof tabsModern[number];
+
+function ProgressNote({ w }: { w: WorkOrder }) {
+  const progress = verifiedProgress(w);
+  if (!progress) return null;
+  return <p className="mt-2 text-sm text-ink-2">
+    <strong>Verified progress · {progress.status}</strong> · {fmtDate(progress.checkedAt)}
+    {progress.status === "Complete" ? " · No technician listed in the original record." : " · Follow-up on hold. Check Roles before closing."}
+  </p>;
+}
 
 export default function Page() {
   return <Suspense><StackLabels /><RoutedDetail /></Suspense>;
@@ -85,12 +95,19 @@ function WODetail() {
   const router = useRouter();
   const w = L.wo(Number(id));
   // Older closed work orders aren't loaded at sign-in: fetch this one on demand.
-  const arch = useArchive(!w && Number(id) > 0 ? { id: Number(id) } : null);
-  const [tab, setTab] = useState<Tab>(params.get("tab") === "files" ? "files" : params.get("tab") === "materials" ? "materials" : "overview");
+  const preview = useSync(state => !!state.previewAt);
+  const arch = useArchive(!preview && !w && Number(id) > 0 ? { id: Number(id) } : null);
+  const [tab, setTab] = useState<Tab>(tabsModern.find(key => key === params.get("tab")) ?? "overview");
   const canNote = useCan();
   const [layout, setLayout] = useLayout();
   const since = useLastSeen(w?.id ?? 0, s.persona);
 
+  if (preview) return (
+    <section className="card p-5" aria-busy="true">
+      <h1 className="text-xl font-semibold">#{id} {w && L.building(w.buildingId)?.name}</h1>
+      <p className="mt-2 text-sm text-ink-2">Checking the latest status, assignments and costs…</p>
+    </section>
+  );
   if (!w && arch.loading) return <Empty>Loading work order {id}…</Empty>;
   if (!w) return <Empty>Work order {id} not found. <Link className="text-primary" href="/work-orders">Back to list</Link></Empty>;
   const c = L.contract(w.contractId)!;
@@ -142,10 +159,7 @@ function WODetail() {
               {isQ && w.previousWoId && <Link href={`/work-orders/view?id=${w.previousWoId}`} className="text-[12px] text-ink-3 hover:text-primary">from WO #{w.previousWoId}</Link>}
             </div>
             <h1 className="text-[22px] font-semibold tracking-tight mt-1.5"><span className="num text-ink-3 mr-2">#{w.id}{isQ && w.quoteRevision ? <span className="text-[14px]"> rev {w.quoteRevision}</span> : null}</span><BuildingLink id={b.id} /></h1>
-            {verifiedProgress(w) && <p className="mt-2 text-sm text-ink-2">
-              <strong>Verified progress · {st}</strong> · {fmtDate(w.verifiedProgress!.checkedAt)}
-              {st === "Complete" ? " · No technician listed in the original record." : " · Follow-up on hold. Check Roles before closing."}
-            </p>}
+            <ProgressNote w={w} />
             {!isQ && <div className="mt-1"><CardWarning c={c} compact /></div>}
             <div className="mt-2 space-y-2 empty:hidden"><AccountIssueBanner c={c} />{!isQ && <PreAuthNote w={w} c={c} />}</div>
             {hasPerm(s, "office.records") && !w.voided && !s.projects.some(p => p.woIds.includes(w.id)) &&
@@ -208,7 +222,7 @@ function WODetail() {
         <div className="min-w-0">
           <div className="flex gap-1 border-b border-line mb-4 overflow-x-auto">
             {tabs.map(([k, label, n]) => (
-              <button key={k} onClick={() => setTab(k)}
+              <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}
                 className={clsx("px-3 h-10 -mb-px border-b-2 font-medium whitespace-nowrap", tab === k ? "border-primary text-primary" : "border-transparent text-ink-2 hover:text-ink")}>
                 {label}{n ? <span className="ml-1.5 num text-[11.5px] text-ink-3">{n}</span> : null}
               </button>
@@ -815,10 +829,11 @@ function HistoryPanel({ w, since }: { w: WorkOrder; since?: string | null }) {
  * Same record and the same editing as the modern view, laid out the way GPP users know it: a header with the
  * WO number, a full-width tab bar (Main, Fees, Roles, Equipment, Materials, Time, Invoices, Past WOs, History & Files)
  * with "expand all", and a label-on-the-left form on Main. Chosen per person; remembered on this device. */
-type CTab = "main" | "fees" | "roles" | "equipment" | "materials" | "time" | "invoices" | "past" | "history";
+const tabsClassic = ["main","fees","roles","equipment","materials","time","invoices","past","history"] as const;
+type CTab = typeof tabsClassic[number];
 function ClassicWO({ w, since, setLayout }: { w: WorkOrder; since?: string | null; setLayout: (l: Layout) => void }) {
   const s = useStore(); const L = useLookups(); const can = useCan(); const router = useRouter();
-  const initialTab=useSearchParams().get("tab"); const [tab, setTab] = useState<CTab>(initialTab === "files" ? "history" : initialTab==="materials"?"materials":"main");
+  const initialTab=useSearchParams().get("tab"); const [tab, setTab] = useState<CTab>(initialTab === "files" ? "history" : tabsClassic.find(key => key === initialTab) ?? "main");
   const [all, setAll] = useState(false);
   const c = L.contract(w.contractId)!; const b = L.building(w.buildingId)!;
   const isQ = w.kind === "QO"; const st = deriveStatus(w);
@@ -853,6 +868,7 @@ function ClassicWO({ w, since, setLayout }: { w: WorkOrder; since?: string | nul
         <div className="min-w-0 flex-1">
           <h1 className="text-[22px] font-semibold leading-tight">{c.type} {c.serviceType} • {isQ ? "Quote" : "Work Order"}</h1>
           <p className="text-ink-2 text-[16px]">[{b.address} {b.city} {b.name}]</p>
+          <ProgressNote w={w} />
           <div className="flex flex-wrap items-center gap-2 mt-1">{isQ ? w.quoteStatus && <QuoteStatusBadge s={w.quoteStatus} /> : <WOStatusBadge s={st} />}<UrgencyTag u={w.urgency} />
             {w.onHold && <span className="text-[12px] font-medium px-2 py-0.5 rounded-full" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}>On hold</span>}
             {hasPerm(s, "office.records") && !w.voided && !s.projects.some(p => p.woIds.includes(w.id)) &&
