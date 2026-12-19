@@ -455,6 +455,14 @@ function Editor({
               </p>
             )}
           </fieldset>
+        ) : lines.some(m => m.status === "On hold") ? (
+          <div role="alert" className="space-y-2">
+            <strong>Ordering paused · PO #{ref}</strong>
+            {lines.filter(m => m.status === "On hold").map(m => (
+              <p key={m.id}>{m.item} · {m.note || "Confirm with the technician."}</p>
+            ))}
+            <p>Check each held line in Actual materials and update its status before issuing this order.</p>
+          </div>
         ) : lines.length ? (
           <>
             <div className="flex flex-wrap gap-2 items-center">

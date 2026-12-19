@@ -14,6 +14,7 @@ export function PurchasingCell({ woId, m, compact }: { woId: number; m: Material
       <select className="field !h-8 !py-0 text-[12.5px]" aria-label={`Status of ${m.item}`} value={m.status ?? ""} onChange={(e) => e.target.value && up({ status: e.target.value as MaterialEntry["status"] })}>
         <option value="">{m.received ? `Received ${m.received}` : "— status —"}</option>{MATERIAL_STATUSES.map((x) => <option key={x}>{x}</option>)}
       </select>
+      {m.status === "On hold" && <p className="text-xs max-w-64">Ordering paused. {m.note || "Confirm with the technician before changing status."}</p>}
       {stage === "ordered" && (
         <label className="flex items-center gap-1 text-[12px]"><span className="text-ink-3 w-8">ETA</span>
           <input type="date" className="field !h-7 !py-0 !w-36 text-[12px]" aria-label={`ETA of ${m.item}`} value={m.eta ?? ""} onChange={(e) => up({ eta: e.target.value || undefined })}

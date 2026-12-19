@@ -676,6 +676,7 @@ export const PM_LIBRARY: Omit<Procedure, "id">[] = [
 export type MatStage = "to-order" | "ordered" | "pickup" | "received" | "untracked";
 export function materialStage(m: ME): MatStage {
   switch (m.status) {
+    case "On hold": return "untracked";
     case "Tech to Order": case "Office to Order": return "to-order";
     case "Ordered-Tech": case "Ordered-Office": return "ordered";
     case "Tech to Pickup": return "pickup";

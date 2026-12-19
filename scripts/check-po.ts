@@ -50,3 +50,11 @@ assert.equal(
   )[1],
   "'=x\t2\t0",
 );
+
+import { orderQueue } from "../src/lib/purchasing";
+import { materialStage, needsBill } from "../src/lib/logic";
+const held = { ...m, status: "On hold" as const, qty: 1 };
+assert.equal(orderQueue(held), "verify");
+assert.equal(materialStage(held), "untracked");
+assert.equal(needsBill(held), false);
+assert.equal(orderQueue({...held,status:"Tech to Order",vendorInvoice:"previous"}),"verify");

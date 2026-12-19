@@ -116,7 +116,7 @@ function PurchasingDesk() {
         })}
       </div>
 
-      {tab==="verify" && <p className="text-ink-2">These lines still say “To order” but have invoice, receipt or payment evidence. Open the work order and confirm delivery or correct the record before buying again.</p>}
+      {tab==="verify" && <p className="text-ink-2">Review held items and possible repeat orders. Check the notes, receipts and bills on the work order before releasing a hold.</p>}
       {["order","onorder"].includes(tab)&&<Sheet name="Edit purchases" columns={["ETA","Order reference"]} rows={rows.filter(r=>!r.w.closed).map(r=>({id:key(r),label:"#"+r.w.id+" "+r.m.item,cells:[r.m.eta||"",r.m.orderRef||""]}))} validate={([date,ref])=>!validDay(date)?"Use YYYY-MM-DD":ref.length>100?"Reference too long":""} save={items=>items.forEach(({id,cells})=>{const [woId,matId]=id.split(":").map(Number);s.updateMaterials([{woId,matId}],{eta:cells[0]||undefined,orderRef:cells[1]||undefined})})}/>}
       {chosen.length > 0 && (
         <section className="card p-3 flex flex-wrap items-end gap-2" aria-label="Actions on selected lines">
@@ -162,7 +162,7 @@ function PurchasingDesk() {
                 <td><input type="checkbox" aria-label={`Select ${r.m.item} on ${r.w.id}`} checked={sel.has(key(r))} onChange={(e) => { const n = new Set(sel); if (e.target.checked) n.add(key(r)); else n.delete(key(r)); setSel(n); }} /></td>
                 <td><Link className="num text-primary font-medium" href={`/work-orders/view?id=${r.w.id}`}>{r.w.id}</Link></td>
                 <td className="max-w-48 truncate">{L.building(r.w.buildingId)?.name}</td>
-                <td><PoNumber m={r.m}/>{r.m.item}<div className="text-[11.5px] text-ink-3">{r.m.type}{r.m.orderRef ? ` · order ${r.m.orderRef}` : ""}</div></td>
+                <td><PoNumber m={r.m}/>{r.m.item}{r.m.status === "On hold" && <div className="text-sm font-medium">On hold · {r.m.note || "Confirm with technician"}</div>}<div className="text-[11.5px] text-ink-3">{r.m.type}{r.m.orderRef ? ` · order ${r.m.orderRef}` : ""}</div></td>
                 <td className="text-right num">{r.m.qty}</td>
                 <td className="whitespace-nowrap">{r.m.status ?? (r.m.received ? "Received" : "—")}</td>
                 <td>{r.m.vendor ?? <span className="text-ink-3">—</span>}</td>

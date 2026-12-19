@@ -237,7 +237,7 @@ export interface TimeEntry {
 }
 
 /** Where a part is in purchasing (GPP's material status list). */
-export const MATERIAL_STATUSES = ["Taken from Truck", "Tech to Order", "Office to Order", "Ordered-Tech", "Ordered-Office", "Tech to Pickup", "Tech Received", "Office Received"] as const;
+export const MATERIAL_STATUSES = ["Taken from Truck", "Tech to Order", "Office to Order", "Ordered-Tech", "Ordered-Office", "Tech to Pickup", "Tech Received", "Office Received", "On hold"] as const;
 export type MaterialStatus = (typeof MATERIAL_STATUSES)[number];
 export interface MaterialEntry {
   stockSource?: string;
