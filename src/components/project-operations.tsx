@@ -15,7 +15,7 @@ import { Handover } from "./handover";
 import { ProjectFeed } from "./project-feed";
 import { ProjectRegister, ProjectTimeline } from "./project-controls";
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useLookups, useStore } from "@/lib/store";
 import { etaLate, fmtDateTime, materialStage, ymd } from "@/lib/logic";
 import { orderQueue } from "@/lib/purchasing";

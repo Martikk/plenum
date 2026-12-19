@@ -54,7 +54,7 @@ export function ProjectRegister({ project, edit }: Props) {
             );
         })
         .catch(() => prepare(""));
-  }, [project.id, ticket, edit, existing]);
+  }, [project.id, ticket, edit, existing, tag]);
   const focused = entries.find((item) => item.id === requested);
   const [kind, setKind] = useState<ProjectItem["kind"]>(
     ticket

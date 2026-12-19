@@ -21,15 +21,15 @@ export function PurchaseRegister({
     [error, fail] = useState("");
   const context = s.projects.find((p) => p.id === Number(project));
   const [scope, restrict] = useState("");
+  const defaultWO = context?.woIds.length === 1 ? String(context.woIds[0]) : "";
   useEffect(() => {
     const id =
-      new URLSearchParams(window.location.search).get("wo") ||
-      (context?.woIds.length === 1 ? String(context.woIds[0]) : "");
+      new URLSearchParams(window.location.search).get("wo") || defaultWO;
     if (id && /^\d+$/.test(id)) {
       choose(id);
       restrict(id);
     }
-  }, []);
+  }, [defaultWO]);
   const groups = new Map<string, Row[]>();
   for (const row of rows) {
     if (scope && String(row.w.id) !== scope) continue;

@@ -37,8 +37,8 @@ const advance: Record<string, string> = {
   "On site": "Complete",
 };
 const labels: Record<string, string> = {
-  Extra: "T&M ticket",
   Daily: "Daily report",
+  Extra: "T&M ticket",
   Request: "Material request",
   Deficiency: "Deficiency",
   Instruction: "Site instruction",
@@ -175,6 +175,7 @@ export function SiteLog({
             await transmit(scope);
             await update();
           } catch (e) {
+            await update();
             error("Pending on device · " + (e as Error).message);
           }
       }
@@ -203,16 +204,22 @@ export function SiteLog({
     }
   }, [id, preview, actual]);
   useEffect(() => {
-    void refresh();
     if (!actual) return;
     const down = () => disconnected(true);
+    const retry = window.setInterval(() => {
+      if (navigator.onLine && count > 0 && !busy) void refresh();
+    }, 30000);
     window.addEventListener("online", refresh);
     window.addEventListener("offline", down);
     return () => {
+      clearInterval(retry);
       window.removeEventListener("online", refresh);
       window.removeEventListener("offline", down);
     };
-  }, [refresh, actual]);
+  }, [refresh, actual, count, busy]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
   const events = data?.events || [],
     latest = Array.from(
       new Map(events.map((x) => [x.root, x])).values(),
@@ -233,6 +240,10 @@ export function SiteLog({
     .sort((a, b) => (a.due || "z").localeCompare(b.due || "z"));
   const soon = active.filter((x) => x.due && x.due <= offset(6));
   const schedule = [
+    ...(data?.visits || []).map((v) => ({
+      date: v.start?.slice(0, 10) || "",
+      text: "#" + v.wo + " · " + v.address + " · " + v.status,
+    })),
     ...active
       .filter((x) => !["Daily", "Extra"].includes(x.kind))
       .map((x) => ({
@@ -261,8 +272,17 @@ export function SiteLog({
     lock(true);
     error("");
     try {
+      if (actual && "root" in body && offline) {
+        error(
+          "Reconnect to change an existing record. New reports can still be saved offline.",
+        );
+        return;
+      }
       if (actual && !("root" in body)) {
         await enqueue(fieldScope(), id, body);
+        localStorage.removeItem(
+          "dv-form:" + fieldScope() + ":" + id + ":" + kind,
+        );
         queued((await pending(fieldScope())).length);
       } else await recordSite(id, { ...body, version: data.version });
       choose("");
@@ -279,9 +299,48 @@ export function SiteLog({
       lock(false);
     }
   }
+  function inputDraft(form: HTMLFormElement, restore = false) {
+    if (!actual || !kind) return;
+    const key = "dv-form:" + fieldScope() + ":" + id + ":" + kind;
+    try {
+      const draft = JSON.parse(localStorage.getItem(key) || "{}");
+      if (restore) {
+        for (const input of Array.from(form.elements)) {
+          if (
+            (input instanceof HTMLInputElement ||
+              input instanceof HTMLTextAreaElement ||
+              input instanceof HTMLSelectElement) &&
+            input.name &&
+            typeof draft[input.name] === "string" &&
+            input.type !== "file" &&
+            input.type !== "hidden"
+          )
+            input.value = draft[input.name];
+        }
+      } else {
+        const entries = Array.from(new FormData(form).entries()).filter(
+          ([k, v]) => typeof v === "string" && !["witness", "sign"].includes(k),
+        );
+        localStorage.setItem(key, JSON.stringify(Object.fromEntries(entries)));
+      }
+    } catch {
+      error("Draft storage unavailable. Keep this page open until submitted.");
+    }
+  }
   async function submit(form: HTMLFormElement) {
     const f = new FormData(form),
       file = f.get("photo");
+    const url = String(f.get("url") || "").trim();
+    if (url && !/^https:\/\//i.test(url))
+      return error("Use an HTTPS document link.");
+    for (const k of ["subject", "owner", "ref", "qty"]) {
+      const input = form.elements.namedItem(k) as HTMLInputElement | null;
+      if (
+        input &&
+        ((input.required && !input.value.trim()) || input.value.length > 200)
+      )
+        return error("Check " + k + " · use up to 200 characters.");
+    }
     let photo = "";
     if (file instanceof File && file.size) {
       try {
@@ -507,6 +566,23 @@ export function SiteLog({
       {!data && !err && <p>Loading site records…</p>}
       {data && (
         <>
+          {actual && !!data.visits?.length && (
+            <div className="space-y-2">
+              {data.visits.map((v, i) => (
+                <div className="border-l-4 border-primary pl-3" key={i}>
+                  <strong>
+                    #{v.wo} · {v.address || "Address not assigned"}
+                  </strong>
+                  <p>
+                    {v.start
+                      ? v.start.slice(0, 16).replace("T", " ")
+                      : "Time not confirmed"}{" "}
+                    · {v.status}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
           {!preview && (
             <div className="flex gap-2 flex-wrap">
               {types.slice(0, 4).map((x) => (
@@ -538,6 +614,13 @@ export function SiteLog({
           {kind && (
             <form
               key={kind}
+              ref={(form) => {
+                if (form && !form.dataset.loaded) {
+                  form.dataset.loaded = "yes";
+                  inputDraft(form, true);
+                }
+              }}
+              onChange={(e) => inputDraft(e.currentTarget)}
               onSubmit={(e) => {
                 e.preventDefault();
                 void submit(e.currentTarget);
@@ -545,6 +628,12 @@ export function SiteLog({
               className="grid gap-3 sm:grid-cols-2 border border-line rounded-xl p-4"
             >
               <strong className="sm:col-span-2">
+                {actual && (
+                  <small className="block font-normal">
+                    Text draft saved on this device. Add photos and signatures
+                    before submitting.
+                  </small>
+                )}
                 {labels[kind]} ·{" "}
                 {kind === "Code" ? "Office only" : "Shared with assigned crew"}
               </strong>

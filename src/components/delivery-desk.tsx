@@ -472,7 +472,7 @@ function Editor({
                     .filter(({ w }) => !x.wo || String(w.id) === x.wo)
                     .map(({ w, m }) => (
                       <option key={w.id + "-" + m.id} value={w.id + "-" + m.id}>
-                        #{w.id} · {m.item} · {m.orderRef || ("Material " + m.id)}
+                        #{w.id} · {m.item} · {m.orderRef || "Material " + m.id}
                       </option>
                     ))}
                 </select>
@@ -708,12 +708,41 @@ export function DeliveryDesk({ project: p, jobs, open }: Props) {
         )
         .map((m) => ({ w, m })),
     );
-  const source=Number(useSearchParams().get("source"));
-  useEffect(()=>{if(!source)return;let active=true;import("@/lib/api").then(a=>a.siteLog(p.id)).then(({events})=>{
-    if(!active)return;const e=events.find(x=>x.root===source&&x.kind==="Reference");if(!e)return;
-    const w=jobs.find(w=>w.id===e.wo),m=w?.materials.find(m=>e.ref==="WO"+e.wo+"-"+m.id)
-    set({...blank("Equipment"),title:e.subject,wo:String(e.wo),material:m?String(m.id):"",party:m?.vendor||"",po:m?.orderRef||"",eta:m?.eta||"",notes:e.details,owner:String(p.ownerId||me)})
-  }).catch(()=>{if(active)error("Could not load the source record.")});return()=>{active=false}},[source,p.id])
+  const source = Number(useSearchParams().get("source"));
+  const preparedSource = useRef("");
+  useEffect(() => {
+    if (!source || preparedSource.current === p.id + "-" + source) return;
+    let active = true;
+    import("@/lib/api")
+      .then((a) => a.siteLog(p.id))
+      .then(({ events }) => {
+        if (!active) return;
+        const e = events.find(
+          (x) => x.root === source && x.kind === "Reference",
+        );
+        if (!e) return;
+        const w = jobs.find((w) => w.id === e.wo),
+          m = w?.materials.find((m) => e.ref === "WO" + e.wo + "-" + m.id);
+        preparedSource.current = p.id + "-" + source;
+        set({
+          ...blank("Equipment"),
+          title: e.subject,
+          wo: String(e.wo),
+          material: m ? String(m.id) : "",
+          party: m?.vendor || "",
+          po: m?.orderRef || "",
+          eta: m?.eta || "",
+          notes: e.details,
+          owner: String(p.ownerId || me),
+        });
+      })
+      .catch(() => {
+        if (active) error("Could not load the source record.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [source, p.id, jobs, me, p.ownerId]);
   const focus = useSearchParams().get("focus");
   const used = useRef("");
   useEffect(() => {
@@ -777,7 +806,11 @@ export function DeliveryDesk({ project: p, jobs, open }: Props) {
         [x.kind === "Warranty" ? "Warranty starts" : "Startup", x.startup],
       ].flatMap(([name, date]) => (date ? [{ x, name, date }] : [])),
     )
-    .concat(actions.filter(({x})=>x.kind==="Equipment").map(({x,date,task})=>({x,date,name:task})))
+    .concat(
+      actions
+        .filter(({ x }) => x.kind === "Equipment")
+        .map(({ x, date, task }) => ({ x, date, name: task })),
+    )
     .sort((a, b) => order(a.date, b.date));
   async function review() {
     answer("Reviewing dates…");
@@ -1068,15 +1101,51 @@ export function DeliveryDesk({ project: p, jobs, open }: Props) {
             )}
             {incoming.length > 0 && (
               <details className="rounded-lg border border-line p-3">
-                <summary className="cursor-pointer">Equipment tracker · {incoming.length} open · {incoming.filter(x=>!x.eta).length} missing ETA · {incoming.filter(x=>x.eta && x.required && x.eta>x.required).length} after site date</summary>
-                {incoming.map(x=>{
-                  const next=nextAction(x,today);
-                  const release=x.required && Number(x.lead)>0 ? shift(x.required,-Math.min(3650,Math.ceil(Number(x.lead)))):null;
-                  return <button key={x.id} onClick={()=>set(x)} className="block w-full border-t border-line py-3 text-left">
-                    <strong className="text-primary">{x.title}</strong> · {owner(x) || "Unassigned"}
-                    <span className="block">Needed {x.required || "—"} · Order by {release || "—"} · {x.confirmed?"Confirmed":"Estimated"} ETA {x.eta || "unknown"}</span>
-                    {next && <span className="block" style={{color:next.date<today?"var(--danger)":undefined}}>{next.task} · {next.date}</span>}
-                  </button>
+                <summary className="cursor-pointer">
+                  Equipment tracker · {incoming.length} open ·{" "}
+                  {incoming.filter((x) => !x.eta).length} missing ETA ·{" "}
+                  {
+                    incoming.filter(
+                      (x) => x.eta && x.required && x.eta > x.required,
+                    ).length
+                  }{" "}
+                  after site date
+                </summary>
+                {incoming.map((x) => {
+                  const next = nextAction(x, today);
+                  const release =
+                    x.required && Number(x.lead) > 0
+                      ? shift(
+                          x.required,
+                          -Math.min(3650, Math.ceil(Number(x.lead))),
+                        )
+                      : null;
+                  return (
+                    <button
+                      key={x.id}
+                      onClick={() => set(x)}
+                      className="block w-full border-t border-line py-3 text-left"
+                    >
+                      <strong className="text-primary">{x.title}</strong> ·{" "}
+                      {owner(x) || "Unassigned"}
+                      <span className="block">
+                        Needed {x.required || "—"} · Order by {release || "—"} ·{" "}
+                        {x.confirmed ? "Confirmed" : "Estimated"} ETA{" "}
+                        {x.eta || "unknown"}
+                      </span>
+                      {next && (
+                        <span
+                          className="block"
+                          style={{
+                            color:
+                              next.date < today ? "var(--danger)" : undefined,
+                          }}
+                        >
+                          {next.task} · {next.date}
+                        </span>
+                      )}
+                    </button>
+                  );
                 })}
               </details>
             )}

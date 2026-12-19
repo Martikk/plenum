@@ -39,7 +39,7 @@ export function PurchaseHistory({ scope, project }: { scope: string;project:stri
       clearTimeout(timer);
       abort.abort();
     };
-  }, [scope, q, mode, page, reload]);
+  }, [scope, project, q, mode, page, reload]);
   const customer = mode === "customer";
   return (
     <section className="card p-4 space-y-3">

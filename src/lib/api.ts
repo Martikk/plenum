@@ -953,5 +953,5 @@ export const progressApi={
 }
 
 export type SiteRecord={witness?:string;sign?:string;id:number;root:number;wo:number;kind:string;stage:string;subject:string;date:string;due:string;details:string;owner:string;ref:string;url:string;hours:string;qty:string;photo:string;at:string;by?:number;note:string}
-export const siteLog=(id:number,preview=false)=>call<{jobs:number[];events:SiteRecord[];version:number}>("/api/siteworks/"+id+(preview?"?field=1":""))
+export const siteLog=(id:number,preview=false)=>call<{jobs:number[];visits?:{wo:number;address:string;start?:string;end?:string;status:string}[];events:SiteRecord[];version:number}>("/api/siteworks/"+id+(preview?"?field=1":""))
 export const recordSite=(id:number,b:object)=>call<{id:number}>("/api/siteworks/"+id,{method:"POST",body:JSON.stringify(b)})

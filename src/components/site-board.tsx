@@ -319,7 +319,7 @@ function FieldSite({
         <h1 className="text-2xl font-semibold">{p.name}</h1>
         <p>
           Project lead · {l.person(p.ownerId)?.name || "Unassigned"} ·{" "}
-          {open.length} open jobs · {holds.length} on hold
+          {open.length} open {open.length===1?"job":"jobs"} · {holds.length} on hold
         </p>
       </header>
       {jobs.length !== p.woIds.length && (

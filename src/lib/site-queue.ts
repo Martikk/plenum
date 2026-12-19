@@ -56,17 +56,25 @@ let sending: Promise<void> | undefined;
 export function transmit(scope: string) {
   if (sending) return sending;
   sending = (async () => {
+    const blocked: string[] = [];
     for (const entry of await pending(scope)) {
-      if (!scope || scope !== fieldScope()) break;
-      const log = await siteLog(entry.site);
-      if (scope !== fieldScope()) break;
-      // New reports append to current history. Status changes retain their original version.
-      await recordSite(entry.site, {
-        ...entry.body,
-        version: entry.body.root ? entry.body.version : log.version,
-      });
-      await storage((s) => s.delete(entry.key));
+      try {
+        if (!scope || scope !== fieldScope()) break;
+        const log = await siteLog(entry.site);
+        if (scope !== fieldScope()) break;
+        // New reports append to current history. Status changes retain their original version.
+        await recordSite(entry.site, {
+          ...entry.body,
+          version: entry.body.root ? entry.body.version : log.version,
+        });
+        await storage((s) => s.delete(entry.key));
+      } catch (err) {
+        const code = (err as { status?: number }).status;
+        if (!code || code === 401) throw err;
+        blocked.push("Site " + entry.site + " · " + (err as Error).message);
+      }
     }
+    if (blocked.length) throw Error(blocked.join(" / "));
   })().finally(() => {
     sending = undefined;
   });
