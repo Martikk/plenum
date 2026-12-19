@@ -55,7 +55,7 @@ export function PortfolioReview() {
         <h3 className="font-semibold">Project financial review</h3>
         <span className="text-sm">
           {included.length} of {projects.length} projects in totals ·{" "}
-          {projects.filter((x) => x.q.hold && !x.q.empty).length} need checks
+          {projects.filter((x) => x.q.hold && !x.q.empty).length} need checks · {projects.filter(x => x.q.empty).length} without work orders
         </span>
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -75,7 +75,7 @@ export function PortfolioReview() {
       </div>
       <details>
         <summary className="cursor-pointer text-sm text-primary">
-          Review {losses.length} losses and outstanding cost checks
+          Review {losses.length} {losses.length === 1 ? "loss" : "losses"} and outstanding cost checks
         </summary>
         <p className="text-sm text-ink-2 my-2">
           Totals include only projects that pass cost checks, including

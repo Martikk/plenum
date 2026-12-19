@@ -557,8 +557,8 @@ export default function Finance({
             shared jobs manually. The original import stays intact.
           </p>
           {audit.length>0&&<details className="py-2">
-            <summary className="cursor-pointer">Payroll coverage · {audit.filter(x=>x.unrated||x.undated||x.missing).length} projects need records</summary>
-            <p>Approved rates are matched on the date worked. Imported hours remain on their original ledger. Shared jobs can appear in several rows.</p>
+            <summary className="cursor-pointer">Payroll coverage · {audit.filter(x=>x.unrated||x.undated||x.missing).length} projects with missing jobs or gaps in non-imported time</summary>
+            <p>Approved rates are matched on the date worked. Imported time is checked separately. Work orders with imported labour exceptions across the workspace · {flags.filter(f => f.kind === "Labour").length}. Shared jobs can appear in several rows.</p>
             <div className="overflow-auto max-h-80"><table className="tbl"><thead><tr>{["Project","Covered hours","No rate","Undated","Imported","Jobs missing"].map(h=><th key={h}>{h}</th>)}</tr></thead>
             <tbody>{audit.map(x=><tr key={x.id}><td><a className="text-primary" href={"/projects?id="+x.id+"&view=Checks"}>{x.name}</a></td>
               {[x.covered,x.unrated,x.undated,x.imported].map((n,i)=><td key={i}>{n.toFixed(2)}</td>)}<td>{x.missing}</td></tr>)}</tbody></table></div>
