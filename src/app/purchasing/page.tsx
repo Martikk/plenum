@@ -38,7 +38,7 @@ function PurchasingDesk() {
   const s = useStore(); const L = useLookups(); const can = useCan();
   const [lateOnly, setLateOnly] = useState(false);
   const [tab, setTab] = useState<Tab>("order");
-  const [filters, setFilters] = useState({ search: "", project: "", tech: "", supplier: "", owner: "", cost: "" });
+  const [filters, setFilters] = useState({ search: "", project: useSearchParams().get("project")||"", tech: "", supplier: "", owner: "", cost: "" });
   useEffect(() => {
     const project = new URLSearchParams(window.location.search).get("project");
     const query = new URLSearchParams(window.location.search);
@@ -89,7 +89,7 @@ function PurchasingDesk() {
 
   return (
     <div className="space-y-4">
-      <PurchaseRegister rows={all}/>
+      <PurchaseRegister key={filters.project} project={filters.project} rows={filters.project?all.filter(r=>s.projects.find(p=>p.id===Number(filters.project))?.woIds.includes(r.w.id)):all}/>
       <PageHeader title="Purchasing" sub="Parts from order to supplier invoice: what to order, what's on the way (ETA), what's waiting for pickup, which supplier invoices still need matching, and bills ready for QuickBooks." />
       <div className="flex flex-wrap gap-2">
         <input className="field !w-60" type="search" aria-label="Search purchases" placeholder="WO, site, item, PO or invoice" value={filters.search} onChange={e => filter("search", e.target.value)} />

@@ -117,7 +117,9 @@ export function Manuals({ p }: { p: Project }) {
     </details>
   );
 }
-export function CompareDrawings() {
+export function CompareDrawings({
+  onPin,
+}: { onPin?: (value: string) => void } = {}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [files, set] = useState<File[]>([]),
     [page, num] = useState(1),
@@ -222,7 +224,33 @@ export function CompareDrawings() {
         Compare page
       </button>
       <p role="status">{msg}</p>
-      <canvas width={0} ref={canvas} className="max-w-full" />
+      {onPin && (
+        <p>
+          Click the compared sheet to prepare a deficiency at that position, or
+          enter a page and grid reference manually.
+        </p>
+      )}
+      <canvas
+        width={0}
+        ref={canvas}
+        className="max-w-full cursor-crosshair"
+        onClick={(e) => {
+          if (!onPin || !files[1]) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          onPin(
+            (
+              files[1].name.slice(0, 100) +
+              " · p." +
+              page +
+              " · X " +
+              Math.round(((e.clientX - r.x) / r.width) * 100) +
+              "% Y " +
+              Math.round(((e.clientY - r.y) / r.height) * 100) +
+              "% · "
+            ).slice(0, 150),
+          );
+        }}
+      />
     </details>
   );
 }

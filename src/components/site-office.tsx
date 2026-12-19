@@ -1,4 +1,7 @@
 "use client";
+import { Readiness } from "./project-lifecycle";
+import { LineReview } from "./line-review";
+import { RateReview } from "./report-schedule";
 import { useState, useEffect } from "react";
 import {
   incomingMail,
@@ -145,6 +148,8 @@ export function SiteOffice({
           </a>
         ))}
       </nav>
+      <RateReview id={p.id} gross={null} />
+      <LineReview p={p} jobs={jobs} records={records} save={save} />
       <h3 className="font-semibold">Work order costs · CAD</h3>
       <p>
         {r.profit == null || p.importedCosts
@@ -225,6 +230,7 @@ export function SiteOffice({
           </p>
         );
       })}
+      <Readiness p={p} />
       <h3 className="font-semibold">Labour by work type</h3>
       {jobs.map((w) => {
         const code = records.find(

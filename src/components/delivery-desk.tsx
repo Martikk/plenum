@@ -708,6 +708,12 @@ export function DeliveryDesk({ project: p, jobs, open }: Props) {
         )
         .map((m) => ({ w, m })),
     );
+  const source=Number(useSearchParams().get("source"));
+  useEffect(()=>{if(!source)return;let active=true;import("@/lib/api").then(a=>a.siteLog(p.id)).then(({events})=>{
+    if(!active)return;const e=events.find(x=>x.root===source&&x.kind==="Reference");if(!e)return;
+    const w=jobs.find(w=>w.id===e.wo),m=w?.materials.find(m=>e.ref==="WO"+e.wo+"-"+m.id)
+    set({...blank("Equipment"),title:e.subject,wo:String(e.wo),material:m?String(m.id):"",party:m?.vendor||"",po:m?.orderRef||"",eta:m?.eta||"",notes:e.details,owner:String(p.ownerId||me)})
+  }).catch(()=>{if(active)error("Could not load the source record.")});return()=>{active=false}},[source,p.id])
   const focus = useSearchParams().get("focus");
   const used = useRef("");
   useEffect(() => {

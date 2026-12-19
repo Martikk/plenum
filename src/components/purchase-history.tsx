@@ -5,7 +5,7 @@ import {RecordPreview} from "./record-preview";
 import { useEffect, useState } from "react";
 import { purchaseHistory, type PurchaseHistoryRow } from "@/lib/api";
 import { money2 } from "@/lib/logic";
-export function PurchaseHistory({ scope }: { scope: string }) {
+export function PurchaseHistory({ scope, project }: { scope: string;project:string }) {
   const [q, search] = useState(""),
     [mode, filter] = useState("all"),
     [page, go] = useState(0),
@@ -25,7 +25,7 @@ export function PurchaseHistory({ scope }: { scope: string }) {
     fail("");
     const timer = setTimeout(() => {
       purchaseHistory(
-        new URLSearchParams({ wo: scope, q, mode, page: String(page) }),
+        new URLSearchParams({ wo: scope, ...(project?{project}:{}), q, mode, page: String(page) }),
         abort.signal,
       )
         .then((r) => {
@@ -45,7 +45,7 @@ export function PurchaseHistory({ scope }: { scope: string }) {
     <section className="card p-4 space-y-3">
       <header className="flex flex-wrap justify-between items-center gap-2">
         <h2 className="font-semibold">
-          PO history · all dates {scope && "· WO #" + scope}
+          {project?"Project PO history":"All company PO history"} · all dates {scope && "· WO #" + scope}
         </h2>
         <button className="btn btn-sm" onClick={() => retry((n) => n + 1)}>
           Refresh history

@@ -3,7 +3,8 @@ import { Gantt } from "./gantt";
 import { schedule } from "@/lib/planning";
 
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { siteLog } from "@/lib/api";
+import { useEffect, useState } from "react";
 import { useStore, useLookups } from "@/lib/store";
 import { money2, ymd } from "@/lib/logic";
 import {
@@ -19,14 +20,52 @@ export function ProjectRegister({ project, edit }: Props) {
     L = useLookups();
   const entries = project.register ?? [];
   const requested = Number(useSearchParams().get("entry"));
+  const ticket = Number(useSearchParams().get("ticket"));
+  const [seed, prepare] = useState("");
+  const tag = "[T&M " + ticket + "]";
+  const existing = ticket
+    ? entries.find((x) => x.kind === "Change order" && x.text.includes(tag))
+    : undefined;
+  useEffect(() => {
+    if (edit && ticket && !existing)
+      siteLog(project.id)
+        .then(({ events }) => {
+          const x = events
+            .slice()
+            .reverse()
+            .find(
+              (x) =>
+                x.root === ticket &&
+                x.kind === "Extra" &&
+                x.stage === "Reviewed",
+            );
+          if (x)
+            prepare(
+              [
+                tag,
+                x.subject,
+                "WO #" + x.wo,
+                x.hours + " h",
+                x.owner,
+                x.details,
+              ]
+                .join(" · ")
+                .slice(0, 2000),
+            );
+        })
+        .catch(() => prepare(""));
+  }, [project.id, ticket, edit, existing]);
   const focused = entries.find((item) => item.id === requested);
   const [kind, setKind] = useState<ProjectItem["kind"]>(
-    focused?.kind ??
-      entries
-        .filter((x) => ["Open", "Submitted"].includes(x.state))
-        .sort((a, b) => (a.due || "z").localeCompare(b.due || "z"))[0]?.kind ??
-      entries[0]?.kind ??
-      "Change order",
+    ticket
+      ? "Change order"
+      : (focused?.kind ??
+          entries
+            .filter((x) => ["Open", "Submitted"].includes(x.state))
+            .sort((a, b) => (a.due || "z").localeCompare(b.due || "z"))[0]
+            ?.kind ??
+          entries[0]?.kind ??
+          "Change order"),
   );
   const rows = entries.filter((x) => x.kind === kind);
   if (focused)
@@ -44,6 +83,7 @@ export function ProjectRegister({ project, edit }: Props) {
       <div className="flex gap-2 items-center flex-wrap">
         <select
           className="field !w-52"
+          disabled={!!ticket}
           aria-label="Register category"
           value={kind}
           onChange={(e) => setKind(e.target.value as ProjectItem["kind"])}
@@ -62,7 +102,17 @@ export function ProjectRegister({ project, edit }: Props) {
           Financials. No invoice is sent automatically.
         </p>
       )}
-      {edit && entries.length < 1000 && (
+      {existing && (
+        <p role="status">
+          Ticket already linked to change #{existing.id} · {existing.state}
+        </p>
+      )}
+      {ticket > 0 && !existing && !seed && (
+        <p>
+          Check the reviewed ticket in the site log before creating a change.
+        </p>
+      )}
+      {edit && (!ticket || (!existing && seed)) && entries.length < 1000 && (
         <form
           key={kind}
           className="space-y-2"
@@ -70,7 +120,7 @@ export function ProjectRegister({ project, edit }: Props) {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
             const text = String(f.get("text")).trim();
-            if (!text) return;
+            if (!text || (ticket && !text.includes(tag))) return;
             const row: ProjectItem = {
               id: Math.max(0, ...entries.map((x) => x.id)) + 1,
               kind,
@@ -86,6 +136,7 @@ export function ProjectRegister({ project, edit }: Props) {
           }}
         >
           <textarea
+            defaultValue={seed}
             name="text"
             required
             maxLength={2000}

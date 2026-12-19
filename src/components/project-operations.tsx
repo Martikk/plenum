@@ -1,4 +1,5 @@
 "use client";
+import { Decisions } from "./project-decisions";
 import { SiteLog } from "./site-log";
 import { useSearchParams } from "next/navigation";
 import { DeliveryDesk } from "./delivery-desk";
@@ -37,7 +38,14 @@ export function ProjectOperations({
   const param = useSearchParams().get("view");
   const groups: Record<string, string[]> = edit
     ? {
-        Overview: ["Overview", "Follow-ups", "Reports", "Activity"],
+        Overview: [
+          "Overview",
+          "Delivery",
+          "Performance",
+          "Follow-ups",
+          "Reports",
+          "Activity",
+        ],
         Work: [
           "Schedule",
           "Timeline",
@@ -63,8 +71,14 @@ export function ProjectOperations({
       : edit
         ? "Overview"
         : "Schedule";
-  const [view, setView] = useState(initial);
-  useEffect(() => setView(initial), [initial, project.id]);
+  const view = initial;
+  function setView(name: string) {
+    const url = new URL(location.href);
+    url.searchParams.set("view", name);
+    for (const key of ["ticket", "entry", "panel", "source", "focus", "record"])
+      url.searchParams.delete(key);
+    history.pushState(null, "", url);
+  }
   const activeGroup =
     Object.keys(groups).find((k) => groups[k].includes(view)) ||
     Object.keys(groups)[0];
@@ -146,7 +160,21 @@ export function ProjectOperations({
           ))}
         </nav>
       )}
-      {view!=="Tasks" && tasks.some(t=>!t.done&&t.text.startsWith("Site blocker · "))&&<button className="review-note block w-full text-left" onClick={()=>setView("Tasks")}>Review open site blockers ({tasks.filter(t=>!t.done&&t.text.startsWith("Site blocker · ")).length}) →</button>}
+      {view !== "Tasks" &&
+        tasks.some((t) => !t.done && t.text.startsWith("Site blocker · ")) && (
+          <button
+            className="review-note block w-full text-left"
+            onClick={() => setView("Tasks")}
+          >
+            Review open site blockers (
+            {
+              tasks.filter(
+                (t) => !t.done && t.text.startsWith("Site blocker · "),
+              ).length
+            }
+            ) →
+          </button>
+        )}
       {edit && view === "Overview" && (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2 items-center justify-between">
@@ -164,73 +192,86 @@ export function ProjectOperations({
               </Link>
             )}
           </div>
-          <DeliveryDesk
-            key={project.id}
-            project={project}
-            jobs={jobs}
-            open={setView}
-          />
-          <Brief project={project} jobs={jobs} open={setView} />
-          <ProjectInsights project={project} open={setView} />
-          <div className="divide-y divide-line">
-            {[
-              ["Schedule", visits.length + " scheduled visits", "Plan visits"],
-              [
-                "Procurement",
-                parts.length + " open purchase lines",
-                "Review parts",
-              ],
-              [
-                "Tasks",
-                tasks.filter((t) => !t.done).length + " open tasks",
-                "Assign work",
-              ],
-              ["Financials", bills.length + " invoices", "Review finances"],
-              [
-                "Handover",
-                profiles.length
-                  ? profiles.length +
-                    " profiles · " +
-                    visitsPM.length +
-                    " visits"
-                  : project.handover
-                    ? "Ready for handover"
-                    : "No maintenance plan",
-                "Manage maintenance",
-              ],
-            ].map(([key, detail, action]) => (
-              <button
-                key={key}
-                className="flow-row"
-                onClick={() => setView(key)}
+          <Decisions key={project.id} p={project} jobs={jobs} />
+          <details>
+            <summary className="cursor-pointer text-primary py-2">
+              Project briefing and linked records
+            </summary>
+            <Brief project={project} jobs={jobs} open={setView} />
+            <div className="divide-y divide-line">
+              {[
+                [
+                  "Schedule",
+                  visits.length + " scheduled visits",
+                  "Plan visits",
+                ],
+                [
+                  "Procurement",
+                  parts.length + " open purchase lines",
+                  "Review parts",
+                ],
+                [
+                  "Tasks",
+                  tasks.filter((t) => !t.done).length + " open tasks",
+                  "Assign work",
+                ],
+                ["Financials", bills.length + " invoices", "Review finances"],
+                [
+                  "Handover",
+                  profiles.length
+                    ? profiles.length +
+                      " profiles · " +
+                      visitsPM.length +
+                      " visits"
+                    : project.handover
+                      ? "Ready for handover"
+                      : "No maintenance plan",
+                  "Manage maintenance",
+                ],
+              ].map(([key, detail, action]) => (
+                <button
+                  key={key}
+                  className="flow-row"
+                  onClick={() => setView(key)}
+                >
+                  <span>{detail}</span>
+                  <span className="text-primary">{action} →</span>
+                </button>
+              ))}
+            </div>
+            {jobs
+              .filter((w) => w.kind === "QO")
+              .map((w) => (
+                <Link
+                  className="block text-primary"
+                  key={w.id}
+                  href={href(w.id)}
+                >
+                  Quote #{w.id} · {w.quoteStatus}
+                </Link>
+              ))}
+            {bills.map((i) => (
+              <Link
+                key={i.id}
+                className="block text-primary"
+                href={"/invoices?open=" + i.id}
               >
-                <span>{detail}</span>
-                <span className="text-primary">{action} →</span>
-              </button>
-            ))}
-          </div>
-          {jobs
-            .filter((w) => w.kind === "QO")
-            .map((w) => (
-              <Link className="block text-primary" key={w.id} href={href(w.id)}>
-                Quote #{w.id} · {w.quoteStatus}
+                Invoice #{i.id} · {i.status} · WO #{i.woId}
               </Link>
             ))}
-          {bills.map((i) => (
-            <Link
-              key={i.id}
-              className="block text-primary"
-              href={"/invoices?open=" + i.id}
-            >
-              Invoice #{i.id} · {i.status} · WO #{i.woId}
-            </Link>
-          ))}
-          {visitsPM.map((w) => (
-            <Link key={w.id} className="block text-primary" href={href(w.id)}>
-              Maintenance #{w.id} · {w.pmPeriod}
-            </Link>
-          ))}
+            {visitsPM.map((w) => (
+              <Link key={w.id} className="block text-primary" href={href(w.id)}>
+                Maintenance #{w.id} · {w.pmPeriod}
+              </Link>
+            ))}
+          </details>
         </div>
+      )}
+      {edit && view === "Delivery" && (
+        <DeliveryDesk project={project} jobs={jobs} open={setView} />
+      )}
+      {edit && view === "Performance" && (
+        <ProjectInsights project={project} open={setView} />
       )}
       {jobs.length < project.woIds.length && (
         <p role="status">
@@ -262,7 +303,14 @@ export function ProjectOperations({
         <SharedOffice scope={"Project " + project.id} />
       )}
       {edit && view === "Reports" && <ProgressReport project={project} />}
-      {edit && view==="Site" && <SiteLog key={project.id} id={project.id} project={project} jobs={jobs}/>}
+      {edit && view === "Site" && (
+        <SiteLog
+          key={project.id}
+          id={project.id}
+          project={project}
+          jobs={jobs}
+        />
+      )}
       {edit && view === "Subtrades" && <Trades project={project} jobs={jobs} />}
       {edit && (view === "Follow-ups" || view === "O&M") && (
         <FollowUps

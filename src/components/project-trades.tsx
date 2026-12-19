@@ -25,7 +25,9 @@ export function Trades({
   const rows = p.trades || [],
     s = useStore(),
     L = useLookups(),
-    today = new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Vancouver"}).format(new Date());
+    today = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "America/Vancouver",
+    }).format(new Date());
   const [form, edit] = useState<Partial<Trade> | null>(null),
     [busy, set] = useState(false),
     [error, fail] = useState(""),
@@ -34,17 +36,25 @@ export function Trades({
   const [kind, select] = useState("All");
   const actual = source.filter((x) => !x.quote);
   const missing = actual.filter((x) => x.m.qty !== 0 && !x.m.unitCost);
-  const contractors=new Map<string,{actual:number;estimate:number;bills:Set<string>;missing:number}>();
-  for(const {m,quote} of source){
-    const vendor=m.vendor?.trim()||"Unknown vendor";
-    const summary=contractors.get(vendor)||{actual:0,estimate:0,bills:new Set<string>(),missing:0};
-    if(quote)summary.estimate++;
-    else{
+  const contractors = new Map<
+    string,
+    { actual: number; estimate: number; bills: Set<string>; missing: number }
+  >();
+  for (const { m, quote } of source) {
+    const vendor = m.vendor?.trim() || "Unknown vendor";
+    const summary = contractors.get(vendor) || {
+      actual: 0,
+      estimate: 0,
+      bills: new Set<string>(),
+      missing: 0,
+    };
+    if (quote) summary.estimate++;
+    else {
       summary.actual++;
-      if(m.vendorInvoice?.trim())summary.bills.add(m.vendorInvoice.trim());
-      if(m.qty!==0&&!m.unitCost)summary.missing++;
+      if (m.vendorInvoice?.trim()) summary.bills.add(m.vendorInvoice.trim());
+      if (m.qty !== 0 && !m.unitCost) summary.missing++;
     }
-    contractors.set(vendor,summary);
+    contractors.set(vendor, summary);
   }
   const filtered = source
     .filter(
@@ -57,7 +67,13 @@ export function Trades({
             : missing.includes(x)),
     )
     .filter(({ wo, m }) =>
-      [wo, m.item, m.vendor?.trim()||"Unknown vendor", m.vendorInvoice, m.orderRef]
+      [
+        wo,
+        m.item,
+        m.vendor?.trim() || "Unknown vendor",
+        m.vendorInvoice,
+        m.orderRef,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(q.trim().toLowerCase()),
@@ -97,6 +113,57 @@ export function Trades({
       <Link href="/projects?desk=Subtrades" className="text-primary">
         All project subtrades →
       </Link>
+      {!form && actual.length > 0 && (
+        <details open={!rows.length}>
+          <summary className="cursor-pointer font-semibold">
+            Review package candidates · actual lines by company
+          </summary>
+          <p className="text-sm text-ink-2">
+            Select a company to prepare a draft. Verify the scope, split
+            unrelated lines and choose an owner before saving.
+          </p>
+          <div className="grid gap-1 md:grid-cols-2">
+            {Array.from(contractors)
+              .filter(
+                ([v, a]) =>
+                  a.actual &&
+                  v !== "Unknown vendor" &&
+                  !rows.some((t) => key(t.vendor) === key(v)),
+              )
+              .map(([v, a]) => {
+                const matches = actual.filter((x) => x.m.vendor?.trim() === v);
+                return (
+                  <button
+                    key={v}
+                    className="flex justify-between gap-2 text-left p-3 border-b border-line hover:text-primary"
+                    onClick={() => {
+                      edit({
+                        vendor: v,
+                        scope: Array.from(
+                          new Set(matches.map((x) => x.m.item.trim())),
+                        )
+                          .join(" · ")
+                          .slice(0, 240),
+                        next: "Confirm scope and quotation",
+                        wo: matches.every((x) => x.wo === matches[0].wo)
+                          ? matches[0].wo
+                          : undefined,
+                      });
+                      requestAnimationFrame(() =>
+                        document
+                          .getElementById("trade-start")
+                          ?.scrollIntoView(),
+                      );
+                    }}
+                  >
+                    <strong>{v}</strong>
+                    <span>{a.actual} lines · Draft →</span>
+                  </button>
+                );
+              })}
+          </div>
+        </details>
+      )}
       {!rows.length && source.length > 0 && (
         <p className="review-note">
           The job records below have not been organized into packages. Choose a
@@ -251,14 +318,36 @@ export function Trades({
           </div>
         </form>
       )}
-      {!!contractors.size&&<details className="rounded-lg border border-line p-3">
-        <summary className="cursor-pointer">Companies on linked lines · {contractors.size} groups</summary>
-        <div className="max-h-72 overflow-auto">{Array.from(contractors).sort(([a],[b])=>a.localeCompare(b)).map(([vendor,x])=><button key={vendor} className="block w-full border-t border-line text-left py-3" onClick={()=>{select("All");find(vendor);document.getElementById("find-trade")?.focus()}}>
-          <strong className="text-primary">{vendor} →</strong>
-          <span className="block">{x.actual} actual · {x.estimate} estimate · {x.bills.size} bill references · {x.missing} actuals to price</span>
-        </button>)}</div>
-      </details>}
-      <input id="find-trade"
+      {!!contractors.size && (
+        <details className="rounded-lg border border-line p-3">
+          <summary className="cursor-pointer">
+            Companies on linked lines · {contractors.size} groups
+          </summary>
+          <div className="max-h-72 overflow-auto">
+            {Array.from(contractors)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([vendor, x]) => (
+                <button
+                  key={vendor}
+                  className="block w-full border-t border-line text-left py-3"
+                  onClick={() => {
+                    select("All");
+                    find(vendor);
+                    document.getElementById("find-trade")?.focus();
+                  }}
+                >
+                  <strong className="text-primary">{vendor} →</strong>
+                  <span className="block">
+                    {x.actual} actual · {x.estimate} estimate · {x.bills.size}{" "}
+                    bill references · {x.missing} actuals to price
+                  </span>
+                </button>
+              ))}
+          </div>
+        </details>
+      )}
+      <input
+        id="find-trade"
         type="search"
         aria-label="Find subtrade"
         className="field"

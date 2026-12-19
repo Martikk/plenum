@@ -26,9 +26,11 @@ import type { MaterialEntry, WorkOrder } from "@/lib/types";
 
 export function PurchaseDialog({
   w,
+  initial,
   line,
 }: {
   w: WorkOrder;
+  initial?: {item:string;quantity:string;price:string}[];
   line?: MaterialEntry;
 }) {
   const [open, set] = useState(false);
@@ -52,28 +54,30 @@ export function PurchaseDialog({
         ) : (
           <>
             <Plus size={15} />
-            Create PO
+            {initial?"Review PO draft":"Create PO"}
           </>
         )}
       </button>
-      {open && <Editor w={w} line={line} close={() => set(false)} />}
+      {open && <Editor initial={initial} w={w} line={line} close={() => set(false)} />}
     </>
   );
 }
 function Editor({
+  initial,
   w,
   line,
   close,
 }: {
   w: WorkOrder;
   line?: MaterialEntry;
+  initial?:{item:string;quantity:string;price:string}[];
   close: () => void;
 }) {
   const el = useRef<HTMLDialogElement>(null);
   const s = useStore(),
     sync = useSync();
   const [vendor, setVendor] = useState(line?.vendor || ""),
-    [rows, setRows] = useState([emptyLine()]),
+    [rows, setRows] = useState(initial??[emptyLine()]),
     [ref, setRef] = useState(line ? poNumber(line) : "");
   const [busy, lock] = useState(false),
     [error, fail] = useState(""),

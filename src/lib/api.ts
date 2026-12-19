@@ -78,8 +78,9 @@ async function call<T>(path: string, init: RequestInit = {}, retried = false): P
 }
 
 type SessionUser = { email: string; role: Role; mustChange?: boolean };
+function clearField(){localStorage.removeItem("dv-field-scope");localStorage.removeItem("dv-field-session")}
 function startSession(r: { token: string; user: SessionUser; refreshToken?: string }) {
-  const previous=storedUser()
+  clearField();const previous=storedUser()
   if(previous?.email!==r.user.email){
     localStorage.removeItem("plenum-demo-v1")
     localStorage.removeItem("plenum-device-owner")
@@ -161,6 +162,7 @@ export const devices = {
 };
 
 export function logout() {
+  clearField();
   // Signing out forgets this device on the server too (best effort: works offline as a local sign-out).
   const rt = getRefresh(); const did = rt ? Number(rt.split(".")[0]) : 0;
   if (did && getToken()) fetch(`${API_URL}/api/me/devices/${did}`, { method: "DELETE", headers: { authorization: `Bearer ${getToken()}` }, keepalive: true }).catch(() => {});
@@ -194,7 +196,9 @@ async function pullOnce(background:boolean,startup:boolean){
     const timeout=typeof AbortSignal.timeout==="function"?AbortSignal.timeout(180000):undefined
     const preview = startup && sameDevice && cached?.scope ? (reuse?"":"&revision=refresh")+"&preview="+encodeURIComponent(cached.scope) : "";
     data = await call<Record<string, unknown>>("/api/bootstrap?delta=1"+(reuse?"&revision="+encodeURIComponent(cached!.revision!):"")+preview,{signal:timeout});
-    if(data.foreman){useSync.getState().set({fieldSites:data.sites as SyncState["fieldSites"],user:useSync.getState().user??storedUser(),ready:true,must2fa:!!data.must2fa,offline:false});return}
+    if(data.foreman){
+      if(data.fieldScope&&!data.must2fa){localStorage.setItem("dv-field-scope",String(data.fieldScope));localStorage.setItem("dv-field-session",JSON.stringify({email:storedUser()?.email,sites:data.sites,expires:Date.now()+12*3600000}))}else clearField()
+      useSync.getState().set({fieldSites:data.sites as SyncState["fieldSites"],user:useSync.getState().user??storedUser(),ready:true,must2fa:!!data.must2fa,offline:false});return}
     if(data.patch){
       const state=useStore.getState();
       if(!reuse||cached!==state.deviceSync||seq!==saveSeq||cached.email!==storedUser()?.email||
@@ -228,6 +232,11 @@ async function pullOnce(background:boolean,startup:boolean){
     if (background && (seq !== saveSeq || useSync.getState().pending > 0 || useSync.getState().failed.length > 0)) return;
   }
   catch (e) {
+    if((e as ApiError).status===0&&getToken()&&localStorage.getItem("dv-field-scope")){
+      const snapshot=JSON.parse(localStorage.getItem("dv-field-session")||"null")
+      if(snapshot&&snapshot.email===storedUser()?.email&&Date.now()<snapshot.expires){useSync.getState().set({fieldSites:snapshot.sites,user:storedUser(),ready:true,offline:true});return}
+      throw e
+    }
     // Offline at start: work from what this device already has.
     if ((e as ApiError).status === 0 && deviceTenant() && useStore.getState().deviceSync?.tenant===deviceTenant()?.id && useStore.getState().deviceSync?.email===storedUser()?.email) {
       // The device copy is the last state synced from the server (edits already queued keep their own base).
@@ -943,6 +952,6 @@ export const progressApi={
  rates:(id:number)=>call<RateEvidence[]>("/api/projects/"+id+"/cost-review")
 }
 
-export type SiteRecord={id:number;root:number;wo:number;kind:string;stage:string;subject:string;date:string;due:string;details:string;owner:string;ref:string;url:string;hours:string;qty:string;photo:string;at:string;by?:number;note:string}
+export type SiteRecord={witness?:string;sign?:string;id:number;root:number;wo:number;kind:string;stage:string;subject:string;date:string;due:string;details:string;owner:string;ref:string;url:string;hours:string;qty:string;photo:string;at:string;by?:number;note:string}
 export const siteLog=(id:number,preview=false)=>call<{jobs:number[];events:SiteRecord[];version:number}>("/api/siteworks/"+id+(preview?"?field=1":""))
 export const recordSite=(id:number,b:object)=>call<{id:number}>("/api/siteworks/"+id,{method:"POST",body:JSON.stringify(b)})

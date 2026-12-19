@@ -3,6 +3,17 @@ import { useState, useEffect, useCallback } from "react";
 import { siteLog, recordSite, logout, type SiteRecord } from "@/lib/api";
 import { ymd } from "@/lib/logic";
 import type { Project, WorkOrder } from "@/lib/types";
+import {
+  fieldScope,
+  cacheSite,
+  readCache,
+  pending,
+  enqueue,
+  transmit,
+} from "@/lib/site-queue";
+import { PurchaseDialog } from "./po-draft";
+import { CompareDrawings } from "./project-tools";
+import { TicketSign } from "./field-ticket";
 import { SiteOffice } from "./site-office";
 
 const advance: Record<string, string> = {
@@ -26,6 +37,7 @@ const advance: Record<string, string> = {
   "On site": "Complete",
 };
 const labels: Record<string, string> = {
+  Extra: "T&M ticket",
   Daily: "Daily report",
   Request: "Material request",
   Deficiency: "Deficiency",
@@ -39,13 +51,17 @@ const labels: Record<string, string> = {
   Source: "Office source",
   Reference: "Site reference",
 };
-const today = () => ymd(new Date());
+const today = () =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Vancouver" }).format(
+    new Date(),
+  );
 function offset(days: number) {
-  const d = new Date();
+  const d = new Date(today() + "T12:00:00");
   d.setDate(d.getDate() + days);
   return ymd(d);
 }
 function next(x: SiteRecord) {
+  if (x.kind === "Extra" && x.stage === "Reviewed") return "Linked to change";
   if (x.kind === "Drawing") return x.stage === "Issued" ? "Withdrawn" : "";
   if (x.kind === "Plan") return x.stage === "Scheduled" ? "Complete" : "";
   if (x.kind === "Request" && x.stage === "Delivered") return "";
@@ -57,9 +73,10 @@ export function FieldHome({
 }: {
   sites: { id: number; name: string }[];
 }) {
-  const [id, set] = useState(sites[0]?.id);
+  const [selected, set] = useState(sites[0]?.id);
+  const id = sites.some((x) => x.id === selected) ? selected : sites[0]?.id;
   return (
-    <main className="h-dvh overflow-auto bg-surface p-4">
+    <main className="dv-field h-dvh overflow-auto bg-surface p-4">
       <div className="max-w-4xl mx-auto space-y-4">
         <div className="flex items-center justify-between">
           <strong>Drevark · Foreman</strong>
@@ -106,17 +123,77 @@ export function SiteLog({
   field?: boolean;
   preview?: boolean;
 }) {
+  const actual = field && !preview;
+  const [count, queued] = useState(0),
+    [offline, disconnected] = useState(false);
   const [data, set] = useState<Log>(),
     [err, error] = useState(""),
     [busy, lock] = useState(false),
-    [tab, show] = useState("Overview"),
+    [tab, setTab] = useState("Overview"),
     [kind, choose] = useState(""),
-    [filter, search] = useState("");
+    [filter, search] = useState(""),
+    [pin, mark] = useState("");
+  const [focus, focusOn] = useState(0);
+  function show(tab: string) {
+    setTab(tab);
+    focusOn(0);
+    const url = new URL(location.href);
+    url.searchParams.set("panel", tab);
+    url.searchParams.delete("record");
+    history.pushState(null, "", url);
+  }
+  useEffect(() => {
+    const read = () => {
+      const params = new URL(location.href).searchParams;
+      const t = params.get("panel") || "";
+      setTab(
+        [
+          "Overview",
+          "3 weeks",
+          "Drawings",
+          "Log",
+          ...(field ? [] : ["Controls"]),
+        ].includes(t)
+          ? t
+          : "Overview",
+      );
+      focusOn(Number(params.get("record") || 0));
+    };
+    read();
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
+  }, [field, id]);
   const refresh = useCallback(async () => {
     error("");
     try {
-      set(await siteLog(id, preview));
+      const scope = fieldScope();
+      if (actual && scope) {
+        const update = async () => queued((await pending(scope)).length);
+        await update();
+        if (navigator.onLine)
+          try {
+            await transmit(scope);
+            await update();
+          } catch (e) {
+            error("Pending on device · " + (e as Error).message);
+          }
+      }
+      const result = await siteLog(id, preview);
+      set(result);
+      disconnected(false);
+      if (actual && scope)
+        await cacheSite(scope, id, result).catch(() =>
+          error("Could not cache this site offline."),
+        );
     } catch (e) {
+      if (actual && (e as { status?: number }).status === 0) {
+        const cache = await readCache(fieldScope(), id).catch(() => undefined);
+        if (cache) {
+          set(cache);
+          disconnected(true);
+          return;
+        }
+      }
       set(undefined);
       error(
         navigator.onLine
@@ -124,10 +201,18 @@ export function SiteLog({
           : "Offline. Site log needs a connection. Keep this page open and retry.",
       );
     }
-  }, [id, preview]);
+  }, [id, preview, actual]);
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+    if (!actual) return;
+    const down = () => disconnected(true);
+    window.addEventListener("online", refresh);
+    window.addEventListener("offline", down);
+    return () => {
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("offline", down);
+    };
+  }, [refresh, actual]);
   const events = data?.events || [],
     latest = Array.from(
       new Map(events.map((x) => [x.root, x])).values(),
@@ -148,10 +233,12 @@ export function SiteLog({
     .sort((a, b) => (a.due || "z").localeCompare(b.due || "z"));
   const soon = active.filter((x) => x.due && x.due <= offset(6));
   const schedule = [
-    ...active.map((x) => ({
-      date: x.due || x.date,
-      text: x.subject + " · " + x.stage,
-    })),
+    ...active
+      .filter((x) => !["Daily", "Extra"].includes(x.kind))
+      .map((x) => ({
+        date: x.due || x.date,
+        text: x.subject + " · " + x.stage,
+      })),
     ...(project?.milestones || [])
       .filter((m) => !m.done)
       .map((m) => ({ date: m.due || "", text: m.text })),
@@ -174,9 +261,12 @@ export function SiteLog({
     lock(true);
     error("");
     try {
-      await recordSite(id, { ...body, version: data.version });
+      if (actual && !("root" in body)) {
+        await enqueue(fieldScope(), id, body);
+        queued((await pending(fieldScope())).length);
+      } else await recordSite(id, { ...body, version: data.version });
       choose("");
-      show("Log");
+      if (!("kind" in body && body.kind === "Allocation")) show("Log");
       search("");
       await refresh();
     } catch (e) {
@@ -268,8 +358,52 @@ export function SiteLog({
             Open {x.kind === "Drawing" ? "drawing" : "document"} ↗
           </a>
         )}
+        {!field &&
+          x.kind === "Request" &&
+          x.stage === "Ready for PO" &&
+          jobs
+            .filter((w) => w.id === x.wo)
+            .map((w) => {
+              const m = x.qty.match(/^(\d+(?:\.\d+)?)\s*(.*)$/);
+              return (
+                <PurchaseDialog
+                  key={x.root}
+                  w={w}
+                  initial={[
+                    {
+                      item: x.subject + (m?.[2] ? " · " + m[2] : ""),
+                      quantity: m?.[1] || "",
+                      price: "",
+                    },
+                  ]}
+                />
+              );
+            })}
+        {original.sign && (
+          <div>
+            <p>Site witness · {original.witness}</p>
+            <img
+              width={280}
+              height={75}
+              className="bg-white"
+              alt="Witness signature"
+              src={original.sign}
+            />
+          </div>
+        )}
+        {x.kind === "Extra" && !field && x.stage === "Reviewed" && (
+          <a
+            className="btn"
+            href={"/projects?id=" + id + "&view=Register&ticket=" + x.root}
+          >
+            Review change order →
+          </a>
+        )}
         {original.photo && (
           <img
+            loading="lazy"
+            width={640}
+            height={480}
             className="max-h-60 rounded-lg"
             alt={x.subject}
             src={original.photo}
@@ -352,12 +486,18 @@ export function SiteLog({
     (x) =>
       x !== "Source" &&
       x !== "Reference" &&
-      (!field || ["Daily", "Request", "Deficiency"].includes(x)),
+      x !== "Allocation" &&
+      (!field || ["Daily", "Request", "Deficiency", "Extra"].includes(x)),
   );
   return (
     <section className="space-y-4 min-w-0">
       <header className="flex flex-wrap gap-2 items-center">
         <h2 className="font-semibold text-lg mr-auto">Site log</h2>
+        {actual && (
+          <span role="status">
+            {offline ? "Offline · device copy" : "Connected"} · {count} pending
+          </span>
+        )}
         {preview && <span>Foreman preview · read only</span>}
         <button className="btn" onClick={refresh}>
           Refresh
@@ -369,7 +509,7 @@ export function SiteLog({
         <>
           {!preview && (
             <div className="flex gap-2 flex-wrap">
-              {types.slice(0, 3).map((x) => (
+              {types.slice(0, 4).map((x) => (
                 <button
                   className={"btn " + (x === "Daily" ? "btn-primary" : "")}
                   key={x}
@@ -386,7 +526,7 @@ export function SiteLog({
                   onChange={(e) => choose(e.target.value)}
                 >
                   <option value="">More actions…</option>
-                  {types.slice(3).map((x) => (
+                  {types.slice(4).map((x) => (
                     <option value={x} key={x}>
                       {labels[x]}
                     </option>
@@ -439,6 +579,7 @@ export function SiteLog({
                 <input
                   required
                   className="field"
+                  defaultValue={kind === "Deficiency" ? pin : ""}
                   name="subject"
                   maxLength={200}
                 />
@@ -448,7 +589,7 @@ export function SiteLog({
                   ? "Crew names"
                   : "Responsible person / contact"}
                 <input
-                  required={["Daily", "Deficiency"].includes(kind)}
+                  required={["Daily", "Deficiency", "Extra"].includes(kind)}
                   name="owner"
                   className="field"
                 />
@@ -474,7 +615,7 @@ export function SiteLog({
                   />
                 </label>
               )}
-              {["Daily", "Code"].includes(kind) && (
+              {["Daily", "Code", "Extra"].includes(kind) && (
                 <label>
                   {kind === "Code" ? "Planned hours" : "Crew hours"}
                   <input
@@ -517,14 +658,17 @@ export function SiteLog({
                   ? "Work completed, delays and blockers"
                   : kind === "Subtrade"
                     ? "Scope, access and coordination"
-                    : "Details"}
+                    : kind === "Extra"
+                      ? "Work instruction, labour, parts and equipment"
+                      : "Details"}
                 <textarea
                   name="details"
                   maxLength={3000}
-                  required={kind === "Daily"}
+                  required={kind === "Daily" || kind === "Extra"}
                   className="field"
                 />
               </label>
+              {kind === "Extra" && <TicketSign />}
               <label>
                 HTTPS document link
                 <input
@@ -599,7 +743,10 @@ export function SiteLog({
               {active.length ? (
                 active.map(row)
               ) : (
-                <p>No open site actions. Check the latest entries below.</p>
+                <p>
+                  No assigned actions in this log. Check unverified references
+                  below.
+                </p>
               )}
               <h3 className="font-semibold">Latest records</h3>
               {records
@@ -638,6 +785,44 @@ export function SiteLog({
           )}
           {tab === "Drawings" && (
             <>
+              {!field && (
+                <>
+                  <CompareDrawings
+                    onPin={(v) => {
+                      mark(v);
+                      choose("Deficiency");
+                      requestAnimationFrame(() =>
+                        document
+                          .querySelector<HTMLInputElement>(
+                            'input[name="subject"]',
+                          )
+                          ?.focus(),
+                      );
+                    }}
+                  />
+                  {records
+                    .filter(
+                      (x) =>
+                        x.kind === "Source" &&
+                        x.url &&
+                        /IFC|Drawing/i.test(x.subject),
+                    )
+                    .map((x) => (
+                      <a
+                        className="btn"
+                        target="_blank"
+                        rel="noreferrer"
+                        key={x.root}
+                        href={x.url}
+                      >
+                        {x.subject} ↗
+                      </a>
+                    ))}
+                  <button className="btn" onClick={() => choose("Drawing")}>
+                    Issue revision
+                  </button>
+                </>
+              )}
               <p>
                 Latest issued revision per work order and drawing number.
                 Earlier issues stay in the log.
@@ -655,11 +840,18 @@ export function SiteLog({
               <input
                 className="field"
                 type="search"
-                placeholder="Search type, work order, owner or reference"
+                aria-label="Search site log"
+                placeholder="Search type, work order, owner or reference…"
                 value={filter}
                 onChange={(e) => search(e.target.value)}
               />
+              {focus > 0 && (
+                <button className="btn" onClick={() => show("Log")}>
+                  Show all records
+                </button>
+              )}
               {latest
+                .filter((x) => !focus || x.root === focus)
                 .filter((x) =>
                   [
                     labels[x.kind],

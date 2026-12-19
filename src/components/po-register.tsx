@@ -5,17 +5,26 @@ import { money2, materialCost } from "@/lib/logic";
 import type { MaterialEntry, WorkOrder } from "@/lib/types";
 import { PurchaseHistory } from "./purchase-history";
 import { apiEnabled } from "@/lib/api";
-import {PurchaseDialog} from "./po-draft";
+import { PurchaseDialog } from "./po-draft";
 import Link from "next/link";
 type Row = { w: WorkOrder; m: MaterialEntry };
-export function PurchaseRegister({ rows }: { rows: Row[] }) {
+export function PurchaseRegister({
+  rows,
+  project,
+}: {
+  rows: Row[];
+  project: string;
+}) {
   const s = useStore(),
     [q, find] = useState(""),
     [wo, choose] = useState(""),
     [error, fail] = useState("");
+  const context = s.projects.find((p) => p.id === Number(project));
   const [scope, restrict] = useState("");
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("wo");
+    const id =
+      new URLSearchParams(window.location.search).get("wo") ||
+      (context?.woIds.length === 1 ? String(context.woIds[0]) : "");
     if (id && /^\d+$/.test(id)) {
       choose(id);
       restrict(id);
@@ -40,11 +49,20 @@ export function PurchaseRegister({ rows }: { rows: Row[] }) {
     ),
   );
   const order = s.workOrders.find(
-    (w) => w.kind === "WO" && !w.closed && w.id === Number(wo),
+    (w) =>
+      w.kind === "WO" &&
+      !w.closed &&
+      w.id === Number(wo) &&
+      (!project || context?.woIds.includes(w.id)),
   );
   return (
     <section className="card p-3 space-y-2">
       <div className="flex flex-wrap gap-2 items-center">
+        {project && (
+          <strong className="w-full">
+            {context?.name || "Project unavailable"} · Project purchases
+          </strong>
+        )}
         <strong>Create supplier PO</strong>
         <input
           aria-label="Work order number"
@@ -59,11 +77,21 @@ export function PurchaseRegister({ rows }: { rows: Row[] }) {
         />
         {scope && (
           <button className="btn" onClick={() => restrict("")}>
-            WO #{scope} · Show all orders
+            WO #{scope} · Clear WO filter
           </button>
         )}
         {order ? (
-          <><PurchaseDialog w={order}/><Link className="text-primary" href={"/work-orders/view?id="+order.id+"&tab=materials&grid=1"}>Group existing lines →</Link></>
+          <>
+            <PurchaseDialog w={order} />
+            <Link
+              className="text-primary"
+              href={
+                "/work-orders/view?id=" + order.id + "&tab=materials&grid=1"
+              }
+            >
+              Group existing lines →
+            </Link>
+          </>
         ) : (
           <button className="btn btn-primary" disabled>
             Create PO
@@ -72,9 +100,16 @@ export function PurchaseRegister({ rows }: { rows: Row[] }) {
         {wo && !order && <span>Enter an open work order number.</span>}
       </div>
       <p className="text-ink-2">
-        Enter an open work order to create a PO or group existing materials. Customer POs stay separate.
+        Enter an open work order to create a PO or group existing materials.
+        Customer POs stay separate.
       </p>
-      {apiEnabled && <PurchaseHistory key={scope} scope={scope} />}
+      {apiEnabled && (
+        <PurchaseHistory
+          key={scope + ":" + project}
+          scope={scope}
+          project={project}
+        />
+      )}
       <details open={!!scope && groups.size > 0}>
         <summary className="text-primary cursor-pointer">
           Grouped and custom PO PDFs · {groups.size} in loaded jobs

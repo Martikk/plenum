@@ -271,3 +271,17 @@ dialog.record-preview{margin:0 0 0 auto;inset:0;width:min(450px,100%);height:100
 .site-board .btn,.site-board .field{min-height:44px}
 .site-row{display:grid;grid-template-columns:1.2fr 1fr .8fr;gap:16px;align-items:center;padding:16px;font-size:14px}
 @media(max-width:760px){.site-row{grid-template-columns:1fr;gap:5px}.site-board nav{gap:6px}.site-board .field{min-width:0;max-width:100%}}
+
+.dv-decide {font-size:14px; font-variant-numeric:tabular-nums}
+.dv-pair,.dv-rail {display:grid;grid-template-columns:1.15fr 1fr;gap:16px;border-top:1px solid var(--border);padding:12px 0}
+.dv-stack {max-height:276px;overflow:auto;overscroll-behavior:contain}
+.dv-stack button{display:grid;width:100%;grid-template-columns:20px 1fr 16px;align-items:center;text-align:left;padding:10px 8px;min-height:44px;gap:5px;border-bottom:1px solid var(--border);cursor:pointer;overflow-wrap:anywhere}
+.dv-stack button[aria-pressed=true],.dv-stack button:hover,.dv-rail a:hover{background:var(--primary-soft);color:var(--primary)}
+.dv-pair aside {background:var(--primary-soft);padding:16px;border-radius:10px;align-self:start;overflow-wrap:anywhere}
+.dv-pair aside small{color:var(--primary);font-weight:600;letter-spacing:.09em}
+.dv-pair h3{font-weight:600;margin:8px 0;font-size:16px}
+.dv-pair p{margin-bottom:16px;line-height:1.55}
+.dv-rail{grid-template-columns:repeat(3,1fr);font-size:13px;gap:6px}
+.dv-rail a{padding:8px;border-radius:6px}
+.dv-rail b{display:block;margin-bottom:4px;font-weight:600}
+@media(max-width:700px){.dv-pair,.dv-rail{grid-template-columns:1fr}.dv-stack{max-height:190px}.dv-rail b{display:inline;margin-right:8px}.dv-field .btn{min-height:46px}.dv-field input,.dv-field textarea,.dv-field select{font-size:16px}.dv-field nav{position:sticky;top:0;background:var(--surface);padding-block:6px;z-index:3}}

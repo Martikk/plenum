@@ -271,6 +271,30 @@ function FieldSite({
     [notice, note] = useState("");
   const work = jobs.filter((w) => w.kind === "WO" && !w.voided),
     open = work.filter((w) => !w.closed);
+  const pickSection = (x: string) => {
+    pick(x);
+    const url = new URL(location.href);
+    url.searchParams.set("section", x);
+    url.searchParams.delete("panel");
+    history.pushState(null, "", url);
+  };
+  const params = useSearchParams();
+  useEffect(() => {
+    const x = params.get("section");
+    pick(
+      x &&
+        [
+          "Site",
+          "Field log",
+          "Subtrades",
+          "Deliveries",
+          "Drawings",
+          "Tasks",
+        ].includes(x)
+        ? x
+        : "Site",
+    );
+  }, [params]);
   const docs = (p.desk || []).filter(
     (x) => x.kind === "Link" && !["Contract", "Tender"].includes(x.state),
   );
@@ -305,22 +329,49 @@ function FieldSite({
         </p>
       )}
       <nav className="flex flex-wrap gap-2">
-        {["Site", "Field log", "Subtrades", "Deliveries", "Drawings", "Tasks"].map((x) => (
+        {[
+          "Site",
+          "Field log",
+          "Subtrades",
+          "Deliveries",
+          "Drawings",
+          "Tasks",
+        ].map((x) => (
           <button
             key={x}
             className={"btn " + (section === x ? "btn-primary" : "")}
             aria-pressed={section === x}
-            onClick={() => pick(x)}
+            onClick={() => pickSection(x)}
           >
             {x}
           </button>
         ))}
       </nav>
-      {section==="Field log"&&<SiteLog id={p.id} field preview/>}
+      {section === "Field log" && <SiteLog id={p.id} field preview />}
       {section === "Site" && (
         <>
           <div className="card p-4 space-y-2">
-            <h2>Next on site</h2>
+            <h2>Today on site</h2>
+            {open.slice(0, 2).map((w) => (
+              <p key={w.id}>
+                <strong>
+                  #{w.id} · {l.building(w.buildingId)?.address}
+                </strong>
+                <br />
+                {w.customerRequest?.replaceAll("**", "").slice(0, 200)}
+              </p>
+            ))}
+            <div className="flex flex-wrap gap-2">
+              <button
+                className="btn btn-primary"
+                onClick={() => pickSection("Field log")}
+              >
+                Open field log
+              </button>
+              <button className="btn" onClick={() => pickSection("Drawings")}>
+                Check IFC
+              </button>
+            </div>
             {holds.map((w) => (
               <Link
                 key={w.id}
@@ -340,11 +391,14 @@ function FieldSite({
                   {l.person(m.ownerId)?.name || "Unassigned"}
                 </p>
               ))}
-            <button className="btn" onClick={() => pick("Tasks")}>
+            <button className="btn" onClick={() => pickSection("Tasks")}>
               {tasks.length} open tasks · Report blocker
             </button>
-            <button className="btn" onClick={() => pick("Deliveries")}>
-              {equipment.length} equipment · {parts.length} material checks
+            <button className="btn" onClick={() => pickSection("Deliveries")}>
+              {equipment.length
+                ? equipment.length + " tracked"
+                : "Equipment unconfirmed"}{" "}
+              · {parts.filter((x) => x.group === "To order").length} to order
             </button>
             <Link
               className="btn"
@@ -360,7 +414,7 @@ function FieldSite({
                 #{w.id} · {w.name}
               </h2>
               <p>{l.building(w.buildingId)?.address}</p>
-              <p>{w.customerRequest}</p>
+              <p>{w.customerRequest?.replaceAll("**", "")}</p>
               {w.internalInstructions && (
                 <p className="review-note">{w.internalInstructions}</p>
               )}
