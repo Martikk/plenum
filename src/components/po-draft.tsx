@@ -2,7 +2,16 @@
 import { useRef, useState, useEffect } from "react";
 import { Copy, Mail, Plus, Download, X } from "lucide-react";
 import { useStore, PERSONAS } from "@/lib/store";
-import { apiEnabled, reserveMaterialNumber, useSync } from "@/lib/api";
+import {
+  mailStatus,
+  mailLog,
+  sendEmail,
+  MAIL_ATTACH_LIMIT,
+  type MailStatus,
+  apiEnabled,
+  reserveMaterialNumber,
+  useSync,
+} from "@/lib/api";
 import { money2, supplierOrg } from "@/lib/logic";
 import { useCan } from "@/lib/perms";
 import {
@@ -101,6 +110,103 @@ function Editor({
       sync.previewAt)
   );
   const address = email.trim();
+  const [newVendor, changeVendor] = useState("");
+  const [provider, setProvider] = useState<MailStatus["provider"]>();
+  const [review, confirmMail] = useState("");
+  const [receipt, showReceipt] = useState("");
+  const subject = "Purchase order #" + ref;
+  useEffect(() => {
+    if (!apiEnabled || !ref) return;
+    let live = true;
+    Promise.all([mailStatus(), mailLog(w.id)])
+      .then(([status, history]) => {
+        if (!live) return;
+        setProvider(status.provider);
+        const prior = history.find(
+          (h) =>
+            h.kind === "purchase" &&
+            h.subject === subject &&
+            h.status === "sent",
+        );
+        if (prior)
+          showReceipt(
+            "Already sent to " +
+              prior.recipients.join(", ") +
+              " · " +
+              new Date(prior.at).toLocaleString(),
+          );
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [ref, w.id, subject]);
+  const verified = /^[^\s@,;?<>]+@[^\s@,;?<>]+\.[^\s@,;?<>]+$/.test(address);
+  const fingerprint = JSON.stringify([
+    ref,
+    vendor,
+    address,
+    message,
+    provider,
+    lines.map((m) => m.eta),
+  ]);
+  async function deliver() {
+    if (
+      !provider ||
+      busy ||
+      blocked ||
+      !verified ||
+      review !== fingerprint ||
+      receipt
+    )
+      return;
+    lock(true);
+    fail("");
+    try {
+      const file = await (
+        await import("@/lib/report-pdf")
+      ).supplierPdf(vendor, ref, w.id, lines, false);
+      if (file.size > MAIL_ATTACH_LIMIT)
+        throw Error("PDF exceeds 8 MB. Download and share it separately.");
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1]);
+        reader.onerror = () => reject(Error("Could not read PO PDF."));
+        reader.readAsDataURL(file);
+      });
+      const result = await sendEmail({
+        kind: "purchase",
+        woId: w.id,
+        subject,
+        body: message,
+        to: [address],
+        purchaseRef: ref,
+        vendor,
+        expectedProvider: provider,
+        purchaseLines: lines.map((m) => [
+          m.id,
+          m.item,
+          m.qty,
+          m.unitCost,
+          m.eta,
+        ]),
+        attachments: [{ name: file.name, mime: file.type, data }],
+      });
+      if (result.status === "failed")
+        throw Error(result.error || "Delivery failed.");
+      const outcome =
+        result.status === "sent"
+          ? "Sent to "
+          : "Recorded only. No email sent to ";
+      showReceipt(outcome + address + " · " + file.name);
+      s.logEmail(w.id, outcome + address + " · " + subject + " · PDF");
+    } catch (e) {
+      fail((e as Error).message + " Check mail history before retrying.");
+    } finally {
+      lock(false);
+      confirmMail("");
+    }
+  }
   const mail =
     "mailto:" +
     encodeURIComponent(address) +
@@ -217,6 +323,13 @@ function Editor({
         if (!busy) close();
       }}
     >
+      <datalist id="po-vendors">
+        {s.orgs
+          .filter((o) => o.category === "Supplier")
+          .map((o) => (
+            <option key={o.id} value={o.name} />
+          ))}
+      </datalist>
       <header className="flex items-center justify-between gap-3 border-b border-line p-4">
         <div>
           <small>Work order #{w.id}</small>
@@ -247,13 +360,7 @@ function Editor({
                 onChange={(e) => setVendor(e.target.value)}
               />
             </label>
-            <datalist id="po-vendors">
-              {s.orgs
-                .filter((o) => o.category === "Supplier")
-                .map((o) => (
-                  <option key={o.id} value={o.name} />
-                ))}
-            </datalist>
+
             <p className="text-ink-2">
               Paste Excel rows into Item, one line per part. Leave unknown
               prices blank.
@@ -359,6 +466,58 @@ function Editor({
                 Copy number
               </button>
             </div>
+            {!vendor &&
+              !w.closed &&
+              !w.voided &&
+              lines.every(
+                (m) =>
+                  !m.received &&
+                  !m.vendorInvoice &&
+                  !m.reconciledAt &&
+                  !m.paidByCard &&
+                  (!m.status ||
+                    m.status === "Tech to Order" ||
+                    m.status === "Office to Order"),
+              ) && (
+                <div className="flex flex-wrap items-end gap-2">
+                  <label className="flex-1">
+                    Supplier
+                    <input
+                      className="field"
+                      placeholder="Find or type a supplier"
+                      list="po-vendors"
+                      value={newVendor}
+                      maxLength={200}
+                      onChange={(e) => changeVendor(e.target.value)}
+                    />
+                  </label>
+                  <button
+                    className="btn"
+                    disabled={!newVendor.trim() || blocked || busy}
+                    onClick={() => {
+                      const name = newVendor.trim();
+                      const org = supplierOrg({ vendor: name }, s.orgs);
+                      s.updateMaterials(
+                        lines.map((m) => ({ woId: w.id, matId: m.id })),
+                        { vendor: name, vendorOrgId: org?.id },
+                      );
+                      setVendor(name);
+                      setEmail(org?.email || "");
+                      changeVendor("");
+                      confirmMail("");
+                      fail("");
+                    }}
+                  >
+                    Set supplier
+                  </button>
+                </div>
+              )}
+            {lines.some((m) => m.qty === 0) && (
+              <p className="text-ink-2">
+                Number reserved. Enter the quantity on the material before
+                placing the order.
+              </p>
+            )}
             <textarea
               className="field !h-40"
               aria-label="Supplier message"
@@ -383,7 +542,7 @@ function Editor({
                 lines.every((m) => m.type === "Parts" && m.qty >= 0) && (
                   <button
                     className="btn"
-                    disabled={blocked}
+                    disabled={blocked || busy}
                     onClick={() => {
                       setRows(
                         lines.map((m) => ({
@@ -393,6 +552,9 @@ function Editor({
                         })),
                       );
                       setRef("");
+                      showReceipt("");
+                      confirmMail("");
+                      setProvider(undefined);
                       setCopied("");
                       setEmail("");
                       fail("");
@@ -420,6 +582,7 @@ function Editor({
             </div>
             <div className="flex flex-wrap gap-2">
               <input
+                disabled={busy}
                 aria-label="Supplier email"
                 className="field flex-1"
                 type="email"
@@ -428,9 +591,15 @@ function Editor({
                 onChange={(e) => setEmail(e.target.value)}
               />
               <button
-                className="btn btn-primary"
+                className="btn"
                 disabled={
                   blocked ||
+                  busy ||
+                  !vendor ||
+                  ordered ||
+                  !!receipt ||
+                  w.closed ||
+                  !!w.voided ||
                   mail.length > 1900 ||
                   (!!address &&
                     !/^[^\s@,;?]+@[^\s@,;?]+\.[^\s@,;?]+$/.test(address))
@@ -443,10 +612,63 @@ function Editor({
                 Open draft
               </button>
             </div>
-            <p className="text-ink-2">
+            {receipt && <p role="status">{receipt}</p>}
+            {!w.closed &&
+              !w.voided &&
+              vendor &&
+              !ordered &&
+              provider &&
+              !receipt && (
+                <div className="rounded-lg bg-sunken p-3 space-y-2">
+                  {review === fingerprint ? (
+                    <>
+                      <p className="break-words">
+                        <b>{vendor}</b> · {address}
+                      </p>
+                      <p>
+                        {subject} · PDF attached · {lines.length} item(s)
+                      </p>
+                      <div className="flex gap-2">
+                        <button
+                          className="btn btn-primary"
+                          disabled={busy || blocked}
+                          onClick={deliver}
+                        >
+                          {busy
+                            ? "Working…"
+                            : provider === "none"
+                              ? "Record only"
+                              : "Send PO with PDF"}
+                        </button>
+                        <button
+                          className="btn"
+                          disabled={busy}
+                          onClick={() => confirmMail("")}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <button
+                      className="btn btn-primary"
+                      disabled={!verified || blocked || busy}
+                      onClick={() => confirmMail(fingerprint)}
+                    >
+                      Review email with PDF
+                    </button>
+                  )}
+                  <p className="text-xs">
+                    {provider === "none"
+                      ? "Company email is disconnected. Record only saves a log entry."
+                      : "Check the supplier before sending. Mark ordered separately."}
+                  </p>
+                </div>
+              )}
+            <p className="text-ink-2 text-xs">
               {mail.length > 1900
-                ? "Long order. Copy the text or attach the PDF manually."
-                : "Review the recipient in your mail app. Attach the PDF manually if needed."}
+                ? "Too long for a mail app draft. Copy the text or use the PDF."
+                : "Open draft uses your mail app. Attach the PDF manually there."}
             </p>
             {blocked && (
               <p role="status">
@@ -475,10 +697,10 @@ function Editor({
           </button>
         ) : (
           <>
-            {!w.closed && !ordered && lines.length > 0 && vendor && (
+            {!w.closed && !busy && !ordered && lines.length > 0 && vendor && (
               <button
                 className="btn"
-                disabled={blocked}
+                disabled={blocked || busy}
                 onClick={() => {
                   s.updateMaterials(
                     lines.map((m) => ({ woId: w.id, matId: m.id })),
@@ -490,7 +712,7 @@ function Editor({
                 Mark ordered
               </button>
             )}
-            <button className="btn" onClick={close}>
+            <button className="btn" disabled={busy} onClick={close}>
               Done
             </button>
           </>

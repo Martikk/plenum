@@ -7,6 +7,7 @@ export async function reportPdf(
   subtitle: string,
   items: string[],
   images: File[] = [],
+  download = true,
 ) {
   const pdf = await PDFDocument.create();
   const canvas = document.createElement("canvas");
@@ -73,19 +74,25 @@ export async function reportPdf(
     img.close();
     await finish();
   }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([new Uint8Array(await pdf.save())], { type: "application/pdf" }),
+  const file = new File(
+    [new Uint8Array(await pdf.save())],
+    name.replace(/[^a-zA-Z0-9-]/g, "-") + ".pdf",
+    { type: "application/pdf" },
   );
-  a.download = name.replace(/[^a-zA-Z0-9-]/g, "-") + ".pdf";
+  if (!download) return file;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  return file;
 }
 export function supplierPdf(
   vendor: string,
   ref: string,
   wo: number,
   rows: MaterialEntry[],
+  download = true,
 ) {
   const total = rows.reduce(
     (a, m) => a + Math.round((m.unitCost || 0) * m.qty * 100),
@@ -104,18 +111,21 @@ export function supplierPdf(
           ". " +
           m.item +
           "   |   " +
-          m.qty +
-          " × " +
-          (m.unitCost == null
+          (m.qty > 0 ? m.qty + " × " : "Confirm quantity · ") +
+          (!m.unitCost
             ? "Price pending"
             : money2(m.unitCost) + " = " + money2(m.qty * m.unitCost)) +
           (m.eta ? "   |   ETA " + m.eta : ""),
       ),
       "# " +
-        (rows.some((m) => !m.unitCost) ? "Provisional subtotal" : "Subtotal") +
+        (rows.some((m) => !m.unitCost || !m.qty)
+          ? "Provisional subtotal"
+          : "Subtotal") +
         " before tax   " +
         money2(total / 100),
       "Please reference this purchase order on delivery slips and invoices.",
     ],
+    [],
+    download,
   );
 }

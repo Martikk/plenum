@@ -857,7 +857,7 @@ export async function downloadPdf(doc: "invoice" | "quote" | "report" | "stateme
 }
 export type MailAttachment = { fileId: number } | { name: string; mime: string; data: string };
 export const MAIL_ATTACH_LIMIT = 8 * 1024 * 1024;
-export const sendEmail = (m: { kind: string; woId?: number; invoiceId?: number; about?: { type: "org" | "person" | "building"; id: number }; to: string[]; cc?: string[]; bcc?: string[]; attachments?: MailAttachment[]; pdf?: boolean; subject: string; body: string }) =>
+export const sendEmail = (m: { kind: string; purchaseRef?: string; vendor?: string; purchaseLines?: unknown[][]; expectedProvider?: MailStatus["provider"]; woId?: number; invoiceId?: number; about?: { type: "org" | "person" | "building"; id: number }; to: string[]; cc?: string[]; bcc?: string[]; attachments?: MailAttachment[]; pdf?: boolean; subject: string; body: string }) =>
   call<{ status: "sent" | "not-sent" | "failed"; provider: string; error?: string; fileId?: number }>("/api/mail/send", { method: "POST", body: JSON.stringify(m) });
 
 /* ---- Assistant */
