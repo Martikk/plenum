@@ -921,3 +921,8 @@ export async function reserveMaterialNumber(wo?:number) {
   if(!Number.isSafeInteger(id)||id<1000000) throw new Error("No PO number returned");
   return id;
 }
+
+
+export type SourceNotes = { date: string; scope: string | null; instructions: string | null };
+export const getSourceNotes = (id: number) =>
+  call<{ notes: SourceNotes | null }>(`/api/work-orders/${id}/source-notes`);

@@ -7,6 +7,7 @@ import { AccountIssueBanner, PreAuthNote, WOBillingFields } from "@/components/c
 import { BuildingLink } from "@/components/building-ui";
 import { SiteCodes } from "@/components/site-codes";
 import { useArchive } from "@/lib/archive";
+import { ArchivedScope } from "@/components/archived-scope";
 import {useAddMaterial} from "@/components/use-add-material";
 import {PurchaseDialog} from "@/components/po-draft";
 import { PoNumber } from "@/components/po-number";
@@ -412,6 +413,7 @@ function Overview({ w }: { w: WorkOrder }) {
         ) : (
           <Field label="Work performed" className="md:col-span-2" hint="Posted to the customer portal when the tech marks the role Complete."><textarea className="field" value={w.workPerformed ?? ""} onChange={up("workPerformed")} /></Field>
         )}
+        {w.kind === "WO" && <ArchivedScope key={w.id} id={w.id} />}
         <Field label="Internal instructions" className="md:col-span-2"><textarea className="field" value={w.internalInstructions ?? ""} onChange={up("internalInstructions")} /></Field>
         <Field label="PO #" hint={c.poRequired ? "Required by contract" : c.poDefault ? `Default ${c.poDefault}` : undefined}>
           <input className="field font-mono" value={w.po ?? ""} onChange={up("po")} style={c.poRequired && !w.po ? { borderColor: "var(--danger)" } : undefined} />
@@ -941,6 +943,7 @@ function ClassicMain({ w, goHistory }: { w: WorkOrder; goHistory: () => void }) 
       <CRow label="Pricing"><select className="field" aria-label="Pricing" value={w.estimate} onChange={up("estimate")}>{!w.estimate && <option value="" disabled>Not set</option>}<option>Firm Price</option><option>Estimate</option></select></CRow>
       <CRow label="Notes" wide><div className="rounded-md bg-sunken px-3 py-2 text-[13.5px]">{b.access ? "See building access above. " : ""}{pending ? <>{pending} note{pending === 1 ? "" : "s"} need review <button className="text-primary underline" onClick={goHistory}>View</button></> : "No notes need review."}</div></CRow>
       <CRow label="Customer Request" wide><textarea className={ta} aria-label="Customer Request" value={w.customerRequest} onChange={(e) => s.updateWO(w.id, { customerRequest: e.target.value })} /></CRow>
+      {w.kind === "WO" && <ArchivedScope key={w.id} id={w.id} />}
       <CRow label="Internal Instructions" wide><textarea className={ta} aria-label="Internal Instructions" value={w.internalInstructions ?? ""} onChange={up("internalInstructions")} /></CRow>
       {w.kind === "QO"
         ? <CRow label="Work Recommended" wide><textarea className={ta} aria-label="Work Recommended" value={w.workRecommended ?? ""} onChange={up("workRecommended")} /></CRow>
