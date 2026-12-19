@@ -10,6 +10,7 @@ import { QboExport, QboStatus } from "@/components/qbo";
 import { qboStampable } from "@/lib/qbo";
 import { useCan } from "@/lib/perms";
 import Link from "next/link";
+import { useArchive } from "@/lib/archive";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import clsx from "clsx";
@@ -234,13 +235,13 @@ function InvoicesInner() {
   const L = useLookups();
   const params = useSearchParams();
   const [f, setF] = useState<(typeof FILTERS)[number]>(params.get("review") === "1" ? "Review Reqd" : "queue");
-  const [sel, setSel] = useState<number | null>(null);
+  const [sel, setSel] = useState<number | null>(()=>Number(params.get("open")) || null);
   const [coOnly, setCoOnly] = useState(false); const [notQbo, setNotQbo] = useState(false); const [card, setCard] = useState(false);
   useEffect(() => { const o = params.get("open"); if (o) { setSel(Number(o)); setF("all"); } }, [params]);
 
   const inQueue = (i: Invoice) => ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved"].includes(i.status);
   const list = s.invoices.filter((i) => (f === "all" ? true : f === "queue" ? inQueue(i) : i.status === f) && (!coOnly || !!L.wo(i.woId)?.coOrgId) && (!card || !!i.paidByCard) && (!notQbo || (qboStampable(i) && !L.contract(L.wo(i.woId)?.contractId)?.internal && (!i.qboExportedAt || !!i.qboReexport)))).sort((a, b) => b.id - a.id);
-  const current = s.invoices.find((i) => i.id === sel) ?? list[0];
+  const current = sel ? s.invoices.find((i) => i.id === sel) : list[0];
 
   return (
     <div>
@@ -278,9 +279,15 @@ function InvoicesInner() {
 
 function Switcher() {
   const [layout, setLayout] = useLayout();
-  const open = Number(useSearchParams().get("open"));
+  const requested = useSearchParams().get("open");
+  const open = Number(requested);
+  const found = useStore(s => !requested || s.invoices.some(i => i.id === open));
+  const valid = Number.isSafeInteger(open) && open > 0 && open <= 2147483647;
+  const archive = useArchive(!found && valid ? {invoiceId:open} : null);
+  if (requested !== null && !valid) return <Empty>Invalid invoice number. <Link href="/invoices">All invoices</Link></Empty>;
+  if (!found) return <Empty>{archive.loading ? "Checking the invoice archive…" : archive.error || ("Invoice #" + open + " unavailable.")} <Link href="/invoices">All invoices</Link></Empty>;
   if (layout === "classic") return open ? <ClassicInvoiceCard key={open} id={open} setLayout={setLayout} /> : <ClassicInvoiceSearch setLayout={setLayout} />;
-  return <><LayoutSwitch layout={layout} setLayout={setLayout} className="float-right ml-3" /><InvoicesInner /></>;
+  return <><LayoutSwitch layout={layout} setLayout={setLayout} className="float-right ml-3" /><InvoicesInner key={open} /></>;
 }
 export default function Invoices() {
   return <Suspense><Switcher /></Suspense>;

@@ -784,7 +784,7 @@ export function passwordChanged() {
 }
 
 /* ---------- Older records on demand ---------- */
-export interface ArchiveQuery { ids?:string; id?: number; from?: string; to?: string; buildingId?: number; equipmentId?: number; orgId?: number; q?: string; limit?: number }
+export interface ArchiveQuery { invoiceId?:number; ids?:string; id?: number; from?: string; to?: string; buildingId?: number; equipmentId?: number; orgId?: number; q?: string; limit?: number }
 const archiveDone = new Map<string, Promise<{ added: number; truncated: boolean }>>();
 /** Load older work orders matching the query into memory (once per query per session). */
 export function ensureArchive(q: ArchiveQuery): Promise<{ added: number; truncated: boolean }> {
