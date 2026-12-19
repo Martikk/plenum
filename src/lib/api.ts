@@ -930,3 +930,13 @@ export const getSourceNotes = (id: number) =>
 export const projectAssistant=(id:number,mode:"email"|"risk"|"commitment",input:string)=>call<{text:string}>("/api/ai/projects/"+id,{method:"POST",body:JSON.stringify({mode,input})})
 export type Evidence={id:string;project:number;source:"UCora"|"Dropbox"|"Email";title:string;detail:string;files?:string[];url?:string;date?:string;ref?:string;wo?:number;material?:number}
 export const projectEvidence=()=>call<Evidence[]>("/api/projects/evidence")
+export type SchedulePlan={enabled:boolean;interval:number;title:string;next:string;labels:Record<string,string>}
+export type ReportArchive={version:number;plan?:SchedulePlan;issues:{due:string;created:string}[]}
+export type RateEvidence={wo:number;time:number;date:string;hours:number;type:string;cost:number|null;source:string}
+export const progressApi={
+ plans:()=>call<Record<number,string>>("/api/progress-plans"),
+ archive:(id:number)=>call<ReportArchive>("/api/projects/"+id+"/reports"),
+ save:(id:number,plan:(SchedulePlan|{enabled:false})&{version:number})=>call("/api/projects/"+id+"/reports",{method:"PUT",body:JSON.stringify(plan)}),
+ file:(id:number,day:string)=>call<{pdf:string}>("/api/projects/"+id+"/reports?day="+encodeURIComponent(day)),
+ rates:(id:number)=>call<RateEvidence[]>("/api/projects/"+id+"/cost-review")
+}

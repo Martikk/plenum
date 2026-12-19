@@ -1,4 +1,5 @@
 "use client";
+import {ReportSchedule} from "./report-schedule"
 import { useState } from "react";
 import { ymd } from "@/lib/logic";
 import { datePlus } from "@/lib/planning";
@@ -121,6 +122,7 @@ export function ProgressReport({ project: p }: { project: Project }) {
       }}
     >
       <h2 className="font-semibold">Client progress reports</h2>
+      <ReportSchedule key={p.id} id={p.id} labels={selected} interval={period}/>
       <button
         type="button"
         className="btn btn-sm"

@@ -1,4 +1,5 @@
 "use client";
+import {RateReview} from "./report-schedule"
 import Link from "next/link";
 import { useState, useRef } from "react";
 import { useStore } from "@/lib/store";
@@ -134,6 +135,7 @@ export function ProjectInsights({
   return (
     <section className={css.insights} aria-label="Financial dashboard">
       <MoneyPanel data={data} adjusted={adjusted} />
+      {["manager","ceo"].includes(s.persona)&&<RateReview key={p.id} id={p.id}/> }
       <ForecastReview project={p} data={data}/>
       <div className={css.tools}>
         {access && (

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useLookups, useStore } from "@/lib/store";
 import {
   apiEnabled,
+  progressApi,
   projectEvidence,
   incomingMail,
   projectAssistant,
@@ -45,12 +46,20 @@ export function CommandCenter() {
     [query, search] = useState(""),
     [pid, select] = useState(""),
     [limit, more] = useState(8);
+  const [plans, assign] = useState<Record<number, string>>({});
+  useEffect(() => {
+    if (apiEnabled)
+      progressApi
+        .plans()
+        .then(assign)
+        .catch(() => {});
+  }, []);
   const active = s.projects.filter(
     (p) => !["Done", "Cancelled"].includes(p.status),
   );
   const rows = useMemo(
-    () => command(s.projects, s, list, today),
-    [s, list, today],
+    () => command(s.projects, s, list, today, plans),
+    [s, list, today, plans],
   );
   const text = query.trim().toLowerCase();
   const found = rows.filter(

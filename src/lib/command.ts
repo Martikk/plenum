@@ -59,6 +59,7 @@ export function command(
   ctx: Parameters<typeof projectRollup>[1],
   sources: Evidence[],
   today: string,
+  plans: Record<number, string> = {},
 ) {
   const end = datePlus(today, 13);
   const rows: {
@@ -301,10 +302,14 @@ export function command(
         false,
         ev.id,
       );
-    const next = p.progressIssues?.at(-1)?.next;
+    const next = plans[p.id] || p.progressIssues?.at(-1)?.next;
     add(
       "Reports",
-      next ? "Progress report due" : "Set weekly reporting baseline",
+      plans[p.id]
+        ? "Scheduled PDF"
+        : next
+          ? "Progress report due"
+          : "Set weekly reporting baseline",
       next,
       p.ownerId,
       "Reports",
