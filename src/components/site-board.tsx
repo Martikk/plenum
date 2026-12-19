@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLookups, useStore } from "@/lib/store";
 import { sourceTrades, tradeBalance } from "@/lib/trades";
 import { received, safeURL } from "@/lib/project-desk";
-import { materialStage } from "@/lib/logic";
-import { orderQueue } from "@/lib/purchasing";
+import { apiEnabled, projectEvidence, type Evidence } from "@/lib/api";
+import { siteMaterialGroup } from "@/lib/purchasing";
 import type { Project, WorkOrder } from "@/lib/types";
 import { HardHat, UsersRound } from "lucide-react";
 
@@ -277,13 +277,10 @@ function FieldSite({
     (x) => x.kind === "Equipment" && !received(x),
   );
   const parts = open.flatMap((w) =>
-    w.materials
-      .filter(
-        (m) =>
-          m.type !== "Subtrade" &&
-          (orderQueue(m) || materialStage(m) === "ordered"),
-      )
-      .map((m) => ({ w, m })),
+    w.materials.flatMap((m) => {
+      const group = siteMaterialGroup(m);
+      return group ? [{ w, m, group }] : [];
+    }),
   );
   const tasks = s.tasks.filter(
     (t) => t.woId && p.woIds.includes(t.woId) && !t.done,
@@ -451,29 +448,51 @@ function FieldSite({
               ETA {x.eta || "request from supplier"} · {x.party}
             </p>
           ))}
-          {parts.map(({ w, m }) => (
-            <Link
-              className="block text-primary"
-              key={w.id + "-" + m.id}
-              href={
-                "/work-orders/view?id=" +
-                w.id +
-                "&tab=materials&grid=1&material=" +
-                m.id
-              }
-            >
-              #{w.id} · {m.qty} × {m.item} · {m.status || "Check status"} · ETA{" "}
-              {m.eta || "unknown"}
-            </Link>
-          ))}
+          {(
+            [
+              "On order",
+              "Pickup",
+              "To order",
+              "Verify before ordering",
+              "Check quantity",
+              "Returns",
+            ] as const
+          ).map((group) => {
+            const entries = parts.filter((x) => x.group === group);
+            if (!entries.length) return null;
+            return (
+              <section key={group} className="border-t border-line pt-3">
+                <h3 className="font-semibold">
+                  {group} · {entries.length}
+                </h3>
+                {entries.map(({ w, m }) => (
+                  <Link
+                    key={w.id + "-" + m.id}
+                    className="block text-primary py-2"
+                    href={
+                      "/work-orders/view?id=" +
+                      w.id +
+                      "&tab=materials&grid=1&material=" +
+                      m.id
+                    }
+                  >
+                    #{w.id} · {m.qty !== 0 ? Math.abs(m.qty) + " × " : ""}
+                    {m.item} {m.vendor && " · " + m.vendor}{" "}
+                    {group === "On order" && " · ETA " + (m.eta || "unknown")}
+                  </Link>
+                ))}
+              </section>
+            );
+          })}
         </article>
       )}
       {section === "Drawings" && (
         <article className="card p-4 space-y-3">
           <h2>IFC and site links</h2>
+          {apiEnabled && <DrawingSources project={p.id} />}
           {!docs.some((x) => x.state === "IFC") && (
             <p>
-              No IFC link recorded. Confirm the current revision with the PM.
+              No IFC revision pinned. Confirm the current revision with the PM.
             </p>
           )}
           {docs.map((x) => (
@@ -584,5 +603,59 @@ function FieldSite({
         </article>
       )}
     </>
+  );
+}
+
+function DrawingSources({ project }: { project: number }) {
+  const [links, show] = useState<Evidence[] | null>(null),
+    [error, fail] = useState(false);
+  useEffect(() => {
+    let active = true;
+    projectEvidence()
+      .then((rows) => {
+        if (active)
+          show(
+            rows.filter(
+              (x) =>
+                x.project === project &&
+                x.source === "Dropbox" &&
+                x.url &&
+                safeURL(x.url) &&
+                /\b(IFC|drawing[s]?|issued for construction|plans)\b/i.test(
+                  [x.title, ...(x.files || [])].join(" "),
+                ),
+            ),
+          );
+      })
+      .catch(() => {
+        if (active) fail(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [project]);
+  if (error)
+    return (
+      <p>Drawing references unavailable. Open Project documents to verify.</p>
+    );
+  if (!links) return <p>Checking project folders…</p>;
+  if (!links.length) return null;
+  return (
+    <section className="space-y-2">
+      <h3 className="font-semibold">
+        Drawing folders · verify revision before use
+      </h3>
+      {links.map((x) => (
+        <a
+          className="block text-primary"
+          key={x.id}
+          href={x.url}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {x.title} · Dropbox ↗
+        </a>
+      ))}
+    </section>
   );
 }
