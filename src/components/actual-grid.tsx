@@ -473,7 +473,7 @@ export function MaterialGrid({
                   </a>{" "}
                   {m.status!=="Taken from Truck" && <div className="text-xs"><PoNumber m={m}/>{!draft && <PurchaseDialog w={w} line={m}/>}</div>}
                   {!w.closed && (
-                    <button disabled={!!draft} onClick={() => start(m, true)}>
+                    <button disabled={!!draft || m.status === "On hold"} onClick={() => start(m, true)}>
                       Copy
                     </button>
                   )}

@@ -213,6 +213,8 @@ export interface Contract {
 export interface ContractRole { personId: number; type: RoleType; active: boolean; newWOs: boolean; pm: boolean }
 
 export interface Role {
+  /** Completed during estimating. Keep for history after conversion. */
+  quoteOnly?: boolean;
   id: number; type: RoleType; personId?: number; status: RoleStatus;
   /** M-211: when the role was added (server stamp; roles from before R26 have none). */
   createdAt?: string;

@@ -126,18 +126,19 @@ const TIME_MULT: Record<TimeType, number> = {
 
 /**
  * WO status is derived from the statuses of tech roles (spec: "status is not set directly").
- * Precedence is a hypothesis to confirm with Ucora:
- *   Closed flag > all Complete > any Incomplete > any Responding > any Assigned > Unassigned
+ * A crew with completed and outstanding assignments is incomplete.
+ * Historical estimator roles belong to the quote, even after conversion.
  */
 export function deriveStatus(wo: WorkOrder): WOStatus {
   if (wo.closed) return "Closed";
-  const tech = wo.roles.filter((r) => TECH_ROLES.includes(r.type) && r.type !== "Service Coordinator");
+  const tech = wo.roles.filter((r) => (wo.kind === "QO" || !r.quoteOnly) && TECH_ROLES.includes(r.type) && r.type !== "Service Coordinator");
   const active = tech.filter((r) => r.status !== "Declined" && r.status !== "Holding" && r.status !== "Posted" && r.personId);
   if (active.length === 0) return "Unassigned";
   const has = (s: RoleStatus) => active.some((r) => r.status === s);
   if (active.every((r) => r.status === "Complete")) return "Complete";
   if (has("Incomplete")) return "Incomplete";
   if (has("Responding")) return "Responding";
+  if (has("Complete")) return "Incomplete";
   return "Assigned";
 }
 

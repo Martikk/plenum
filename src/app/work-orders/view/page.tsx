@@ -471,7 +471,7 @@ function Roles({ w }: { w: WorkOrder }) {
             const tech = TECH_ROLES.includes(r.type);
             return (
               <tr key={r.id}>
-                <td className="font-medium whitespace-nowrap">{r.type}{tech && <RoleSkillsEdit w={w} roleId={r.id} />}</td>
+                <td className="font-medium whitespace-nowrap">{r.type}{r.quoteOnly && <div className="text-xs text-ink-3">Estimate only</div>}{tech && <RoleSkillsEdit w={w} roleId={r.id} />}</td>
                 <td>{p ? <span className="inline-flex items-center gap-2"><Avatar initials={p.initials} />{p.name}</span> : <span className="text-ink-3">Unassigned</span>}
                   <RoleInstruction w={w} roleId={r.id} text={r.instruction} /></td>
                 <td className="num whitespace-nowrap text-ink-2">{r.start ? <>{fmtDateTime(r.start)}<span className="text-ink-3"> – {new Date(r.end!).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}</span></> : tech ? <Link href="/dispatch" className="text-primary">Schedule</Link> : "—"}</td>
@@ -614,7 +614,7 @@ function Materials({ w }: { w: WorkOrder }) {
                       </td>
                       <td className="text-right num">{m.unitCost == null ? "—" : money2(m.unitCost * m.qty * (m.pstExempt ? 1 : 1 + PST))}</td>
                       <td className="text-right num">{money2(materialSell(m, c))}</td>
-                      <td className="text-right whitespace-nowrap">{!ro && <button className="btn btn-ghost btn-sm" aria-label={`Copy ${m.item}`} title="Copy this line" disabled={createLine.busy||!!w.closed} onClick={() => void createLine.add( { type: m.type, item: m.item, qty: m.qty, unitCost: m.unitCost, ...(m.sellPrice != null ? { sellPrice: m.sellPrice } : {}), ...(m.vendor ? { vendor: m.vendor } : {}), ...(m.vendorOrgId ? { vendorOrgId: m.vendorOrgId } : {}), ...(m.pstExempt ? { pstExempt: true } : {}), ...(m.personId ? { personId: m.personId } : {}), ...(m.note ? { note: m.note } : {}) }, quoted)}><Copy size={14} /></button>}{!ro && <button className="btn btn-ghost btn-sm" aria-label="Remove" onClick={() => { s.removeEntry(w.id, m.id, key); offerUndo(`Removed ${m.item}`, () => s.restoreItem(w.id, key, m, idx)); }}><Trash2 size={14} /></button>}</td>
+                      <td className="text-right whitespace-nowrap">{!ro && <button className="btn btn-ghost btn-sm" aria-label={`Copy ${m.item}`} title={m.status === "On hold" ? "Review hold before copying" : "Copy this line"} disabled={createLine.busy||!!w.closed||m.status === "On hold"} onClick={() => void createLine.add( { type: m.type, item: m.item, qty: m.qty, unitCost: m.unitCost, ...(m.sellPrice != null ? { sellPrice: m.sellPrice } : {}), ...(m.vendor ? { vendor: m.vendor } : {}), ...(m.vendorOrgId ? { vendorOrgId: m.vendorOrgId } : {}), ...(m.pstExempt ? { pstExempt: true } : {}), ...(m.personId ? { personId: m.personId } : {}), ...(m.note ? { note: m.note } : {}) }, quoted)}><Copy size={14} /></button>}{!ro && <button className="btn btn-ghost btn-sm" aria-label="Remove" onClick={() => { s.removeEntry(w.id, m.id, key); offerUndo(`Removed ${m.item}`, () => s.restoreItem(w.id, key, m, idx)); }}><Trash2 size={14} /></button>}</td>
                     </tr>
                     {open === m.id && !ro && <MaterialDetails w={w} m={m} list={key} cols={quoted ? 7 : 8} />}
                     </Fragment>

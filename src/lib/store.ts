@@ -21,6 +21,7 @@ function logRates(prev: Contract, next: Contract, by: string, note: string): Con
   const entry = { at: new Date().toISOString(), by, note, before: { journeyman: prev.rates.journeyman, apprentice: prev.rates.apprentice, travel: prev.rates.travel, materialMarkup: prev.materialMarkup } };
   return { ...next, rateLog: [entry, ...(prev.rateLog ?? [])].slice(0, 50) };
 }
+import { TECH_ROLES } from "./types";
 import type { Project, Issue, DocTemplate, SavedSearch, Article, Checklist, DayDone, MaintProfile, Notice, PriceItem, Procedure, Task, TimeOff } from "./types";
 
 /** What a new work order or quote copies from its contract: billed-c/o organization and the pre-authorized amount. */
@@ -318,7 +319,7 @@ export const useStore = create<State>()(
         convertQuote: (woId) => {
           patchWO(woId, (w) => ({
             ...w, kind: "WO", name: w.name.replace(/-QO$/, "-WO"),
-            roles: [...w.roles.filter((r) => r.type !== "Service Coordinator").map((r) => (r.type === "Primary Tech" ? { ...r, status: "Holding" as RoleStatus, start: undefined, end: undefined } : r))],
+            roles: [...w.roles.filter((r) => r.type !== "Service Coordinator").map((r) => (r.type === "Primary Tech" ? { ...r, status: "Holding" as RoleStatus, start: undefined, end: undefined } : TECH_ROLES.includes(r.type) && r.status === "Complete" ? { ...r, quoteOnly: true } : r))],
             history: [hist("Change", "Approved quote converted to work order"), ...w.history],
           }));
           return woId;
