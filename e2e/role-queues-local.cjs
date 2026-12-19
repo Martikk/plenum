@@ -3,6 +3,7 @@ const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const root = "http://localhost:3000";
 const queues = [
+  ["Purchasing", "Verify before reorder", "Verify before reorder"],
   ["Purchasing", "Late deliveries", "On order"],
   ["Accounting", "Supplier bills to check", "Needs supplier invoice"],
   ["Estimator", "Draft quotes", "Draft"],
@@ -30,15 +31,21 @@ const queues = [
     for (const [view, label, expected] of queues) {
       await p.goto(root);
       await select.selectOption({ label: view });
-      await select.locator("xpath=ancestor::section[1]").getByRole("link").filter({ hasText: label }).click();
+      const card = select.locator("xpath=ancestor::section[1]").getByRole("link").filter({ hasText: label });
+      const count = (await card.innerText()).match(/[0-9,]+/)[0];
+      await card.click();
       if (view === "Purchasing" || label.includes("Supplier")) {
-        await p.getByRole("tab", { name: new RegExp("^" + expected), selected: true }).waitFor();
+        const tab = p.getByRole("tab", { name: new RegExp("^" + expected), selected: true });
+        await tab.waitFor();
+        if (expected !== "On order") assert.equal((await tab.innerText()).match(/[0-9,]+/)[0], count, label);
         if (expected === "On order") assert(await p.getByLabel("Late deliveries on open jobs only").isChecked());
       } else {
         const chip = view === "Estimator"
           ? ({ Pricing: "Needs pricing", Sent: "Awaiting customer" }[expected] || expected)
           : expected;
-        await p.getByRole("button", { name: new RegExp("^" + chip), pressed: true }).first().waitFor();
+        const filter = p.getByRole("button", { name: new RegExp("^" + chip), pressed: true }).first();
+        await filter.waitFor();
+        assert.equal((await filter.innerText()).match(/[0-9,]+/)[0], count, label);
         await p.getByRole("button", { name: "Detailed", exact: true }).click();
         const status = p.locator('[id="cs-Status"]');
         await status.waitFor({state:"attached"});

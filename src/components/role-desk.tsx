@@ -27,7 +27,8 @@ export function RoleDesk() {
   const views = useMemo(() => {
     type Card = [string, number, string];
     const v: Record<string, Card[]> = {};
-    const work = s.workOrders.filter((w) => !w.closed && w.kind === "WO");
+    const jobs = s.workOrders.filter((w) => w.kind === "WO");
+    const work = jobs.filter((w) => !w.closed);
     const mine = work.filter((w) =>
       w.roles.some(
         (r) =>
@@ -51,7 +52,8 @@ export function RoleDesk() {
         (p) => !["Done", "Cancelled"].includes(p.status),
       ),
       all = s.projects.filter((p) => p.status !== "Cancelled");
-    const parts = work.flatMap((w) => w.materials);
+    // Purchasing and quote lists include closed records. Only the late queue filters open jobs.
+    const parts = jobs.flatMap((w) => w.materials);
     const due = all
       .flatMap((p) => pending(p, today))
       .filter((x) => x.late || x.missed);
@@ -60,7 +62,7 @@ export function RoleDesk() {
       .filter((x) => ["Open", "Submitted"].includes(x.state));
     const trades = all.flatMap((p) => p.trades || []),
       b = trades.map(tradeBalance);
-    const quotes = s.workOrders.filter((w) => w.kind === "QO" && !w.closed);
+    const quotes = s.workOrders.filter((w) => w.kind === "QO");
     const sites = work.filter((w) => w.onHold);
     const reports = all.filter((p) => {
       const a = p.progressIssues?.at(-1);
@@ -75,7 +77,7 @@ export function RoleDesk() {
     const overdue: Card = ["Late follow-ups", due.length, "/projects"];
     const late: Card = [
       "Late deliveries",
-      parts.filter(etaLateSafe).length,
+      work.reduce((n, w) => n + w.materials.filter(etaLateSafe).length, 0),
       "/purchasing?tab=onorder&late=1",
     ];
     function etaLateSafe(m: (typeof parts)[number]) {
