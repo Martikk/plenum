@@ -6,6 +6,9 @@ import { AccountIssueBanner, PreAuthNote, WOBillingFields } from "@/components/c
 import { BuildingLink } from "@/components/building-ui";
 import { SiteCodes } from "@/components/site-codes";
 import { useArchive } from "@/lib/archive";
+import {useAddMaterial} from "@/components/use-add-material";
+import {PurchaseDialog} from "@/components/po-draft";
+import { PoNumber } from "@/components/po-number";
 import { PurchasingCell } from "@/components/purchasing-cell";
 import { UnitTasks } from "@/components/unit-tasks";
 import { useCan, hasPerm } from "@/lib/perms";
@@ -567,30 +570,32 @@ function Materials({ w }: { w: WorkOrder }) {
   const L = useLookups();
   const c = L.contract(w.contractId)!;
   const [grid,setGrid]=useState(useSearchParams().get("grid")==="1");
+  const createLine=useAddMaterial(w.id);
   const showQuoted = w.kind === "QO" || w.quotedMaterials.length > 0;
   const [form, setForm] = useState({ type: "Parts" as MaterialType, item: "", qty: 1, cost: "" as string, vendor: "" });
   const [open, setOpen] = useState<number | null>(null);
   const lists: [string, "quotedMaterials" | "materials"][] = w.kind === "QO" ? [["Quoted materials", "quotedMaterials"]] : [["Actual materials", "materials"], ...(showQuoted ? [["Quoted (for comparison)", "quotedMaterials"] as [string, "quotedMaterials"]] : [])];
   return (
     <div className="space-y-4">
+      {createLine.error && <p role="alert">{createLine.error}</p>}
       {lists.map(([title, key]) => {
         const quoted = key === "quotedMaterials";
         const ro = w.kind === "WO" && quoted;
         const rows = w[key];
         return (
           <div key={key} className="card overflow-hidden">
-            <div className="px-4 h-11 flex items-center border-b border-line font-semibold gap-2">{title}{!quoted&&<button className="btn btn-sm ml-auto" onClick={()=>setGrid(!grid)}>{grid?"Standard view":"Table / Create PO"}</button>}</div>
+            <div className="px-4 py-2 flex flex-wrap items-center border-b border-line font-semibold gap-2"><span className="mr-auto">{title}</span>{!quoted&&<PurchaseDialog w={w}/>}{!quoted&&<button className="btn btn-sm" onClick={()=>setGrid(!grid)}>{grid?"Standard view":"Table / Group PO"}</button>}</div>
             {!quoted&&grid?<MaterialGrid w={w} types={MAT_TYPES}/>:<>
             <table className="tbl tbl-stack">
-              <thead><tr><th>Type</th><th>Item</th>{!quoted && <th>Purchasing</th>}<th className="text-right">Qty</th><th className="text-right">Unit cost</th><th className="text-right">Cost +PST</th><th className="text-right">Sell</th><th></th></tr></thead>
+              <thead><tr><th>{quoted?"Type":"PO # / Type"}</th><th>Item</th>{!quoted && <th>Purchasing</th>}<th className="text-right">Qty</th><th className="text-right">Unit cost</th><th className="text-right">Cost +PST</th><th className="text-right">Sell</th><th></th></tr></thead>
               <tbody>
                 {rows.map((m, idx) => {
                   const missing = m.unitCost == null || m.unitCost === 0;
                   return (
                     <Fragment key={m.id}>
                     <tr style={missing ? { background: "var(--warn-bg)" } : undefined}>
-                      <td className="text-ink-2 whitespace-nowrap">{m.type}</td>
-                      <td>{m.item}{m.vendor && <div className="text-[12px] text-ink-3">{m.vendor}{m.orderRef ? ` · order ${m.orderRef}` : ""}</div>}
+                      <td className="text-ink-2 whitespace-nowrap">{!quoted && <><PoNumber m={m}/><PurchaseDialog w={w} line={m}/><br/></>}{m.type}</td>
+                      <td>{m.item}{m.vendor && <div className="text-[12px] text-ink-3">{m.vendor}</div>}
                         <div className="text-[12px] text-ink-3 flex flex-wrap gap-x-2">{m.personId && <span>{L.person(m.personId)?.name}</span>}{m.pstExempt && <span>PST exempt</span>}{m.sellPrice != null && <span>manual price</span>}{m.note && <span className="italic">“{m.note}”</span>}</div>
                         {!ro && <button className="text-[12px] text-primary" aria-expanded={open === m.id} onClick={() => setOpen(open === m.id ? null : m.id)}>{open === m.id ? "Hide details" : "Details"}</button>}</td>
                       {!quoted && <td><PurchasingCell woId={w.id} m={m} /></td>}
@@ -608,25 +613,25 @@ function Materials({ w }: { w: WorkOrder }) {
                       </td>
                       <td className="text-right num">{m.unitCost == null ? "—" : money2(m.unitCost * m.qty * (m.pstExempt ? 1 : 1 + PST))}</td>
                       <td className="text-right num">{money2(materialSell(m, c))}</td>
-                      <td className="text-right whitespace-nowrap">{!ro && <button className="btn btn-ghost btn-sm" aria-label={`Copy ${m.item}`} title="Copy this line" onClick={() => s.addMaterial(w.id, { type: m.type, item: m.item, qty: m.qty, unitCost: m.unitCost, ...(m.sellPrice != null ? { sellPrice: m.sellPrice } : {}), ...(m.vendor ? { vendor: m.vendor } : {}), ...(m.vendorOrgId ? { vendorOrgId: m.vendorOrgId } : {}), ...(m.pstExempt ? { pstExempt: true } : {}), ...(m.personId ? { personId: m.personId } : {}), ...(m.note ? { note: m.note } : {}) }, quoted)}><Copy size={14} /></button>}{!ro && <button className="btn btn-ghost btn-sm" aria-label="Remove" onClick={() => { s.removeEntry(w.id, m.id, key); offerUndo(`Removed ${m.item}`, () => s.restoreItem(w.id, key, m, idx)); }}><Trash2 size={14} /></button>}</td>
+                      <td className="text-right whitespace-nowrap">{!ro && <button className="btn btn-ghost btn-sm" aria-label={`Copy ${m.item}`} title="Copy this line" disabled={createLine.busy||!!w.closed} onClick={() => void createLine.add( { type: m.type, item: m.item, qty: m.qty, unitCost: m.unitCost, ...(m.sellPrice != null ? { sellPrice: m.sellPrice } : {}), ...(m.vendor ? { vendor: m.vendor } : {}), ...(m.vendorOrgId ? { vendorOrgId: m.vendorOrgId } : {}), ...(m.pstExempt ? { pstExempt: true } : {}), ...(m.personId ? { personId: m.personId } : {}), ...(m.note ? { note: m.note } : {}) }, quoted)}><Copy size={14} /></button>}{!ro && <button className="btn btn-ghost btn-sm" aria-label="Remove" onClick={() => { s.removeEntry(w.id, m.id, key); offerUndo(`Removed ${m.item}`, () => s.restoreItem(w.id, key, m, idx)); }}><Trash2 size={14} /></button>}</td>
                     </tr>
                     {open === m.id && !ro && <MaterialDetails w={w} m={m} list={key} cols={quoted ? 7 : 8} />}
                     </Fragment>
                   );
                 })}
-                {rows.length === 0 && <tr><td colSpan={quoted ? 7 : 8} className="text-center text-ink-3 py-6">No entries.</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={quoted ? 7 : 8} className="text-center text-ink-3 py-6">{quoted||w.invoiceOnly?"No entries.":"Add a material to get a PO number. Quantity can be zero while you wait for pricing."}</td></tr>}
               </tbody>
             </table>
             {!ro && !w.invoiceOnly && (
-              <div className="p-3 border-t border-line flex flex-wrap gap-2 items-end bg-sunken/40">
+              <fieldset disabled={createLine.busy} className="p-3 border-t border-line flex flex-wrap gap-2 items-end bg-sunken/40">
                 <Field label="Type"><select className="field" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as MaterialType })}>{MAT_TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
                 <Field label="Item" className="flex-1 min-w-48"><input className="field" list="pricebook" value={form.item} placeholder="Type or pick from price book"
                   onChange={(e) => { const hit = findPrice(s.priceBook, e.target.value); setForm(hit ? { ...form, item: hit.name, type: hit.type, cost: String(hit.unitCost), vendor: hit.vendor ?? "" } : { ...form, item: e.target.value }); }} /></Field>
                 <Field label="Qty"><input type="number" className="field !w-20 num" value={form.qty} onChange={(e) => setForm({ ...form, qty: Number(e.target.value) })} /></Field>
                 <Field label="Unit cost"><input type="number" className="field !w-28 num" placeholder="optional" value={form.cost} onChange={(e) => setForm({ ...form, cost: e.target.value })} /></Field>
                 <Field label="Vendor"><input className="field !w-40" value={form.vendor} onChange={(e) => setForm({ ...form, vendor: e.target.value })} /></Field>
-                <button className="btn" disabled={!form.item} onClick={() => { s.addMaterial(w.id, { type: form.type, item: form.item, qty: form.qty, unitCost: form.cost === "" ? null : Number(form.cost), vendor: form.vendor || undefined }, quoted); setForm({ ...form, item: "", cost: "", vendor: "" }); }}><Plus size={15} />Add</button>
-              </div>
+                <button className="btn" disabled={createLine.busy || !form.item.trim() || !!w.closed || (form.cost!=="" && Number(form.cost)<0)} onClick={async () => { if(await createLine.add( { type: form.type, item: form.item, qty: form.qty, unitCost: form.cost === "" ? null : Number(form.cost), vendor: form.vendor.trim() || undefined, ...(!quoted ? {status:"Tech to Order" as const}: {}) }, quoted)) setForm({ ...form, item: "", cost: "", vendor: "", qty:1 }); }}><Plus size={15} />{quoted?"Add":"Add & get PO #"}</button>
+              </fieldset>
             )} </>}
           </div>
         );

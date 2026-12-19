@@ -9,6 +9,7 @@ import type {
   Building, Contract, Equipment, HistoryItem, Invoice, InvoiceStatus, MaterialEntry, Org, Person,
   QuoteStatus, DeclineReason, Role, RoleStatus, RoleType, TimeEntry, WorkOrder,
 } from "./types";
+import { nextMaterialNumber } from "./po-number";
 import { ID_FLOOR, nextIdAbove } from "./idfloor";
 import { actualsInvoiceLines, canRelink, pmDueDate, applySettings, rolesFromContract, lockedInvoiceChange, lockedTimeChange, bcStatHolidays, billing, deriveStatus, DEFAULT_SETTINGS, backfillMilestones, nextRevision, stampMilestones, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
 import { planMerge, type MergeKind } from "./merge";
@@ -58,7 +59,7 @@ interface State extends Data {
   /** Hours worked on a date, split into Regular / OT / Call Out by what's already logged that day, weekends and company holidays. */
   addTimeAuto: (woId: number, personId: number, date: string, hours: number, note?: string) => { type: string; hours: number }[];
   addTakeoff: (woId:number, lines:Omit<MaterialEntry,"id">[])=>void;
-  addMaterial: (woId: number, e: Omit<MaterialEntry, "id">, quoted: boolean) => void;
+  addMaterial: (woId: number, e: Omit<MaterialEntry, "id">, quoted: boolean, reserved?:number) => void;
   setMaterialCost: (woId: number, matId: number, cost: number, quoted: boolean) => void;
   /** Purchasing fields on actual material lines (status stamps order/receipt dates; reconciledAt stamps who). */
   updateMaterials: (refs: { woId: number; matId: number }[], patch: Partial<MaterialEntry>) => void;
@@ -176,6 +177,7 @@ export const useStore = create<State>()(
   persist(
     (set, get) => {
       const me = () => get().people.find((p) => p.id === PERSONAS[get().persona].personId)!.name;
+      const materialId = () => nextMaterialNumber(new Set(get().workOrders.flatMap(w=>[...w.materials,...w.quotedMaterials].map(m=>m.id))));
       const hist = (kind: HistoryItem["kind"], text: string): HistoryItem => ({ id: nid(), at: new Date().toISOString(), by: me(), kind, text });
       // Closed accounting period: refuse locally (the server refuses too) and say why.
       const refuse = (msg: string) => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("plenum-error", { detail: msg })); };
@@ -247,9 +249,9 @@ export const useStore = create<State>()(
           : { ...w, time: [...w.time, { ...e, id: nid() }] }),
         addTakeoff: (woId, lines) => patchWO(woId,w=>w.kind==="QO" && w.quoteStatus==="Draft" && !w.closed
           ? {...w,quotedMaterials:[...w.quotedMaterials,...lines.map(line=>({...line,id:nid(),createdAt:new Date().toISOString()}))]} : w),
-        addMaterial: (woId, e, quoted) => patchWO(woId, (w) => quoted
+        addMaterial: (woId, e, quoted, reserved) => patchWO(woId, (w) => quoted
           ? { ...w, quotedMaterials: [...w.quotedMaterials, { ...e, id: nid(), createdAt: new Date().toISOString() }] }
-          : { ...w, materials: [...w.materials, { ...e, id: nid(), createdAt: new Date().toISOString() }] }),
+          : { ...w, materials: [...w.materials, { ...e, id: reserved ?? materialId(), createdAt: new Date().toISOString() }] }),
         setMaterialCost: (woId, matId, cost, quoted) => patchWO(woId, (w) => {
           const k = quoted ? "quotedMaterials" : "materials";
           return { ...w, [k]: w[k].map((m) => (m.id === matId ? { ...m, unitCost: cost } : m)) };

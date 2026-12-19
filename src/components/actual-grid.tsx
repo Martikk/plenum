@@ -18,6 +18,8 @@ import {
 } from "@/lib/types";
 import { orderQueue } from "@/lib/purchasing";
 import { MaterialRecord } from "./material-record";
+import {useAddMaterial} from "./use-add-material";
+import {poNumber} from "@/lib/po-number";
 import Link from "next/link";
 
 export function MaterialGrid({
@@ -30,6 +32,7 @@ export function MaterialGrid({
   const s = useStore(),
     can = useCan(),
     office = can("office.records");
+  const createLine=useAddMaterial(w.id);
   const mid = useSearchParams().get("material");
   const target = mid
     ? (w.materials.find((m) => String(m.id) === mid) ?? null)
@@ -92,7 +95,7 @@ export function MaterialGrid({
   function patch(p: Partial<M>) {
     edit((x) => x && { ...x, ...p });
   }
-  function save() {
+  async function save() {
     if (!draft || w.closed) return;
     if (
       before &&
@@ -103,12 +106,12 @@ export function MaterialGrid({
     if (
       !draft.item.trim() ||
       !Number.isFinite(draft.qty) ||
-      !draft.qty ||
+      (draft.qty===0 && !!(draft.received || draft.reconciledAt)) ||
       [draft.unitCost, draft.sellPrice].some(
         (x) => x != null && (!Number.isFinite(x) || x < 0 || x > 1e6),
       )
     )
-      return fail("Check item, non-zero quantity and non-negative prices.");
+      return fail("Check the item and prices. Received or reconciled lines need a quantity.");
     let m = { ...draft, item: draft.item.trim() };
     if (m.status && m.status !== before?.status) m = withStatus(m, m.status);
     if (before) {
@@ -125,7 +128,7 @@ export function MaterialGrid({
     } else {
       const line: Omit<M, "id"> = { ...m };
       Reflect.deleteProperty(line, "id");
-      s.addMaterial(w.id, line, false);
+      if(!await createLine.add(line))return;
     }
     find("");
     filter("All");
@@ -221,7 +224,7 @@ export function MaterialGrid({
                 required
                 step="any"
                 className="field"
-                value={draft.qty || ""}
+                value={draft.qty ?? ""}
                 onChange={(e) => patch({ qty: Number(e.target.value) })}
               />
             </label>
@@ -350,7 +353,7 @@ export function MaterialGrid({
                       ? "date"
                       : "text"
                   }
-                  maxLength={500}
+                  maxLength={4096}
                   className="field"
                   value={draft[k] || ""}
                   onChange={(e) => patch({ [k]: e.target.value || undefined })}
@@ -386,7 +389,7 @@ export function MaterialGrid({
             )}
           </div>
           <div className="flex flex-wrap gap-2 items-center">
-            <button disabled={w.closed} className="btn btn-primary">
+            <button disabled={w.closed||createLine.busy} className="btn btn-primary">
               Save material
             </button>
             <button
@@ -405,7 +408,7 @@ export function MaterialGrid({
           {before && <MaterialRecord key={before.id} w={w} m={before} />}
         </form>
       )}
-      {err && <p role="alert">{err}</p>}
+      {(err||createLine.error) && <p role="alert">{err||createLine.error}</p>}
       {office && (
         <PurchaseOrder
           key={picked.join("-")}
@@ -484,7 +487,7 @@ export function MaterialGrid({
                   m.vendorInvoiceDate,
                   m.status,
                   m.eta,
-                  m.orderRef,
+                  poNumber(m),
                   m.reconciledAt?.slice(0, 10),
                   m.createdAt?.slice(0, 10),
                 ].map((v, i) => (
@@ -524,7 +527,7 @@ function PurchaseOrder({
   if (!selected.length)
     return (
       <p className="text-ink-2">
-        Select material lines to create a supplier PO.{" "}
+        Each line has a PO number. Select lines to group them under one supplier PO.{" "}
         <Link className="text-primary" href={"/purchasing?wo=" + w.id}>
           Purchase orders →
         </Link>
@@ -564,6 +567,7 @@ function PurchaseOrder({
           <input
             className="field"
             value={ref}
+            placeholder={poNumber(selected[0])}
             onChange={(e) => setRef(e.target.value)}
           />
         </label>
@@ -591,14 +595,14 @@ function PurchaseOrder({
         </label>
         <button
           className="btn btn-primary"
-          disabled={!vendor.trim() || !ref.trim() || blocked}
+          disabled={!vendor.trim() || blocked}
           onClick={() => {
+            const number=ref.trim() || poNumber(selected[0]);
             if (
               s.workOrders.some((a) =>
                 a.materials.some(
                   (m) =>
-                    m.orderRef?.trim().toLowerCase() ===
-                    ref.trim().toLowerCase(),
+                    !selected.includes(m) && poNumber(m).toLowerCase() === number.toLowerCase(),
                 ),
               )
             )
@@ -610,7 +614,7 @@ function PurchaseOrder({
                       {
                         ...m,
                         vendor: vendor.trim(),
-                        orderRef: ref.trim(),
+                        orderRef: number,
                         eta: eta || m.eta,
                       },
                       m.status === "Tech to Order"

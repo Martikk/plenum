@@ -1,4 +1,7 @@
 "use client";
+import {PoNumber} from "@/components/po-number";
+import {Suspense} from "react";
+import {useSearchParams} from "next/navigation";
 import {Sheet,validDay} from "@/components/sheet";
 import { orderQueue } from "@/lib/purchasing";
 import Link from "next/link";
@@ -29,7 +32,9 @@ const TABS: [Tab, string, (r: Row) => boolean][] = [
 const today = () => ymd(new Date());
 
 /** Purchasing desk: parts to order, on order (ETA), waiting for pickup, supplier invoices to reconcile, bills for QuickBooks. */
-export default function Purchasing() {
+export default function Purchasing() {return <Suspense fallback={<p>Opening purchasing…</p>}><PurchasingRoute/></Suspense>}
+function PurchasingRoute(){const params=useSearchParams();return <PurchasingDesk key={params.toString()}/>}
+function PurchasingDesk() {
   const s = useStore(); const L = useLookups(); const can = useCan();
   const [tab, setTab] = useState<Tab>("order");
   const [filters, setFilters] = useState({ search: "", project: "", tech: "", supplier: "", owner: "", cost: "" });
@@ -157,7 +162,7 @@ export default function Purchasing() {
                 <td><input type="checkbox" aria-label={`Select ${r.m.item} on ${r.w.id}`} checked={sel.has(key(r))} onChange={(e) => { const n = new Set(sel); if (e.target.checked) n.add(key(r)); else n.delete(key(r)); setSel(n); }} /></td>
                 <td><Link className="num text-primary font-medium" href={`/work-orders/view?id=${r.w.id}`}>{r.w.id}</Link></td>
                 <td className="max-w-48 truncate">{L.building(r.w.buildingId)?.name}</td>
-                <td>{r.m.item}<div className="text-[11.5px] text-ink-3">{r.m.type}{r.m.orderRef ? ` · order ${r.m.orderRef}` : ""}</div></td>
+                <td><PoNumber m={r.m}/>{r.m.item}<div className="text-[11.5px] text-ink-3">{r.m.type}{r.m.orderRef ? ` · order ${r.m.orderRef}` : ""}</div></td>
                 <td className="text-right num">{r.m.qty}</td>
                 <td className="whitespace-nowrap">{r.m.status ?? (r.m.received ? "Received" : "—")}</td>
                 <td>{r.m.vendor ?? <span className="text-ink-3">—</span>}</td>

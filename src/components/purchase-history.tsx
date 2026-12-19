@@ -73,7 +73,7 @@ export function PurchaseHistory({ scope }: { scope: string }) {
           }}
         >
           <option value="all">All actual materials</option>
-          <option value="material">Material ID only</option>
+          <option value="material">Line PO (material ID)</option>
           <option value="explicit">With supplier PO</option>
           <option value="customer">Customer POs</option>
         </select>
@@ -81,7 +81,7 @@ export function PurchaseHistory({ scope }: { scope: string }) {
       <p className="text-ink-2 text-sm">
         {customer
           ? "Customer references from work orders, including closed jobs."
-          : "For older purchases, search the material ID used as the PO number. Includes returns, stock and closed jobs. An ID alone does not confirm an order."}
+          : "Use the material number as the PO unless a separate supplier PO is shown. Check status before ordering. Includes stock, returns and closed jobs."}
       </p>
       {error ? (
         <p role="alert">{error}</p>
@@ -98,7 +98,7 @@ export function PurchaseHistory({ scope }: { scope: string }) {
                   (page * 50 + result.rows.length) +
                   " of " +
                   result.total.toLocaleString("en-CA") +
-                  (customer ? " jobs" : " lines")
+                  (customer ? (result.total===1?" job":" jobs") : (result.total===1?" line":" lines"))
                 : "No results for these filters"}
             </span>
             <button
@@ -130,7 +130,7 @@ export function PurchaseHistory({ scope }: { scope: string }) {
                     safe(r.job),
                     safe(r.customer),
                     r.material,
-                    safe(r.ref),
+                    safe(r.ref || (r.material ? String(r.material) : "")),
                     safe(r.item),
                     safe(r.vendor),
                     r.qty === null ? null : Number(r.qty),
@@ -188,7 +188,7 @@ export function PurchaseHistory({ scope }: { scope: string }) {
                     {(customer
                       ? ["Customer PO", "Work order", "Created", "Status"]
                       : [
-                          "PO / ID",
+                          "PO #",
                           "Work order",
                           "Item & supplier",
                           "Qty",
@@ -220,7 +220,7 @@ export function PurchaseHistory({ scope }: { scope: string }) {
                           </Link>
                           {!customer && (
                             <small className="block text-ink-2 whitespace-nowrap">
-                              {r.ref ? "ID " + r.material : "Material ID"}
+                              {r.ref ? "Material " + r.material : "Line PO"}
                             </small>
                           )}
                         </td>

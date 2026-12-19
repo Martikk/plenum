@@ -5,6 +5,7 @@ import { money2, materialCost } from "@/lib/logic";
 import type { MaterialEntry, WorkOrder } from "@/lib/types";
 import { PurchaseHistory } from "./purchase-history";
 import { apiEnabled } from "@/lib/api";
+import {PurchaseDialog} from "./po-draft";
 import Link from "next/link";
 type Row = { w: WorkOrder; m: MaterialEntry };
 export function PurchaseRegister({ rows }: { rows: Row[] }) {
@@ -62,12 +63,7 @@ export function PurchaseRegister({ rows }: { rows: Row[] }) {
           </button>
         )}
         {order ? (
-          <Link
-            className="btn btn-primary"
-            href={"/work-orders/view?id=" + order.id + "&tab=materials&grid=1"}
-          >
-            Create PO →
-          </Link>
+          <><PurchaseDialog w={order}/><Link className="text-primary" href={"/work-orders/view?id="+order.id+"&tab=materials&grid=1"}>Group existing lines →</Link></>
         ) : (
           <button className="btn btn-primary" disabled>
             Create PO
@@ -76,13 +72,12 @@ export function PurchaseRegister({ rows }: { rows: Row[] }) {
         {wo && !order && <span>Enter an open work order number.</span>}
       </div>
       <p className="text-ink-2">
-        Choose an open WO, select materials, enter or generate a supplier PO
-        number. The customer PO stays on the work order.
+        Enter an open work order to create a PO or group existing materials. Customer POs stay separate.
       </p>
       {apiEnabled && <PurchaseHistory key={scope} scope={scope} />}
       <details open={!!scope && groups.size > 0}>
         <summary className="text-primary cursor-pointer">
-          Supplier PO PDFs · {groups.size} groups in loaded jobs
+          Grouped and custom PO PDFs · {groups.size} in loaded jobs
         </summary>
         <input
           className="field my-2"

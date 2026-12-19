@@ -171,6 +171,7 @@ export function logout() {
 }
 
 let applying = false;
+let addingArchive = false;
 /** Apply a change the server already holds (e.g. the watcher list from /api/watch) without pushing the whole record back. */
 export function applyFromServer(fn: () => void) { const was = applying; applying = true; try { fn(); } finally { applying = was; } }
 
@@ -187,9 +188,10 @@ async function pullOnce(background:boolean,startup:boolean){
   const seq = saveSeq;
   try {
     const cached=useStore.getState().deviceSync
-    const reuse=(startup||background)&&cached?.revision&&cached.archive&&cached.email===storedUser()?.email&&cached.tenant===deviceTenant()?.id&&!outboxSize()
+    const sameDevice=(startup||background)&&cached?.scope&&cached.archive&&cached.email===storedUser()?.email&&cached.tenant===deviceTenant()?.id&&!outboxSize()
+    const reuse=sameDevice&&cached?.revision;
     const timeout=typeof AbortSignal.timeout==="function"?AbortSignal.timeout(180000):undefined
-    const preview = startup && reuse && cached?.scope ? "&preview="+encodeURIComponent(cached.scope) : "";
+    const preview = startup && sameDevice && cached?.scope ? (reuse?"":"&revision=refresh")+"&preview="+encodeURIComponent(cached.scope) : "";
     data = await call<Record<string, unknown>>("/api/bootstrap?delta=1"+(reuse?"&revision="+encodeURIComponent(cached!.revision!):"")+preview,{signal:timeout});
     if(data.patch){
       const state=useStore.getState();
@@ -285,6 +287,7 @@ async function pullOnce(background:boolean,startup:boolean){
   delete data.me;
   const user = useSync.getState().user ?? storedUser();
   applying = true;
+  archiveDone.clear();
   useStore.setState({ deviceSync: tenant&&owner?{tenant:tenant.id,email:owner,at:new Date().toISOString(),archive,scope,revision:Object.keys(ob).length?undefined:revision}:undefined, voidedWorkOrders: [], priceBook: [], profiles: [], notices: [], timeOff: [], tasks: [], procedures: [], dayDone: [], articles: [], projects: [], issues: [], docTemplates: [], savedSearches: [], ...(data as object), settings: { ...DEFAULT_SETTINGS, ...(data.settings as object) }, ...(user && user.role !== "customer" ? { persona: user.role } : {}) });
   applying = false;
   useSync.getState().set({ ready: true, user,queued:outboxSize() });
@@ -600,7 +603,7 @@ export function startSync(onAuthRequired: () => void) {
   hydrateQueue().then(()=>pull(false,true)).then(() => (outboxSize() && navigator.onLine ? flushOutbox() : undefined)).catch((e: ApiError) => { started = false; if (e.status === 401) logout(); else useSync.getState().set({ error: e.message }); });
 
   useStore.subscribe((next, prev) => {
-    if(next.deviceSync?.revision && next.deviceSync===prev.deviceSync){
+    if(next.deviceSync?.revision && next.deviceSync===prev.deviceSync && !addingArchive){
       // Any optimistic or partial change invalidates the persisted full snapshot.
       applyFromServer(()=>useStore.setState({deviceSync:{...next.deviceSync!,revision:undefined}}))
     }
@@ -796,9 +799,9 @@ export function ensureArchive(q: ArchiveQuery): Promise<{ added: number; truncat
     const addI = r.invoices.filter((i) => !haveI.has(i.id)).map((i) => ({ ...i, _archived: true }));
     if (addW.length || addI.length) {
       for (const w of addW) serverCopies.set(`work-orders:${w.id}`, w);
-      applying = true;
-      useStore.setState((s2) => ({ workOrders: [...s2.workOrders, ...addW], invoices: [...s2.invoices, ...addI] }));
-      applying = false;
+      // Appended archive rows are excluded from the persisted snapshot.
+      addingArchive = true;
+      try {applyFromServer(()=>useStore.setState((s2) => ({ workOrders: [...s2.workOrders, ...addW], invoices: [...s2.invoices, ...addI] })))} finally {addingArchive=false}
     }
     return { added: addW.length, truncated: r.truncated };
   }).catch((e) => { archiveDone.delete(key); throw e; });
@@ -910,3 +913,11 @@ export function purchaseHistory(params:URLSearchParams, signal:AbortSignal){
 }
 export type PendingEquipment = { id:number;reason:string;type:string;ref:string;location:string;area:string;maker:string;model:string }
 export const unassignedImports = () => call<PendingEquipment[]>("/api/equipment/unassigned-imports");
+
+// Offline and field users can still record work using a separate local ID range.
+export async function reserveMaterialNumber() {
+  if (!apiEnabled || !navigator.onLine || useSync.getState().offline) return;
+  const {id}=await call<{id:number}>("/api/material-number",{method:"POST",body:"{}",signal:AbortSignal.timeout(10000)});
+  if(!Number.isSafeInteger(id)||id<1000000) throw new Error("No PO number returned");
+  return id;
+}

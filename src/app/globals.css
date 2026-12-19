@@ -243,3 +243,12 @@ main :is(.classic-search,.classic-card,.classic-home) .tbl th{font-weight:600;co
   .field-workspace :is(button,select,input:not([type=checkbox])){min-height:48px}
   .field-workspace {padding-bottom:env(safe-area-inset-bottom)}
 }
+
+.purchase-dialog { margin:auto; width:min(620px,96vw); max-height:92dvh; overflow:auto; background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:16px; box-shadow:0 18px 70px #0003; font-size:14px; text-align:left; white-space:normal }
+.purchase-dialog::backdrop { background:rgb(9 22 39 / .48); backdrop-filter:blur(3px) }
+.purchase-dialog :is(header,footer) {position:sticky;background:var(--surface);z-index:2}
+.purchase-dialog header {top:0}
+.purchase-dialog footer {bottom:0}
+.po-rows { display:grid; grid-template-columns:minmax(0,1fr) clamp(46px,12vw,74px) clamp(76px,19vw,120px) 24px; gap:6px; align-items:center }
+.po-rows b {font-size:12px}
+.po-rows .field {width:100%;min-width:0;padding-inline:6px}

@@ -1,0 +1,442 @@
+"use client";
+import { useRef, useState, useEffect } from "react";
+import { Copy, Mail, Plus, Download, X } from "lucide-react";
+import { useStore, PERSONAS } from "@/lib/store";
+import { apiEnabled, reserveMaterialNumber, useSync } from "@/lib/api";
+import { money2, supplierOrg } from "@/lib/logic";
+import { useCan } from "@/lib/perms";
+import {
+  emptyLine,
+  pastedLines,
+  parseLine,
+  supplierText,
+} from "@/lib/po-draft";
+import { nextMaterialNumber, poNumber } from "@/lib/po-number";
+import type { MaterialEntry, WorkOrder } from "@/lib/types";
+
+export function PurchaseDialog({
+  w,
+  line,
+}: {
+  w: WorkOrder;
+  line?: MaterialEntry;
+}) {
+  const [open, set] = useState(false);
+  const office = useCan()("office.records");
+  if (
+    !office ||
+    line?.status === "Taken from Truck" ||
+    w.invoiceOnly ||
+    (!line && w.closed)
+  )
+    return null;
+  return (
+    <>
+      <button
+        className={line ? "text-primary text-xs" : "btn btn-sm btn-primary"}
+        onClick={() => set(true)}
+      >
+        {line ? (
+          "Review PO"
+        ) : (
+          <>
+            <Plus size={15} />
+            Create PO
+          </>
+        )}
+      </button>
+      {open && <Editor w={w} line={line} close={() => set(false)} />}
+    </>
+  );
+}
+function Editor({
+  w,
+  line,
+  close,
+}: {
+  w: WorkOrder;
+  line?: MaterialEntry;
+  close: () => void;
+}) {
+  const el = useRef<HTMLDialogElement>(null);
+  const s = useStore(),
+    sync = useSync();
+  const [vendor, setVendor] = useState(line?.vendor || ""),
+    [rows, setRows] = useState([emptyLine()]),
+    [ref, setRef] = useState(line ? poNumber(line) : "");
+  const [busy, lock] = useState(false),
+    [error, fail] = useState(""),
+    [copied, setCopied] = useState("");
+  const [email, setEmail] = useState(() =>
+    line ? supplierOrg(line, s.orgs)?.email || "" : "",
+  );
+  useEffect(() => {
+    const d = el.current!;
+    d.showModal();
+    return () => d.close();
+  }, []);
+  const lines = ref
+    ? w.materials.filter(
+        (m) => poNumber(m) === ref && (m.vendor || "") === vendor,
+      )
+    : [];
+  const supplier = supplierOrg({ vendor }, s.orgs);
+  const parsed = rows.map(parseLine);
+  const valid = !!vendor.trim() && parsed.every(Boolean);
+  const preview = ref ? lines : parsed;
+  const pending = preview.some((m) => !m?.unitCost || !m.qty);
+  const amount =
+    preview.reduce(
+      (sum, l) => sum + Math.round((l?.unitCost || 0) * (l?.qty || 0) * 100),
+      0,
+    ) / 100;
+  const message = supplierText(ref, lines);
+  const blocked = !!(
+    apiEnabled &&
+    (sync.pending ||
+      sync.failed.length ||
+      sync.offline ||
+      sync.queued ||
+      sync.previewAt)
+  );
+  const address = email.trim();
+  const mail =
+    "mailto:" +
+    encodeURIComponent(address) +
+    "?subject=" +
+    encodeURIComponent("Purchase order #" + ref) +
+    "&body=" +
+    encodeURIComponent(message);
+  const ordered = lines.some(
+    (m) =>
+      m.received ||
+      m.vendorInvoice ||
+      m.reconciledAt ||
+      m.paidByCard ||
+      m.qty <= 0 ||
+      (m.status &&
+        m.status !== "Tech to Order" &&
+        m.status !== "Office to Order"),
+  );
+  async function copy(text: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(label);
+      fail("");
+    } catch {
+      fail("Select the text below to copy it manually.");
+    }
+  }
+  async function save() {
+    if (!valid || busy) return;
+    lock(true);
+    fail("");
+    try {
+      const reserved = await reserveMaterialNumber();
+      const state = useStore.getState(),
+        current = state.workOrders.find((x) => x.id === w.id);
+      if (
+        !current ||
+        current.closed ||
+        current.voided ||
+        current.invoiceOnly ||
+        current.kind !== "WO"
+      )
+        throw Error("Reopen the work order before adding a PO.");
+      const ids = new Set(
+        state.workOrders.flatMap((j) => j.materials.map((m) => m.id)),
+      );
+      const id = reserved ?? nextMaterialNumber(ids);
+      if (
+        reserved &&
+        (ids.has(id) ||
+          state.workOrders.some((j) =>
+            j.materials.some((m) => poNumber(m) === String(id)),
+          ))
+      )
+        throw Error("Number already in use. Retry for a new number.");
+      ids.add(id);
+      const items: MaterialEntry[] = parsed.map((l, i) => ({
+        ...l!,
+        type: "Parts",
+        vendor: vendor.trim(),
+        vendorOrgId: supplier?.id,
+        personId: PERSONAS[state.persona]?.personId,
+        id: i ? nextMaterialNumber(ids) : id,
+        orderRef: String(id),
+        status: "Office to Order",
+        createdAt: new Date().toISOString(),
+      }));
+      state.updateWO(w.id, { materials: [...current.materials, ...items] });
+      if (
+        !useStore
+          .getState()
+          .workOrders.find((j) => j.id === w.id)
+          ?.materials.some((m) => m.id === id)
+      )
+        throw Error(
+          "This job cannot accept changes. Check the accounting period.",
+        );
+      setVendor(vendor.trim());
+      setRef(String(id));
+      setEmail(supplier?.email || "");
+    } catch (e) {
+      fail(e instanceof Error ? e.message : "Unable to save this PO.");
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <dialog
+      ref={el}
+      aria-label="Supplier purchase order"
+      className="purchase-dialog"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) close();
+      }}
+    >
+      <header className="flex items-center justify-between gap-3 border-b border-line p-4">
+        <div>
+          <small>Work order #{w.id}</small>
+          <h2 className="text-lg font-semibold">
+            {ref ? "PO #" + ref : "New purchase order"}
+          </h2>
+        </div>
+        <button
+          className="btn btn-ghost"
+          aria-label="Close purchase order"
+          disabled={busy}
+          onClick={close}
+        >
+          <X size={18} />
+        </button>
+      </header>
+      <div className="p-4 space-y-4">
+        {!ref ? (
+          <fieldset disabled={busy} className="space-y-3">
+            <label className="block">
+              Supplier
+              <input
+                autoFocus
+                className="field"
+                list="po-vendors"
+                value={vendor}
+                placeholder="Find or type a supplier"
+                onChange={(e) => setVendor(e.target.value)}
+              />
+            </label>
+            <datalist id="po-vendors">
+              {s.orgs
+                .filter((o) => o.category === "Supplier")
+                .map((o) => (
+                  <option key={o.id} value={o.name} />
+                ))}
+            </datalist>
+            <p className="text-ink-2">
+              Paste Excel rows into Item, one line per part. Leave unknown
+              prices blank.
+            </p>
+            <div className="po-rows">
+              <b>Item</b>
+              <b>Qty</b>
+              <b>Cost · CAD</b>
+              <span />
+              {rows.map((row, i) => (
+                <div key={i} className="contents">
+                  {(["item", "quantity", "price"] as const).map((k) => (
+                    <input
+                      className="field min-w-0"
+                      aria-label={k + " " + (i + 1)}
+                      key={k}
+                      inputMode={k === "item" ? "text" : "decimal"}
+                      placeholder={
+                        k === "item"
+                          ? "Part or description"
+                          : k === "price"
+                            ? "Optional"
+                            : "Qty"
+                      }
+                      value={row[k]}
+                      onChange={(e) => {
+                        setRows(
+                          rows.map((v, j) =>
+                            j === i ? { ...v, [k]: e.target.value } : v,
+                          ),
+                        );
+                        fail("");
+                      }}
+                      onPaste={(e) => {
+                        const text = e.clipboardData.getData("text");
+                        if (k !== "item" || !/[\t\n]/.test(text)) return;
+                        e.preventDefault();
+                        try {
+                          const batch = pastedLines(text),
+                            next = [
+                              ...rows.slice(0, i),
+                              ...batch,
+                              ...rows.slice(
+                                i + (row.item || row.price ? 0 : 1),
+                              ),
+                            ];
+                          if (next.length > 100)
+                            throw Error("Add up to 100 lines at a time.");
+                          setRows(next);
+                          fail("");
+                        } catch (e) {
+                          fail((e as Error).message);
+                        }
+                      }}
+                    />
+                  ))}
+                  <button
+                    className="btn btn-ghost !px-1"
+                    aria-label={"Remove item " + (i + 1)}
+                    onClick={() =>
+                      setRows(
+                        rows.length === 1
+                          ? [emptyLine()]
+                          : rows.filter((_, j) => j !== i),
+                      )
+                    }
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <button
+              className="btn btn-sm"
+              disabled={rows.length >= 100}
+              onClick={() => setRows([...rows, emptyLine()])}
+            >
+              + Add line
+            </button>
+            {parsed.some((r, i) => !r && rows[i].item) && (
+              <p role="alert">
+                Check quantities and unit costs. Use positive numbers or zero
+                with up to two decimals for prices.
+              </p>
+            )}
+          </fieldset>
+        ) : lines.length ? (
+          <>
+            <div className="flex flex-wrap gap-2 items-center">
+              <strong className="mr-auto">
+                {vendor || "Supplier not set"}
+              </strong>
+              <button className="btn" onClick={() => copy(ref, "Number")}>
+                <Copy size={14} />
+                Copy number
+              </button>
+            </div>
+            <textarea
+              className="field !h-40"
+              aria-label="Supplier message"
+              value={message}
+              readOnly
+              onFocus={(e) => e.target.select()}
+            />
+            <div className="flex flex-wrap gap-2">
+              <button className="btn" onClick={() => copy(message, "Order")}>
+                <Copy size={15} />
+                Copy order
+              </button>
+              <button
+                className="btn"
+                disabled={blocked || !vendor}
+                onClick={async () => {
+                  try {
+                    await (
+                      await import("@/lib/report-pdf")
+                    ).supplierPdf(vendor, ref, w.id, lines);
+                  } catch (e) {
+                    fail((e as Error).message);
+                  }
+                }}
+              >
+                <Download size={15} />
+                PO PDF
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input
+                aria-label="Supplier email"
+                className="field flex-1"
+                type="email"
+                placeholder="Supplier email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              <button
+                className="btn btn-primary"
+                disabled={
+                  blocked ||
+                  mail.length > 1900 ||
+                  (!!address &&
+                    !/^[^\s@,;?]+@[^\s@,;?]+\.[^\s@,;?]+$/.test(address))
+                }
+                onClick={() => {
+                  window.location.href = mail;
+                }}
+              >
+                <Mail size={15} />
+                Open draft
+              </button>
+            </div>
+            <p className="text-ink-2">
+              {mail.length > 1900
+                ? "Long order. Copy the text or attach the PDF manually."
+                : "Review the recipient in your mail app. Attach the PDF manually if needed."}
+            </p>
+            {blocked && (
+              <p role="status">
+                Waiting for sync. Check the work order before sharing.
+              </p>
+            )}
+            {copied && <p role="status">{copied} copied</p>}
+          </>
+        ) : (
+          <p role="alert">PO unavailable. Check sync and reopen the order.</p>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </div>
+      <footer className="p-4 flex items-center flex-wrap gap-2 border-t border-line">
+        <div className="mr-auto">
+          <small>{pending ? "Provisional · " : ""}Before tax · CAD</small>
+          <div className="font-semibold text-lg">{money2(amount)}</div>
+        </div>
+        {!ref ? (
+          <button
+            className="btn btn-primary"
+            disabled={!valid || busy}
+            onClick={save}
+          >
+            {busy ? "Saving…" : "Save & get PO #"}
+          </button>
+        ) : (
+          <>
+            {!w.closed && !ordered && lines.length > 0 && vendor && (
+              <button
+                className="btn"
+                disabled={blocked}
+                onClick={() => {
+                  s.updateMaterials(
+                    lines.map((m) => ({ woId: w.id, matId: m.id })),
+                    { status: "Ordered-Office" },
+                  );
+                  close();
+                }}
+              >
+                Mark ordered
+              </button>
+            )}
+            <button className="btn" onClick={close}>
+              Done
+            </button>
+          </>
+        )}
+      </footer>
+    </dialog>
+  );
+}

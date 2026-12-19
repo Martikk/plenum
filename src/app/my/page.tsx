@@ -1,4 +1,5 @@
 "use client";
+import {PoNumber} from "@/components/po-number";
 import {FieldSync} from "@/components/field-sync";
 import { directions, stopLocation } from "@/lib/bc-routes";
 import { ScanPart } from "@/components/scan-part";
@@ -125,7 +126,7 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
             <div className="label flex items-center gap-1 mb-1.5"><Package size={13} />Materials used ({w.materials.length})</div>
             {w.materials.length > 0 && <ul className="text-[13.5px] mb-2 space-y-1">{w.materials.map((m) => { const st = materialStage(m); return (
               <li key={m.id} className="flex flex-wrap items-center gap-x-2">
-                <span className="num">{m.qty} × {m.item}</span>
+                {m.status!=="Taken from Truck"&&<PoNumber m={m}/>}<span className="num">{m.qty} × {m.item}</span>
                 {m.status && <span className="text-[11.5px] px-1.5 rounded" style={st === "to-order" || st === "pickup" ? { background: "var(--warn-bg)", color: "var(--warn)" } : st === "ordered" ? { background: "var(--primary-soft)", color: "var(--primary)" } : { color: "var(--text-3)" }}>
                   {m.status}{st === "ordered" && m.eta ? ` · ETA ${fmtDate(m.eta + "T12:00:00")}` : ""}</span>}
                 {(m.status === "Tech to Pickup" || m.status === "Office Received") && <button className="btn btn-sm !h-8" onClick={() => s.updateMaterials([{ woId: w.id, matId: m.id }], { status: "Tech Received" })}>Picked up</button>}
