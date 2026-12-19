@@ -304,8 +304,8 @@ export interface Econ {
 export function timeCost(t: TimeEntry, person:Person|undefined) {
   return t.hours * personCost(person) * TIME_MULT[t.type];
 }
-function econ(time: TimeEntry[], mats: MaterialEntry[], c: Contract, people: Person[], quoted: boolean, sellOverride?: number): Econ {
-  const pm = new Map(people.map((p) => [p.id, p]));
+function econ(time: TimeEntry[], mats: MaterialEntry[], c: Contract, people: Person[] | ReadonlyMap<number, Person>, quoted: boolean, sellOverride?: number): Econ {
+  const pm = Array.isArray(people) ? new Map(people.map((p) => [p.id, p])) : people;
   let hours = 0, labourCost = 0, labourSell = 0;
   for (const t of time) {
     const p = pm.get(t.personId);
@@ -345,7 +345,7 @@ export function preAuthCheck(wo: WorkOrder, c: Contract, people: Person[]): { li
   return { limit: wo.preAuth, used, over: Math.max(0, Math.round((used - wo.preAuth) * 100) / 100) };
 }
 
-export function economics(wo: WorkOrder, contract: Contract, people: Person[], invoices: Invoice[]) {
+export function economics(wo: WorkOrder, contract: Contract, people: Person[] | ReadonlyMap<number, Person>, invoices: Invoice[]) {
   const c = ratesFor(wo, contract);
   const quote = econ(wo.quotedTime, wo.quotedMaterials, c, people, true, wo.quotedSellOverride);
   const actual = econ(wo.time, wo.materials, c, people, false);

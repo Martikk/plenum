@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowRight, CalendarClock, Calculator, Eye, Inbox, Send, Truck } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
-import { deriveStatus, economics, fmtDateTime, invoiceSubtotal, money, relTime, MARGIN_THRESHOLD, marginThresholdFor } from "@/lib/logic";
+import { marginAlerts } from "@/lib/margin-alerts";
+import { deriveStatus, fmtDateTime, invoiceSubtotal, money, relTime, MARGIN_THRESHOLD, marginThresholdFor } from "@/lib/logic";
 import { orderQueue } from "@/lib/purchasing";
 import { materialStage, ymd } from "@/lib/logic";
 import { Notices } from "@/components/notices";
@@ -55,6 +56,10 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
   const persona = s.persona;
   const me = PERSONAS[persona].personId;
 
+  // Settings update the shared calculation rules, even if the records stay unchanged.
+  const lowMargin = useMemo(() => marginAlerts(s.workOrders, s.contracts, s.people, s.invoices),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [s.workOrders, s.contracts, s.people, s.invoices, s.settings]);
   const d = useMemo(() => {
     const wos = s.workOrders.filter((w) => w.kind === "WO");
     const qos = s.workOrders.filter((w) => w.kind === "QO");
@@ -64,11 +69,6 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
     const pricing = qos.filter((q) => q.quoteStatus === "Pricing");
     const awaiting = qos.filter((q) => q.quoteStatus === "Sent");
     const review = s.invoices.filter((i) => i.status === "Review Reqd");
-    const lowMargin = wos.filter((w) => {
-      const c = L.contract(w.contractId); if (!c || w.billType !== "Billable") return false;
-      const e = economics(w, c, s.people, s.invoices);
-      return (e.actual.margin ?? 1) < marginThresholdFor(c.type) && e.actual.sell > 0;
-    });
     const today = new Date().toDateString();
     const todays = wos.flatMap((w) => w.roles.filter((r) => r.start && new Date(r.start).toDateString() === today && r.personId).map((r) => ({ w, r })))
       .sort((a, b) => a.r.start!.localeCompare(b.r.start!));
@@ -84,8 +84,8 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
       const parts = w.materials.filter(m => orderQueue(m) === "order" || materialStage(m) === "ordered" || m.status === "Tech to Pickup");
       return parts.length ? [{w, start:visit.start!, parts}] : [];
     }).sort((a,b) => Date.parse(a.start) - Date.parse(b.start));
-    return { risks, unassigned, requests, onsite, pricing, awaiting, review, lowMargin, todays, mine };
-  }, [s.workOrders, s.invoices, s.people, me, L]);
+    return { risks, unassigned, requests, onsite, pricing, awaiting, review, todays, mine };
+  }, [s.workOrders, s.invoices, me]);
 
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -183,14 +183,13 @@ function Today({ setLayout }: { setLayout: (l: "modern" | "classic") => void }) 
         "Work queue": (queues[persona === "ceo" ? "manager" : persona]),
         "Projects": (<Portfolio/>),
         "Margin alerts": (<Section title="Margin alerts" action={<span className="text-[12px] text-ink-3">GP below {Math.round(MARGIN_THRESHOLD * 100)}%{marginThresholdFor("Installation") !== MARGIN_THRESHOLD ? ` (installations ${Math.round(marginThresholdFor("Installation") * 100)}%)` : ""}</span>}>
-            {d.lowMargin.length === 0 ? <p className="p-4 text-ink-3">All billable jobs at or above threshold.</p> :
-              d.lowMargin.slice(0,alerts).map((w) => {
-                const e = economics(w, L.contract(w.contractId)!, s.people, s.invoices);
-                return row(w, <><MarginMeter margin={e.actual.margin} /><span className="text-[12px] text-ink-3 num">{money(e.actual.totalCostPst)} cost · {money(e.actual.sell)} sell</span></>);
+            {lowMargin.length === 0 ? <p className="p-4 text-ink-3">All billable jobs at or above threshold.</p> :
+              lowMargin.slice(0,alerts).map(({ w, actual }) => {
+                return row(w, <><MarginMeter margin={actual.margin} /><span className="text-[12px] text-ink-3 num">{money(actual.totalCostPst)} cost · {money(actual.sell)} sell</span></>);
               })}
-            {d.lowMargin.length>8&&<div className="flex gap-2 p-3 items-center border-t border-line">
-              <span className="text-ink-2">{Math.min(alerts,d.lowMargin.length)} of {d.lowMargin.length} alerts</span>
-              {alerts<d.lowMargin.length&&<button className="btn btn-sm" onClick={()=>showAlerts(n=>n+20)}>Show more</button>}
+            {lowMargin.length>8&&<div className="flex gap-2 p-3 items-center border-t border-line">
+              <span className="text-ink-2">{Math.min(alerts,lowMargin.length)} of {lowMargin.length} alerts</span>
+              {alerts<lowMargin.length&&<button className="btn btn-sm" onClick={()=>showAlerts(n=>n+20)}>Show more</button>}
               {alerts>8&&<button className="btn btn-sm" onClick={()=>showAlerts(8)}>Show fewer</button>}
             </div>}
           </Section>),
