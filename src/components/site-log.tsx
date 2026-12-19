@@ -6,6 +6,7 @@ import type { Project, WorkOrder } from "@/lib/types";
 import {
   fieldScope,
   cacheSite,
+  savePDF,
   readCache,
   pending,
   enqueue,
@@ -14,6 +15,7 @@ import {
 import { PurchaseDialog } from "./po-draft";
 import { CompareDrawings } from "./project-tools";
 import { TicketSign } from "./field-ticket";
+import { SitePDF } from "./site-pdf";
 import { CrewEntry } from "./crew-entry";
 import { SiteOffice } from "./site-office";
 
@@ -81,7 +83,9 @@ export function FieldHome({
     const scope = fieldScope();
     if (!scope || preparing) return;
     lock(true);
-    let ready = 0;
+    let ready = 0,
+      files = 0,
+      missed = 0;
     const failed: string[] = [];
     try {
       for (const site of sites) {
@@ -94,15 +98,28 @@ export function FieldHome({
           if ((await readCache(scope, site.id))?.version !== log.version)
             throw Error();
           ready++;
+          for (const pdf of log.pdfs || []) {
+            try {
+              await savePDF(scope, site.id, pdf.id, pdf.hash);
+              files++;
+            } catch {
+              missed++;
+            }
+          }
         } catch {
           failed.push(site.name);
         }
       }
+      window.dispatchEvent(new Event("dv-pdfs-ready"));
       report(
         ready +
           " of " +
           sites.length +
-          " site logs saved on this device." +
+          " site logs saved on this device. " +
+          files +
+          (files===1?" issued PDF saved · ":" issued PDFs saved · ") +
+          missed +
+          " failed." +
           (failed.length
             ? " Retry · " + failed.join(", ")
             : " External links still need a connection."),
@@ -458,6 +475,19 @@ export function SiteLog({
             Open {x.kind === "Drawing" ? "drawing" : "document"} ↗
           </a>
         )}
+        {!preview &&
+          x.kind === "Drawing" &&
+          x.stage === "Issued" &&
+          records.some((r) => r.id === x.id) && (
+            <SitePDF
+              key={x.id + "-" + data?.pdfs?.find((v) => v.id === x.id)?.hash}
+              field={field}
+              site={id}
+              event={x.id}
+              hash={data?.pdfs?.find((v) => v.id === x.id)?.hash}
+              refresh={refresh}
+            />
+          )}
         {!field &&
           x.kind === "Request" &&
           x.stage === "Ready for PO" &&

@@ -35,7 +35,7 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
   const [mat, setMat] = useState({ item: "", qty: 1 });
   const [src, setSrc] = useState<"Taken from Truck" | "Tech to Order" | "Office to Order">("Taken from Truck");
   const [custom, setCustom] = useState("");
-  const b = L.building(w.buildingId)!;
+  const b = L.building(w.buildingId);
   const me = r.personId!;
   const today = ymd(new Date());
   const myHours = w.time.filter((t) => t.personId === me && t.date === today).reduce((a, t) => a + t.hours, 0);
@@ -52,7 +52,7 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
           <div className="flex items-center gap-2 flex-wrap">
             <span className="num font-semibold text-primary">#{w.id}</span><UrgencyTag u={w.urgency} /><RoleStatusBadge s={r.status} size="sm" />
           </div>
-          <div className="text-[16px] font-semibold mt-1">{b.name}</div>
+          <div className="text-[16px] font-semibold mt-1">{b?.name || w.name || "Building not linked"}</div>
           <div className="text-ink-2">{r.start ? fmtDateTime(r.start) : "Not scheduled"} · {r.type}</div>
           <div className="text-ink-2 mt-1 line-clamp-2">{w.customerRequest}</div>
         </div>
@@ -67,7 +67,7 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
             {w.requestedOnline.preferred && <p>Preferred time / access · {w.requestedOnline.preferred}</p>}
           </div>}
           <div className="grid grid-cols-2 gap-2">
-            <a className="btn justify-center !h-11" href={directions([stopLocation(b)])[0]} target="_blank" rel="noreferrer"><MapPin size={16} />Google Maps</a>
+            {b?.address ? <a className="btn justify-center !h-11" href={directions([stopLocation(b)])[0]} target="_blank" rel="noreferrer"><MapPin size={16} />Google Maps</a> : <span className="text-sm text-ink-2">Address unavailable. Check with dispatch.</span>}
             {contact ? <a className="btn justify-center !h-11" href={`tel:${contact.phone}`}><Phone size={16} />{contact.name.split(" ")[0]}</a>
               : <Link className="btn justify-center !h-11" href={`/work-orders/view?id=${w.id}`}><FileText size={16} />Full WO</Link>}
           </div>
@@ -75,9 +75,9 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
             <button className="btn btn-primary w-full justify-center !h-11" onClick={() => s.confirmDate(w.id, r.id)}>Confirm I'll be there {fmtDateTime(r.start)}</button>
           )}
           {r.confirmedAt && <p className="text-[12.5px]" style={{ color: "var(--ok)" }}>Date confirmed {fmtDateTime(r.confirmedAt)}</p>}
-          {b.access && <div className="rounded-md p-3 bg-sunken flex gap-2 text-[13.5px]"><KeyRound size={15} className="text-ink-3 mt-0.5 shrink-0" />{b.access}</div>}
+          {b?.access && <div className="rounded-md p-3 bg-sunken flex gap-2 text-[13.5px]"><KeyRound size={15} className="text-ink-3 mt-0.5 shrink-0" />{b.access}</div>}
           {(() => { const c = L.contract(w.contractId); return c ? <PreAuthNote w={w} c={c} tech /> : null; })()}
-          <SiteCodes b={b} />
+          {b && <SiteCodes b={b} />}
           {(r.status === "Responding" || r.status === "Complete") && <SignaturePad w={w} />}
           {r.instruction && <div className="rounded-md p-3 text-[13.5px] border" style={{ background: "var(--warn-bg)", borderColor: "var(--warn-border)" }}>{r.instruction}</div>}
 

@@ -1,4 +1,5 @@
 "use client";
+import {ProjectChecks} from "./project-checks";
 import { Workspace, Workbook, Cash, Reviews } from "./workspace";
 import { Decisions } from "./project-decisions";
 import { SiteLog } from "./site-log";
@@ -43,6 +44,7 @@ export function ProjectOperations({
           "Overview",
           "Lookahead",
           "Workbook",
+          "Checks",
           "Delivery",
           "Performance",
           "Follow-ups",
@@ -164,6 +166,7 @@ export function ProjectOperations({
         </nav>
       )}
       {edit&&view==="Lookahead"&&<Workspace p={project} jobs={jobs} open={setView}/>}
+      {edit&&view==="Checks"&&<ProjectChecks key={project.id} p={project} jobs={jobs}/>}
       {edit&&view==="Workbook"&&<Workbook p={project} jobs={jobs} open={setView}/>}
       {edit&&view==="Cash flow"&&<Cash p={project} jobs={jobs} open={setView}/>}
       {edit&&view==="Reviews"&&<Reviews p={project}/>}

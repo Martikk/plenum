@@ -80,3 +80,46 @@ export function transmit(scope: string) {
   });
   return sending;
 }
+
+import { fetchPDF } from "./api";
+type OfflinePDF = { blob: Blob; expires: number };
+function pdfKey(scope: string, id: number, event: number, hash: string) {
+  if (!scope || scope !== fieldScope()) throw Error("Reopen the assigned site");
+  return "pdf:" + scope + ":" + id + ":" + event + ":" + hash;
+}
+export async function readPDF(
+  scope: string,
+  id: number,
+  event: number,
+  hash: string,
+) {
+  const key = pdfKey(scope, id, event, hash);
+  const entry = await storage<OfflinePDF | undefined>((s) => s.get(key));
+  if (entry && entry.expires <= Date.now()) {
+    await storage((s) => s.delete(key));
+    return;
+  }
+  if (scope === fieldScope()) return entry;
+}
+export async function savePDF(
+  scope: string,
+  id: number,
+  event: number,
+  hash: string,
+) {
+  const copy = await fetchPDF(id, event);
+  const bytes = Uint8Array.from(atob(copy.data), (c) => c.charCodeAt(0));
+  const digest = Array.from(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+    (v) => v.toString(16).padStart(2, "0"),
+  ).join("");
+  if (hash !== copy.hash || digest !== hash)
+    throw Error("Revision mismatch. Refresh the site.");
+  const key = pdfKey(scope, id, event, hash);
+  const entry = {
+    blob: new Blob([bytes], { type: "application/pdf" }),
+    expires: Date.now() + 86400000,
+  };
+  await storage((s) => s.put(entry, key));
+  return entry;
+}

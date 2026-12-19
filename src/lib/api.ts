@@ -960,5 +960,11 @@ export const progressApi={
 }
 
 export type SiteRecord={witness?:string;sign?:string;id:number;root:number;wo:number;kind:string;stage:string;subject:string;date:string;due:string;details:string;owner:string;ref:string;url:string;hours:string;qty:string;photo:string;at:string;by?:number;note:string}
-export const siteLog=(id:number,preview=false)=>call<{jobs:number[];visits?:{wo:number;address:string;start?:string;end?:string;status:string}[];events:SiteRecord[];version:number}>("/api/siteworks/"+id+(preview?"?field=1":""))
+export const siteLog=(id:number,preview=false)=>call<{jobs:number[];pdfs?:{id:number;hash:string}[];visits?:{wo:number;address:string;start?:string;end?:string;status:string}[];events:SiteRecord[];version:number}>("/api/siteworks/"+id+(preview?"?field=1":""))
 export const recordSite=(id:number,b:object)=>call<{id:number}>("/api/siteworks/"+id,{method:"POST",body:JSON.stringify(b)})
+
+export const issuePDF=async(id:number,event:number,file:File)=>call<{hash:string}>("/api/siteworks/"+id+"?pdf="+event,{method:"POST",body:JSON.stringify({data:(await prepare(file)).data})})
+export const fetchPDF=(id:number,event:number)=>call<{data:string;hash:string}>("/api/siteworks/"+id+"?pdf="+event)
+export const connections=(id:number)=>call<{mail:boolean;progress?:{at:string;checked:number;skipped:number;more:boolean};matches:{uid:number;date:string;jobs:number[];orders:string[];bills:string[];dates:string[];conflict:boolean;skipped:boolean}[];books:string;checkedAt?:string;payments:string[]}>("/api/projects/"+id+"/connections")
+export type FitReport={value:number;low:number;high:number;count:number;heldOut:number;error:number;baseline:number}
+export const jobModel=(id:number,wo:number)=>call<{job:number;available:number;withHours:number;hours:FitReport|null;days:FitReport|null}>("/api/projects/"+id+"/labour-model?wo="+wo)

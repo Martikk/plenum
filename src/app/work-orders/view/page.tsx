@@ -111,9 +111,19 @@ function WODetail() {
   );
   if (!w && arch.loading) return <Empty>Loading work order {id}…</Empty>;
   if (!w) return <Empty>Work order {id} not found. <Link className="text-primary" href="/work-orders">Back to list</Link></Empty>;
-  const c = L.contract(w.contractId)!;
-  const b = L.building(w.buildingId)!;
-  const o = L.org(w.orgId)!;
+  const c = L.contract(w.contractId);
+  const b = L.building(w.buildingId);
+  const o = L.org(w.orgId);
+  if (!c||!b||!o) return <section className="card p-5 max-w-3xl space-y-4">
+    <Link className="text-primary" href="/my">My jobs</Link>
+    <h1 className="text-xl font-semibold">#{w.id} · {w.name||w.kind}</h1>
+    <p role="status">Missing linked records · {[!b&&"building",!c&&"contract",!o&&"customer"].filter(Boolean).join(", ")}. Check with dispatch before proceeding. Pricing unavailable.</p>
+    <p>{[o?.name,b?.name,b?.address].filter(Boolean).join(" · ")}</p>
+    <p className="whitespace-pre-wrap">{w.customerRequest}</p>
+    {w.roles.map((r,i)=><p key={r.id||i}>{[r.type,L.person(r.personId)?.name,r.status,r.start&&fmtDateTime(r.start)].filter(Boolean).join(" · ")}</p>)}
+    {w.kind==="WO"&&<><h2 className="font-semibold">Recorded materials</h2>{w.materials.map(m=><p key={m.id}>{m.item} · {m.qty}</p>)}<p>Recorded hours · {w.time.reduce((sum,t)=>sum+t.hours,0).toFixed(2)}</p></>}
+    <button className="btn" onClick={()=>location.reload()}>Reload records</button>
+  </section>;
   const e = economics(w, c, s.people, s.invoices);
   const st = deriveStatus(w);
   const isQ = w.kind === "QO";
