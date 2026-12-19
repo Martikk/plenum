@@ -74,7 +74,7 @@ export function WOFiles({ woId, compact, linkedId }: { woId: number; compact?: b
         <button className="btn" disabled={busy} onClick={() => cam.current?.click()}><Camera size={15} />Take photo</button>
         <button className="btn" disabled={busy} onClick={() => pick.current?.click()}><Upload size={15} />Upload</button>
         <label className="inline-flex items-center gap-1.5 text-[13px] text-ink-2 ml-1">
-          <input type="checkbox" checked={pub} onChange={(e) => setPub(e.target.checked)} />Show to customer
+          <input type="checkbox" disabled={busy} checked={pub} onChange={(e) => setPub(e.target.checked)} />Show to customer
         </label>
         {office && linkedId != null && <button className="btn" disabled={busy} title="Copy the photos and files of the linked record to this one (files already here by name are skipped)"
           onClick={async () => { setBusy(true); setErr(null); try { const r = await files.copyFrom(woId, linkedId); setMsg(r.copied ? `${r.copied} file${r.copied === 1 ? "" : "s"} copied from #${linkedId}.` : `Nothing new to copy from #${linkedId}.`); load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } }}>
@@ -83,21 +83,21 @@ export function WOFiles({ woId, compact, linkedId }: { woId: number; compact?: b
         {msg && <span role="status" className="text-[13px] text-ink-2">{msg}</span>}
       </div>
       {err && <p className="text-[13px] mb-2" style={{ color: "var(--danger)" }}>{err}</p>}
-      {rows.length === 0 ? <p className="text-ink-3 text-[13px]">No files uploaded to Plenum yet.</p> : (
-        <div className={clsx("grid gap-2", compact ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4 lg:grid-cols-6")}>
+      {rows.length === 0 ? <p className="text-ink-3 text-[13px]">No files uploaded yet.</p> : (
+        <div className={clsx("grid gap-2", compact ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-4 lg:grid-cols-6")}>
           {rows.map((f) => (
-            <figure key={f.id} className="relative group">
+            <figure key={f.id} className="relative group min-w-0">
               <Thumb id={f.id} mime={f.mime} name={f.name} className="w-full aspect-square" />
               <div className="text-xs mt-1 truncate text-ink-2" title={f.name}>#{f.id} · {f.name}</div>
               {f.approved_at && <div className="text-xs mt-1" style={{color:"var(--ok)"}}>Customer approved · {new Date(f.approved_at).toLocaleDateString()}</div>}
-              <figcaption className="flex items-center gap-1 mt-1 text-[11.5px] text-ink-3">
+              <figcaption className="flex flex-wrap items-center gap-1 mt-1 text-[11.5px] text-ink-3">
                 <button title={f.public ? "Visible on customer portal — click to hide" : "Internal — click to show to customer"}
                   onClick={() => files.setPublic(f.id, !f.public).then(load).catch((e) => setErr(e.message))}
-                  className="inline-flex items-center gap-0.5" style={{ color: f.public ? "var(--ok)" : undefined }}>
+                  className="inline-flex min-h-10 items-center gap-0.5" style={{ color: f.public ? "var(--ok)" : undefined }}>
                   {f.public ? <Globe size={12} /> : <Lock size={12} />}{f.public ? "Public" : "Internal"}
                 </button>
                 <span className="flex-1" />
-                <button title="Delete" onClick={() => confirm("Delete this file?") && files.remove(f.id).then(load).catch((e) => setErr(e.message))}><Trash2 size={12} /></button>
+                <button className="min-h-10 px-2" aria-label={`Delete ${f.name}`} title="Delete" onClick={() => confirm("Delete this file?") && files.remove(f.id).then(load).catch((e) => setErr(e.message))}><Trash2 size={12} /></button>
               </figcaption>
             </figure>
           ))}

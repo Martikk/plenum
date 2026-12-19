@@ -322,7 +322,7 @@ export interface PortalData {
   org: { id: number; name: string }; gst: number; company?: { name: string; phone: string };
   quotes: { id: number; status: "Sent" | "Approved" | "Declined"; sentAt?: string; building: string; address: string; request: string; recommended?: string; equipment: string[]; estimate: boolean; validUntil?: string; expired?: boolean; lines: { description: string; amount: number }[]; subtotal: number }[];
   requests: { id: number; building: string; at: string; request: string; status: string; scheduled?: string; notes?: { at: string; text: string }[] }[];
-  buildings: { id: number; name: string; address: string }[];
+  buildings: { id: number; name: string; address: string; inactive?: boolean; agreements?: {id:number; type:string; serviceType:string}[] }[];
   equipment?: { id: number; buildingId: number; building: string; tag: string; type: string; manufacturer?: string; model?: string; serial?: string; location?: string; lastService?: string }[];
   visits?: { woId: number; roleId: number; building: string; start: string; request: string; tech?: string; confirmedAt?: string; changeAsked?: string }[];
   reports: { id: number; building: string; address: string; completedAt: string; request: string; workPerformed: string; techs: string[]; equipment: string[]; hours: number; signature?: { name: string; at: string; image: string }; notes?: { at: string; text: string }[]; files?: { id: number; name: string; mime: string; approved?:boolean }[] }[];
@@ -331,7 +331,7 @@ export interface PortalData {
 export const portal = {
   approveFile:(id:number)=>call("/api/portal/files/"+id+"/approve",{method:"POST",body:"{}"}),
   get: (org?: number) => call<PortalData>(`/api/portal${org ? `?org=${org}` : ""}`),
-  request: (r: { buildingId: number; description: string; urgency: string; preferred: string; name: string; phone: string }) =>
+  request: (r: { buildingId: number; contractId: number; description: string; urgency: string; preferred: string; name: string; phone: string }) =>
     call<{ id: number }>("/api/portal/requests", { method: "POST", body: JSON.stringify(r) }),
   decide: (id: number, decision: "approve" | "decline", name: string, comment: string, reason?: string) =>
     call(`/api/portal/quotes/${id}/decision`, { method: "POST", body: JSON.stringify({ decision, name, comment, ...(reason ? { reason } : {}) }) }),

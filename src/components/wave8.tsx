@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Activity, BookOpen, HardHat, Keyboard, PiggyBank, X } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import { partsCount, annualMaintFee, deriveStatus, economics, fmtDate, fmtDateTime, invoiceSubtotal, money, offDuring, offOn, relTime, ymd, backlogHours } from "@/lib/logic";
+import { useCan } from "@/lib/perms";
 import { Avatar } from "@/components/ui";
 import type { Contract, WorkOrder } from "@/lib/types";
 
@@ -240,6 +241,7 @@ function clickButton(re: RegExp) {
 }
 /** Keyboard shortcuts: g + letter to navigate, n + letter for a new record, ? for help. */
 export function Hotkeys() {
+  const office=useCan()("office.records");
   const router = useRouter();
   const [help, setHelp] = useState(false);
   useEffect(() => {
@@ -263,7 +265,7 @@ export function Hotkeys() {
       if (e.metaKey || e.ctrlKey || e.altKey || t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t.isContentEditable) return;
       const k = e.key.toLowerCase();
       if (Date.now() - g < 1200 && GO[k]) { e.preventDefault(); g = 0; router.push(GO[k][0]); return; }
-      if (Date.now() - nk < 1200 && NEW[k]) { e.preventDefault(); nk = 0; router.push(NEW[k][0]); return; }
+      if (Date.now() - nk < 1200 && NEW[k] && (office||k==="q")) { e.preventDefault(); nk = 0; router.push(NEW[k][0]); return; }
       if (k === "g") { g = Date.now(); return; }
       // "n" then w / q / b / e: new work order, quote, building, equipment (T-50).
       if (k === "n") { e.preventDefault(); nk = Date.now(); return; }
@@ -271,14 +273,14 @@ export function Hotkeys() {
       if (k === "escape") setHelp(false);
     };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
-  }, [router]);
+  }, [router,office]);
   if (!help) return null;
   const Row = ({ k, l }: { k: string; l: string }) => <div className="flex justify-between gap-6 py-1"><span>{l}</span><span className="font-mono text-[12px] px-1.5 rounded border border-line">{k}</span></div>;
   return (
     <div className="fixed inset-0 z-50 bg-black/30 grid place-items-center px-4" onClick={() => setHelp(false)}>
       <div className="card p-5 w-full max-w-sm" role="dialog" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center mb-2"><Keyboard size={16} className="mr-2" /><h2 className="font-semibold flex-1">Keyboard shortcuts</h2><button className="btn btn-ghost btn-sm" onClick={() => setHelp(false)} aria-label="Close"><X size={14} /></button></div>
-        <div className="text-[13px]"><Row k="⌘K or /" l="Search" /><Row k="Ctrl Alt I" l="Make a note on this record" /><Row k="Ctrl Alt 1–9" l="Open a saved search (set the digit with its edit button)" /><Row k="Ctrl Alt O" l="Copy To New (this record)" /><Row k="Ctrl Alt S" l="Save this search / open Advanced search" />{Object.entries(CTRL_ALT).map(([k, [, l]]) => <Row key={`ca${k}`} k={`Ctrl Alt ${k.toUpperCase()}`} l={l} />)}{Object.entries(NEW).map(([k, [, l]]) => <Row key={k} k={`n ${k}`} l={l} />)}{Object.entries(GO).map(([k, [, l]]) => <Row key={k} k={`g ${k}`} l={l} />)}<Row k="?" l="This help" /></div>
+        <div className="text-[13px]"><Row k="⌘K or /" l="Search" /><Row k="Ctrl Alt I" l="Make a note on this record" /><Row k="Ctrl Alt 1–9" l="Open a saved search (set the digit with its edit button)" /><Row k="Ctrl Alt O" l="Copy To New (this record)" /><Row k="Ctrl Alt S" l="Save this search / open Advanced search" />{Object.entries(CTRL_ALT).map(([k, [, l]]) => <Row key={`ca${k}`} k={`Ctrl Alt ${k.toUpperCase()}`} l={l} />)}{Object.entries(NEW).filter(([k])=>office||k==="q").map(([k, [, l]]) => <Row key={k} k={`n ${k}`} l={l} />)}{Object.entries(GO).map(([k, [, l]]) => <Row key={k} k={`g ${k}`} l={l} />)}<Row k="?" l="This help" /></div>
       </div>
     </div>
   );

@@ -136,8 +136,10 @@ function WODetail() {
   ];
 
   const request = w.requestedOnline;
+  const pendingVisit=!isQ&&!w.closed&&!w.voided&&!w.onHold&&hasPerm(s,"schedule.others")&&w.roles.find(r=>r.type==="Primary Tech"&&!r.quoteOnly&&r.status!=="Complete"&&(!r.personId||!r.start||r.status==="Holding"||r.status==="Declined"));
   const portalInfo = request && <section className="card p-4 mb-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
     <strong>Portal request · {request.by}</strong>
+    {pendingVisit&&<Link className="btn btn-primary" href={`/dispatch?job=${w.id}&role=${pendingVisit.id}`}>Schedule visit</Link>}
     {request.phone && <a className="text-primary underline" href={`tel:${request.phone.replace(/[^+0-9]/g, "")}`}>{request.phone}</a>}
     {request.preferred && <span className="break-words min-w-0">Preferred time / access · {request.preferred}</span>}
   </section>;
@@ -504,7 +506,7 @@ function Roles({ w }: { w: WorkOrder }) {
                 <td className="font-medium whitespace-nowrap">{r.type}{r.quoteOnly && <div className="text-xs text-ink-3">Estimate only</div>}{tech && <RoleSkillsEdit w={w} roleId={r.id} />}</td>
                 <td>{p ? <span className="inline-flex items-center gap-2"><Avatar initials={p.initials} />{p.name}</span> : <span className="text-ink-3">Unassigned</span>}
                   <RoleInstruction w={w} roleId={r.id} text={r.instruction} /></td>
-                <td className="num whitespace-nowrap text-ink-2">{r.start ? <>{fmtDateTime(r.start)}<span className="text-ink-3"> – {new Date(r.end!).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}</span></> : tech ? <Link href="/dispatch" className="text-primary">Schedule</Link> : "—"}</td>
+                <td className="num whitespace-nowrap text-ink-2">{r.start ? <>{fmtDateTime(r.start)}<span className="text-ink-3"> – {new Date(r.end!).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false })}</span></> : tech && w.kind === "WO" && !r.quoteOnly && !w.closed && !w.onHold && !w.voided && r.status!=="Complete" && ["Primary Tech","Secondary Tech","Team Leader"].includes(r.type) && hasPerm(s,"schedule.others") ? <Link href={`/dispatch?job=${w.id}&role=${r.id}`} className="text-primary">Schedule</Link> : "—"}</td>
                 <td className="whitespace-nowrap text-[12.5px]">
                   {tech && r.start ? (r.confirmedAt
                     ? <span className="inline-flex items-center gap-1" style={{ color: "var(--ok)" }}><CheckCircle2 size={13} />{fmtDateTime(r.confirmedAt)}</span>

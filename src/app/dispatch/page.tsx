@@ -126,11 +126,11 @@ export default function Dispatch() {
   const techs = s.people.filter((p) => p.kind === "staff" && (p.group === "Journeyman" || p.group === "Apprentice"));
   const groups: [string, Person[]][] = [["Journeyman", techs.filter((p) => p.group === "Journeyman")], ["Apprentice", techs.filter((p) => p.group === "Apprentice")]];
 
-  const blocks = useMemo(() => s.workOrders.filter((w) => w.kind === "WO" && !w.closed).flatMap((w) =>
+  const blocks = useMemo(() => s.workOrders.filter((w) => w.kind === "WO" && !w.voided && !w.closed).flatMap((w) =>
     w.roles.filter((r) => r.personId && r.start && r.end && sameDay(new Date(r.start), day)).map((r) => ({ w, r }))), [s.workOrders, day]);
 
-  const backlog = useMemo(() => s.workOrders.filter((w) => w.kind === "WO" && !w.closed && !w.onHold).flatMap((w) =>
-    w.roles.filter((r) => ["Primary Tech", "Secondary Tech", "Team Leader"].includes(r.type) && r.status !== "Complete" && (!r.personId || !r.start || r.status === "Declined" || r.status === "Holding" || r.status === "Posted"))
+  const backlog = useMemo(() => s.workOrders.filter((w) => w.kind === "WO" && !w.voided && !w.closed && !w.onHold).flatMap((w) =>
+    w.roles.filter((r) => !r.quoteOnly && ["Primary Tech", "Secondary Tech", "Team Leader"].includes(r.type) && r.status !== "Complete" && (!r.personId || !r.start || r.status === "Declined" || r.status === "Holding" || r.status === "Posted"))
       .map((r) => ({ w, r })))
     .sort((a, b) => ({ High: 0, Medium: 1, Low: 2 }[a.w.urgency] - { High: 0, Medium: 1, Low: 2 }[b.w.urgency])), [s.workOrders]);
 
@@ -140,7 +140,10 @@ export default function Dispatch() {
     const date = params.get("date");
     if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date))) setDay(new Date(date + "T00:00"));
     setProject(params.get("project") || "");
-  }, []);
+    const job=Number(params.get("job")),role=Number(params.get("role"))
+    if(job>0){setSearch("#"+job);setCollapsed(false);setZone("")}
+    if(job>0&&role>0&&!selfOnly) setKb({woId:job,roleId:role,pid:"",date:ymd(new Date()),time:"08:00",hours:2})
+  }, [selfOnly]);
   const projectJobs = useMemo(() => project ? new Set(s.projects.find(p => p.id === Number(project))?.woIds ?? []) : null, [project, s.projects]);
   const [search, setSearch] = useState("");
   const projectsByJob = useMemo(() => {
@@ -152,8 +155,8 @@ export default function Dispatch() {
   const query = search.trim().toLowerCase();
   const zoned = backlog.filter(({ w }) => {
     const building = L.building(w.buildingId);
-    return (!projectJobs || projectJobs.has(w.id)) && (!zone || building?.zone === zone) && (!query ||
-      [w.id, building?.name, w.customerRequest, ...(projectsByJob.get(w.id) ?? [])].join(" ").toLowerCase().includes(query));
+    return (!projectJobs || projectJobs.has(w.id)) && (!zone || building?.zone === zone) && (!query || (/^#\d+$/.test(query) ? query==="#"+w.id :
+      [w.id, building?.name, w.customerRequest, ...(projectsByJob.get(w.id) ?? [])].join(" ").toLowerCase().includes(query)));
   });
   const flash = (text: string, tone: "warn" | "ok" = "ok") => {
     setToast({ text, tone }); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setToast(null), 3800);
@@ -179,7 +182,8 @@ export default function Dispatch() {
   const drop = (p: Person, min: number, onDate: Date = day) => { if (drag) place(drag, p, min, onDate); };
   /** Shared by drag-and-drop and the keyboard "Schedule…" form. */
   const place = (drag: Drag, p: Person, min: number, onDate: Date) => {
-    const w = L.wo(drag.woId)!; const r = w.roles.find((x) => x.id === drag.roleId)!;
+    const w = L.wo(drag.woId); const r = w?.roles.find((x) => x.id === drag.roleId);
+    if(!w||!r||w.voided||w.closed||w.onHold||r.quoteOnly||r.status==="Complete"){flash("This assignment is no longer open. Refresh the schedule.","warn");return;}
     if (!canDropOn(p)) { flash(selfOnly ? "Senior techs can schedule only themselves" : "Read-only for this persona", "warn"); return; }
     if (r.skillRequired && missingSkills(r, p).length) { flash(`${p.name} lacks required skill: ${missingSkills(r, p).join(", ")}`, "warn"); return; }
     const start = new Date(onDate); start.setHours(START_H, 0, 0, 0); start.setMinutes(start.getMinutes() + Math.min(min, SPAN * 60 - 30));
@@ -193,7 +197,7 @@ export default function Dispatch() {
       if (!window.confirm(`${stat.note ?? "Stat holiday"}: schedule ${p.name} as a stat-day call-out?`)) return;
     } else if (off) { flash(`${p.name} is off ${onDate.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" })}${offPartial(off, ymd(onDate)) ? ` ${offHours(off, ymd(onDate))}` : ""}: ${off.kind}${off.note ? ` (${off.note})` : ""}`, "warn"); return; }
     // M-205: GPP refuses an overlapping booking; Plenum asks, since a short call-out can sit inside a long job.
-    const clash = s.workOrders.filter((x) => x.kind === "WO" && !x.closed).flatMap((x) => x.roles.filter((y) => y.personId === p.id && y.start && y.end && !(x.id === w.id && y.id === r.id)).map((y) => ({ x, y })))
+    const clash = s.workOrders.filter((x) => x.kind === "WO" && !x.voided && !x.closed).flatMap((x) => x.roles.filter((y) => y.personId === p.id && y.start && y.end && !(x.id === w.id && y.id === r.id)).map((y) => ({ x, y })))
       .find(({ y }) => new Date(y.start!) < end && start < new Date(y.end!));
     const hm = (iso: string) => new Date(iso).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit", hour12: false });
     if (clash && !window.confirm(`${p.name} is already booked on #${clash.x.id} ${hm(clash.y.start!)}–${hm(clash.y.end!)}. Double-book anyway?`)) return;
@@ -263,7 +267,7 @@ export default function Dispatch() {
           <AccountIssueBanner c={L.contract(w.contractId)} compact />
           <div className="text-[11.5px] text-ink-3 mt-1">{r.type}{roleSkills(r).length ? ` · ${roleSkills(r).join(", ")}${r.skillRequired ? " (req.)" : ""}` : ""}{r.status === "Declined" && r.personId ? ` · declined by ${L.person(r.personId)?.initials}` : ""}</div>
           {!readOnly && (kb?.roleId !== r.id || kb.woId !== w.id) && <button className="btn btn-sm mt-1.5" onClick={() => setKb({ woId:w.id, roleId: r.id, pid: selfOnly ? String(me.id) : "", date: ymd(day), time: "08:00", hours: Math.max(0.5, dur / 60) })}>Schedule…</button>}
-          {kb?.roleId === r.id && kb.woId===w.id && (
+          {!readOnly && kb?.roleId === r.id && kb.woId===w.id && (
             <form className="mt-2 grid grid-cols-2 gap-1.5 text-[12.5px]" aria-label={`Schedule #${w.id} ${r.type}`} onSubmit={(e) => {
               e.preventDefault(); const p = techs.find((x) => String(x.id) === kb.pid); if (!p) return;
               const [hh, mm] = kb.time.split(":").map(Number); const min = (hh - START_H) * 60 + mm;
@@ -354,6 +358,7 @@ export default function Dispatch() {
           {s.projects.length > 0 && <div className="px-2 pb-2"><select className="field" aria-label="Backlog project" value={project} onChange={e=>setProject(e.target.value)}>
             <option value="">All projects and service</option>{s.projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
           </select></div>}
+          {/^#\d+$/.test(query)&&<div className="flex items-center justify-between px-2 pb-2"><Link className="text-primary" href={"/work-orders/view?id="+Number(query.slice(1))}>Open job {query}</Link><button className="btn btn-sm" onClick={()=>{setSearch("");setKb(null)}}>All jobs</button></div>}
           <div className="px-2 pb-2"><input className="field" type="search" aria-label="Search backlog" placeholder="Job, site, project or request" value={search} onChange={e => setSearch(e.target.value)} /></div>
           <div className={clsx("p-2 space-y-2 overflow-auto bg-sunken/40", timeline ? "max-h-[30dvh] xl:max-h-none" : "max-h-[70vh]")}>
             {zoned.length === 0 ? <p className="p-3 text-ink-3">Nothing waiting{zone ? ` in ${zone}` : ""}.</p> : zoned.map(({ w, r }) => card(w, r))}
@@ -390,7 +395,7 @@ export default function Dispatch() {
                       {(() => { const h = bal.load.get(p.id) ?? 0; const f = h / bal.capacity; return <div className="mt-1" title={`${h.toFixed(1)} of ${bal.capacity} h this week`}><div className="h-1.5 rounded-full bg-sunken overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.min(100, f * 100)}%`, background: f > 1 ? "var(--danger)" : f > 0.9 ? "var(--warn)" : f < 0.5 ? "var(--s-posted)" : "var(--primary)" }} /></div><div className="text-[11px] text-ink-3 num">{h.toFixed(0)} / {bal.capacity} h{f < 0.5 ? " · has room" : f > 1 ? " · overbooked" : ""}</div></div>; })()}</td>
                     {weekDays.map((d) => {
                       const off = offOn(s.timeOff, p.id, ymd(d));
-                      const items = s.workOrders.filter((w) => w.kind === "WO" && !w.closed).flatMap((w) => w.roles.filter((r) => r.personId === p.id && r.start && sameDay(new Date(r.start), d)).map((r) => ({ w, r })))
+                      const items = s.workOrders.filter((w) => w.kind === "WO" && !w.voided && !w.closed).flatMap((w) => w.roles.filter((r) => r.personId === p.id && r.start && sameDay(new Date(r.start), d)).map((r) => ({ w, r })))
                         .sort((a, b) => a.r.start!.localeCompare(b.r.start!));
                       const hrs = items.reduce((a, { r }) => a + (r.end ? (new Date(r.end).getTime() - new Date(r.start!).getTime()) / 36e5 : 0), 0);
                       return (
@@ -536,7 +541,7 @@ export default function Dispatch() {
 }
 
 function scheduled(workOrders: WorkOrder[]) {
-  return workOrders.filter((w) => w.kind === "WO" && !w.closed).flatMap((w) => w.roles.filter((r) => r.personId && r.start).map((r) => ({ w, r })));
+  return workOrders.filter((w) => w.kind === "WO" && !w.voided && !w.closed).flatMap((w) => w.roles.filter((r) => r.personId && r.start).map((r) => ({ w, r })));
 }
 
 function MonthView({ day, onPick }: { day: Date; onPick: (d: Date) => void }) {

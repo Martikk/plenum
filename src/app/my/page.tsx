@@ -24,7 +24,7 @@ import { RoleStatusBadge, UrgencyTag } from "@/components/ui";
 import { WOFiles } from "@/components/files";
 import { findPrice } from "@/lib/price";
 import { Checklists } from "@/components/checklists";
-import type { Role, TimeType, WorkOrder } from "@/lib/types";
+import { TECH_ROLES, type Role, type TimeType, type WorkOrder } from "@/lib/types";
 
 function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean; setOpen: (v: boolean) => void }) {
   const s = useStore(); const L = useLookups();
@@ -44,32 +44,46 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
   // Regular / OT / Call Out worked out from the day, what's already logged and company holidays.
   const addHours = (h: number) => { if (!(h > 0)) return; const parts = s.addTimeAuto(w.id, me, today, h); setLogged(`Logged ${parts.map((p) => `${p.hours} h ${p.type}`).join(" + ")}`); setTimeout(() => setLogged(null), 4000); };
   const done = r.status === "Complete";
+  const [signing, setSigning] = useState(false);
+  useEffect(() => { if (!open) setSigning(false); }, [open]);
+  const anchor = (section:string) => `visit-${w.id}-${r.id}-${section}`;
+  const outstanding = !w.invoiceOnly && (createLine.busy || mat.item.trim() || custom);
+  const waiting = signing && !w.signature;
+  const finish = (status:"Complete" | "Incomplete") => {
+    if (notes !== (w.workPerformed ?? "")) s.updateWO(w.id,{workPerformed:notes});
+    s.setRoleStatus(w.id, r.id, status);
+  };
 
   return (
     <div id={`visit-${w.id}-${r.id}`} className={clsx("card overflow-hidden scroll-mt-28", r.status === "Responding" && "ring-2 ring-[var(--s-responding)]")}>
-      <button className="w-full text-left p-4 flex gap-3 items-start" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button className="w-full text-left p-4 flex gap-3 items-start" aria-expanded={open} onClick={() => {setSigning(false);setOpen(!open)}}>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="num font-semibold text-primary">#{w.id}</span><UrgencyTag u={w.urgency} /><RoleStatusBadge s={r.status} size="sm" />
           </div>
           <div className="text-[16px] font-semibold mt-1">{b?.name || w.name || "Building not linked"}</div>
           <div className="text-ink-2">{r.start ? fmtDateTime(r.start) : "Not scheduled"} · {r.type}</div>
-          <div className="text-ink-2 mt-1 line-clamp-2">{w.customerRequest}</div>
+          <div className={clsx("text-ink-2 mt-1 break-words whitespace-pre-line",!open && "line-clamp-2")}>{w.customerRequest}</div>
         </div>
         <ChevronDown size={18} className={clsx("text-ink-3 mt-1 transition-transform", open && "rotate-180")} />
       </button>
 
       {open && (
-        <div className="px-4 pb-4 space-y-4 border-t border-line pt-4">
+        <div className="px-3 sm:px-4 pb-4 space-y-4 break-words border-t border-line pt-4">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span>{[b?.address,b?.city].filter(Boolean).join(", ")}</span>
+            <Link className="btn btn-sm" href={`/work-orders/view?id=${w.id}`}><FileText size={16} />Full WO</Link>
+          </div>
+          {w.onHold && <p role="alert" className="font-medium text-sm">On hold. Check with dispatch before travelling.</p>}
           {w.requestedOnline && <div className="rounded-md bg-sunken p-3 text-sm break-words">
             <strong>Requested by {w.requestedOnline.by}</strong>
             {w.requestedOnline.phone && <a className="block text-primary underline py-2" href={`tel:${w.requestedOnline.phone.replace(/[^+0-9]/g, "")}`}>{w.requestedOnline.phone}</a>}
             {w.requestedOnline.preferred && <p>Preferred time / access · {w.requestedOnline.preferred}</p>}
           </div>}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 [&_.btn]:!whitespace-normal [&_.btn]:!h-auto [&_.btn]:min-h-11 [&_.btn]:!px-1">
             {b?.address ? <a className="btn justify-center !h-11" href={directions([stopLocation(b)])[0]} target="_blank" rel="noreferrer"><MapPin size={16} />Google Maps</a> : <span className="text-sm text-ink-2">Address unavailable. Check with dispatch.</span>}
-            {contact ? <a className="btn justify-center !h-11" href={`tel:${contact.phone}`}><Phone size={16} />{contact.name.split(" ")[0]}</a>
-              : <Link className="btn justify-center !h-11" href={`/work-orders/view?id=${w.id}`}><FileText size={16} />Full WO</Link>}
+            {contact && <a className="btn justify-center !h-11" href={`tel:${contact.phone}`}><Phone size={16} />{contact.name.split(" ")[0]}</a>
+            }
           </div>
           {r.start && r.confirmRequestedAt && !r.confirmedAt && (
             <button className="btn btn-primary w-full justify-center !h-11" onClick={() => s.confirmDate(w.id, r.id)}>Confirm I'll be there {fmtDateTime(r.start)}</button>
@@ -78,22 +92,13 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
           {b?.access && <div className="rounded-md p-3 bg-sunken flex gap-2 text-[13.5px]"><KeyRound size={15} className="text-ink-3 mt-0.5 shrink-0" />{b.access}</div>}
           {(() => { const c = L.contract(w.contractId); return c ? <PreAuthNote w={w} c={c} tech /> : null; })()}
           {b && <SiteCodes b={b} />}
-          {(r.status === "Responding" || r.status === "Complete") && <SignaturePad w={w} />}
           {r.instruction && <div className="rounded-md p-3 text-[13.5px] border" style={{ background: "var(--warn-bg)", borderColor: "var(--warn-border)" }}>{r.instruction}</div>}
-
-          {/* One-tap status */}
-          <div className="grid grid-cols-3 gap-2">
-            <button className="btn justify-center !h-14 flex-col !gap-0.5 text-[12.5px]" disabled={r.status === "Responding" || done}
-              style={r.status === "Responding" ? { background: "var(--s-responding-bg)", color: "var(--s-responding)" } : undefined}
-              onClick={() => s.setRoleStatus(w.id, r.id, "Responding")}><Truck size={18} />On my way</button>
-            <button className="btn justify-center !h-14 flex-col !gap-0.5 text-[12.5px]" disabled={done}
-              onClick={() => { s.updateWO(w.id, { workPerformed: notes }); s.setRoleStatus(w.id, r.id, "Incomplete"); }}><RotateCcw size={18} />Need return</button>
-            <button className="btn btn-primary justify-center !h-14 flex-col !gap-0.5 text-[12.5px]" disabled={done || !notes.trim()}
-              title={!notes.trim() ? "Write what you did first" : undefined}
-              onClick={() => { s.updateWO(w.id, { workPerformed: notes }); s.setRoleStatus(w.id, r.id, "Complete"); }}><CheckCircle2 size={18} />Complete</button>
-          </div>
-          {!done && !notes.trim() && <p className="text-[12.5px] text-ink-3 -mt-1">To complete, write what you did under Work performed.</p>}
-
+          {!done && <button className="btn w-full justify-center !h-11" disabled={r.status==="Responding" || w.onHold}
+            onClick={() => s.setRoleStatus(w.id, r.id, "Responding")}><Truck size={18} />{r.status==="Responding"?"Responding":"On my way"}</button>}
+          <nav aria-label={`Visit #${w.id}`} className="flex flex-wrap gap-2">
+            {(w.invoiceOnly?["Photos","Finish"]:["Time","Materials","Photos","Finish"]).map(section=>
+              <button key={section} className="btn btn-sm flex-1 justify-center" onClick={()=>document.getElementById(anchor(section))?.scrollIntoView({block:"start"})}>{section}</button>)}
+          </nav>
           <label className="block">
             <span className="label">Work performed (customer sees this on the portal)</span>
             <textarea className="field mt-1 !min-h-24" value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => {if(draftNotes!==null && notes !== (w.workPerformed ?? ""))s.updateWO(w.id,{workPerformed:notes});setNotes(null)}} placeholder="What you found and what you did" />
@@ -107,24 +112,18 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
           <UnitTasks w={w} compact />
 
           {w.invoiceOnly ? <p className="text-[12.5px] text-ink-3">Fixed-price PM visit: no time or materials to enter.</p> : <>
-          <div>
-            <div className="label flex items-center gap-1 mb-1.5"><Clock size={13} />Time today: <span className="num font-semibold text-ink">{myHours.toFixed(2)} h</span>{logged && <span role="status" className="ml-2 normal-case tracking-normal font-normal" style={{ color: "var(--ok)" }}>{logged}</span>}</div>
+          <div id={anchor("Time")} className="scroll-mt-32">
+            <div className="label flex flex-wrap items-center gap-1 mb-1.5"><Clock size={13} />Time today: <span className="num font-semibold text-ink">{myHours.toFixed(2)} h</span>{logged && <span role="status" className="ml-2 normal-case tracking-normal font-normal" style={{ color: "var(--ok)" }}>{logged}</span>}</div>
             <div className="flex gap-2 flex-wrap">
               {[0.5, 1, 2, 4].map((h) => <button key={h} className="btn !h-10 num" aria-label={`Add ${h} hour${h === 1 ? "" : "s"} to #${w.id}`} onClick={() => addHours(h)}>+{h} h</button>)}
-              <input type="number" step="0.25" inputMode="decimal" className="field !w-20 !h-10 num" placeholder="h" aria-label={`Other hours for #${w.id}`} value={custom} onChange={(e) => setCustom(e.target.value)} />
-              <button className="btn !h-10" disabled={!custom} aria-label={`Add other hours to #${w.id}`} onClick={() => { addHours(Number(custom)); setCustom(""); }}>Add</button>
+              <input type="number" min="0" max="16" step="0.25" inputMode="decimal" className="field !w-20 !h-10 num" placeholder="h" aria-label={`Other hours for #${w.id}`} value={custom} onChange={(e) => setCustom(e.target.value)} />
+              <button className="btn !h-10" disabled={!(Number(custom)>0 && Number(custom)<=16)} aria-label={`Add other hours to #${w.id}`} onClick={() => { addHours(Number(custom)); setCustom(""); }}>Add</button>
             </div>
+            {custom && !(Number(custom)>0 && Number(custom)<=16) && <p role="alert">Enter more than 0 and up to 16 hours.</p>}
             <OtherTime w={w} me={me} onLogged={(t) => { setLogged(t); setTimeout(() => setLogged(null), 4000); }} />
           </div>
 
-          {(w.checklists?.length ?? 0) > 0 && <div><div className="label mb-1">Procedure</div><Checklists w={w} compact /></div>}
-
-          <div>
-            <div className="label mb-1.5">Photos</div>
-            <WOFiles woId={w.id} compact />
-          </div>
-
-          <div>
+          <div id={anchor("Materials")} className="scroll-mt-32">
             <div className="label flex items-center gap-1 mb-1.5"><Package size={13} />Materials used ({w.materials.length})</div>
             {w.materials.length > 0 && <ul className="text-[13.5px] mb-2 space-y-1">{w.materials.map((m) => { const st = materialStage(m); return (
               <li key={m.id} className="flex flex-wrap items-center gap-x-2">
@@ -136,17 +135,38 @@ function JobCard({ w, r, open, setOpen }: { w: WorkOrder; r: Role; open: boolean
               </li>); })}</ul>}
             <div className="flex flex-wrap gap-2">
               <ScanPart onScan={item=>setMat(prev=>({...prev,item}))}/>
-              <input className="field !h-10 flex-1 min-w-40" list="pricebook-my" placeholder="Part / material" value={mat.item} onChange={(e) => setMat({ ...mat, item: e.target.value })} />
+              <input aria-label="Part or material" className="field !h-11 flex-1 min-w-40" list="pricebook-my" placeholder="Part / material" value={mat.item} onChange={(e) => setMat({ ...mat, item: e.target.value })} />
               <input type="number" inputMode="numeric" className="field !h-10 !w-16 num" aria-label="Quantity" value={mat.qty} onChange={(e) => setMat({ ...mat, qty: Number(e.target.value) })} />
               <select className="field !h-10 !w-auto" aria-label="Where it comes from" value={src} onChange={(e) => setSrc(e.target.value as typeof src)}>
                 <option value="Taken from Truck">From my truck</option><option value="Tech to Order">I&apos;ll order it</option><option value="Office to Order">Office to order</option></select>
               {src==="Taken from Truck"&&<input className="field !h-10 !w-40" maxLength={64} placeholder="Van / stock ID" aria-label="Van ID for stock deduction" value={van} onChange={e=>setVan(e.target.value)}/>}
-              <button className="btn !h-10" disabled={createLine.busy||!mat.item.trim() || !(mat.qty>0)} onClick={async () => { const hit = findPrice(s.priceBook, mat.item); if(await createLine.add(withStatus({ id: 0, type: hit?.type ?? "Parts", item: hit?.name ?? mat.item, qty: mat.qty, unitCost: hit?.unitCost ?? null, vendor: hit?.vendor, stockSource:src==="Taken from Truck"&&van.trim()?van.trim().toUpperCase():undefined,personId: me }, src), false)) setMat({ item: "", qty: 1 }); }}>Add</button>
+              <button className="btn !h-10" disabled={createLine.busy||!mat.item.trim() || !(mat.qty>0)} onClick={async () => { const hit = findPrice(s.priceBook, mat.item); if(await createLine.add(withStatus({ id: 0, type: hit?.type ?? "Parts", item: hit?.name ?? mat.item, qty: mat.qty, unitCost: hit?.unitCost ?? null, vendor: hit?.vendor, stockSource:src==="Taken from Truck"&&van.trim()?van.trim().toUpperCase():undefined,personId: me }, src), false)) setMat({ item: "", qty: 1 }); }}>{createLine.busy?"Adding…":"Add material"}</button>
             </div>
             {createLine.error&&<p role="alert">{createLine.error}</p>}<datalist id="pricebook-my">{s.priceBook.map((p) => <option key={p.id} value={p.name} />)}</datalist>
             <p className="text-[12px] text-ink-3 mt-1">Enter the van ID to deduct stock using the part name as SKU. Leave blank for untracked stock. Pick from the list to use the price book cost; anything else the office prices from the supplier invoice.</p>
           </div>
           </>}
+          {(w.checklists?.length ?? 0) > 0 && <div><div className="label mb-1">Procedure</div><Checklists w={w} compact /></div>}
+
+          <div id={anchor("Photos")} className="scroll-mt-32">
+            <div className="label mb-1.5">Photos</div>
+            <WOFiles woId={w.id} compact />
+          </div>
+
+          <div id={anchor("Finish")} className="scroll-mt-32 space-y-3 border-t border-line pt-3">
+            <h3 className="font-semibold">Finish visit · #{w.id}</h3>
+            {!w.invoiceOnly && <p className="text-sm text-ink-2">{myHours.toFixed(2)} h today · {w.materials.length} material lines on this job</p>}
+            <SignaturePad w={w} onEditing={setSigning}/>
+            {done ? <p role="status">Your assignment is complete.</p> : <>
+              {waiting && <p role="status">Save or cancel the signature first.</p>}
+              {outstanding && <p role="status">Add or clear any unfinished hours and materials first.</p>}
+              {!notes.trim() && <p className="text-sm text-ink-2">Enter work performed to complete this visit.</p>}
+              <div className="flex gap-2 flex-wrap">
+                <button className="btn flex-1 justify-center" disabled={!!outstanding||waiting} onClick={()=>finish("Incomplete")}><RotateCcw size={16}/>Need return</button>
+                <button className="btn btn-primary flex-1 justify-center" disabled={!!outstanding||waiting||!notes.trim()} onClick={()=>finish("Complete")}><CheckCircle2 size={16}/>Complete</button>
+              </div>
+            </>}
+          </div>
         </div>
       )}
     </div>
@@ -163,8 +183,8 @@ function JobList() {
   const search=query.trim().toLowerCase()
   const s = useStore();
   const me = PERSONAS[s.persona]?.personId;
-  const mine = s.workOrders.filter((w) => w.kind === "WO" && !w.closed).flatMap((w) =>
-    w.roles.filter((r) => r.personId === me && r.status !== "Declined").map((r) => ({ w, r })));
+  const mine = s.workOrders.filter((w) => w.kind === "WO" && !w.closed && !w.voided).flatMap((w) =>
+    w.roles.filter((r) => me != null && r.personId === me && !r.quoteOnly && TECH_ROLES.includes(r.type) && r.status !== "Declined").map((r) => ({ w, r })));
   const isToday = (iso?: string) => !!iso && new Date(iso).toDateString() === new Date().toDateString();
   const today = mine.filter(({ r }) => isToday(r.start) || r.status === "Responding").sort((a, b) => (a.r.start ?? "").localeCompare(b.r.start ?? ""));
   const open = mine.filter((x) => !today.includes(x) && x.r.status !== "Complete").sort((a, b) => (a.r.start ?? "z").localeCompare(b.r.start ?? "z"));
@@ -185,8 +205,9 @@ function JobList() {
   useEffect(() => {
     if (!selected) return;
     const show = () => {
+      filter("");
       setOpenId(selected);
-      document.getElementById("visit-"+selected)?.scrollIntoView({ block: "start" });
+      requestAnimationFrame(()=>document.getElementById("visit-"+selected)?.scrollIntoView({ block: "start" }));
     };
     show();
     window.addEventListener("plenum-show-visit", show);
@@ -223,6 +244,7 @@ function JobList() {
       <input type="search" className="field !h-11" value={query} onChange={e=>filter(e.target.value)} aria-label="Search my jobs" placeholder="Search job number, address or work…"/>
       <h2 id="jobs-today" className="scroll-mt-28 label uppercase tracking-wide">Today ({todayShown.length})</h2>
       {today.length === 0 && <p className="text-ink-3">Nothing scheduled today.</p>}
+      {visit && !selected && <p role="status">This visit is no longer in your open assignments. Check with dispatch.</p>}
       {search&&!todayShown.length&&!openShown.length&&<p role="status">No matching jobs on this device.</p>}
       {todayShown.map(card)}
 

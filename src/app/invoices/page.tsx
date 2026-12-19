@@ -71,21 +71,30 @@ function StorePdf({ inv, small, onDone }: { inv: Invoice; small?: boolean; onDon
 function Review({ inv }: { inv: Invoice }) {
   const s = useStore(); const [filesKey, setFilesKey] = useState(0);
   const L = useLookups();
-  const w = L.wo(inv.woId)!;
-  const c = L.contract(w.contractId)!;
-  const b = L.building(w.buildingId)!;
-  const e = economics(w, c, s.people, s.invoices);
+  const w = L.wo(inv.woId);
+  const c = L.contract(w?.contractId);
+  const b = L.building(w?.buildingId);
+  const can = useCan();
   const [note, setNote] = useState("");
   const [emailing, setEmailing] = useState(false);
+  if (!w || !c || !b) return <div className="card p-4" role="status">
+    <strong>Invoice #{inv.id} · Review unavailable</strong>
+    <p>The linked {!w ? "work order" : !c ? "contract" : "building"} is missing or outside your access.</p>
+    <Link className="text-primary" href={`/work-orders/view?id=${inv.woId}`}>Check WO #{inv.woId} →</Link>
+  </div>;
+
+  const e = economics(w, c, s.people, s.invoices);
   // Approve, then email the customer: the invoice becomes Sent only once the email has really gone out.
   const approveAndEmail = () => { if (inv.status !== "Approved") { if (!checksOk()) return; s.setInvoiceStatus(inv.id, "Approved", note || undefined); } setEmailing(true); };
   const approveOnly = () => { if (checksOk()) s.setInvoiceStatus(inv.id, "Approved", note || undefined); };
   const cancelInvoice = () => { if (window.confirm(`Cancel invoice ${inv.id}? It stays on record as Cancelled and can't be sent.`)) s.setInvoiceStatus(inv.id, "Cancelled", note || inv.reviewNote); };
-  const can = useCan();
-  const canApprove = can("invoices.approve"); const canCredit = can("invoices.credit");
+  const locked = !!s.settings.booksClosedThrough && inv.date.slice(0,10) <= s.settings.booksClosedThrough;
+  const canEdit = can("invoices.edit") && !locked;
+  const canApprove = can("invoices.edit") && can("invoices.approve");
+  const canCredit = can("invoices.edit") && can("invoices.credit");
   const sub = invoiceSubtotal(inv);
   const thisMargin = sub > 0 ? (sub - e.actual.totalCostPst) / sub : null;
-  const editable = inv.status === "Draft" || inv.status === "Review Reqd" || inv.status === "Changes Reqd";
+  const editable = canEdit && (!inv.qboExportedAt || !!inv.qboReexport) && ["Draft", "Review Reqd", "Changes Reqd"].includes(inv.status);
   const setLine = (i: number, patch: Partial<InvoiceLine>) => s.updateInvoice(inv.id, { lines: inv.lines.map((l, j) => (j === i ? clean({ ...l, ...patch }) : l)) });
   // Quantity × rate: once both are set the amount follows them; typing an amount yourself drops them (T-26).
   const clean = (l: InvoiceLine): InvoiceLine => { const { qty, rate, noGst, ...rest } = l; const qr = qty != null && rate != null && isFinite(qty) && isFinite(rate);
@@ -110,7 +119,21 @@ function Review({ inv }: { inv: Invoice }) {
   }
 
   return (
-    <div className="card overflow-hidden">
+    <div className="card overflow-hidden min-w-0">
+      <div role="status" className="px-4 py-3 text-sm bg-primary-soft border-b border-line">
+        {locked ? "Closed period. Only payment records can change." :
+          !canEdit ? "View only. An invoice editor can make changes." :
+          inv.status === "PO Requested" ? "Enter the customer PO below, then return this invoice to review." :
+          inv.status === "Changes Reqd" ? "Review the note, update the invoice and resubmit it." :
+          inv.status === "Approved" ? "Approved. Confirm delivery before marking this invoice sent." :
+          inv.status === "Sent" ? (canApprove ? "Confirm payment against the bank record before marking paid." : "An invoice approver can record payment.") :
+          ["Paid","Cancelled"].includes(inv.status) ? inv.status :
+          failing ? `${failing} checks need attention before approval.` :
+          canApprove ? "Checks passed. Review the lines before approval." : "Checks passed. An invoice approver must authorize delivery."}
+        {canEdit && inv.qboExportedAt && !inv.qboReexport && <p>Prepare a QuickBooks re-export before editing lines.</p>}
+        {!inv.credit && !w.workPerformed?.trim() && <Link className="block text-primary underline" href={`/work-orders/view?id=${w.id}`}>Review work performed →</Link>}
+        {!inv.credit && e.actual.missingCost > 0 && <Link className="block text-primary underline" href={`/work-orders/view?id=${w.id}&tab=materials`}>Check missing material costs →</Link>}
+      </div>
       <div className="p-4 border-b border-line flex flex-wrap items-start gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2"><span className="num text-ink-3">{inv.credit ? "Credit note" : "Invoice"}</span><span className="num font-semibold text-[18px]">{inv.id}</span><InvoiceStatusBadge s={inv.status} />{inv.creditFor && <span className="text-[12.5px] text-ink-3">against <a className="text-primary num" href={`/invoices?open=${inv.creditFor}`}>{inv.creditFor}</a></span>}</div>
@@ -179,17 +202,17 @@ function Review({ inv }: { inv: Invoice }) {
             <ul className="space-y-1.5 text-[13px]">{checks.map((x) => <Check key={x.t} ok={x.ok}>{x.t}</Check>)}</ul>
           </div>
           <div><div className="label mb-1">Margin on this invoice</div><MarginMeter margin={thisMargin} type={c.type} /></div>
-          {!inv.credit && !w.invoiceOnly && <label className="block text-[13px]"><span className="label">Detail on the PDF</span><select className="field" aria-label="Detail on the PDF" value={inv.detail ?? ""} disabled={!can("invoices.edit")} onChange={(ev) => s.updateInvoice(inv.id, { detail: (ev.target.value || undefined) as Invoice["detail"] })}>
+          {!inv.credit && !w.invoiceOnly && <label className="block text-[13px]"><span className="label">Detail on the PDF</span><select className="field" aria-label="Detail on the PDF" value={inv.detail ?? ""} disabled={!canEdit} onChange={(ev) => s.updateInvoice(inv.id, { detail: (ev.target.value || undefined) as Invoice["detail"] })}>
             <option value="">Contract default ({c.invoiceDetail ? [!c.invoiceNoLabourDetail && "labour", !c.invoiceNoMaterialDetail && "materials"].filter(Boolean).join(" & ") || "none" : "none"})</option><option value="none">None</option><option value="labour">Labour only</option><option value="materials">Materials only</option><option value="both">Labour &amp; materials</option></select></label>}
-          {!inv.credit && <label className="block text-[13px]"><span className="label">PO # on this invoice</span><input className="field font-mono" aria-label="Invoice PO #" placeholder={w.po ? `Work order PO: ${w.po}` : "Same as the work order"} value={inv.po ?? ""} disabled={!can("invoices.edit")} onChange={(ev) => s.updateInvoice(inv.id, { po: ev.target.value || undefined })} /></label>}
+          {!inv.credit && <label className="block text-[13px]"><span className="label">PO # on this invoice</span><input className="field font-mono" aria-label="Invoice PO #" maxLength={60} placeholder={w.po ? `Work order PO: ${w.po}` : "Same as the work order"} value={inv.po ?? ""} disabled={!canEdit} onChange={(ev) => s.updateInvoice(inv.id, { po: ev.target.value || undefined })} /></label>}
           {!inv.credit && <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={!!inv.paidByCard} disabled={!can("invoices.edit")} onChange={(ev) => s.updateInvoice(inv.id, { paidByCard: ev.target.checked || undefined, cardPaidOn: ev.target.checked ? inv.cardPaidOn ?? ymd(new Date()) : undefined })} />Paid by credit card
             {inv.paidByCard && <input type="date" className="field !h-8 !w-auto" aria-label="Card payment date" value={inv.cardPaidOn ?? ""} disabled={!can("invoices.edit")} onChange={(ev) => s.updateInvoice(inv.id, { cardPaidOn: ev.target.value || undefined })} />}</label>}
           {inv.reviewNote && <div className="text-[13px] rounded-md p-2 border" style={{ background: "var(--warn-bg)", borderColor: "var(--warn-border)", color: "var(--warn)" }}>Note: {inv.reviewNote}</div>}
 
-          {inv.status === "Draft" && <button className={clsx("btn w-full justify-center", !canApprove && "btn-primary")} onClick={() => s.setInvoiceStatus(inv.id, "Review Reqd")}>Submit for review</button>}
-          {(inv.status === "Review Reqd" || inv.status === "Changes Reqd" || (inv.status === "Draft" && canApprove)) && (
+          {canEdit && (inv.status === "Draft" || inv.status === "Changes Reqd") && <button className={clsx("btn w-full justify-center", !canApprove && "btn-primary")} onClick={() => s.setInvoiceStatus(inv.id, "Review Reqd", note || undefined)}>{inv.status === "Changes Reqd" ? "Resubmit for review" : "Submit for review"}</button>}
+          {canEdit && (inv.status === "Review Reqd" || inv.status === "Changes Reqd" || (inv.status === "Draft" && canApprove)) && (
             <div className="space-y-2">
-              <textarea className="field" placeholder="Note for tech / CEO (optional)" value={note} onChange={(ev) => setNote(ev.target.value)} />
+              <textarea className="field" aria-label="Review note" placeholder="Internal review note" value={note} onChange={(ev) => setNote(ev.target.value)} />
               {canApprove ? (<>
                 {apiEnabled && <button className="btn btn-primary w-full justify-center" onClick={approveAndEmail}>
                   <Send size={15} />Approve &amp; email customer{failing ? ` (${failing} check${failing > 1 ? "s" : ""} failing)` : ""}
@@ -197,32 +220,32 @@ function Review({ inv }: { inv: Invoice }) {
                 <button className={clsx("btn w-full justify-center", !apiEnabled && "btn-primary")} onClick={approveOnly}>
                   <CheckCircle2 size={15} />{apiEnabled ? "Approve only" : "Approve"}{!apiEnabled && failing ? ` (${failing} check${failing > 1 ? "s" : ""} failing)` : ""}
                 </button>
-              </>) : <p className="text-[12.5px] text-ink-3">Only the Coordination Manager or CEO can approve and send.</p>}
+              </>) : <p className="text-[12.5px] text-ink-3">An invoice approver must approve and send.</p>}
               {inv.status !== "Draft" && <div className="grid grid-cols-2 gap-2">
                 <button className="btn justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Changes Reqd", note || "Changes requested")}><Undo2 size={15} />Changes</button>
-                <button className="btn justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Review Reqd", `Escalated to CEO${note ? `: ${note}` : ""}`)}><UserRoundCog size={15} />Ask CEO</button>
+                <button className="btn justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Review Reqd", `Escalated to CEO${note ? `: ${note}` : ""}`)}><UserRoundCog size={15} />Flag for CEO</button>
               </div>}
-              {c.poRequired && !invoicePo(inv, w) && <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "PO Requested", "PO requested from customer")}>Request PO from customer</button>}
+              {c.poRequired && !invoicePo(inv, w) && <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "PO Requested", "PO requested from customer")}>Mark PO requested</button>}
             </div>
           )}
-          {inv.status === "Approved" && canApprove && (
+          {canEdit && inv.status === "Approved" && canApprove && (
             <div className="space-y-2">
               <p className="text-[12.5px] text-ink-2">Approved — not sent to the customer yet.</p>
               {apiEnabled && <button className="btn btn-primary w-full justify-center" onClick={approveAndEmail}><Send size={15} />Email to customer</button>}
               <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Sent", "Sent outside Drevark")}>Mark as sent (sent another way)</button>
             </div>
           )}
-          {canApprove && !inv.credit && ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved"].includes(inv.status) && (
+          {canEdit && canApprove && !inv.credit && ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved"].includes(inv.status) && (
             <button className="btn btn-ghost w-full justify-center" style={{ color: "var(--danger)" }} onClick={cancelInvoice}><XCircle size={15} />Cancel invoice</button>
           )}
           {emailing && <InvoiceEmail w={w} invoiceId={inv.id} onClose={() => setEmailing(false)} onSent={() => s.setInvoiceStatus(inv.id, "Sent")} />}
-          {inv.status === "Sent" && <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Paid")}>{inv.credit ? "Mark applied" : "Mark paid"}</button>}
+          {canApprove && inv.status === "Sent" && <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Paid")}>{inv.credit ? "Mark applied" : "Mark paid"}</button>}
           {!inv.credit && (inv.status === "Sent" || inv.status === "Paid") && canCredit && (
             <button className="btn w-full justify-center" onClick={() => { const id = s.createCredit(inv.id); whenSaved(() => { window.location.href = `/invoices?open=${id}`; }); }}>Raise credit note</button>
           )}
           {can("invoices.edit") && <button className="btn w-full justify-center" onClick={() => { const id = s.copyInvoice(inv.id); whenSaved(() => { window.location.href = `/invoices?open=${id}`; }); }}><Copy size={14} />Copy To New</button>}
           {s.invoices.filter((x) => x.creditFor === inv.id).map((c) => <p key={c.id} className="text-[12.5px] text-ink-2">Credit note <a className="text-primary num" href={`/invoices?open=${c.id}`}>{c.id}</a> · {c.status}</p>)}
-          {inv.status === "PO Requested" && <button className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Review Reqd")}>PO received → back to review</button>}
+          {canEdit && inv.status === "PO Requested" && <button disabled={c.poRequired && !invoicePo(inv,w)} className="btn w-full justify-center" onClick={() => s.setInvoiceStatus(inv.id, "Review Reqd")}>PO received → back to review</button>}
         </aside>
       </div>
       <div className="mt-4"><RecordFiles key={filesKey} kind="invoice" id={inv.id} title="Invoice files & notes" /></div>
@@ -234,30 +257,45 @@ function InvoicesInner({ initial }: { initial?: InvoiceStatus }) {
   const s = useStore();
   const L = useLookups();
   const params = useSearchParams();
+  const [query, setQuery] = useState("");
   const [f, setF] = useState<(typeof FILTERS)[number]>(initial ?? "queue");
   const [sel, setSel] = useState<number | null>(()=>Number(params.get("open")) || null);
   const [coOnly, setCoOnly] = useState(false); const [notQbo, setNotQbo] = useState(false); const [card, setCard] = useState(false);
   useEffect(() => { const o = params.get("open"); if (o) { setSel(Number(o)); setF("all"); } }, [params]);
 
   const inQueue = (i: Invoice) => ["Draft", "Review Reqd", "Changes Reqd", "PO Requested", "Approved"].includes(i.status);
-  const list = s.invoices.filter((i) => (f === "all" ? true : f === "queue" ? inQueue(i) : i.status === f) && (!coOnly || !!L.wo(i.woId)?.coOrgId) && (!card || !!i.paidByCard) && (!notQbo || (qboStampable(i) && !L.contract(L.wo(i.woId)?.contractId)?.internal && (!i.qboExportedAt || !!i.qboReexport)))).sort((a, b) => b.id - a.id);
+  const terms = query.trim().toLowerCase().replace(/#/g, "").split(/\s+/);
+  const list = s.invoices.filter(i => {
+    if (!query.trim()) return true;
+    const w = L.wo(i.woId), b = L.building(w?.buildingId);
+    const hay = [i.id, "WO", i.woId, b?.name, b?.address, L.org(w?.orgId)?.name, L.org(w?.coOrgId)?.name, invoicePo(i,w)].join(" ").toLowerCase();
+    return terms.every(t => hay.includes(t));
+  }).filter((i) => (f === "all" ? true : f === "queue" ? inQueue(i) : i.status === f) && (!coOnly || !!L.wo(i.woId)?.coOrgId) && (!card || !!i.paidByCard) && (!notQbo || (qboStampable(i) && !L.contract(L.wo(i.woId)?.contractId)?.internal && (!i.qboExportedAt || !!i.qboReexport)))).sort((a, b) => b.id - a.id);
+  // Keep an active review open when its status changes, including during email composition.
+  // An explicit change of filter always releases the previous selection.
   const current = sel ? s.invoices.find((i) => i.id === sel) : list[0];
+  const firstId = list[0]?.id;
+  useEffect(() => {
+    if (sel == null && firstId) setSel(firstId);
+  }, [sel, firstId]);
+  const outside = current && !list.some(i => i.id === current.id);
 
   return (
     <div>
-      <PageHeader title="Invoices" sub="Every invoice is reviewed by the Coordination Manager before it is emailed to the customer; contentious ones go to the CEO." actions={<button className="btn" onClick={() => downloadCSV("invoices", ["Invoice", "Status", "Date", "WO", "Building", "Organization", "PO", "Progress", "Subtotal", "GST", "Total"],
-        list.map((i) => { const w = L.wo(i.woId); const sub = invoiceSubtotal(i); return [i.id, i.status, i.date, i.woId, L.building(w?.buildingId)?.name, L.org(w?.orgId)?.name, w?.po, i.progress ? "yes" : "", sub.toFixed(2), invoiceGst(i).toFixed(2), invoiceTotal(i).toFixed(2)]; }))}><Download size={15} />CSV</button>} />
+      <PageHeader title="Invoices" sub="Find the work order, verify charges and resolve exceptions before approval." actions={<button className="btn" onClick={() => downloadCSV("invoices", ["Invoice", "Status", "Date", "WO", "Building", "Organization", "PO", "Progress", "Subtotal", "GST", "Total"],
+        list.map((i) => { const w = L.wo(i.woId); const sub = invoiceSubtotal(i); return [i.id, i.status, i.date, i.woId, L.building(w?.buildingId)?.name, L.org(w?.orgId)?.name, invoicePo(i,w), i.progress ? "yes" : "", sub.toFixed(2), invoiceGst(i).toFixed(2), invoiceTotal(i).toFixed(2)]; }))}><Download size={15} />CSV</button>} />
       <div className="flex flex-wrap justify-end gap-2 -mt-2 mb-2"><QboExport collapsible /><GlExport /></div>
+      <input className="field mb-3" type="search" aria-label="Search invoices in current filter" placeholder="Filter by invoice, WO, customer, site or PO" value={query} onChange={e=>{setQuery(e.target.value); setSel(null)}}/>
       <div className="flex flex-wrap gap-2 mb-3">
-        {FILTERS.map((k) => <Chip key={k} active={f === k} onClick={() => setF(k)} count={s.invoices.filter((i) => (k === "all" ? true : k === "queue" ? inQueue(i) : i.status === k)).length}>{k === "queue" ? "Before sending" : k === "all" ? "All" : k}</Chip>)}
-        <label className="inline-flex items-center gap-1.5 text-[13px] ml-auto"><input type="checkbox" checked={coOnly} onChange={(e) => setCoOnly(e.target.checked)} />Billed c/o only</label>
-        <label className="inline-flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={card} onChange={(e) => setCard(e.target.checked)} />Paid by card</label>
-        <label className="inline-flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={notQbo} onChange={(e) => { setNotQbo(e.target.checked); if (e.target.checked) setF("all"); }} />Not yet in QuickBooks</label>
+        {FILTERS.map((k) => <Chip key={k} active={f === k} onClick={() => {setSel(null);setF(k)}} count={s.invoices.filter((i) => (k === "all" ? true : k === "queue" ? inQueue(i) : i.status === k)).length}>{k === "queue" ? "Before sending" : k === "all" ? "All" : k}</Chip>)}
+        <label className="inline-flex items-center gap-1.5 text-[13px] ml-auto"><input type="checkbox" checked={coOnly} onChange={(e) => {setSel(null);setCoOnly(e.target.checked)}} />Billed c/o only</label>
+        <label className="inline-flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={card} onChange={(e) => {setSel(null);setCard(e.target.checked)}} />Paid by card</label>
+        <label className="inline-flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={notQbo} onChange={(e) => { setSel(null); setNotQbo(e.target.checked); if (e.target.checked) setF("all"); }} />Not yet in QuickBooks</label>
       </div>
       <RecordSheet kind="invoice" records={list.filter(i=>i.status==="Draft"&&!i.qboExportedAt)}/>
-      <div className="grid xl:grid-cols-[380px_1fr] gap-4 items-start">
-        <div className="card overflow-hidden">
-          {list.length === 0 ? <Empty>{f === "all" ? "No invoices yet." : f === "queue" ? "The review queue is empty." : `No invoices in ${f}.`}{(coOnly || card || notQbo || f !== "all") && <div className="mt-3"><button className="btn btn-sm" onClick={() => { setF("all"); setCoOnly(false); setCard(false); setNotQbo(false); }}>Clear filters</button></div>}</Empty> : list.map((i) => {
+      <div className="grid xl:grid-cols-[380px_minmax(0,1fr)] gap-4 items-start">
+        <div className="card overflow-y-auto max-h-[36vh] xl:max-h-[70vh]" key={f+query}>
+          {list.length === 0 ? <Empty>{query.trim() ? "No matches in this filter." : f === "all" ? "No invoices yet." : f === "queue" ? "The review queue is empty." : `No invoices in ${f}.`}{(query || coOnly || card || notQbo || f !== "all") && <div className="mt-3"><button className="btn btn-sm" onClick={() => { setSel(null); setQuery(""); setF("all"); setCoOnly(false); setCard(false); setNotQbo(false); }}>Clear filters</button></div>}</Empty> : list.map((i) => {
             const w = L.wo(i.woId); const b = L.building(w?.buildingId);
             return (
               <button key={i.id} onClick={() => setSel(i.id)}
@@ -271,7 +309,13 @@ function InvoicesInner({ initial }: { initial?: InvoiceStatus }) {
             );
           })}
         </div>
-        {current ? <Review key={current.id} inv={current} /> : <div className="card"><Empty>Select an invoice.</Empty></div>}
+        <div className="min-w-0">
+          {outside && <div role="status" className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+            Invoice #{current.id} is now outside this filter.
+            <button className="btn btn-sm" onClick={() => setSel(null)}>Back to results</button>
+          </div>}
+          {current ? <Review key={current.id} inv={current} /> : <div className="card"><Empty>Select an invoice.</Empty></div>}
+        </div>
       </div>
     </div>
   );
@@ -362,7 +406,7 @@ function ClassicInvoiceCard({ id, setLayout }: { id: number; setLayout: (l: Layo
           <CRow label="Customer Acct Code"><RO>{o?.accountCode}</RO></CRow>
           <CRow label="Business Unit"><RO>{c?.businessUnit}</RO></CRow>
           <CRow label="Caller"><RO>{caller}</RO></CRow>
-          <CRow label="PO #"><input className="field font-mono" aria-label="Invoice PO #" placeholder={w?.po ? `WO: ${w.po}` : ""} value={inv.po ?? ""} disabled={!can("invoices.edit")} onChange={(ev) => s.updateInvoice(inv.id, { po: ev.target.value || undefined })} /></CRow>
+          <CRow label="PO #"><input className="field font-mono" aria-label="Invoice PO #" maxLength={60} placeholder={w?.po ? `WO: ${w.po}` : ""} value={inv.po ?? ""} disabled={!can("invoices.edit")} onChange={(ev) => s.updateInvoice(inv.id, { po: ev.target.value || undefined })} /></CRow>
           <CRow label="Invoice Date"><InvoiceDate inv={inv} classic /></CRow>
           <CRow label="Customer Request" wide><RO>{w?.customerRequest}</RO></CRow>
           <CRow label="Buildings" href={b ? `/buildings?id=${b.id}` : undefined}><RO>{b?.name}</RO></CRow>

@@ -209,7 +209,7 @@ export default function Portal() {
               })}
             </div>}
             {tab === "equipment" && <PortalEquipment data={data} />}
-            {tab === "requests" && data && <Requests data={data} canRequest={isCustomer} onDone={(id) => { setFlash(`Request #${id} received. Our dispatcher will confirm a time.`); load(); }} />}
+            {tab === "requests" && data && <Requests data={data} canRequest={isCustomer} onDone={load} />}
             {tab === "quotes" && (data.quotes.length ? data.quotes.slice().sort((a,b)=>Number(b.status==="Sent"&&!b.expired)-Number(a.status==="Sent"&&!a.expired)).map((q) => <QuoteCard key={q.id} q={q} gst={data.gst} canDecide={isCustomer} onDone={() => { setFlash(`Thanks — your decision on quote #${q.id} was sent to our office.`); load(); }} />) : <Empty>No quotes.</Empty>)}
             {tab === "reports" && (data.reports.length ? data.reports.map((r) => (
               <article key={r.id} id={`r${r.id}`} className="card p-5 bg-surface">
@@ -298,44 +298,86 @@ function PortalEquipment({ data }: { data: PortalData }) {
   );
 }
 
-function Requests({ data, canRequest, onDone }: { data: PortalData; canRequest: boolean; onDone: (id: number) => void }) {
+function Requests({ data, canRequest, onDone }: { data: PortalData; canRequest: boolean; onDone: () => void }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ buildingId: data.buildings[0]?.id ?? 0, description: "", urgency: "Medium", preferred: "", name: "", phone: "" });
+  const sites = data.buildings.filter(b=>!b.inactive);
+  const [contractId, chooseAgreement] = useState(0);
+  const defaultSite = sites.length === 1 ? sites[0].id : 0;
+  const [f, setF] = useState({ buildingId: defaultSite, description: "", urgency: "Medium", preferred: "", name: "", phone: "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState("");
+  const receiptRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (receipt) receiptRef.current?.focus(); }, [receipt]);
+  const [query, search] = useState("");
+  const terms = query.toLowerCase().trim().split(/\s+/);
+  const choices = sites.filter(b => terms.every(t => [b.name, b.address, b.id].join(" ").toLowerCase().includes(t)));
+  const site = choices.find(b => b.id === f.buildingId);
+  const agreements = site?.agreements;
+  const agreement = contractId ? agreements?.find(a=>a.id===contractId) : agreements?.length===1 ? agreements[0] : undefined;
+  const missing = !site ? "Choose the building that needs service."
+    : !agreements ? "Refresh the portal to load service agreements."
+    : !agreements.length ? "No active agreement for this site. Please call our office."
+    : !agreement ? "Choose a service agreement."
+    : f.description.trim().length < 5 ? "Describe the problem in at least 5 characters."
+    : f.name.trim().length < 2 ? "Enter your name using at least 2 characters." : "";
   const submit = async () => {
+    if (!canRequest || busy || missing || !site || !agreement) return;
     setBusy(true); setErr(null);
-    try { const r = await portal.request(f); setOpen(false); setF({ ...f, description: "", preferred: "" }); onDone(r.id); }
-    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+    try {
+      const r = await portal.request({...f, contractId: agreement.id, name: f.name.trim(), description: f.description.trim(), phone: f.phone.trim(), preferred: f.preferred.trim()});
+      setOpen(false);
+      setReceipt(`Request #${r.id} received for ${site.name}. Our dispatcher will confirm a time.`);
+      setF({ ...f, buildingId: defaultSite, urgency: "Medium", description: "", preferred: "" });
+      search(""); chooseAgreement(0);
+      onDone();
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const tone = (st: string) => st === "Completed" ? "complete" : st === "Technician on the way" ? "responding" : st === "Scheduled" ? "assigned" : st === "Follow-up needed" ? "incomplete" : "holding";
   return (
     <div className="space-y-3">
-      {canRequest && !open && <button className="btn btn-primary" onClick={() => setOpen(true)}><Plus size={15} />Request service</button>}
-      {open && (
-        <div className="card p-5 bg-surface grid sm:grid-cols-2 gap-3">
-          <label className="sm:col-span-2"><span className="label">Building</span>
-            <select className="field mt-1" value={f.buildingId} onChange={(e) => setF({ ...f, buildingId: Number(e.target.value) })}>{data.buildings.map((b) => <option key={b.id} value={b.id}>{b.name} — {b.address}</option>)}</select></label>
+      {receipt && <p role="status" tabIndex={-1} ref={receiptRef} className="card p-3 break-words" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>{receipt}</p>}
+      {canRequest && !sites.length && <p>No active buildings are linked to your account. Contact the service office to add your site.</p>}
+      {canRequest && sites.length > 0 && !open && <button className="btn btn-primary min-h-11 max-sm:w-full" onClick={() => {setReceipt("");setErr(null);setOpen(true)}}><Plus size={15} />Request service</button>}
+      {canRequest && open && (
+        <fieldset disabled={busy} className="card min-w-0 p-3 sm:p-5 bg-surface grid sm:grid-cols-2 gap-3 [&>label]:min-w-0">
+          {sites.length > 8 && <label className="sm:col-span-2"><span className="label">Find a building</span>
+            <input type="search" className="field mt-1" value={query} placeholder="Building name or address" onChange={e=>{chooseAgreement(0);search(e.target.value);setF({...f, buildingId: 0});setErr(null)}}/></label>}
+          {sites.length > 1 && <label className="sm:col-span-2"><span className="label">Building</span>
+            <select required disabled={!choices.length} className="field mt-1" value={site?.id ?? 0} onChange={(e) => {chooseAgreement(0);setF({ ...f, buildingId: Number(e.target.value) });setErr(null)}}>
+              <option value={0} disabled>{choices.length?"Choose a building":"No matches. Try another address."}</option>
+              {choices.map((b) => <option key={b.id} value={b.id}>{b.name} — {b.address}</option>)}
+            </select></label>}
+          {site && <div className="sm:col-span-2 min-w-0 break-words rounded-lg bg-sunken p-3"><strong>{site.name}</strong><p className="text-sm text-ink-2">{site.address}</p></div>}
+          {agreements && agreements.length > 0 && (agreements.length > 1 || !agreement ?
+            <label className="sm:col-span-2"><span className="label">Service agreement</span>
+              <select className="field mt-1" required value={agreement?.id ?? ""} onChange={e=>{chooseAgreement(Number(e.target.value));setErr(null)}}>
+                <option value="" disabled>Choose a service agreement</option>
+                {agreements.map(a=><option key={a.id} value={a.id}>{a.serviceType} · {a.type} · #{a.id}</option>)}
+              </select>
+            </label> :
+            <p className="sm:col-span-2 text-sm">Service agreement · {agreement.serviceType} · {agreement.type} · #{agreement.id}</p>)}
           <label className="sm:col-span-2"><span className="label">What's the problem?</span>
-            <textarea className="field mt-1" maxLength={2000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="e.g. No heat on floors 3–5 since this morning; boiler room alarm is on" /></label>
+            <textarea className="field mt-1" required minLength={5} maxLength={2000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="e.g. No heat on floors 3–5 since this morning. Boiler room alarm is on" /></label>
           <label><span className="label">How urgent?</span>
             <select className="field mt-1" value={f.urgency} onChange={(e) => setF({ ...f, urgency: e.target.value })}>
-              <option value="High">Urgent: no heat, no water, leak</option><option value="Medium">Soon: this week</option><option value="Low">Whenever convenient</option></select></label>
-          <label><span className="label">Preferred time / access</span><input className="field mt-1" value={f.preferred} onChange={(e) => setF({ ...f, preferred: e.target.value })} placeholder="e.g. weekdays after 9, concierge has keys" /></label>
-          <label><span className="label">Your name</span><input className="field mt-1" autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-          <label><span className="label">Phone for the technician</span><input className="field mt-1" autoComplete="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
-          {err && <p className="sm:col-span-2 text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
+              <option value="High">Urgent · no heat, no water, leak</option><option value="Medium">Soon · this week</option><option value="Low">Whenever convenient</option></select></label>
+          <label><span className="label">Preferred time / access (optional)</span><input className="field mt-1" maxLength={200} value={f.preferred} onChange={(e) => setF({ ...f, preferred: e.target.value })} placeholder="e.g. weekdays after 9, concierge has keys" /></label>
+          <label><span className="label">Your name</span><input className="field mt-1" required minLength={2} autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+          <label><span className="label">Phone for the technician (optional)</span><input className="field mt-1" type="tel" maxLength={40} autoComplete="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
+          {missing && <p role="status" className="sm:col-span-2 text-sm text-ink-2">{missing}</p>}
+          {err && <p role="alert" className="sm:col-span-2 text-[13px]" style={{ color: "var(--danger)" }}>{err}</p>}
           <div className="sm:col-span-2 flex justify-end gap-2">
-            <button className="btn" onClick={() => setOpen(false)}>Cancel</button>
-            <button className="btn btn-primary" disabled={!f.buildingId || busy || f.description.trim().length < 5 || f.name.trim().length < 2} onClick={submit}>{busy ? "Sending…" : "Send request"}</button>
+            <button className="btn min-h-11" onClick={() => setOpen(false)}>Cancel</button>
+            <button className="btn btn-primary min-h-11" disabled={!!missing || busy} onClick={submit}>{busy ? "Sending…" : "Send request"}</button>
           </div>
           <p className="sm:col-span-2 text-[12px] text-ink-3">For emergencies (flooding, gas smell) call us as well.</p>
-        </div>
+        </fieldset>
       )}
       {data.requests.length === 0 ? <Empty>No requests yet.</Empty> : data.requests.map((r) => (
-        <article key={r.id} className="card p-4 bg-surface flex gap-3 items-start">
+        <article key={r.id} className="card p-4 bg-surface flex flex-col sm:flex-row gap-3 items-start break-words">
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2"><span className="num text-ink-3">#{r.id}</span><Pill tone={tone(r.status)}>{r.status}</Pill></div>
+            <div className="flex flex-wrap items-center gap-2"><span className="num text-ink-3">#{r.id}</span><Pill tone={tone(r.status)}>{r.status}</Pill></div>
             <div className="font-semibold mt-0.5">{r.building}</div>
             <p className="text-ink-2 text-[13.5px]">{r.request}</p>
             {r.notes && r.notes.length > 0 && <ul className="mt-1 text-[13px] space-y-0.5">{r.notes.map((n, i) => <li key={i}><span className="text-ink-3">Update {fmtDate(n.at)}:</span> {n.text}</li>)}</ul>}

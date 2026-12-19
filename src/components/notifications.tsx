@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { Bell, ThumbsUp, ThumbsDown, Calculator, XCircle, Eye, AlertTriangle, CalendarPlus } from "lucide-react";
 import { PERSONAS, useStore } from "@/lib/store";
+import type {Invoice,WorkOrder} from "@/lib/types";
+import {hasPerm} from "@/lib/perms";
 import { deriveStatus, economics, relTime, marginThresholdFor, quoteFollowUp, ymd } from "@/lib/logic";
 import { apiEnabled, seenNotes, type PortalApproval } from "@/lib/api";
 
@@ -45,6 +47,8 @@ export function Notifications({inline=false}:{inline?:boolean}={}) {
     window.addEventListener("plenum-alerts-read",read);
     return ()=>window.removeEventListener("plenum-alerts-read",read);
   },[]);
+  const canSchedule=hasPerm(s,"schedule.others");
+  const canApprove=hasPerm(s,"invoices.approve")&&hasPerm(s,"invoices.edit");
   const notes = useMemo(() => {
     const out: Note[] = [];
     const persona = s.persona; const me = PERSONAS[persona]?.personId;
@@ -55,7 +59,24 @@ export function Notifications({inline=false}:{inline?:boolean}={}) {
         href: `/work-orders/view?id=${file.wo_id}&tab=files` });
     }
     const week = Date.now() - 7 * 864e5;
-    const bname = (id: number) => s.buildings.find((b) => b.id === id)?.name ?? "";
+    const sites=new Map(s.buildings.map(b=>[b.id,b.name]))
+    const bname=(id:number)=>sites.get(id)??""
+    const contracts=new Map(s.contracts.map(c=>[c.id,c]))
+    const people=new Map(s.people.map(p=>[p.id,p]))
+    const byJob=new Map<number,Invoice[]>()
+    const byContract=new Map<number,WorkOrder[]>()
+    if(persona==="manager"||persona==="ceo"){
+      for(const invoice of s.invoices){
+        const list=byJob.get(invoice.woId)??[]
+        list.push(invoice)
+        byJob.set(invoice.woId,list)
+      }
+      for(const job of s.workOrders)if(job.kind==="WO"&&!job.voided&&contracts.get(job.contractId)?.budget){
+        const list=byContract.get(job.contractId)??[]
+        list.push(job)
+        byContract.set(job.contractId,list)
+      }
+    }
     // M-631: buildings, organizations and contracts I follow.
     const wB = new Map(s.buildings.filter((b) => b.watchers?.includes(me)).map((b) => [b.id, b.name]));
     const wO = new Map(s.orgs.filter((o) => o.watchers?.includes(me)).map((o) => [o.id, o.name]));
@@ -64,6 +85,7 @@ export function Notifications({inline=false}:{inline?:boolean}={}) {
     const myName = s.people.find((p) => p.id === me)?.name;
 
     for (const w of s.workOrders) {
+      if(w.voided)continue;
       const href = `/work-orders/view?id=${w.id}`;
       if (office && w.kind === "WO" && !w.closed) {
         const lim = (s.settings.safetyCheckHours ?? 4) * 36e5;
@@ -109,25 +131,28 @@ export function Notifications({inline=false}:{inline?:boolean}={}) {
         if (persona === "tech" && r.personId === me && r.confirmRequestedAt && !r.confirmedAt) out.push({ id: `cr${r.id}-${r.confirmRequestedAt}`, at: r.confirmRequestedAt, icon: <CalendarPlus size={14} />, tone: "responding", text: `Please confirm your visit: #${w.id} ${bname(w.buildingId)}`, href: `/my?visit=${w.id}-${r.id}` });
         if (persona === "dispatcher" && r.confirmRequestedAt && !r.confirmedAt && soon > 0 && soon < 48 * 36e5) out.push({ id: `uc${r.id}-${r.start}`, at: r.confirmRequestedAt, icon: <AlertTriangle size={14} />, tone: "responding", text: `Visit not confirmed yet: #${w.id} ${bname(w.buildingId)} (${s.people.find((p) => p.id === r.personId)?.name})`, href });
       }
-      if (persona === "dispatcher" && w.requestedOnline && deriveStatus(w) === "Unassigned") {
+      if (canSchedule && !w.voided && !w.closed && w.requestedOnline && deriveStatus(w) === "Unassigned") {
         out.push({ id: `rq${w.id}`, at: w.requestedOnline.at, icon: <CalendarPlus size={14} />, tone: "posted", text: `New portal request #${w.id} · ${bname(w.buildingId)} (${w.urgency})`, href });
+      }
+      if (w.kind==="QO" && w.quoteStatus==="Pricing" && !w.closed && !w.voided && w.roles.some(r=>r.personId===me&&r.type==="Service Coordinator"&&r.status==="Assigned") && (!w.pricingAlertAt||Date.parse(w.pricingAlertAt)>=Date.now())) {
+        out.push({id:`price-${w.id}-${me}`,at:w.createdAt,icon:<Calculator size={14}/>,tone:"assigned",text:`Pricing requested for quote #${w.id} · ${bname(w.buildingId)}`,href})
       }
       if ((persona === "coordinator" || persona === "manager") && w.kind === "QO" && w.quoteStatus === "Pricing" && w.pricingAlertAt && new Date(w.pricingAlertAt) < new Date()) {
         out.push({ id: `pa${w.id}-${w.pricingAlertAt}`, at: w.pricingAlertAt, icon: <Calculator size={14} />, tone: "responding", text: `Pricing overdue on quote #${w.id} · ${bname(w.buildingId)}`, href });
       }
       if (persona === "dispatcher" && w.kind === "WO") for (const r of w.roles) if (r.status === "Declined") {
-        out.push({ id: `d${r.id}`, at: w.createdAt, icon: <XCircle size={14} />, tone: "declined", text: `${r.type} declined on #${w.id} · reassign`, href: "/dispatch" });
+        out.push({ id: `d${r.id}`, at: w.createdAt, icon: <XCircle size={14} />, tone: "declined", text: `${r.type} declined on #${w.id} · reassign`, href: `/dispatch?job=${w.id}&role=${r.id}` });
       }
       if (persona === "tech" && w.kind === "WO" && !w.closed) for (const r of w.roles) if (r.personId === me && r.status === "Assigned" && r.start && new Date(r.start) > new Date(Date.now() - 864e5)) {
         out.push({ id: `a${r.id}-${r.start}`, at: w.history.find(h => h.kind === "Change" && h.text.startsWith("Scheduled "))?.at ?? w.createdAt, icon: <CalendarPlus size={14} />, tone: "assigned", text: `You're booked: #${w.id} ${bname(w.buildingId)}, ${new Date(r.start).toLocaleString("en-CA", { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })}`, href: `/my?visit=${w.id}-${r.id}` });
       }
       if ((persona === "manager" || persona === "ceo") && w.kind === "WO" && w.billType === "Billable" && deriveStatus(w) !== "Closed") {
-        const c = s.contracts.find((c) => c.id === w.contractId);
-        if (c) { const e = economics(w, c, s.people, s.invoices); if (e.actual.sell > 0 && (e.actual.margin ?? 1) < marginThresholdFor(c.type)) out.push({ id: `m${w.id}`, at: w.createdAt, icon: <AlertTriangle size={14} />, tone: "responding", text: `GP ${((e.actual.margin ?? 0) * 100).toFixed(1)}% on #${w.id} · ${bname(w.buildingId)}`, href }); }
+        const c = contracts.get(w.contractId);
+        if (c) { const e = economics(w, c, people, byJob.get(w.id)??[]); if (e.actual.sell > 0 && (e.actual.margin ?? 1) < marginThresholdFor(c.type)) out.push({ id: `m${w.id}`, at: w.createdAt, icon: <AlertTriangle size={14} />, tone: "responding", text: `GP ${((e.actual.margin ?? 0) * 100).toFixed(1)}% on #${w.id} · ${bname(w.buildingId)}`, href }); }
       }
     }
     if (persona === "manager" || persona === "ceo") for (const c of s.contracts) if (c.budget) {
-      const used = s.workOrders.filter((w) => w.contractId === c.id && w.kind === "WO").reduce((a, w) => a + economics(w, c, s.people, s.invoices).actual.sell, 0);
+      const used = (byContract.get(c.id)??[]).reduce((a, w) => a + economics(w, c, people, byJob.get(w.id)??[]).actual.sell, 0);
       if (used >= 0.9 * c.budget) out.push({ id: `bg${c.id}-${used >= c.budget ? 100 : 90}`, at: new Date().toISOString(), icon: <AlertTriangle size={14} />, tone: "responding", text: `Contract #${c.id} at ${Math.round((used / c.budget) * 100)}% of budget`, href: `/contracts/view?id=${c.id}` });
     }
     const today = ymd(new Date());
@@ -137,11 +162,11 @@ export function Notifications({inline=false}:{inline?:boolean}={}) {
     for (const t of s.tasks) if (t.assigneeId === me && !t.done && t.due && t.due <= today) {
       out.push({ id: `t${t.id}-${t.due}`, at: t.due + "T08:00:00", icon: <AlertTriangle size={14} />, tone: t.due < today ? "declined" : "responding", text: `${t.due < today ? "Overdue" : "Due today"}: ${t.text}`, href: t.woId ? `/work-orders/view?id=${t.woId}` : "/" });
     }
-    if (persona === "manager" || persona === "ceo") for (const i of s.invoices) if (i.status === "Review Reqd") {
+    if (canApprove) for (const i of s.invoices) if (i.status === "Review Reqd") {
       out.push({ id: `i${i.id}-rr`, at: i.date, icon: <Eye size={14} />, tone: "posted", text: `Invoice ${i.id} waiting for your review`, href: `/invoices?open=${i.id}` });
     }
     return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30);
-  }, [approvals, s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.orgs, s.persona, s.tasks, s.dayDone, s.settings.quoteFollowUpDays, s.settings.safetyCheckHours]);
+  }, [canSchedule, canApprove, approvals, s.workOrders, s.invoices, s.contracts, s.people, s.buildings, s.orgs, s.persona, s.tasks, s.dayDone, s.settings.quoteFollowUpDays, s.settings.safetyCheckHours]);
 
   const unread = notes.filter((n) => !seen.has(n.id)).length;
   const markAll = () => { const added = notes.map((n) => n.id).filter((x) => !seen.has(x)); remember(new Set([...seen, ...added]), added); };
