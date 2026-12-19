@@ -1,4 +1,5 @@
 "use client";
+import { validPlan } from "@/lib/pm-terms";
 import {checkPriority} from "@/lib/contact-actions";
 import {QuoteHint} from "@/components/advice";
 import { StackLabels } from "@/components/stack-tables";
@@ -301,14 +302,14 @@ function QuoteFlow({ w }: { w: WorkOrder }) {
       <div className="flex flex-wrap gap-2 items-center">
         {cur === "Draft" && <>
           <button className="btn" onClick={() => s.setQuoteStatus(w.id, "Pricing")}><Calculator size={15} />Request pricing from coordinator</button>
-          <button className="btn btn-primary" disabled={dirty || !canSend || missing > 0} onClick={() => s.setQuoteStatus(w.id, "Sent")}><Send size={15} />Send to customer</button>
+          <button className="btn btn-primary" disabled={dirty || !canSend || missing > 0 || (!!w.pmProposal && !validPlan(w.pmProposal))} onClick={() => s.setQuoteStatus(w.id, "Sent")}><Send size={15} />Send to customer</button>
         </>}
         {cur === "Pricing" && <>
-          <button className="btn btn-primary" disabled={dirty || !canSend || missing > 0} onClick={() => s.setQuoteStatus(w.id, "Sent")}><Send size={15} />Mark "Date Sent" → portal</button>
+          <button className="btn btn-primary" disabled={dirty || !canSend || missing > 0 || (!!w.pmProposal && !validPlan(w.pmProposal))} onClick={() => s.setQuoteStatus(w.id, "Sent")}><Send size={15} />Mark "Date Sent" → portal</button>
           {canSend && missing > 0 && <span className="text-[12.5px]" style={{ color: "var(--warn)" }}>Fill {missing} missing cost(s) in Materials first</span>}
         </>}
         {cur === "Sent" && <>
-          <button className="btn" disabled={!!w.validUntil && w.validUntil < new Intl.DateTimeFormat("en-CA",{timeZone:"America/Vancouver"}).format(new Date())} onClick={() => s.setQuoteStatus(w.id, "Approved")}><ThumbsUp size={15} />Record approval (email/phone)</button>
+          <button className="btn" disabled={(!!w.pmProposal && !validPlan(w.pmProposal)) || !!w.validUntil && w.validUntil < new Intl.DateTimeFormat("en-CA",{timeZone:"America/Vancouver"}).format(new Date())} onClick={() => s.setQuoteStatus(w.id, "Approved")}><ThumbsUp size={15} />Record approval (email/phone)</button>
           <DeclineQuote w={w} />
           <ReviseQuote w={w} />
           <LogFollowUp w={w} />
@@ -318,7 +319,7 @@ function QuoteFlow({ w }: { w: WorkOrder }) {
         </>}
         {cur === "Declined" && <><span className="text-[12.5px] text-ink-3">Declined{w.declineReason ? `: ${w.declineReason}` : ""}</span><ReviseQuote w={w} /></>}
         {cur === "Approved" && !w.closed && (w.pmProposal
-          ? <button className="btn btn-primary" onClick={() => s.proposalToProfile(w.id)}><ArrowRightLeft size={15} />Create maintenance profile</button>
+          ? <button className="btn btn-primary" disabled={!validPlan(w.pmProposal)} onClick={() => s.proposalToProfile(w.id)}><ArrowRightLeft size={15} />Create maintenance profile</button>
           : <button className="btn btn-primary" onClick={() => s.convertQuote(w.id)}><ArrowRightLeft size={15} />Convert to work order</button>)}
         {!canSend && (cur === "Draft" || cur === "Pricing") && <span className="text-[12.5px] text-ink-3">Only senior techs and office can send quotes.</span>}
         {canSend && missing > 0 && cur === "Draft" && <span className="text-[12.5px]" style={{ color: "var(--warn)" }}>{missing} material cost(s) missing — request pricing or fill them in.</span>}

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Check, Download, Filter, X } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
-import { deriveStatus, findFilterPrice, money, money2, normSize, unitActive, unitFilters } from "@/lib/logic";
+import { deriveStatus, findFilterPrice, money2, normSize, unitActive, unitFilters } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { Field } from "./ui";
 import type { MaintProfile } from "@/lib/types";
@@ -122,7 +122,7 @@ export function MaintReport({ ym }: { ym: string }) {
     <section className="card p-4 min-w-0 overflow-x-auto">
       <div className="flex flex-wrap gap-x-3 items-center justify-between mb-2">
         <h2 className="font-semibold">Maintenance report · {M[month - 1]} {ym.slice(0, 4)}</h2>
-        <span className="text-[12.5px] text-ink-2"><span className="num font-semibold">{completed}</span> of <span className="num font-semibold">{planned}</span> planned visits done{billed ? ` · ${money(billed)} fixed-price billing` : ""}</span>
+        <span className="text-[12.5px] text-ink-2"><span className="num font-semibold">{completed}</span> of <span className="num font-semibold">{planned}</span> planned visits done{billed ? ` · ${money2(billed)} fixed-price billing` : ""}</span>
       </div>
       <table className="tbl">
         <thead><tr><th>Profile</th><th>Generated</th><th>Work orders</th><th>Checklist</th><th>Status</th></tr></thead>
@@ -132,7 +132,7 @@ export function MaintReport({ ym }: { ym: string }) {
           const st = !p.active ? "Inactive" : done.length ? "Done" : generated ? "In progress" : "Not generated";
           return (
             <tr key={p.id}>
-              <td><div className="font-medium">{p.name}</div>{p.invoiceOnly && <div className="text-[12px] text-ink-3">Invoice-only · {money(p.price ?? 0)}</div>}</td>
+              <td><div className="font-medium">{p.name}</div>{p.invoiceOnly && <div className="text-[12px] text-ink-3">Invoice-only · {money2(p.price ?? 0)}</div>}</td>
               <td>{generated ? "Yes" : "—"}</td>
               <td>{wos.length ? wos.map((w) => <Link key={w.id} className="num text-primary mr-2" href={`/work-orders/view?id=${w.id}`}>#{w.id}</Link>) : "—"}</td>
               <td className="num">{items.length ? `${ticked}/${items.length}` : "—"}</td>

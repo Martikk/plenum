@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Copy, Percent, Plus, Save, X } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
-import { money, pct, ymd } from "@/lib/logic";
+import { money2, pct, ymd } from "@/lib/logic";
 import { Field } from "@/components/ui";
 import type { Contract, ContractType, ServiceType } from "@/lib/types";
 import { SERVICE_TYPES } from "@/lib/types";
@@ -106,7 +106,7 @@ function ApplyTemplate({ c }: { c: Contract }) {
         <thead><tr><th>Contract</th><th className="text-right">Journeyman now</th><th className="text-right">After</th></tr></thead>
         <tbody>{targets.map((x) => (
           <tr key={x.id} className={x.lockRates ? "opacity-50" : ""}><td>#{x.id} {L.org(x.orgId)?.name}{x.lockRates && " (locked)"}</td>
-            <td className="text-right num">{money(x.rates.journeyman)}</td><td className="text-right num">{x.lockRates ? "—" : money(c.rates.journeyman)}</td></tr>))}
+            <td className="text-right num">{money2(x.rates.journeyman)}</td><td className="text-right num">{x.lockRates ? "—" : money2(c.rates.journeyman)}</td></tr>))}
           {!targets.length && <tr><td colSpan={3} className="text-ink-3">No other contracts of this type and service.</td></tr>}
         </tbody>
       </table>
@@ -151,7 +151,7 @@ export function NewContract({ onClose }: { onClose: () => void }) {
           {!orgBuildings.length && <span className="text-ink-3">This customer has no buildings yet.</span>}
         </div>
       </div>
-      <p className="text-[13px] text-ink-2">{tpl ? <>Rates from template <b>#{tpl.id}</b>: journeyman {money(tpl.rates.journeyman)}, material markup {pct(tpl.materialMarkup)}.</> : <>No rates template for {type}-{svc}: rates start at zero.</>}</p>
+      <p className="text-[13px] text-ink-2">{tpl ? <>Rates from template <b>#{tpl.id}</b>: journeyman {money2(tpl.rates.journeyman)}, material markup {pct(tpl.materialMarkup)}.</> : <>No rates template for {type}-{svc}: rates start at zero.</>}</p>
       <div className="flex gap-2"><button className="btn btn-primary" disabled={!bIds.length || (units.length > 0 && !bu)} onClick={create}><Plus size={15} />Create contract</button><button className="btn" onClick={onClose}>Cancel</button></div>
     </div>
   );
@@ -175,7 +175,7 @@ export function FeeIncrease() {
         <table className="tbl text-[13px] mb-2"><thead><tr><th>Profile</th><th className="text-right">Now</th><th className="text-right">After</th></tr></thead>
           <tbody>{rows.map((x) => { const lk = locked(x.contractId); return (
             <tr key={x.id} className={lk ? "opacity-50" : ""}><td>{x.name} <span className="text-ink-3">· {L.building(x.buildingId)?.name}{lk && " (locked)"}</span></td>
-              <td className="text-right num">{money(x.price!)}</td><td className="text-right num">{lk ? "—" : money(Math.round(x.price! * (1 + pctN / 100) * 100) / 100)}</td></tr>); })}
+              <td className="text-right num">{money2(x.price!)}</td><td className="text-right num">{lk ? "—" : money2(Math.round(x.price! * (1 + pctN / 100) * 100) / 100)}</td></tr>); })}
             {!rows.length && <tr><td colSpan={3} className="text-ink-3">No fixed-price profiles.</td></tr>}</tbody></table>
         <div className="flex items-end gap-2">
           <Field label="Increase %"><input className="field num w-24" value={p} onChange={(e) => setP(e.target.value)} /></Field>

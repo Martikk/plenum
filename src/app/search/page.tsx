@@ -72,7 +72,7 @@ function ClassicControl({ fd, f, set }: { fd: FDef<unknown>; f: Filters; set: (k
     </div>);
 }
 
-/** Advanced search over every register, GamePlanPro-style: many filters, report mode, selection, saved searches. */
+/** Advanced search over every register, many filters, report mode, selection, saved searches. */
 function Search() {
   const s = useStore(); const sp = useSearchParams(); const router = useRouter();
   const [layout, setLayout] = useLayout(); const classic = layout === "classic";
@@ -172,7 +172,7 @@ function Search() {
         </div>
       ) : <>
       <div className="flex items-start gap-3"><div className="flex-1"><PageHeader title="Advanced search" sub="Every register, every field. Combine filters, group the results into a report, select rows, export. The address bar keeps the search — bookmark it, share it or save it." /></div><LayoutSwitch layout="modern" setLayout={setLayout} className="mt-1" /></div>
-      <nav className="flex gap-1.5 overflow-x-auto pb-1" aria-label="What to search">
+      <nav className="flex flex-wrap gap-1.5 pb-1" aria-label="What to search">
         {ENTITIES.map((x) => <Link key={x.key} href={`/search?e=${x.key}`} className={clsx(CHIP, "whitespace-nowrap", x.key === ent.key ? "bg-primary-soft border-primary text-primary" : "border-line-strong text-ink-2 hover:bg-sunken")} aria-current={x.key === ent.key ? "page" : undefined}>{x.label}</Link>)}
         {officeCan("audit.view") && <Link href="/search?e=activity" className={clsx(CHIP, "whitespace-nowrap border-line-strong text-ink-2 hover:bg-sunken")}>User activity</Link>}
       </nav></>}
@@ -312,5 +312,5 @@ function Search() {
     </div>
   );
 }
-function Route() { return useSearchParams().get("e") === "activity" ? <ActivitySearch /> : <Search />; }
+function Route() { const entity = useSearchParams().get("e") ?? "wo"; return entity === "activity" ? <ActivitySearch /> : <Search key={entity} />; }
 export default function Page() { return <Suspense><Route /></Suspense>; }

@@ -16,7 +16,7 @@ import { useLookups, useStore } from "@/lib/store";
 import { Avatar, Chip, Field, PageHeader } from "@/components/ui";
 import { FiltersToOrder, MaintReport, ProfileEditor } from "@/components/maint-extra";
 import { FeeIncrease } from "@/components/contract-tools";
-import { fmtDate, money } from "@/lib/logic";
+import { fmtDate, money2 } from "@/lib/logic";
 
 const M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const ymOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -114,7 +114,7 @@ function Maintenance({ layout, setLayout }: { layout: Layout; setLayout: (l: Lay
               { h: "Building", c: (p) => <BuildingLink id={p.buildingId} /> },
               { h: "Months", c: (p) => p.months.map((m) => M[m - 1]).join(", ") },
               { h: "Hours", right: true, c: (p) => p.hours },
-              { h: "Price", right: true, c: (p) => (p.price ? money(p.price) : "") },
+              { h: "Price", right: true, c: (p) => (p.price ? money2(p.price) : "") },
               { h: "Tech1", c: (p) => L.person(p.techIds[0])?.name },
               { h: "Tech2", c: (p) => L.person(p.techIds[1])?.name },
               { h: "Tech3", c: (p) => L.person(p.techIds[2])?.name },
@@ -179,7 +179,7 @@ function Maintenance({ layout, setLayout }: { layout: Layout; setLayout: (l: Lay
               return (
                 <tr key={p.id} className={clsx(!p.active && "opacity-55")}>
                   <td>{office ? <button className="font-medium text-primary text-left hover:underline" onClick={() => setEditing(p.id)}>{p.name}</button> : <div className="font-medium">{p.name}</div>}
-                    <div className="text-[12.5px] text-ink-3 max-w-80 truncate">{p.invoiceOnly ? `Invoice-only ${money(p.price ?? 0)} · ` : ""}{p.procedureId ? `${s.procedures.find((x) => x.id === p.procedureId)?.name ?? "Procedure"} · ` : ""}{p.description}</div></td>
+                    <div className="text-[12.5px] text-ink-3 max-w-80 truncate">{p.invoiceOnly ? `Invoice-only ${money2(p.price ?? 0)} · ` : ""}{p.procedureId ? `${s.procedures.find((x) => x.id === p.procedureId)?.name ?? "Procedure"} · ` : ""}{p.description}</div></td>
                   <td><div>{c?.type}-{c?.serviceType}</div><div className="text-ink-2">{b?.name}</div></td>
                   <td><div className="flex gap-0.5 whitespace-nowrap">{M.map((m, i) => <span key={m} className={clsx("text-[11px] px-1 rounded", p.months.includes(i + 1) ? "bg-primary-soft text-primary font-semibold" : "text-ink-3")}>{m[0]}</span>)}</div></td>
                   <td className="text-right num">{p.hours}</td>
@@ -219,7 +219,7 @@ function ClassicProfileCard({ id, setLayout }: { id: number; setLayout: (l: Layo
           <CRow label="Profile"><RO>{p.name}</RO></CRow>
           <CRow label="Contract" href={c ? `/contracts/view?id=${c.id}` : undefined}><RO>{c ? `${c.type}-${c.serviceType} | ${L.org(c.orgId)?.name}` : ""}</RO></CRow>
           <CRow label="Building" href={b ? `/buildings?id=${b.id}` : undefined}><RO>{b?.name}</RO></CRow>
-          <CRow label="Price Per"><RO>{p.price ? money(p.price) : ""}</RO></CRow>
+          <CRow label="Price Per"><RO>{p.price ? money2(p.price) : ""}</RO></CRow>
           <CRow label="Total Hours"><RO>{p.hours}</RO></CRow>
           <CRow label="Invoice Only"><RO>{p.invoiceOnly ? "Yes" : "No"}</RO></CRow>
           <CRow label="Primary Tech"><RO>{L.person(p.techIds[0])?.name}</RO></CRow>

@@ -1,10 +1,11 @@
 "use client";
+import { validPlan } from "@/lib/pm-terms";
 import { useCan, hasPerm } from "@/lib/perms";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertOctagon, CalendarRange, Check, Eye } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { fmtDateTime, money } from "@/lib/logic";
+import { fmtDateTime, money2 } from "@/lib/logic";
 import { Field } from "@/components/ui";
 import type { HistoryItem, NoteFlag, WorkOrder } from "@/lib/types";
 import { apiEnabled, useSync, readEncryptedNote, recordFiles, type RecordAlert } from "@/lib/api";
@@ -129,7 +130,7 @@ const M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
 export function PmProposal({ w }: { w: WorkOrder }) {
   const s = useStore();
   const pp = w.pmProposal;
-  const [d, setD] = useState(pp ?? { months: [3, 9], hours: 2, pricePerVisit: 0 });
+  const d: NonNullable<typeof pp> = pp ?? { months: [3, 9], hours: 2, pricePerVisit: 0 };
   const office = useCan()("office.records");
   const save = (v: WorkOrder["pmProposal"]) => s.updateWO(w.id, { pmProposal: v });
   if (!office && !pp) return null;
@@ -140,18 +141,18 @@ export function PmProposal({ w }: { w: WorkOrder }) {
         <h3 className="font-semibold flex items-center gap-1.5"><CalendarRange size={15} />PM proposal</h3>
         {office && !w.closed && <label className="text-[13px] inline-flex items-center gap-1.5"><input type="checkbox" checked={!!pp} onChange={(e) => save(e.target.checked ? d : undefined)} />This quote proposes a maintenance plan</label>}
       </div>
-      {!pp ? <p className="text-[12.5px] text-ink-3">When ticked, approving the quote creates a recurring maintenance profile instead of a one-off work order.</p> : <>
+      {!pp ? <p className="text-[12.5px] text-ink-3">Choose a recurring plan to create a maintenance profile after approval.</p> : <>
         <div className="flex flex-wrap gap-1 mb-3">{M.map((m, i) => { const on = d.months.includes(i + 1); return (
           <button key={m} disabled={!office || w.closed} className="px-2 py-1 rounded text-[12.5px] border" style={{ background: on ? "var(--primary)" : "transparent", color: on ? "var(--primary-fg)" : undefined, borderColor: on ? "var(--primary)" : "var(--border)" }}
-            onClick={() => setD({ ...d, months: on ? d.months.filter((x) => x !== i + 1) : [...d.months, i + 1].sort((a, b) => a - b) })}>{m}</button>); })}</div>
+            onClick={() => save({ ...d, months: on ? d.months.filter((x) => x !== i + 1) : [...d.months, i + 1].sort((a, b) => a - b) })}>{m}</button>); })}</div>
         <div className="grid grid-cols-3 gap-3 items-end">
-          <Field label="Hours / visit"><input className="field num" disabled={!office || w.closed} value={d.hours} onChange={(e) => setD({ ...d, hours: Number(e.target.value) || 0 })} /></Field>
-          <Field label="Price / visit"><input className="field num" disabled={!office || w.closed} value={d.pricePerVisit} onChange={(e) => setD({ ...d, pricePerVisit: Number(e.target.value) || 0 })} /></Field>
-          <Field label="Procedure"><select className="field" disabled={!office || w.closed} value={d.procedureId ?? ""} onChange={(e) => setD({ ...d, procedureId: e.target.value ? Number(e.target.value) : undefined })}>
+          <Field label="Hours / visit"><input type="number" step="0.01" min="0.01" className="field num" disabled={!office || w.closed} value={d.hours || ""} onChange={(e) => save({ ...d, hours: Number(e.target.value) || 0 })} /></Field>
+          <Field label="Price / visit"><input type="number" step="0.01" min="0.01" className="field num" disabled={!office || w.closed} value={d.pricePerVisit || ""} onChange={(e) => save({ ...d, pricePerVisit: Number(e.target.value) || 0 })} /></Field>
+          <Field label="Procedure"><select className="field" disabled={!office || w.closed} value={d.procedureId ?? ""} onChange={(e) => save({ ...d, procedureId: e.target.value ? Number(e.target.value) : undefined })}>
             <option value="">None</option>{s.procedures.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
         </div>
-        <p className="text-[13px] text-ink-2 mt-2">{d.months.length} visit(s)/yr · annual value <b className="num">{money(d.months.length * d.pricePerVisit)}</b></p>
-        {office && !w.closed && JSON.stringify(d) !== JSON.stringify(pp) && <button className="btn mt-2" disabled={!d.months.length || d.pricePerVisit <= 0} onClick={() => save(d)}>Save proposal</button>}
+        <p className="text-[13px] text-ink-2 mt-2">{d.months.length} visit(s)/yr · annual value <b className="num">{money2(d.months.length * d.pricePerVisit)}</b></p>
+        {!w.closed && (validPlan(pp) ? <small>Changes save automatically.</small> : <p role="alert">Select at least one month and enter positive hours and a price per visit in CAD, to the nearest cent.</p>)}
         {w.closed && <p className="text-[13px] mt-2">Converted to a maintenance profile{profile ? <> · <Link className="text-primary" href="/maintenance">{profile.name}</Link></> : null}.</p>}
       </>}
     </div>

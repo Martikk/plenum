@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, Download } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { useArchive, useArchiveCutoff } from "@/lib/archive";
-import { deriveStatus, money } from "@/lib/logic";
+import { deriveStatus, money2 } from "@/lib/logic";
 import { downloadCSV } from "@/lib/csv";
 import { Chip } from "@/components/ui";
 import type { MaintProfile } from "@/lib/types";
@@ -66,8 +66,8 @@ export function MaintenanceReports() {
             <thead><tr><th>Contract</th><th className="text-right">Annual fee</th>{MON.map((x) => <th key={x} className="text-right">{x}</th>)}</tr></thead>
             <tbody>{premiums.map((r) => { const c = L.contract(r.cid); return (
               <tr key={r.cid}><td className="whitespace-nowrap"><Link className="text-primary" href={`/contracts/view?id=${r.cid}`}>#{r.cid}</Link> {L.org(c?.orgId)?.name}{r.noPrice > 0 && <span className="ml-1 text-[11.5px]" style={{ color: "var(--warn)" }} title="Profiles without a price per visit are not counted"><AlertTriangle size={11} className="inline -mt-0.5" /> {r.noPrice} without price</span>}</td>
-                <td className="text-right num font-medium">{money(r.annual)}</td>{r.months.map((x, i) => <td key={i} className="text-right num">{x ? money(x) : ""}</td>)}</tr>); })}</tbody>
-            <tfoot><tr className="font-semibold"><td>Total</td><td className="text-right num">{money(premiums.reduce((a, r) => a + r.annual, 0))}</td>{totalCols(premiums.map((r) => r.months)).map((x, i) => <td key={i} className="text-right num">{money(x)}</td>)}</tr></tfoot>
+                <td className="text-right num font-medium">{money2(r.annual)}</td>{r.months.map((x, i) => <td key={i} className="text-right num">{x ? money2(x) : ""}</td>)}</tr>); })}</tbody>
+            <tfoot><tr className="font-semibold"><td>Total</td><td className="text-right num">{money2(premiums.reduce((a, r) => a + r.annual, 0))}</td>{totalCols(premiums.map((r) => r.months)).map((x, i) => <td key={i} className="text-right num">{money2(x)}</td>)}</tr></tfoot>
           </table>
           <p className="px-4 py-2 text-[12px] text-ink-3">Price per visit from each active maintenance profile, in the months it visits. Set prices on the Maintenance page.</p>
         </section>
@@ -81,7 +81,7 @@ export function MaintenanceReports() {
             <tbody>{[...profiles].sort((a, b) => b.hours * visits(b) - a.hours * visits(a)).map((p) => (
               <tr key={p.id}><td><Link className="text-primary" href="/maintenance">{p.name}</Link></td><td className="whitespace-nowrap">{p.months.map((x) => MON[x - 1]).join(", ")}</td>
                 <td className="text-right num">{h1(p.hours)}</td><td className="text-right num">{visits(p)}</td><td className="text-right num font-medium">{h1(p.hours * visits(p))}</td>
-                <td className="text-right num">{p.price != null ? money(p.price) : "—"}</td><td className="text-right num">{p.price != null && p.hours ? money(p.price / p.hours) : "—"}</td>
+                <td className="text-right num">{p.price != null ? money2(p.price) : "—"}</td><td className="text-right num">{p.price != null && p.hours ? money2(p.price / p.hours) : "—"}</td>
                 <td>{p.techIds.map((id) => L.person(id)?.initials).join(", ")}</td></tr>))}</tbody>
             <tfoot><tr className="font-semibold"><td colSpan={4}>Total</td><td className="text-right num">{h1(profiles.reduce((a, p) => a + p.hours * visits(p), 0))}</td><td colSpan={3} /></tr></tfoot>
           </table>
@@ -113,9 +113,9 @@ export function MaintenanceReports() {
                 <tr key={p.id}><td>{p.name}</td><td><BuildingLink id={p.buildingId} /></td><td>{p.techIds.map((id) => L.person(id)?.initials).join(", ")}</td>
                   <td>{wo ? <Link className="num text-primary font-medium" href={`/work-orders/view?id=${wo.id}`}>{wo.id}</Link> : "—"}</td>
                   <td style={!wo ? { color: "var(--warn)" } : undefined}>{status}</td>
-                  <td className="text-right num">{h1(est)}</td><td className="text-right num" style={act > est ? { color: "var(--warn)" } : undefined}>{h1(act)}</td><td className="text-right num">{p.price != null ? money(p.price) : "—"}</td></tr>))}</tbody>
+                  <td className="text-right num">{h1(est)}</td><td className="text-right num" style={act > est ? { color: "var(--warn)" } : undefined}>{h1(act)}</td><td className="text-right num">{p.price != null ? money2(p.price) : "—"}</td></tr>))}</tbody>
               <tfoot><tr className="font-semibold"><td colSpan={5}>{tracking.length} visits · {tracking.filter((t) => t.wo).length} generated · {tracking.filter((t) => t.wo && ["Complete", "Closed"].includes(t.status)).length} done</td>
-                <td className="text-right num">{h1(tracking.reduce((a, t) => a + t.est, 0))}</td><td className="text-right num">{h1(tracking.reduce((a, t) => a + t.act, 0))}</td><td className="text-right num">{money(tracking.reduce((a, t) => a + (t.p.price ?? 0), 0))}</td></tr></tfoot>
+                <td className="text-right num">{h1(tracking.reduce((a, t) => a + t.est, 0))}</td><td className="text-right num">{h1(tracking.reduce((a, t) => a + t.act, 0))}</td><td className="text-right num">{money2(tracking.reduce((a, t) => a + (t.p.price ?? 0), 0))}</td></tr></tfoot>
             </table>
           )}
         </section>

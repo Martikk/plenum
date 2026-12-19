@@ -1,4 +1,5 @@
 "use client";
+import { validPlan } from "@/lib/pm-terms";
 import { handoverRows } from "./planning";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
@@ -373,7 +374,8 @@ export const useStore = create<State>()(
           return ids;
         },
         proposalToProfile: (woId) => {
-          const st = get(); const w = st.workOrders.find((x) => x.id === woId)!; const pp = w.pmProposal!;
+          const st = get(); const w = st.workOrders.find((x) => x.id === woId)!; if (!w || w.kind !== "QO" || w.closed || w.voided || w.quoteStatus !== "Approved" || !validPlan(w.pmProposal)) return 0;
+          const pp = w.pmProposal!;
           const id = Math.max(700, ...st.profiles.map((p) => p.id)) + 1;
           const b = st.buildings.find((x) => x.id === w.buildingId)!;
           const techId = w.roles.find((r) => r.type === "Primary Tech")?.personId;
