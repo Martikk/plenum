@@ -494,6 +494,36 @@ export function Workspace(props: Props) {
           </button>
         ))}
       </div>
+      <div className="flex flex-wrap gap-2">
+        {[...new Set(scope.map((x) => x.kind))]
+          .map((k) => ({ k, n: scope.filter((x) => x.kind === k).length }))
+          .sort((a, b) => b.n - a.n)
+          .slice(0, 4)
+          .map(({ k, n }) => (
+            <button
+              className="btn btn-sm"
+              key={k}
+              onClick={() => {
+                search(k);
+                pick(0);
+                filter("All");
+              }}
+            >
+              {k} · {n}
+            </button>
+          ))}
+        {term && (
+          <button
+            className="btn btn-sm"
+            onClick={() => {
+              search("");
+              pick(0);
+            }}
+          >
+            Clear search
+          </button>
+        )}
+      </div>
       <div className="dv-queue">
         <div className="min-w-0">
           <label className="flex gap-2 items-center pb-2">
@@ -740,16 +770,30 @@ export function Workbook({ p, jobs, open }: Props) {
     .filter((w) => w.kind === "WO" && !w.voided)
     .flatMap((w) => w.materials.map((m) => ({ w, m, key: w.id + "/" + m.id })))
     .filter(
-      (x) =>
-        movement.has(x.key) || (!!x.m.orderRef && !!siteMaterialGroup(x.m)),
+      (x) => movement.has(x.key) || (!x.w.closed && !!siteMaterialGroup(x.m)),
     );
   const [find, search] = useState("");
-  const lines = ledger.filter(({ key, m }) =>
-    [key, m.item, m.vendor, m.orderRef]
-      .join(" ")
-      .toLowerCase()
-      .includes(find.toLowerCase()),
-  );
+  const [show, setShow] = useState("All");
+  const [selected, inspect] = useState("");
+  const [limit, more] = useState(50);
+  const missingPO = ledger.filter((x) => !x.m.orderRef?.trim()).length;
+  const current = ledger.find((x) => x.key === selected);
+  const lines = ledger
+    .filter(
+      (x) =>
+        show === "All" ||
+        (show === "No PO"
+          ? !x.m.orderRef?.trim()
+          : show === "With PO"
+            ? !!x.m.orderRef?.trim()
+            : movement.has(x.key)),
+    )
+    .filter(({ key, m }) =>
+      [key, m.item, m.vendor, m.orderRef]
+        .join(" ")
+        .toLowerCase()
+        .includes(find.toLowerCase()),
+    );
   function save(changes: Action[]) {
     const merged = [
       ...plan.filter((a) => !changes.some((b) => b.id === a.id)),
@@ -848,39 +892,200 @@ export function Workbook({ p, jobs, open }: Props) {
       </details>
       <details open>
         <summary>Receiving and returns · {ledger.length}</summary>
+        <p>
+          Open material checks and logged movements. A missing PO needs
+          verification before ordering. The key identifies the work order and
+          material only.
+        </p>
+        <div className="flex flex-wrap gap-2 my-2">
+          {[
+            ["All", ledger.length],
+            ["No PO", missingPO],
+            ["With PO", ledger.length - missingPO],
+            ["Logged", ledger.filter((x) => movement.has(x.key)).length],
+          ].map(([title, count]) => (
+            <button
+              className={"btn btn-sm " + (show === title ? "btn-primary" : "")}
+              key={title}
+              aria-pressed={show === title}
+              onClick={() => {
+                setShow(String(title));
+                inspect("");
+                more(50);
+              }}
+            >
+              {title} · {count}
+            </button>
+          ))}
+        </div>
         <input
           className="field"
           aria-label="Find receiving line"
           placeholder="Filter by key, item, supplier or PO"
           value={find}
-          onChange={(e) => search(e.target.value)}
+          onChange={(e) => {
+            search(e.target.value);
+            inspect("");
+            more(50);
+          }}
         />
         <div className="dv-lines">
-          {lines.map(({ m, key }) => {
+          {!lines.length && <p>No matching material lines.</p>}
+          {lines.slice(0, limit).map(({ m, key }) => {
             const received = movement.get(key),
               balance =
                 received === undefined
                   ? undefined
                   : Math.round((m.qty - received) * 100) / 100;
             return (
-              <p key={key}>
-                <strong>
-                  {key} · {m.item}
-                </strong>{" "}
-                · {m.vendor} · {m.orderRef || "PO unconfirmed"} · Expected{" "}
-                {m.qty} ·{" "}
-                {balance === undefined
-                  ? "No logged receipts"
-                  : balance < 0 || received! < 0
-                    ? "Check quantity"
-                    : balance === 0
-                      ? "Complete"
-                      : "Remaining " + balance}
-                {m.received ? " · Source received " + m.received : ""}
-              </p>
+              <button
+                key={key}
+                aria-pressed={selected === key}
+                onClick={() => inspect(selected === key ? "" : key)}
+              >
+                <span>
+                  <strong>{m.item}</strong>
+                  <small>
+                    {key} · {m.vendor || "Supplier unconfirmed"} ·{" "}
+                    {m.orderRef?.trim() ? "PO " + m.orderRef : "PO unconfirmed"}{" "}
+                    · {siteMaterialGroup(m) || "Logged"}
+                  </small>
+                </span>
+                <span>
+                  Source qty {m.qty} ·{" "}
+                  {balance === undefined
+                    ? "No logged receipts"
+                    : balance < 0 || received! < 0
+                      ? "Check quantity"
+                      : balance === 0
+                        ? "Complete"
+                        : "Remaining " + balance}
+                </span>
+                <ChevronRight size={15} />
+              </button>
             );
           })}
+          {lines.length > limit && (
+            <button onClick={() => more(limit + 50)}>
+              Show more · {lines.length - limit}
+            </button>
+          )}
         </div>
+        {current && (
+          <form
+            className="grid gap-2 p-3 bg-sunken rounded-lg my-2"
+            key={selected}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget),
+                val = (k: string) => String(f.get(k) || "").trim();
+              const row = asAction(crypto.randomUUID(), [
+                val("kind"),
+                current.m.item,
+                val("party"),
+                val("date"),
+                "Done",
+                selected,
+                val("qty"),
+                val("note"),
+              ]);
+              const delta =
+                Number(row.value) * (row.kind === "Return" ? -1 : 1);
+              const total =
+                Math.round(100 * ((movement.get(selected) || 0) + delta)) / 100;
+              if (total < 0 || total > current.m.qty)
+                return warn(
+                  "Check quantity against the source and logged receipts.",
+                );
+              if (
+                plan.some(
+                  (a) =>
+                    a.state === "Done" &&
+                    a.ref === selected &&
+                    a.kind === row.kind &&
+                    a.note.trim() === row.note,
+                )
+              )
+                return warn("Slip already logged for this material.");
+              if (validAction(row)) return warn(validAction(row));
+              save([row]);
+              inspect("");
+            }}
+          >
+            <strong>
+              {selected} · {current.m.item}
+            </strong>
+            <p>
+              {current.m.vendorInvoice
+                ? "Bill " + current.m.vendorInvoice
+                : "No linked bill"}{" "}
+              · {current.m.eta ? "ETA " + current.m.eta : "ETA unconfirmed"} ·{" "}
+              {current.m.received
+                ? "Source received " + current.m.received
+                : "Check receipt"}
+            </p>
+            <Link
+              className="text-primary"
+              href={"/work-orders/view?id=" + current.w.id}
+            >
+              Review original WO {current.w.id}
+            </Link>
+            {current.m.qty > 0 && (
+              <>
+                <label>
+                  Movement
+                  <select className="field" name="kind">
+                    <option>Delivery</option>
+                    <option>Return</option>
+                  </select>
+                </label>
+                <label>
+                  Supplier
+                  <input
+                    className="field"
+                    name="party"
+                    required
+                    defaultValue={current.m.vendor}
+                  />
+                </label>
+                <label>
+                  Slip reference
+                  <input
+                    className="field"
+                    name="note"
+                    required
+                    pattern=".*\S.*"
+                  />
+                </label>
+                <label>
+                  Movement date
+                  <input
+                    className="field"
+                    name="date"
+                    required
+                    type="date"
+                    max={day()}
+                  />
+                </label>
+                <label>
+                  Quantity
+                  <input
+                    className="field"
+                    type="number"
+                    name="qty"
+                    step=".01"
+                    min=".01"
+                    required
+                  />
+                </label>
+                <button className="btn">
+                  Log verified movement in workbook
+                </button>
+              </>
+            )}
+            <p role="status">{message}</p>
+          </form>
+        )}
         {[...movement.keys()]
           .filter((k) => !ledger.some((x) => x.key === k))
           .map((k) => (
