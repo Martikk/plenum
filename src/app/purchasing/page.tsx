@@ -23,8 +23,8 @@ const TABS: [Tab, string, (r: Row) => boolean][] = [
   ["verify", "Verify before reorder", ({m}) => orderQueue(m) === "verify"],
   ["returns", "Returns to review", ({ m }) => orderQueue(m) === "returns"],
   ["quantity", "Check quantity", ({ m }) => orderQueue(m) === "quantity"],
-  ["onorder", "On order", ({ m }) => materialStage(m) === "ordered"],
-  ["pickup", "For pickup", ({ m }) => m.status === "Tech to Pickup" || m.status === "Office Received"],
+  ["onorder", "On order", ({ m }) => m.qty >= 0 && materialStage(m) === "ordered"],
+  ["pickup", "For pickup", ({ m }) => m.qty >= 0 && (m.status === "Tech to Pickup" || m.status === "Office Received")],
   ["invoice", "Needs supplier invoice", ({ m }) => needsBill(m) && !m.reconciledAt],
   ["qb", "Ready for QuickBooks", ({ m }) => !!m.reconciledAt && !!m.vendorInvoice && !m.billExportedAt && !m.paidByCard],
   ["exported", "Exported", ({ m }) => !!m.billExportedAt],
@@ -40,8 +40,11 @@ function PurchasingDesk() {
   const [filters, setFilters] = useState({ search: "", project: "", tech: "", supplier: "", owner: "", cost: "" });
   useEffect(() => {
     const project = new URLSearchParams(window.location.search).get("project");
-    if (new URLSearchParams(window.location.search).get("tab")==="verify") setTab("verify");
-    const wo=new URLSearchParams(window.location.search).get("wo");if(wo)setFilters(prev=>({...prev,search:wo}));
+    const query = new URLSearchParams(window.location.search);
+    const queue = TABS.find(([name]) => name === query.get("tab"));
+    if (queue) setTab(queue[0]);
+    const term = query.get("material") || query.get("wo");
+    if (term) setFilters(prev => ({ ...prev, search: term }));
     if (project) setFilters(prev => ({ ...prev, project }));
   }, []);
   const [limit, setLimit] = useState(100);
@@ -69,6 +72,7 @@ function PurchasingDesk() {
 
   const rows = [...lists[tab]].sort((a, b) => (tab === "onorder" ? (a.m.eta ?? "9999").localeCompare(b.m.eta ?? "9999") : b.w.id - a.w.id));
   const key = (r: Row) => `${r.w.id}:${r.m.id}`;
+  const reviewOnly = tab === "returns" || tab === "verify" || tab === "quantity";
   const chosen = rows.filter((r) => sel.has(key(r)));
   const refs = (rs: Row[]) => rs.map((r) => ({ woId: r.w.id, matId: r.m.id }));
   const done = (t: string) => { setSel(new Set()); setMsg(t); setTimeout(() => setMsg(null), 3000); };
@@ -116,6 +120,7 @@ function PurchasingDesk() {
         })}
       </div>
 
+      {tab === "returns" && <p className="text-ink-2">Negative quantities in loaded work orders. Use the PO archive for older jobs. Check the supplier invoice and work order before confirming a credit. Amounts exclude tax.</p>}
       {tab==="verify" && <p className="text-ink-2">Review held items and possible repeat orders. Check the notes, receipts and bills on the work order before releasing a hold.</p>}
       {["order","onorder"].includes(tab)&&<Sheet name="Edit purchases" columns={["ETA","Order reference"]} rows={rows.filter(r=>!r.w.closed).map(r=>({id:key(r),label:"#"+r.w.id+" "+r.m.item,cells:[r.m.eta||"",r.m.orderRef||""]}))} validate={([date,ref])=>!validDay(date)?"Use YYYY-MM-DD":ref.length>100?"Reference too long":""} save={items=>items.forEach(({id,cells})=>{const [woId,matId]=id.split(":").map(Number);s.updateMaterials([{woId,matId}],{eta:cells[0]||undefined,orderRef:cells[1]||undefined})})}/>}
       {chosen.length > 0 && (
@@ -153,24 +158,25 @@ function PurchasingDesk() {
         {rows.length === 0 ? <Empty>Nothing here.</Empty> : (
           <table className="tbl text-[13px]">
             <thead><tr>
-              <th className="w-8"><input type="checkbox" aria-label={`Select all ${rows.length} matching lines`} title={`Select all ${rows.length} matching lines`} checked={rows.every((r) => sel.has(key(r)))} onChange={(e) => setSel(e.target.checked ? new Set(rows.map(key)) : new Set())} /></th>
+              {!reviewOnly && <th className="w-8"><input type="checkbox" aria-label={`Select all ${rows.length} matching lines`} title={`Select all ${rows.length} matching lines`} checked={rows.every((r) => sel.has(key(r)))} onChange={(e) => setSel(e.target.checked ? new Set(rows.map(key)) : new Set())} /></th>}
               <th>WO</th><th>Site</th><th>Material</th><th className="text-right">Qty</th><th>Status</th><th>Supplier</th>{(tab === "onorder" || tab === "order") && <th>ETA</th>}
-              {["verify", "invoice", "qb", "exported"].includes(tab) && <th>Supplier inv.</th>}<th className="text-right">Unit cost</th><th className="text-right">Ext.</th><th>Tech</th>
+              {["verify", "returns", "invoice", "qb", "exported"].includes(tab) && <th>Supplier inv.</th>}<th className="text-right">Unit cost</th><th className="text-right">Ext.</th><th>Tech</th>
             </tr></thead>
             <tbody>{rows.slice(0, limit).map((r) => { const late = etaLate(r.m); return (
               <tr key={key(r)} className={clsx(sel.has(key(r)) && "bg-primary-soft/40")}>
-                <td><input type="checkbox" aria-label={`Select ${r.m.item} on ${r.w.id}`} checked={sel.has(key(r))} onChange={(e) => { const n = new Set(sel); if (e.target.checked) n.add(key(r)); else n.delete(key(r)); setSel(n); }} /></td>
-                <td><Link className="num text-primary font-medium" href={`/work-orders/view?id=${r.w.id}`}>{r.w.id}</Link></td>
+                {!reviewOnly && <td><input type="checkbox" aria-label={`Select ${r.m.item} on ${r.w.id}`} checked={sel.has(key(r))} onChange={(e) => { const n = new Set(sel); if (e.target.checked) n.add(key(r)); else n.delete(key(r)); setSel(n); }} /></td>}
+                <td><Link className="num text-primary font-medium" href={`/work-orders/view?id=${r.w.id}&tab=materials`}>{r.w.id}</Link></td>
                 <td className="max-w-48 truncate">{L.building(r.w.buildingId)?.name}</td>
-                <td><PoNumber m={r.m}/>{r.m.item}{r.m.status === "On hold" && <div className="text-sm font-medium">On hold · {r.m.note || "Confirm with technician"}</div>}<div className="text-[11.5px] text-ink-3">{r.m.type}{r.m.orderRef ? ` · order ${r.m.orderRef}` : ""}</div></td>
+                <td><PoNumber m={r.m}/>{r.m.item}
+                  {tab === "returns" && r.m.note && r.m.status !== "On hold" && <div className="text-xs text-ink-2 max-w-64 whitespace-pre-wrap">{r.m.note}</div>}{r.m.status === "On hold" && <div className="text-sm font-medium">On hold · {r.m.note || "Confirm with technician"}</div>}<div className="text-[11.5px] text-ink-3">{r.m.type}{r.m.orderRef ? ` · order ${r.m.orderRef}` : ""}</div></td>
                 <td className="text-right num">{r.m.qty}</td>
                 <td className="whitespace-nowrap">{r.m.status ?? (r.m.received ? "Received" : "—")}</td>
                 <td>{r.m.vendor ?? <span className="text-ink-3">—</span>}</td>
                 {(tab === "onorder" || tab === "order") && <td className="num whitespace-nowrap" style={late ? { color: "var(--danger)", fontWeight: 600 } : undefined}>{r.m.eta ? <>{late && <AlertTriangle size={12} className="inline mr-1 -mt-0.5" aria-label="late" />}{fmtDate(r.m.eta + "T12:00:00")}</> : "—"}</td>}
-                {["verify", "invoice", "qb", "exported"].includes(tab) && <td className="font-mono">{r.m.vendorInvoice ?? "—"}{r.m.vendorInvoiceDate && <div className="text-[11.5px] text-ink-3 font-sans">{fmtDate(r.m.vendorInvoiceDate + "T12:00:00")}</div>}</td>}
+                {["verify", "returns", "invoice", "qb", "exported"].includes(tab) && <td className="font-mono">{r.m.vendorInvoice ?? "—"}{r.m.vendorInvoiceDate && <div className="text-[11.5px] text-ink-3 font-sans">{fmtDate(r.m.vendorInvoiceDate + "T12:00:00")}</div>}</td>}
                 <td className="text-right num" style={r.m.unitCost == null ? { color: "var(--warn)" } : undefined}>{r.m.unitCost == null ? "missing" : money(r.m.unitCost)}</td>
                 <td className="text-right num">{r.m.unitCost == null ? "" : money(r.m.unitCost * r.m.qty)}</td>
-                <td>{L.person(r.m.personId)?.initials ?? ""}</td>
+                <td>{tab === "returns" ? L.person(r.m.personId)?.name ?? "—" : L.person(r.m.personId)?.initials ?? ""}</td>
               </tr>); })}</tbody>
           </table>
         )}

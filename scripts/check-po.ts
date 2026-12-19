@@ -58,3 +58,9 @@ assert.equal(orderQueue(held), "verify");
 assert.equal(materialStage(held), "untracked");
 assert.equal(needsBill(held), false);
 assert.equal(orderQueue({...held,status:"Tech to Order",vendorInvoice:"previous"}),"verify");
+
+for (const status of [undefined, "Office Received", "Tech to Order", "Ordered-Tech"] as const) {
+  assert.equal(orderQueue({ ...held, qty: -1, status, vendorInvoice: "original" }), "returns");
+}
+assert.equal(orderQueue({ ...held, qty: -1 }), "verify");
+assert.equal(orderQueue({ ...held, qty: 0, status: "Tech to Order" }), "quantity");
