@@ -37,6 +37,7 @@ export type Role = Persona | "customer";
 export const storedUser = (): { email: string; role: Role } | null => { try { return JSON.parse(localStorage.getItem("plenum-user") ?? "null"); } catch { return null; } };
 
 interface SyncState {
+  fieldSites?:{id:number;name:string}[];
   previewAt?:string;
   qboMode?:"off"|"read"|"create";
   ready: boolean; pending: number; error: string | null; user: { email: string; role: Role; mustChange?: boolean } | null;
@@ -193,6 +194,7 @@ async function pullOnce(background:boolean,startup:boolean){
     const timeout=typeof AbortSignal.timeout==="function"?AbortSignal.timeout(180000):undefined
     const preview = startup && sameDevice && cached?.scope ? (reuse?"":"&revision=refresh")+"&preview="+encodeURIComponent(cached.scope) : "";
     data = await call<Record<string, unknown>>("/api/bootstrap?delta=1"+(reuse?"&revision="+encodeURIComponent(cached!.revision!):"")+preview,{signal:timeout});
+    if(data.foreman){useSync.getState().set({fieldSites:data.sites as SyncState["fieldSites"],user:useSync.getState().user??storedUser(),ready:true,must2fa:!!data.must2fa,offline:false});return}
     if(data.patch){
       const state=useStore.getState();
       if(!reuse||cached!==state.deviceSync||seq!==saveSeq||cached.email!==storedUser()?.email||
@@ -940,3 +942,7 @@ export const progressApi={
  file:(id:number,day:string)=>call<{pdf:string}>("/api/projects/"+id+"/reports?day="+encodeURIComponent(day)),
  rates:(id:number)=>call<RateEvidence[]>("/api/projects/"+id+"/cost-review")
 }
+
+export type SiteRecord={id:number;root:number;wo:number;kind:string;stage:string;subject:string;date:string;due:string;details:string;owner:string;ref:string;url:string;hours:string;qty:string;photo:string;at:string;by?:number;note:string}
+export const siteLog=(id:number,preview=false)=>call<{jobs:number[];events:SiteRecord[];version:number}>("/api/siteworks/"+id+(preview?"?field=1":""))
+export const recordSite=(id:number,b:object)=>call<{id:number}>("/api/siteworks/"+id,{method:"POST",body:JSON.stringify(b)})

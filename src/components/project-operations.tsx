@@ -1,4 +1,5 @@
 "use client";
+import { SiteLog } from "./site-log";
 import { useSearchParams } from "next/navigation";
 import { DeliveryDesk } from "./delivery-desk";
 import { Brief, FollowUps } from "./project-follow-ups";
@@ -46,6 +47,7 @@ export function ProjectOperations({
           "O&M",
           "Handover",
         ],
+        Site: ["Site"],
         Subtrades: ["Subtrades"],
         Purchasing: ["Procurement"],
         Finance: ["Financials"],
@@ -260,6 +262,7 @@ export function ProjectOperations({
         <SharedOffice scope={"Project " + project.id} />
       )}
       {edit && view === "Reports" && <ProgressReport project={project} />}
+      {edit && view==="Site" && <SiteLog key={project.id} id={project.id} project={project} jobs={jobs}/>}
       {edit && view === "Subtrades" && <Trades project={project} jobs={jobs} />}
       {edit && (view === "Follow-ups" || view === "O&M") && (
         <FollowUps

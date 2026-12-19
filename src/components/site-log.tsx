@@ -1,0 +1,700 @@
+"use client";
+import { useState, useEffect, useCallback } from "react";
+import { siteLog, recordSite, logout, type SiteRecord } from "@/lib/api";
+import { ymd } from "@/lib/logic";
+import type { Project, WorkOrder } from "@/lib/types";
+import { SiteOffice } from "./site-office";
+
+const advance: Record<string, string> = {
+  Submitted: "Reviewed",
+  Requested: "Approved",
+  Approved: "Ready for PO",
+  "Ready for PO": "Ordered",
+  Ordered: "Delivered",
+  Issued: "Acknowledged",
+  Acknowledged: "Completed",
+  Completed: "Verified",
+  Open: "Resolved",
+  Resolved: "Verified",
+  Planned: "Ordered",
+  "In production": "Shipped",
+  Shipped: "Delivered",
+  Delivered: "Installed",
+  Installed: "Started",
+  Started: "Commissioned",
+  Scheduled: "On site",
+  "On site": "Complete",
+};
+const labels: Record<string, string> = {
+  Daily: "Daily report",
+  Request: "Material request",
+  Deficiency: "Deficiency",
+  Instruction: "Site instruction",
+  Plan: "Work plan",
+  Drawing: "Drawing",
+  Equipment: "Equipment",
+  Subtrade: "Subtrade",
+  Warranty: "Warranty",
+  Code: "Labour plan",
+  Source: "Office source",
+  Reference: "Site reference",
+};
+const today = () => ymd(new Date());
+function offset(days: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return ymd(d);
+}
+function next(x: SiteRecord) {
+  if (x.kind === "Drawing") return x.stage === "Issued" ? "Withdrawn" : "";
+  if (x.kind === "Plan") return x.stage === "Scheduled" ? "Complete" : "";
+  if (x.kind === "Request" && x.stage === "Delivered") return "";
+  if (x.kind === "Equipment" && x.stage === "Ordered") return "In production";
+  return advance[x.stage] || "";
+}
+export function FieldHome({
+  sites,
+}: {
+  sites: { id: number; name: string }[];
+}) {
+  const [id, set] = useState(sites[0]?.id);
+  return (
+    <main className="h-dvh overflow-auto bg-surface p-4">
+      <div className="max-w-4xl mx-auto space-y-4">
+        <div className="flex items-center justify-between">
+          <strong>Drevark · Foreman</strong>
+          <button className="btn" onClick={logout}>
+            Sign out
+          </button>
+        </div>
+        {sites.length ? (
+          <>
+            <select
+              className="field"
+              aria-label="Assigned site"
+              value={id}
+              onChange={(e) => set(Number(e.target.value))}
+            >
+              {sites.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+            <SiteLog field key={id} id={id} />
+          </>
+        ) : (
+          <p>
+            No active site assignments. Ask dispatch to assign a work order.
+          </p>
+        )}
+      </div>
+    </main>
+  );
+}
+type Log = Awaited<ReturnType<typeof siteLog>>;
+export function SiteLog({
+  id,
+  project,
+  jobs = [],
+  field = false,
+  preview = false,
+}: {
+  id: number;
+  project?: Project;
+  jobs?: WorkOrder[];
+  field?: boolean;
+  preview?: boolean;
+}) {
+  const [data, set] = useState<Log>(),
+    [err, error] = useState(""),
+    [busy, lock] = useState(false),
+    [tab, show] = useState("Overview"),
+    [kind, choose] = useState(""),
+    [filter, search] = useState("");
+  const refresh = useCallback(async () => {
+    error("");
+    try {
+      set(await siteLog(id, preview));
+    } catch (e) {
+      set(undefined);
+      error(
+        navigator.onLine
+          ? (e as Error).message
+          : "Offline. Site log needs a connection. Keep this page open and retry.",
+      );
+    }
+  }, [id, preview]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  const events = data?.events || [],
+    latest = Array.from(
+      new Map(events.map((x) => [x.root, x])).values(),
+    ).reverse();
+  const records = latest.filter(
+    (x) =>
+      x.kind !== "Drawing" ||
+      !latest.some(
+        (y) =>
+          y.kind === "Drawing" &&
+          y.root > x.root &&
+          y.wo === x.wo &&
+          y.subject.toLowerCase() === x.subject.toLowerCase(),
+      ),
+  );
+  const active = records
+    .filter((x) => next(x) && x.kind !== "Drawing")
+    .sort((a, b) => (a.due || "z").localeCompare(b.due || "z"));
+  const soon = active.filter((x) => x.due && x.due <= offset(6));
+  const schedule = [
+    ...active.map((x) => ({
+      date: x.due || x.date,
+      text: x.subject + " · " + x.stage,
+    })),
+    ...(project?.milestones || [])
+      .filter((m) => !m.done)
+      .map((m) => ({ date: m.due || "", text: m.text })),
+    ...jobs.flatMap((w) =>
+      w.roles
+        .filter(
+          (r) =>
+            !r.quoteOnly &&
+            r.start &&
+            !["Declined", "Complete"].includes(r.status),
+        )
+        .map((r) => ({
+          date: r.start!.slice(0, 10),
+          text: "#" + w.id + " · " + r.type,
+        })),
+    ),
+  ];
+  async function save(body: object) {
+    if (busy || !data || preview) return;
+    lock(true);
+    error("");
+    try {
+      await recordSite(id, { ...body, version: data.version });
+      choose("");
+      show("Log");
+      search("");
+      await refresh();
+    } catch (e) {
+      error(
+        navigator.onLine
+          ? (e as Error).message
+          : "Offline. Site log needs a connection. Keep this page open and retry.",
+      );
+    } finally {
+      lock(false);
+    }
+  }
+  async function submit(form: HTMLFormElement) {
+    const f = new FormData(form),
+      file = f.get("photo");
+    let photo = "";
+    if (file instanceof File && file.size) {
+      try {
+        const bitmap = await createImageBitmap(file),
+          c = document.createElement("canvas"),
+          scale = Math.min(1, 1100 / Math.max(bitmap.width, bitmap.height));
+        c.width = bitmap.width * scale;
+        c.height = bitmap.height * scale;
+        c.getContext("2d")!.drawImage(bitmap, 0, 0, c.width, c.height);
+        bitmap.close();
+        photo = c.toDataURL("image/jpeg", 0.68);
+        if (photo.length > 550000) throw Error();
+      } catch {
+        return error("Use a smaller JPEG or PNG photo.");
+      }
+    }
+    await save({
+      ...Object.fromEntries(f),
+      wo: Number(f.get("wo")),
+      kind,
+      photo,
+    });
+  }
+  function row(x: SiteRecord) {
+    const stage = next(x),
+      history = events.filter((y) => y.root === x.root),
+      original = history[0];
+    const can =
+      stage &&
+      !preview &&
+      (!field ||
+        [
+          "Acknowledged",
+          "Completed",
+          "Resolved",
+          "Delivered",
+          "Installed",
+          "Started",
+          "On site",
+          "Complete",
+        ].includes(stage));
+    return (
+      <article
+        key={x.root}
+        className="border-t border-line py-3 space-y-1 break-words"
+      >
+        <div className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
+          {labels[x.kind]} · #{x.wo} · {x.date}
+          <span className="ml-auto font-medium">{x.stage}</span>
+        </div>
+        <strong>{x.subject}</strong> {x.ref && <span> · {x.ref}</span>}
+        <div className="text-sm">
+          {[x.owner, x.qty, x.hours && x.hours + " h"]
+            .filter(Boolean)
+            .join(" · ")}{" "}
+          {x.due && (
+            <span
+              className={
+                stage && x.due < today() ? "text-red-500 font-semibold" : ""
+              }
+            >
+              {stage && x.due < today() ? "Overdue" : "Due"} {x.due}
+            </span>
+          )}
+        </div>
+        {x.details && <p className="whitespace-pre-line">{x.details}</p>}
+        {x.url && (
+          <a
+            className="underline"
+            target="_blank"
+            rel="noreferrer"
+            href={x.url}
+          >
+            Open {x.kind === "Drawing" ? "drawing" : "document"} ↗
+          </a>
+        )}
+        {original.photo && (
+          <img
+            className="max-h-60 rounded-lg"
+            alt={x.subject}
+            src={original.photo}
+          />
+        )}
+        {can && (
+          <form
+            className="flex gap-2 flex-wrap"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              void save({
+                root: x.root,
+                stage:
+                  (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                    "value",
+                  ) || stage,
+                ...Object.fromEntries(f),
+              });
+            }}
+          >
+            {stage === "Ordered" && (
+              <select
+                required
+                className="field"
+                name="ref"
+                aria-label="Existing PO"
+              >
+                <option value="">Choose linked supplier reference</option>
+                {Array.from(
+                  new Set(
+                    jobs
+                      .find((w) => w.id === x.wo)
+                      ?.materials.map((m) => m.orderRef)
+                      .filter(Boolean),
+                  ),
+                ).map((r) => (
+                  <option key={r}>{r}</option>
+                ))}
+              </select>
+            )}
+            <input
+              className="field flex-1 min-w-36"
+              aria-label="Update note"
+              placeholder="Update or reason"
+              name="note"
+              maxLength={800}
+            />
+            <button disabled={busy} value={stage} className="btn">
+              {stage === "Approved" ? "Approve request" : "Mark " + stage}
+            </button>
+            {stage === "Approved" && (
+              <button className="btn" disabled={busy} value="Rejected">
+                Reject with reason
+              </button>
+            )}
+            {stage === "Ordered" && (
+              <a
+                className="btn"
+                href={"/projects?id=" + id + "&view=Procurement"}
+              >
+                Open purchasing
+              </a>
+            )}
+          </form>
+        )}
+        <details className="text-sm text-ink-2">
+          <summary>History · {history.length}</summary>
+          {history.map((y) => (
+            <p key={y.id}>
+              {new Date(y.at).toLocaleString()} · {y.stage}{" "}
+              {y.by ? "· User " + y.by : ""} {y.note}
+            </p>
+          ))}
+        </details>
+      </article>
+    );
+  }
+  const types = Object.keys(labels).filter(
+    (x) =>
+      x !== "Source" &&
+      x !== "Reference" &&
+      (!field || ["Daily", "Request", "Deficiency"].includes(x)),
+  );
+  return (
+    <section className="space-y-4 min-w-0">
+      <header className="flex flex-wrap gap-2 items-center">
+        <h2 className="font-semibold text-lg mr-auto">Site log</h2>
+        {preview && <span>Foreman preview · read only</span>}
+        <button className="btn" onClick={refresh}>
+          Refresh
+        </button>
+      </header>
+      {err && <p role="alert">{err}</p>}
+      {!data && !err && <p>Loading site records…</p>}
+      {data && (
+        <>
+          {!preview && (
+            <div className="flex gap-2 flex-wrap">
+              {types.slice(0, 3).map((x) => (
+                <button
+                  className={"btn " + (x === "Daily" ? "btn-primary" : "")}
+                  key={x}
+                  onClick={() => choose(x)}
+                >
+                  + {labels[x]}
+                </button>
+              ))}
+              {!field && (
+                <select
+                  aria-label="More site records"
+                  className="field !w-auto"
+                  value=""
+                  onChange={(e) => choose(e.target.value)}
+                >
+                  <option value="">More actions…</option>
+                  {types.slice(3).map((x) => (
+                    <option value={x} key={x}>
+                      {labels[x]}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
+          {kind && (
+            <form
+              key={kind}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submit(e.currentTarget);
+              }}
+              className="grid gap-3 sm:grid-cols-2 border border-line rounded-xl p-4"
+            >
+              <strong className="sm:col-span-2">
+                {labels[kind]} ·{" "}
+                {kind === "Code" ? "Office only" : "Shared with assigned crew"}
+              </strong>
+              <label>
+                Work order
+                <select className="field" name="wo" required>
+                  {data.jobs.map((n) => (
+                    <option key={n} value={n}>
+                      #{n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Date
+                <input
+                  className="field"
+                  type="date"
+                  name="date"
+                  required
+                  defaultValue={today()}
+                />
+              </label>
+              <label>
+                {kind === "Drawing"
+                  ? "IFC or shop drawing number"
+                  : kind === "Code"
+                    ? "Time category or cost code"
+                    : kind === "Subtrade"
+                      ? "Subcontractor"
+                      : "Subject"}
+                <input
+                  required
+                  className="field"
+                  name="subject"
+                  maxLength={200}
+                />
+              </label>
+              <label>
+                {kind === "Daily"
+                  ? "Crew names"
+                  : "Responsible person / contact"}
+                <input
+                  required={["Daily", "Deficiency"].includes(kind)}
+                  name="owner"
+                  className="field"
+                />
+              </label>
+              {!["Daily", "Drawing", "Code"].includes(kind) && (
+                <label>
+                  {kind === "Equipment"
+                    ? "Expected delivery"
+                    : kind === "Subtrade"
+                      ? "On site"
+                      : "Due date"}
+                  <input
+                    className="field"
+                    type="date"
+                    name="due"
+                    required={[
+                      "Request",
+                      "Deficiency",
+                      "Plan",
+                      "Instruction",
+                      "Subtrade",
+                    ].includes(kind)}
+                  />
+                </label>
+              )}
+              {["Daily", "Code"].includes(kind) && (
+                <label>
+                  {kind === "Code" ? "Planned hours" : "Crew hours"}
+                  <input
+                    className="field"
+                    name="hours"
+                    required
+                    type="number"
+                    step=".01"
+                    min={0}
+                  />
+                </label>
+              )}
+              {kind === "Code" && (
+                <label>
+                  <input type="checkbox" name="ref" value="whole-wo" /> Assign
+                  all work order hours and costs to this code. Replaces its
+                  prior assignment.
+                </label>
+              )}
+              {kind === "Request" && (
+                <label>
+                  Quantity and unit
+                  <input required className="field" name="qty" />
+                </label>
+              )}
+              {["Drawing", "Equipment", "Warranty", "Subtrade"].includes(
+                kind,
+              ) && (
+                <label>
+                  {kind === "Drawing" ? "Revision" : "Tag or reference"}
+                  <input
+                    name="ref"
+                    required={kind === "Drawing"}
+                    className="field"
+                  />
+                </label>
+              )}
+              <label className="sm:col-span-2">
+                {kind === "Daily"
+                  ? "Work completed, delays and blockers"
+                  : kind === "Subtrade"
+                    ? "Scope, access and coordination"
+                    : "Details"}
+                <textarea
+                  name="details"
+                  maxLength={3000}
+                  required={kind === "Daily"}
+                  className="field"
+                />
+              </label>
+              <label>
+                HTTPS document link
+                <input
+                  name="url"
+                  type="url"
+                  required={kind === "Drawing"}
+                  className="field"
+                />
+              </label>
+              <label>
+                Photo
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="block max-w-full"
+                  name="photo"
+                />
+              </label>
+              <div className="flex gap-2">
+                <button className="btn btn-primary" disabled={busy}>
+                  {kind === "Drawing" ? "Issue to crew" : "Save record"}
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => choose("")}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+          <nav className="flex flex-wrap gap-2">
+            {[
+              "Overview",
+              "3 weeks",
+              "Drawings",
+              "Log",
+              ...(field ? [] : ["Controls"]),
+            ].map((x) => (
+              <button
+                className={"btn " + (x === tab ? "btn-primary" : "")}
+                aria-pressed={x === tab}
+                key={x}
+                onClick={() => show(x)}
+              >
+                {x}
+              </button>
+            ))}
+          </nav>
+          {tab === "Overview" && (
+            <>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  ["Open", active.length],
+                  ["Due or late", soon.length],
+                  [
+                    "Requests",
+                    active.filter((x) => x.kind === "Request").length,
+                  ],
+                ].map(([label, n]) => (
+                  <div
+                    key={label}
+                    className="p-3 bg-surface border border-line rounded-xl text-sm"
+                  >
+                    {label}
+                    <strong className="block text-xl">{n}</strong>
+                  </div>
+                ))}
+              </div>
+              <h3 className="font-semibold">Next actions</h3>
+              {active.length ? (
+                active.map(row)
+              ) : (
+                <p>No open site actions. Check the latest entries below.</p>
+              )}
+              <h3 className="font-semibold">Latest records</h3>
+              {records
+                .filter((x) => !active.includes(x))
+                .slice(0, 5)
+                .map(row)}
+            </>
+          )}
+          {tab === "3 weeks" && (
+            <div className="grid lg:grid-cols-3 gap-3">
+              {[0, 7, 14].map((n) => {
+                const list = schedule
+                  .filter((x) => x.date >= offset(n) && x.date <= offset(n + 6))
+                  .sort((a, b) => a.date.localeCompare(b.date));
+                return (
+                  <div
+                    key={n}
+                    className="rounded-xl border border-line p-3 space-y-2"
+                  >
+                    <b>
+                      {offset(n)} – {offset(n + 6)}
+                    </b>
+                    {list.length ? (
+                      list.map((x, i) => (
+                        <p key={i}>
+                          {x.date} · {x.text}
+                        </p>
+                      ))
+                    ) : (
+                      <p>No scheduled work</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {tab === "Drawings" && (
+            <>
+              <p>
+                Latest issued revision per work order and drawing number.
+                Earlier issues stay in the log.
+              </p>
+              {records
+                .filter((x) => x.kind === "Drawing" && x.stage === "Issued")
+                .map(row)}
+              {!records.some(
+                (x) => x.kind === "Drawing" && x.stage === "Issued",
+              ) && <p>No drawings issued.</p>}
+            </>
+          )}
+          {tab === "Log" && (
+            <>
+              <input
+                className="field"
+                type="search"
+                placeholder="Search type, work order, owner or reference"
+                value={filter}
+                onChange={(e) => search(e.target.value)}
+              />
+              {latest
+                .filter((x) =>
+                  [
+                    labels[x.kind],
+                    x.wo,
+                    x.subject,
+                    x.owner,
+                    x.ref,
+                    x.stage,
+                    x.details,
+                  ]
+                    .join(" ")
+                    .toLowerCase()
+                    .includes(filter.toLowerCase()),
+                )
+                .map((x) =>
+                  records.includes(x) ? (
+                    row(x)
+                  ) : (
+                    <p key={x.root}>
+                      Superseded · {x.subject} · {x.ref}
+                    </p>
+                  ),
+                )}
+            </>
+          )}
+          {tab === "Controls" && project && (
+            <SiteOffice
+              project={project}
+              jobs={jobs}
+              records={records}
+              save={save}
+            />
+          )}
+        </>
+      )}
+    </section>
+  );
+}

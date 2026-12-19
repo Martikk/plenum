@@ -47,7 +47,7 @@ export function Financials({ project: p }: { project: Project }) {
     .filter((i) => i.status === "Sent")
     .reduce((n, i) => n + invoiceSubtotal(i), 0);
   const claims = (p.register ?? []).filter(
-    (x) => x.kind === "Progress claim" && x.state === "Accepted",
+    (x) => (x.kind === "Progress claim" || (x.kind==="Change order" && (x.amountCents??0)>0)) && x.state === "Accepted",
   );
   const partial = rollup.incomplete ||
     rollup.wos.length !== p.woIds.length ||
@@ -220,6 +220,19 @@ export function Financials({ project: p }: { project: Project }) {
           </tbody>
         </table>
       </div>
+      <section className="space-y-2">
+        <h3 className="font-semibold">Change orders · billing status</h3>
+        {!(p.register??[]).some(c=>c.kind==="Change order")&&<p>No changes recorded. Add a change order in Register.</p>}
+        {(p.register??[]).filter(c=>c.kind==="Change order").map(c=>{
+          const linked=invoices.filter(i=>i.lines.some(l=>l.description.includes(tag("claim"+c.id))))
+          return <div key={c.id} className="flex gap-3 flex-wrap border-t border-line py-2">
+            <strong>{c.text}</strong><span>{c.state}</span>
+            <span>{c.amountCents==null?"Not priced":money2(c.amountCents/100)}</span>
+            {linked.map(i=><span key={i.id}>Invoice #{i.id} · {i.status}</span>)}
+            {!linked.length&&c.state==="Accepted"&&<span>No linked invoice · check previous claims</span>}
+          </div>
+        })}
+      </section>
       <Sheet
         name="Edit cost plan"
         allowAdd
@@ -344,7 +357,7 @@ export function Financials({ project: p }: { project: Project }) {
                   value={"claim" + c.id}
                   disabled={used("claim" + c.id)}
                 >
-                  Claim · {c.text}
+                  {c.kind} · {c.text}
                 </option>
               ))}
               {p.milestones

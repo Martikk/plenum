@@ -1,4 +1,5 @@
 "use client";
+import { FieldHome } from "./site-log";
 import {ConflictReview} from "./field-sync";
 import {PhotoSync} from "./offline-files";
 import { useCan } from "@/lib/perms";
@@ -313,6 +314,7 @@ export function Shell({ children }: { children: ReactNode }) {
   if (isLogin) return <>{children}</>;
   if (sync.user?.mustChange && !isLogin) return <ForcePassword />;
   if (sync.must2fa && !isLogin) return <Force2FA />;
+  if(sync.fieldSites && ready)return <FieldHome sites={sync.fieldSites}/>;
   if(sync.previewAt && ready && !["/","/projects","/work-orders","/work-orders/view","/dispatch","/equipment","/purchasing"].includes(path))return <WorkspaceLoading hydrated={hydrated} error={sync.error}/>;
   if(sync.previewAt && ready)return <div className="h-screen overflow-auto">
     <div role="status" className="sticky top-0 z-50 bg-surface border-b border-line p-4 text-center">Read-only copy from {new Date(sync.previewAt).toLocaleString()} · Updating records…</div>

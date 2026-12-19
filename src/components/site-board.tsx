@@ -1,4 +1,5 @@
 "use client";
+import { SiteLog } from "./site-log";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -304,7 +305,7 @@ function FieldSite({
         </p>
       )}
       <nav className="flex flex-wrap gap-2">
-        {["Site", "Subtrades", "Deliveries", "Drawings", "Tasks"].map((x) => (
+        {["Site", "Field log", "Subtrades", "Deliveries", "Drawings", "Tasks"].map((x) => (
           <button
             key={x}
             className={"btn " + (section === x ? "btn-primary" : "")}
@@ -315,6 +316,7 @@ function FieldSite({
           </button>
         ))}
       </nav>
+      {section==="Field log"&&<SiteLog id={p.id} field preview/>}
       {section === "Site" && (
         <>
           <div className="card p-4 space-y-2">
