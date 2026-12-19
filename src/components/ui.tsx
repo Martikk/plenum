@@ -88,6 +88,7 @@ export function UrgencyTag({ u }: { u: Urgency }) {
     Medium: { c: "var(--text-2)", i: <ArrowRight size={12} strokeWidth={2.5} /> },
     Low: { c: "var(--text-3)", i: <ArrowDown size={12} strokeWidth={2.5} /> },
   }[u];
+  if (!cfg) return <span className="text-[12.5px] text-ink-3">Priority not set</span>;
   return <span className="inline-flex items-center gap-0.5 text-[12.5px] font-medium" style={{ color: cfg.c }}>{cfg.i}{u}</span>;
 }
 

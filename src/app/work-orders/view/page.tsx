@@ -424,10 +424,10 @@ function Overview({ w }: { w: WorkOrder }) {
           </select>
         </Field>
         <Field label="Urgency">
-          <select className="field" value={w.urgency} onChange={up("urgency")}>{["High", "Medium", "Low"].map((x) => <option key={x}>{x}</option>)}</select>
+          <select className="field" value={w.urgency} onChange={up("urgency")}>{!w.urgency && <option value="" disabled>Not set</option>}{["High", "Medium", "Low"].map((x) => <option key={x}>{x}</option>)}</select>
         </Field>
         <Field label="Pricing">
-          <select className="field" value={w.estimate} onChange={up("estimate")}><option>Firm Price</option><option>Estimate</option></select>
+          <select className="field" value={w.estimate} onChange={up("estimate")}>{!w.estimate && <option value="" disabled>Not set</option>}<option>Firm Price</option><option>Estimate</option></select>
         </Field>
         <Field label="Due date"><input type="date" className="field" value={w.due ?? ""} onChange={(e) => s.updateWO(w.id, { due: e.target.value, ...(e.target.value ? {} : { dueTime: undefined }) })} /></Field>
         <Field label="Due time"><input type="time" className="field" disabled={!w.due} value={w.dueTime ?? ""} onChange={(e) => s.updateWO(w.id, { dueTime: e.target.value || undefined })} /></Field>
@@ -734,7 +734,7 @@ function Billing({ w }: { w: WorkOrder }) {
     <div className="space-y-4">
       <div className="card p-4">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div><div className="label">Contract value</div><div className="num text-[17px] font-semibold">{money2(b.value)}</div><div className="text-[12px] text-ink-3">{w.estimate === "Estimate" ? "estimate: max(quoted, T&M)" : "firm price"}</div></div>
+          <div><div className="label">Contract value</div><div className="num text-[17px] font-semibold">{money2(b.value)}</div><div className="text-[12px] text-ink-3">{!w.estimate ? "Pricing not set" : w.estimate === "Estimate" ? "estimate: max(quoted, T&M)" : "firm price"}</div></div>
           <div><div className="label">Billed to date</div><div className="num text-[17px] font-semibold">{money2(b.gross)}</div><div className="text-[12px] text-ink-3">{(b.pct * 100).toFixed(0)}% · {b.count} progress</div></div>
           <div><div className="label">Remaining</div><div className="num text-[17px] font-semibold">{money2(b.remaining)}</div></div>
           <div><div className="label">Holdback held</div><div className="num text-[17px] font-semibold">{money2(b.outstandingHoldback)}</div>{b.released > 0 && <div className="text-[12px] text-ink-3">released {money2(b.released)}</div>}</div>
@@ -934,11 +934,11 @@ function ClassicMain({ w, goHistory }: { w: WorkOrder; goHistory: () => void }) 
       <CRow label="Bill Type"><select className="field" aria-label="Bill Type" value={w.billType} onChange={up("billType")}>{["Billable", "Non-Billable All-Inclusive", "Non-Billable Warranty", "Non-Billable Training", "Non-Billable Other"].map((x) => <option key={x}>{x}</option>)}</select></CRow>
       <CRow label="Date Due"><span className="flex gap-2"><input aria-label="Date Due" type="date" className="field" value={w.due ?? ""} onChange={(e) => s.updateWO(w.id, { due: e.target.value || undefined, ...(e.target.value ? {} : { dueTime: undefined }) })} />
         <input aria-label="Time Due" type="time" className="field !w-32" disabled={!w.due} value={w.dueTime ?? ""} onChange={(e) => s.updateWO(w.id, { dueTime: e.target.value || undefined })} /></span></CRow>
-      <CRow label="Urgency"><select className="field" aria-label="Urgency" value={w.urgency} onChange={up("urgency")}>{["High", "Medium", "Low"].map((x) => <option key={x}>{x}</option>)}</select></CRow>
+      <CRow label="Urgency"><select className="field" aria-label="Urgency" value={w.urgency} onChange={up("urgency")}>{!w.urgency && <option value="" disabled>Not set</option>}{["High", "Medium", "Low"].map((x) => <option key={x}>{x}</option>)}</select></CRow>
       {w.kind === "WO" && <CRow label="Schedule Colour"><span className="inline-flex items-center gap-2"><select className="field" aria-label="Schedule Colour" value={w.scheduleColor ?? ""} onChange={(e) => s.updateWO(w.id, { scheduleColor: (e.target.value || undefined) as WorkOrder["scheduleColor"] })}>
         <option value="">Automatic</option>{SCHEDULE_COLORS.map(([n, t]) => <option key={t} value={t}>{n}</option>)}</select>
         {w.scheduleColor && <span aria-hidden className="w-5 h-5 rounded-sm border-l-[3px] shrink-0" style={{ background: `var(--s-${w.scheduleColor}-bg)`, borderColor: `var(--s-${w.scheduleColor})` }} />}</span></CRow>}
-      <CRow label="Pricing"><select className="field" aria-label="Pricing" value={w.estimate} onChange={up("estimate")}><option>Firm Price</option><option>Estimate</option></select></CRow>
+      <CRow label="Pricing"><select className="field" aria-label="Pricing" value={w.estimate} onChange={up("estimate")}>{!w.estimate && <option value="" disabled>Not set</option>}<option>Firm Price</option><option>Estimate</option></select></CRow>
       <CRow label="Notes" wide><div className="rounded-md bg-sunken px-3 py-2 text-[13.5px]">{b.access ? "See building access above. " : ""}{pending ? <>{pending} note{pending === 1 ? "" : "s"} need review <button className="text-primary underline" onClick={goHistory}>View</button></> : "No notes need review."}</div></CRow>
       <CRow label="Customer Request" wide><textarea className={ta} aria-label="Customer Request" value={w.customerRequest} onChange={(e) => s.updateWO(w.id, { customerRequest: e.target.value })} /></CRow>
       <CRow label="Internal Instructions" wide><textarea className={ta} aria-label="Internal Instructions" value={w.internalInstructions ?? ""} onChange={up("internalInstructions")} /></CRow>
