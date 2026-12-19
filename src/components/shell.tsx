@@ -330,15 +330,17 @@ export function Shell({ children }: { children: ReactNode }) {
         </Link>
         <nav className="p-2 flex-1 space-y-0.5 overflow-y-auto">
           {[
-            ["Workspace", ["/", "/operations", "/inbox", "/documents", "/my", "/search"]],
-            ["Operations", ["/dispatch", "/map", "/work-orders", "/projects", "/maintenance", "/issues"]],
-            ["Customers", ["/orgs", "/people", "/buildings", "/equipment", "/portal"]],
-            ["Commercial", ["/quotes", "/contracts", "/purchasing", "/invoices", "/pricebook", "/reconcile", "/exports"]],
-            ["Company", ["/reports", "/knowledge", "/procedures", "/settings", "/admin", "/platform", "/help"]]
+            ["Home", ["/", "/inbox", "/my", "/search"]],
+            ["Operations", ["/dispatch", "/map", "/work-orders", "/maintenance", "/issues"]],
+            ["Projects", ["/projects", "/documents"]],
+            ["Directory", ["/orgs", "/people", "/buildings", "/equipment", "/portal"]],
+            ["Commercial", ["/quotes", "/contracts", "/purchasing", "/pricebook"]],
+            ["Finance & office", ["/operations", "/invoices", "/reconcile", "/exports", "/reports"]],
+            ["Company", [ "/knowledge", "/procedures", "/settings", "/admin", "/platform", "/help"]]
           ].map(([title, paths]) => {
             const items = nav.filter(item => paths.includes(item.href));
             if (!items.length) return null;
-            return <details key={String(title)} open={title==="Workspace"||title==="Operations"||items.some(x=>x.href!=="/"&&path.startsWith(x.href))}>
+            return <details key={String(title)} open={title==="Home"||title==="Projects"||title==="Operations"||items.some(x=>x.href!=="/"&&path.startsWith(x.href))}>
               <summary className="cursor-pointer px-3 py-1.5 label">{title}</summary>
               {items.map(({ href, label, icon: Icon }) => {
             const active = href === "/" ? path === "/" : path.startsWith(href) || (href === "/quotes" && isQuotePath) || false;

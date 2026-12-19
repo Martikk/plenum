@@ -73,7 +73,7 @@ export function MoneyPanel({
           adjusted ? "Including cost postings" : "Labour and materials",
         ],
         [
-          "Gross profit",
+          "Recorded gross profit",
           d.gross,
           d.gross == null ? "Review source data" : ratio(d.gross, d.revenue),
         ],

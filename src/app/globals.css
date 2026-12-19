@@ -252,3 +252,16 @@ main :is(.classic-search,.classic-card,.classic-home) .tbl th{font-weight:600;co
 .po-rows { display:grid; grid-template-columns:minmax(0,1fr) clamp(46px,12vw,74px) clamp(76px,19vw,120px) 24px; gap:6px; align-items:center }
 .po-rows b {font-size:12px}
 .po-rows .field {width:100%;min-width:0;padding-inline:6px}
+
+/* Shared project and purchasing workspace */
+.project-tabs button[aria-pressed=true]{background:var(--primary);color:var(--primary-fg)}
+.project-subnav{display:flex;gap:4px;overflow-x:auto;padding-bottom:5px}
+.project-subnav button{white-space:nowrap;font-size:13px;color:var(--text-2);padding:8px 12px;cursor:pointer;border-bottom:2px solid transparent}
+.project-subnav button[aria-pressed=true]{font-weight:600;color:var(--primary);border-color:currentColor}
+.review-note{border-inline-start:3px solid #c68732;background:var(--sunken);padding:14px 16px;font-size:14px;line-height:1.65}
+dialog.record-preview{margin:0 0 0 auto;inset:0;width:min(450px,100%);height:100dvh;max-height:100dvh;max-width:100%;padding:24px;color:var(--text);background:var(--raised);border:0;box-shadow:-8px 0 40px #10243720;overflow-wrap:anywhere;white-space:normal;text-align:left;font-size:15px}
+.record-preview::backdrop{background:#0b253845}
+.record-preview>*+*{margin-top:18px}
+.record-preview p{line-height:1.55}
+@media(prefers-reduced-motion:no-preference){.record-preview[open]{animation:reveal-record .18s ease-out}@keyframes reveal-record{from{transform:translateX(24px);opacity:.6}}}
+@media(max-width:640px){.project-subnav button,.record-preview .btn{min-height:44px}dialog.record-preview{padding:18px}}

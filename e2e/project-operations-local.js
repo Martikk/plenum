@@ -44,8 +44,10 @@ const assert = require("node:assert/strict");
         .innerText()
         .then((t) => t.includes("#" + id)),
     );
+    await ops.getByText("Files", {exact:true}).click();
     await ops.getByText("Documents", {exact:true}).click();
     await ops.getByText(/Project notes and attachments require/).waitFor();
+    await ops.getByText("Overview", {exact:true}).click();
     await ops.getByText("Activity", {exact:true}).click();
     const search = ops.getByLabel("Search project feed");
     await search.fill("no-such-event-xyz");
@@ -79,6 +81,7 @@ const assert = require("node:assert/strict");
     const dispatch = await ops
       .getByText("Open dispatch", { exact: false })
       .getAttribute("href");
+    await ops.getByText("Purchasing", {exact:true}).click();
     await ops.getByText("Procurement").click();
     await ops.getByText("Open project purchases", { exact: false }).click();
     await page.waitForFunction(

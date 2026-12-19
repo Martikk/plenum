@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { PortfolioReview } from "./portfolio-review";
+import { RecordPreview } from "./record-preview";
 import { useEffect, useState, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLookups, useStore } from "@/lib/store";
@@ -42,7 +44,11 @@ export function CommandCenter() {
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "America/Vancouver",
   }).format(new Date());
-  const [filter, pick] = useState("All"),
+  const queue = useSearchParams().get("queue");
+  const [expanded, expand] = useState(queue === "Deliveries");
+  const [filter, pick] = useState(
+      queue === "Deliveries" ? "Deliveries" : "All",
+    ),
     [query, search] = useState(""),
     [pid, select] = useState(""),
     [limit, more] = useState(8);
@@ -65,21 +71,36 @@ export function CommandCenter() {
   const found = rows.filter(
     (a) =>
       (!pid || String(a.p.id) === pid) &&
-      [a.p.name, a.title, l.person(a.owner)?.name || "Unassigned"]
+      [
+        a.p.name,
+        a.title,
+        a.p.id,
+        ...a.p.woIds,
+        l.person(a.owner)?.name || "Unassigned",
+      ]
         .join(" ")
         .toLowerCase()
         .includes(text),
   );
   const match = (x: (typeof rows)[number], name: string) =>
     name === "All" ||
-    (name === "Attention"
-      ? x.urgent
-      : name === "14 days"
-        ? !!x.due && x.due >= today && x.due <= datePlus(today, 13)
-        : name === x.category);
+    (name === "Today"
+      ? x.due === today
+      : name === "Unassigned"
+        ? !x.owner || !l.person(x.owner)
+        : name === "No date"
+          ? !x.due
+          : name === "Overdue"
+            ? !!x.due && x.due < today
+            : name === "Attention"
+              ? x.urgent
+              : name === "14 days"
+                ? !!x.due && x.due >= today && x.due <= datePlus(today, 13)
+                : name === x.category);
   const visible = found.filter((a) => match(a, filter));
   return (
     <section className={css.panel}>
+      <PortfolioReview />
       <header>
         <div>
           <h2 className="font-semibold text-lg">Project Command Center</h2>
@@ -107,7 +128,7 @@ export function CommandCenter() {
           className="field"
           type="search"
           aria-label="Search project actions"
-          placeholder="Project, owner or action"
+          placeholder="Project, WO, owner or action"
           value={query}
           onChange={(e) => {
             search(e.target.value);
@@ -118,16 +139,24 @@ export function CommandCenter() {
       <nav>
         {[
           "All",
-          "Attention",
-          "14 days",
-          "Deliveries",
+          "Today",
+          "Overdue",
+          "Unassigned",
+          "No date",
           "Waiting on",
-          "Approvals",
-          "Purchasing",
-          "Schedule",
-          "Financials",
-          "Subtrades",
-          "Reports",
+          ...(expanded
+            ? [
+                "Attention",
+                "14 days",
+                "Deliveries",
+                "Approvals",
+                "Purchasing",
+                "Schedule",
+                "Financials",
+                "Subtrades",
+                "Reports",
+              ]
+            : []),
         ].map((name) => (
           <button
             key={name}
@@ -140,6 +169,18 @@ export function CommandCenter() {
             {name} <b>{found.filter((x) => match(x, name)).length}</b>
           </button>
         ))}
+        <button
+          aria-expanded={expanded}
+          onClick={() => {
+            if (expanded) {
+              pick("All");
+              more(8);
+            }
+            expand(!expanded);
+          }}
+        >
+          {expanded ? "Fewer filters" : "More filters"}
+        </button>
       </nav>
       {error && (
         <p role="alert">Source records unavailable. Reload to retry.</p>
@@ -147,28 +188,58 @@ export function CommandCenter() {
       {visible
         .slice(0, limit)
         .map(({ p, category, title, due, owner, view, urgent, target }, i) => (
-          <Link
-            key={i}
-            href={
-              "/projects?id=" +
-              p.id +
-              "&view=" +
-              view +
-              (target ? "&focus=" + encodeURIComponent(target) : "")
-            }
-            className={css.row}
-          >
-            <span className={urgent ? css.warn : ""}>
-              {urgent ? "⚠ " : ""}
-              {due || "No date"}
-              <small>{category}</small>
-            </span>
-            <span>
-              <strong>{title}</strong>
-              <small>{p.name}</small>
-            </span>
-            <span>{l.person(owner)?.name || "Unassigned"} →</span>
-          </Link>
+          <div className={css.actionLine} key={i}>
+            <Link
+              href={
+                "/projects?id=" +
+                p.id +
+                "&view=" +
+                view +
+                (target ? "&focus=" + encodeURIComponent(target) : "")
+              }
+              className={css.row}
+            >
+              <span className={urgent ? css.warn : ""}>
+                {urgent ? "⚠ " : ""}
+                {due || "No date"}
+                <small>{category}</small>
+              </span>
+              <span>
+                <strong>{title}</strong>
+                <small>{p.name}</small>
+              </span>
+              <span>{l.person(owner)?.name || "Unassigned"} →</span>
+            </Link>
+            <RecordPreview
+              title={title}
+              label="Open project"
+              href={
+                "/projects?id=" +
+                p.id +
+                "&view=" +
+                encodeURIComponent(view) +
+                (target ? "&focus=" + encodeURIComponent(target) : "")
+              }
+            >
+              <p>{p.name}</p>
+              <p>
+                {category} · {due || "No date"}
+              </p>
+              <p>Owner · {l.person(owner)?.name || "Unassigned"}</p>
+              <p className="review-note">
+                {!owner ? "Assign an owner. " : ""}
+                {!due
+                  ? "Confirm the due date. "
+                  : due < today
+                    ? "Past due. Check current status. "
+                    : ""}
+                {category === "Deliveries"
+                  ? "Compare the supplier ETA with the required site date."
+                  : ""}{" "}
+                Review the source in {view}.
+              </p>
+            </RecordPreview>
+          </div>
         ))}
       {!visible.length && <p>No actions match these filters.</p>}
       {visible.length > limit && (
@@ -305,9 +376,7 @@ export function Sources({
                 </>
               )}
               <span>{x.detail}</span>
-              {x.files?.map((f) => (
-                <span key={f}>↳ {f}</span>
-              ))}
+              {x.files?.map((f) => <span key={f}>↳ {f}</span>)}
               {x.url && safeURL(x.url) && (
                 <a
                   href={x.url}

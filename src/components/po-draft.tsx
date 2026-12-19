@@ -35,6 +35,7 @@ export function PurchaseDialog({
   const office = useCan()("office.records");
   if (
     !office ||
+    (line && !poNumber(line)) ||
     line?.status === "Taken from Truck" ||
     w.invoiceOnly ||
     (!line && w.closed)
@@ -92,7 +93,26 @@ function Editor({
     : [];
   const supplier = supplierOrg({ vendor }, s.orgs);
   const parsed = rows.map(parseLine);
-  const valid = !!vendor.trim() && parsed.every(Boolean);
+  const [acknowledged, acknowledge] = useState("");
+  const duplicateKey = JSON.stringify([vendor, rows]);
+  const normalize = (text: string) =>
+    text.trim().toLowerCase().replace(/\s+/g, " ");
+  const repeated = rows.filter(
+    (l, i) =>
+      normalize(l.item) &&
+      (rows.slice(0, i).some((r) => normalize(r.item) === normalize(l.item)) ||
+        w.materials.some(
+          (m) =>
+            m.qty > 0 &&
+            normalize(m.item) === normalize(l.item) &&
+            (!m.vendor || normalize(m.vendor) === normalize(vendor)),
+        )),
+  );
+  const valid =
+    !!vendor.trim() &&
+    rows.length > 0 &&
+    parsed.every(Boolean) &&
+    (!repeated.length || acknowledged === duplicateKey);
   const preview = ref ? lines : parsed;
   const pending = preview.some((m) => !m?.unitCost || !m.qty);
   const amount =
@@ -362,8 +382,8 @@ function Editor({
             </label>
 
             <p className="text-ink-2">
-              Paste Excel rows into Item, one line per part. Leave unknown
-              prices blank.
+              Paste Excel columns or email lines like 2 x Valve @ $12 into Item.
+              Leave unknown prices blank.
             </p>
             <button
               type="button"
@@ -419,7 +439,11 @@ function Editor({
                       }}
                       onPaste={(e) => {
                         const text = e.clipboardData.getData("text");
-                        if (k !== "item" || !/[\t\n]/.test(text)) return;
+                        if (
+                          k !== "item" ||
+                          !/[\t\n]|^\s*\d+(?:\.\d+)?\s+[x×]\s+/i.test(text)
+                        )
+                          return;
                         e.preventDefault();
                         insert(text, i);
                       }}
@@ -455,13 +479,20 @@ function Editor({
               </p>
             )}
           </fieldset>
-        ) : lines.some(m => m.status === "On hold") ? (
+        ) : lines.some((m) => m.status === "On hold") ? (
           <div role="alert" className="space-y-2">
             <strong>Ordering paused · PO #{ref}</strong>
-            {lines.filter(m => m.status === "On hold").map(m => (
-              <p key={m.id}>{m.item} · {m.note || "Confirm with the technician."}</p>
-            ))}
-            <p>Check each held line in Actual materials and update its status before issuing this order.</p>
+            {lines
+              .filter((m) => m.status === "On hold")
+              .map((m) => (
+                <p key={m.id}>
+                  {m.item} · {m.note || "Confirm with the technician."}
+                </p>
+              ))}
+            <p>
+              Check each held line in Actual materials and update its status
+              before issuing this order.
+            </p>
           </div>
         ) : lines.length ? (
           <>
@@ -687,6 +718,19 @@ function Editor({
           </>
         ) : (
           <p role="alert">PO unavailable. Check sync and reopen the order.</p>
+        )}
+        {!ref && !!repeated.length && (
+          <label className="block rounded-lg p-3 bg-sunken">
+            <input
+              type="checkbox"
+              checked={acknowledged === duplicateKey}
+              onChange={(e) =>
+                acknowledge(e.target.checked ? duplicateKey : "")
+              }
+            />{" "}
+            I checked possible duplicates on this job or in this draft:{" "}
+            {[...new Set(repeated.map((x) => x.item))].join(", ")}
+          </label>
         )}
         {error && <p role="alert">{error}</p>}
       </div>

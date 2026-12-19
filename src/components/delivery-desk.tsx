@@ -472,7 +472,7 @@ function Editor({
                     .filter(({ w }) => !x.wo || String(w.id) === x.wo)
                     .map(({ w, m }) => (
                       <option key={w.id + "-" + m.id} value={w.id + "-" + m.id}>
-                        #{w.id} · {m.item} · {m.orderRef || m.id}
+                        #{w.id} · {m.item} · {m.orderRef || ("Material " + m.id)}
                       </option>
                     ))}
                 </select>
@@ -771,6 +771,7 @@ export function DeliveryDesk({ project: p, jobs, open }: Props) {
         [x.kind === "Warranty" ? "Warranty starts" : "Startup", x.startup],
       ].flatMap(([name, date]) => (date ? [{ x, name, date }] : [])),
     )
+    .concat(actions.filter(({x})=>x.kind==="Equipment").map(({x,date,task})=>({x,date,name:task})))
     .sort((a, b) => order(a.date, b.date));
   async function review() {
     answer("Reviewing dates…");
@@ -1060,11 +1061,18 @@ export function DeliveryDesk({ project: p, jobs, open }: Props) {
               </button>
             )}
             {incoming.length > 0 && (
-              <p>
-                Next delivery · {incoming[0].title} ·{" "}
-                {incoming[0].eta || "ETA missing"}{" "}
-                {incoming[0].confirmed ? "· confirmed" : ""}
-              </p>
+              <details className="rounded-lg border border-line p-3">
+                <summary className="cursor-pointer">Equipment tracker · {incoming.length} open · {incoming.filter(x=>!x.eta).length} missing ETA · {incoming.filter(x=>x.eta && x.required && x.eta>x.required).length} after site date</summary>
+                {incoming.map(x=>{
+                  const next=nextAction(x,today);
+                  const release=x.required && Number(x.lead)>0 ? shift(x.required,-Math.min(3650,Math.ceil(Number(x.lead)))):null;
+                  return <button key={x.id} onClick={()=>set(x)} className="block w-full border-t border-line py-3 text-left">
+                    <strong className="text-primary">{x.title}</strong> · {owner(x) || "Unassigned"}
+                    <span className="block">Needed {x.required || "—"} · Order by {release || "—"} · {x.confirmed?"Confirmed":"Estimated"} ETA {x.eta || "unknown"}</span>
+                    {next && <span className="block" style={{color:next.date<today?"var(--danger)":undefined}}>{next.task} · {next.date}</span>}
+                  </button>
+                })}
+              </details>
             )}
             {candidates.length > 0 && (
               <button

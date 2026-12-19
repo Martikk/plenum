@@ -22,7 +22,7 @@ export function Profit({ project }: { project: Project }) {
         {Object.entries({
           "Issued revenue": r.invoiced,
           "Direct cost": r.cost,
-          "Gross profit": r.profit,
+          "Recorded gross profit": r.jobs.length ? r.profit : null,
           "Gross margin": r.margin,
         }).map(([label, v]) => (
           <div key={label}>

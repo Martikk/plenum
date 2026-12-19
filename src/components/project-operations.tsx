@@ -1,9 +1,9 @@
 "use client";
 import { useSearchParams } from "next/navigation";
-import {DeliveryDesk} from "./delivery-desk";
-import { Brief,FollowUps } from "./project-follow-ups";
+import { DeliveryDesk } from "./delivery-desk";
+import { Brief, FollowUps } from "./project-follow-ups";
 import { Trades } from "./project-trades";
-import {ProgressReport} from "./progress-report";
+import { ProgressReport } from "./progress-report";
 import { ProjectPDF } from "./project-pdf";
 import { Resources } from "./resources";
 import { ProjectInsights } from "./project-insights";
@@ -34,10 +34,37 @@ export function ProjectOperations({
     text: "",
   });
   const param = useSearchParams().get("view");
-  const [view, setView] = useState(
-    param === "Register" ? "Register" : edit ? (param && ["Financials","Subtrades","Follow-ups","O&M","Reports","Timeline","Schedule"].includes(param) ? param : "Overview") : "Schedule",
-  );
-  useEffect(()=>{if(param==="Register") setView("Register")},[param]);
+  const groups: Record<string, string[]> = edit
+    ? {
+        Overview: ["Overview", "Follow-ups", "Reports", "Activity"],
+        Work: [
+          "Schedule",
+          "Timeline",
+          "Resources",
+          "Tasks",
+          "Register",
+          "O&M",
+          "Handover",
+        ],
+        Purchasing: ["Procurement", "Subtrades"],
+        Finance: ["Financials"],
+        Files: ["Documents", "Discussion"],
+      }
+    : {
+        Work: ["Schedule", "Timeline", "Resources", "Tasks", "Register"],
+        Purchasing: ["Procurement"],
+      };
+  const initial =
+    param && Object.values(groups).flat().includes(param)
+      ? param
+      : edit
+        ? "Overview"
+        : "Schedule";
+  const [view, setView] = useState(initial);
+  useEffect(() => setView(initial), [initial, project.id]);
+  const activeGroup =
+    Object.keys(groups).find((k) => groups[k].includes(view)) ||
+    Object.keys(groups)[0];
   const profiles = s.profiles.filter((x) =>
     x.handoverKey?.startsWith(project.id + "-"),
   );
@@ -86,23 +113,12 @@ export function ProjectOperations({
   return (
     <section className="card p-4 space-y-3" aria-label="Project operations">
       <div className="project-tabs">
-        {[
-          ...(edit ? ["Overview","Follow-ups","Subtrades","O&M","Reports"] : []),
-          "Schedule",
-          "Timeline",
-          "Resources",
-          "Procurement",
-          "Tasks",
-          "Register",
-          ...(edit
-            ? ["Financials", "Documents", "Discussion", "Activity", "Handover"]
-            : []),
-        ].map((name) => (
+        {Object.entries(groups).map(([name, children]) => (
           <button
             key={name}
-            className="px-2 py-2"
-            aria-pressed={view === name}
-            onClick={() => setView(name)}
+            className="px-3 py-2"
+            aria-pressed={activeGroup === name}
+            onClick={() => setView(children[0])}
           >
             {name}
           </button>
@@ -114,6 +130,19 @@ export function ProjectOperations({
           Open dispatch →
         </Link>
       </div>
+      {groups[activeGroup].length > 1 && (
+        <nav className="project-subnav" aria-label={activeGroup + " sections"}>
+          {groups[activeGroup].map((name) => (
+            <button
+              key={name}
+              aria-pressed={view === name}
+              onClick={() => setView(name)}
+            >
+              {name === "Overview" ? "Summary" : name}
+            </button>
+          ))}
+        </nav>
+      )}
       {edit && view === "Overview" && (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2 items-center justify-between">
@@ -131,8 +160,13 @@ export function ProjectOperations({
               </Link>
             )}
           </div>
-          <DeliveryDesk key={project.id} project={project} jobs={jobs} open={setView}/>
-          <Brief project={project} jobs={jobs} open={setView}/>
+          <DeliveryDesk
+            key={project.id}
+            project={project}
+            jobs={jobs}
+            open={setView}
+          />
+          <Brief project={project} jobs={jobs} open={setView} />
           <ProjectInsights project={project} open={setView} />
           <div className="divide-y divide-line">
             {[
@@ -223,10 +257,19 @@ export function ProjectOperations({
       {edit && view === "Discussion" && (
         <SharedOffice scope={"Project " + project.id} />
       )}
-      {edit && view==="Reports"&&<ProgressReport project={project}/>}
-      {edit && view==="Subtrades"&&<Trades project={project} jobs={jobs}/>}
-      {edit && (view==="Follow-ups"||view==="O&M")&&<FollowUps key={view} project={project} jobs={jobs} om={view==="O&M"}/>}
-      {edit && (view==="Timeline"||view==="Schedule")&&<ProjectPDF project={project} visits={visits}/>}
+      {edit && view === "Reports" && <ProgressReport project={project} />}
+      {edit && view === "Subtrades" && <Trades project={project} jobs={jobs} />}
+      {edit && (view === "Follow-ups" || view === "O&M") && (
+        <FollowUps
+          key={view}
+          project={project}
+          jobs={jobs}
+          om={view === "O&M"}
+        />
+      )}
+      {edit && (view === "Timeline" || view === "Schedule") && (
+        <ProjectPDF project={project} visits={visits} />
+      )}
       {view === "Timeline" && <ProjectTimeline project={project} edit={edit} />}
       {view === "Register" && <ProjectRegister project={project} edit={edit} />}
       {view === "Schedule" && (

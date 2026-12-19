@@ -70,7 +70,7 @@ function analyse(s: Store, rows: Entry[], rates: Entry[], day: string) {
       .map((i) => i.woId),
   );
   const times = new Map<string, Fields[]>();
-  for (const e of rates)
+  for (const e of posted(rates))
     if (e.action === "Set rate") {
       const a = times.get(e.fields.Employee) || [];
       a.push(e.fields);
@@ -384,7 +384,7 @@ export default function Finance({
       }),
     );
   }, [rates, s.projects, s.workOrders, rows]);
-  const dated = rates?.some((e) => e.action === "Set rate");
+  const dated = rates && posted(rates).some((e) => e.action === "Set rate");
   const matches = flags.filter(
     (f) =>
       (reviewStatus === "all" ||

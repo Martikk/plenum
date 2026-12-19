@@ -99,3 +99,6 @@
     width: 100%;
   }
 }
+.actionLine{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding-right:10px;border-top:1px solid var(--border)}
+.actionLine .row{border:0}
+.actionLine:hover{background:var(--primary-soft)}

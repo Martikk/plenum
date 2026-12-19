@@ -678,6 +678,15 @@ function Workspace({ area }: { area: Section }) {
   const editor = (
     <aside className="card p-4 self-start space-y-3">
       <h3 className="font-semibold">Record activity</h3>
+      {area==="Time" && <>
+        <p className="text-sm text-ink-2">Include the payroll source in Notes. A second approver must confirm the effective date, wage, direct cost and burden.</p>
+        {openChanges(rows).filter(e=>e.action==="Set rate").map(e=><div className="bg-sunken p-3 rounded-lg text-sm space-y-2" key={e.id}>
+          <strong>Rate request #{e.id} · Employee {e.fields.Employee}</strong>
+          <p>From {e.fields.Date} · Wage {e.fields.Rate} · Cost {e.fields.Cost} · Burden {e.fields.Burden}%</p>
+          <p>{e.fields.Notes} · {e.by}</p>
+          {["Approve change","Reject change"].map(verb=><button type="button" className="btn btn-sm" key={verb} onClick={()=>choose(verb,{RequestID:String(e.id)})}>{verb.replace("change","rate")}</button>)}
+        </div>)}
+      </>}
       <select
         aria-label="Action"
         className="field"

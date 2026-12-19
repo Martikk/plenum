@@ -135,7 +135,15 @@ export function ProjectInsights({
   return (
     <section className={css.insights} aria-label="Financial dashboard">
       <MoneyPanel data={data} adjusted={adjusted} />
-      {["manager","ceo"].includes(s.persona)&&<RateReview key={p.id} id={p.id}/> }
+      {q.hold && !q.shared.length && r.profit!=null && <p className="review-note">Recorded gross before finance postings · <strong>{money2(r.profit)}</strong>. Final profit pending checks on {q.hours} hours, {q.items} materials and {q.noCost.length} billed jobs without costs.</p>}
+      {r.invoiced===0 && r.cost>0 && !absent.length && <div className="review-note">
+        <strong>Check revenue · {money2(r.cost)} in direct costs with no net issued revenue</strong>
+        <p>Compare the customer, contract and invoice register before allocating any revenue.</p>
+        {s.invoices.filter(i=>linked.has(i.woId) && i.status==="Cancelled").map(i=><p key={i.id}>Cancelled invoice #{i.id} · WO #{i.woId} · {money2(invoiceSubtotal(i))} excluded</p>)}
+        {r.lines.map(l=><Link key={l.w.id} className="btn btn-sm mr-2" href={"/work-orders/view?id="+l.w.id+"&tab=invoices"}>WO #{l.w.id} · invoices</Link>)}
+        <Link href="/invoices" className="text-primary">Invoice register →</Link>
+      </div>}
+      {["manager","ceo"].includes(s.persona)&&<RateReview key={p.id} id={p.id} gross={adjusted || q.shared.length ? null : r.profit}/> }
       <ForecastReview project={p} data={data}/>
       <div className={css.tools}>
         {access && (

@@ -7,6 +7,7 @@ import type { MaterialEntry } from "@/lib/types";
 export function PoNumber({ m }: { m: MaterialEntry }) {
   const number = poNumber(m);
   const [copied, set] = useState("");
+  if (!number) return <span className="text-xs text-ink-2">Material #{m.id} · No linked PO</span>;
   return (
     <div className="flex items-center gap-1 whitespace-nowrap">
       <strong className="num">PO #{number}</strong>

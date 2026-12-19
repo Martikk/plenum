@@ -10,7 +10,11 @@ export function pastedLines(text: string): DraftLine[] {
     .replace(/\r\n?/g, "\n")
     .split("\n")
     .filter((row) => row.trim())
-    .map((row) => row.split("\t").map((x) => x.trim()));
+    .map((row) => {
+      // Accept an explicit quantity prefix in a supplier email. Preserve part numbers.
+      const line = !row.includes("\t") && row.trim().match(/^(\d+(?:\.\d+)?)\s+[x×]\s+(.+?)(?:\s+@\s+\$?([\d,.]+))?$/i);
+      return line ? [line[2],line[1],line[3]||""] : row.split("\t").map((x) => x.trim());
+    });
   if (
     /^(item|part|description)$/i.test(rows[0]?.[0]) &&
     /^(qty|quantity)$/i.test(rows[0]?.[1])

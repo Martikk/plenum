@@ -4,6 +4,7 @@ import { useStore, PERSONAS } from "@/lib/store";
 import { useSync } from "@/lib/api";
 import { useCan } from "@/lib/perms";
 import { coverage, sections, pending } from "@/lib/follow-ups";
+import { nextAction, received } from "@/lib/project-desk";
 import { tradeBalance } from "@/lib/trades";
 import { ymd, deriveStatus, etaLate, needsBill } from "@/lib/logic";
 import { orderQueue } from "@/lib/purchasing";
@@ -105,7 +106,17 @@ export function RoleDesk() {
       overdue,
       ["Client reports due", reports.length, "/projects"],
     ];
+    const equipment = open
+      .flatMap((p) => p.desk || [])
+      .filter((x) => x.kind === "Equipment" && !received(x));
+    const followEquipment: Card = [
+      "Equipment follow-ups due",
+      equipment.filter((x) => (nextAction(x, today)?.date || "9999") <= today)
+        .length,
+      "/projects?queue=Deliveries",
+    ];
     v["Project manager"] = [
+      followEquipment,
       [
         "Active & planning",
         open.filter((p) => p.status !== "On hold").length,
@@ -115,6 +126,7 @@ export function RoleDesk() {
       alerts,
     ];
     v.Purchasing = [
+      followEquipment,
       [
         "Lines to order",
         parts.filter((m) => orderQueue(m) === "order").length,

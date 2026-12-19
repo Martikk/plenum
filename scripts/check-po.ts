@@ -24,7 +24,7 @@ const m: MaterialEntry = {
   qty: 1,
   note: "secret",
 };
-assert.equal(poNumber(m), "73552");
+assert.equal(poNumber(m), "");
 assert.equal(poNumber({ ...m, orderRef: " A1 " }), "A1");
 assert.doesNotMatch(supplierText("73552", [m]), /secret|35\.00/);
 const used = new Set<number>();
@@ -68,3 +68,4 @@ assert.equal(orderQueue({ ...held, qty: 0, status: "Tech to Order" }), "quantity
 import { money2 } from "../src/lib/logic";
 assert.equal(money2(382.8), "$382.80");
 assert.equal(money2(382.8 * -1), "-$382.80");
+assert.deepEqual(pastedLines("2 x Valve @ $12").map(parseLine),[{item:"Valve",qty:2,unitCost:12}]);

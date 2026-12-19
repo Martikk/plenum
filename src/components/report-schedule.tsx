@@ -167,7 +167,7 @@ export function ReportSchedule({
     </section>
   );
 }
-export function RateReview({ id }: { id: number }) {
+export function RateReview({ id, gross }: { id: number; gross:number|null }) {
   const [rows, set] = useState<RateEvidence[]>([]),
     [failed, fail] = useState(false);
   useEffect(() => {
@@ -187,19 +187,19 @@ export function RateReview({ id }: { id: number }) {
   }, [id]);
   if (failed) return <p>Labour evidence unavailable.</p>;
   if (!rows.length) return null;
-  const known = rows.filter((x) => x.cost != null);
+  const known = rows.filter((x) => x.basis==="Scenario" && x.cost != null);
   const total =
     known.reduce((s, x) => s + Math.round(x.hours * x.cost! * 100), 0) / 100;
   return (
     <details className="border border-line p-3 rounded-lg">
       <summary>
         Historical labour review · {known.length}/{rows.length} lines with a
-        candidate · {money2(total)} provisional
+        candidate · {money2(total)} provisional cost{gross!=null && known.length>0 ? " · Model gross "+money2(gross-total):""}
       </summary>
       <p>
-        Imported zero-cost time, 18 Dec 2026 snapshot. Observed category rates
-        already include the time category. Confirm effective dates in Payroll
-        before posting. No change to profit.
+        {rows.reduce((n,x)=>n+(known.includes(x)?0:x.hours),0).toFixed(2)} hours outside this model.
+        Only matching rates on both sides of the source date are modelled. Group and billing entries require time sheets.
+        No posting is made. <Link className="text-primary underline" href="/operations?area=Time">Review payroll rates</Link>
       </p>
       <div className="overflow-auto max-h-72">
         <table>
@@ -212,7 +212,7 @@ export function RateReview({ id }: { id: number }) {
                 "Type",
                 "Hours",
                 "Observed CAD/h",
-                "Source time ID",
+                "Employee", "Earlier", "Later", "Assessment",
               ].map((t) => (
                 <th key={t}>{t}</th>
               ))}
@@ -225,11 +225,11 @@ export function RateReview({ id }: { id: number }) {
                   <Link href={"/work-orders/view?id=" + x.wo}>#{x.wo}</Link>
                 </td>
                 <td>{x.time}</td>
-                <td>{x.date}</td>
+                <td>{x.sourceDate || x.date}</td>
                 <td>{x.type}</td>
                 <td>{x.hours}</td>
-                <td>{x.cost == null ? "Unknown" : money2(x.cost)}</td>
-                <td>{x.source || "—"}</td>
+                <td>{!known.includes(x) ? "Unknown" : money2(x.cost!)}</td>
+                <td>{x.employee || "—"}</td><td>{x.earlier || "—"}</td><td>{x.later || "—"}</td><td>{x.basis || "Recheck source"}</td>
               </tr>
             ))}
           </tbody>

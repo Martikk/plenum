@@ -1,9 +1,8 @@
 import type { MaterialEntry } from "./types";
 
-// Allied gives suppliers the actual material number unless the office grouped
-// several lines under another PO. A number is independent of order status.
+// Only an explicit supplier reference identifies a purchase order.
 export function poNumber(m: Pick<MaterialEntry, "id" | "orderRef">) {
-  return m.orderRef?.trim() || String(m.id);
+  return m.orderRef?.trim() || "";
 }
 
 // Offline devices must not restart at a five-digit imported material number.

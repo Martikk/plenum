@@ -1,6 +1,7 @@
 "use client";
 import { downloadCSV } from "@/lib/csv";
 import Link from "next/link";
+import {RecordPreview} from "./record-preview";
 import { useEffect, useState } from "react";
 import { purchaseHistory, type PurchaseHistoryRow } from "@/lib/api";
 import { money2 } from "@/lib/logic";
@@ -73,7 +74,7 @@ export function PurchaseHistory({ scope }: { scope: string }) {
           }}
         >
           <option value="all">All actual materials</option>
-          <option value="material">Line PO (material ID)</option>
+          <option value="material">Without supplier PO</option>
           <option value="explicit">With supplier PO</option>
           <option value="customer">Customer POs</option>
         </select>
@@ -81,7 +82,7 @@ export function PurchaseHistory({ scope }: { scope: string }) {
       <p className="text-ink-2 text-sm">
         {customer
           ? "Customer references from work orders, including closed jobs."
-          : "Use the material number as the PO unless a separate supplier PO is shown. Check status before ordering. Includes stock, returns and closed jobs."}
+          : "Material IDs identify individual lines. Check the supplier reference and original order before reordering. Includes stock, returns and closed jobs."}
       </p>
       {error ? (
         <p role="alert">{error}</p>
@@ -130,7 +131,7 @@ export function PurchaseHistory({ scope }: { scope: string }) {
                     safe(r.job),
                     safe(r.customer),
                     r.material,
-                    safe(r.ref || (r.material ? String(r.material) : "")),
+                    safe(r.ref),
                     safe(r.item),
                     safe(r.vendor),
                     r.qty === null ? null : Number(r.qty),
@@ -188,7 +189,7 @@ export function PurchaseHistory({ scope }: { scope: string }) {
                     {(customer
                       ? ["Customer PO", "Work order", "Created", "Status"]
                       : [
-                          "PO #",
+                          "Supplier PO / Material",
                           "Work order",
                           "Item & supplier",
                           "Qty",
@@ -216,11 +217,18 @@ export function PurchaseHistory({ scope }: { scope: string }) {
                             className="text-primary font-medium"
                             href={link}
                           >
-                            {r.customer || r.ref || "#" + r.material}
+                            {customer ? r.customer : r.ref || "No linked PO"}
                           </Link>
+                          {!customer && <RecordPreview title={"Material #"+r.material} href={link} label="Open material">
+                            <p>{r.item} · WO #{r.wo}</p>
+                            <p>Supplier · {r.vendor || "Unknown"}</p><p>Supplier PO · {r.ref || "Unconfirmed"}</p>
+                            <p>Invoice · {r.invoice || "Not linked"}</p><p>Status · {r.status || "Unknown"}</p>
+                            <p>{r.note}</p>
+                            {!r.ref && <p className="review-note">Verify the original supplier order before linking. A reference in a note may belong to a return or another job.</p>}
+                          </RecordPreview>}
                           {!customer && (
                             <small className="block text-ink-2 whitespace-nowrap">
-                              {r.ref ? "Material " + r.material : "Line PO"}
+                              {"Material " + r.material}
                             </small>
                           )}
                         </td>

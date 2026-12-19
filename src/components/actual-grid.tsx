@@ -200,7 +200,7 @@ export function MaterialGrid({
       </div>
       {before && draft && before.status !== "Taken from Truck" && <div className="flex flex-wrap items-center gap-3 px-3 pt-2">
         <PoNumber m={before}/>
-        <span className="text-xs text-ink-2">{before.orderRef?.trim() ? "Saved supplier reference" : "Material number used as PO"} · {before.status || "Order status untracked"}</span>
+        <span className="text-xs text-ink-2">{before.orderRef?.trim() ? "Saved supplier reference" : "No supplier PO linked"} · {before.status || "Order status untracked"}</span>
       </div>}
       {draft && (
         <form
@@ -361,7 +361,7 @@ export function MaterialGrid({
                   }
                   maxLength={4096}
                   className="field"
-                  placeholder={k === "orderRef" ? (before ? String(before.id) : "Assigned on save") : undefined}
+                  placeholder={k === "orderRef" ? "Verified supplier reference" : undefined}
                   value={draft[k] || ""}
                   onChange={(e) => patch({ [k]: e.target.value || undefined })}
                 />
@@ -532,10 +532,11 @@ function PurchaseOrder({
     [ref, setRef] = useState(""),
     [eta, date] = useState(""),
     [msg, fail] = useState("");
+  const [ordered,markOrdered]=useState(false);
   if (!selected.length)
     return (
       <p className="text-ink-2">
-        Each line has a PO number. Select lines to group them under one supplier PO.{" "}
+        Select eligible lines to create a supplier PO. A material ID alone does not confirm an order.{" "}
         <Link className="text-primary" href={"/purchasing?wo=" + w.id}>
           Purchase orders →
         </Link>
@@ -575,7 +576,7 @@ function PurchaseOrder({
           <input
             className="field"
             value={ref}
-            placeholder={poNumber(selected[0])}
+            placeholder="Enter or generate a PO"
             onChange={(e) => setRef(e.target.value)}
           />
         </label>
@@ -603,9 +604,9 @@ function PurchaseOrder({
         </label>
         <button
           className="btn btn-primary"
-          disabled={!vendor.trim() || blocked}
+          disabled={!vendor.trim() || !ref.trim() || blocked}
           onClick={() => {
-            const number=ref.trim() || poNumber(selected[0]);
+            const number=ref.trim(); if(!number)return;
             if (
               s.workOrders.some((a) =>
                 a.materials.some(
@@ -625,26 +626,27 @@ function PurchaseOrder({
                         orderRef: number,
                         eta: eta || m.eta,
                       },
-                      m.status === "Tech to Order"
+                      !ordered ? "Office to Order" : m.status === "Tech to Order"
                         ? "Ordered-Tech"
                         : "Ordered-Office",
                     )
                   : m,
               ),
             });
-            clear();
+            markOrdered(false);clear();
           }}
         >
-          Create PO & mark ordered
+          {ordered?"Create PO & mark ordered":"Save supplier PO"}
         </button>
-        <button className="btn" onClick={clear}>
+        <label><input type="checkbox" checked={ordered} onChange={e=>markOrdered(e.target.checked)}/> Already ordered</label>
+        <button className="btn" onClick={()=>{markOrdered(false);clear()}}>
           Clear
         </button>
       </div>
       <p>
         {blocked
           ? "Select positive, unpurchased lines for one supplier only. Check any existing order or bill."
-          : msg || "Records the order internally. No email is sent."}
+          : msg || "Save first, then select Review PO to copy, download or send. No email is sent here."}
       </p>
     </div>
   );

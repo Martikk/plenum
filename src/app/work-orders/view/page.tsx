@@ -592,6 +592,7 @@ function Materials({ w }: { w: WorkOrder }) {
   const c = L.contract(w.contractId)!;
   const [grid,setGrid]=useState(useSearchParams().get("grid")==="1");
   const createLine=useAddMaterial(w.id);
+  const [issuePO,issue]=useState(false);
   const showQuoted = w.kind === "QO" || w.quotedMaterials.length > 0;
   const [form, setForm] = useState({ type: "Parts" as MaterialType, item: "", qty: 1, cost: "" as string, vendor: "" });
   const [open, setOpen] = useState<number | null>(null);
@@ -640,7 +641,7 @@ function Materials({ w }: { w: WorkOrder }) {
                     </Fragment>
                   );
                 })}
-                {rows.length === 0 && <tr><td colSpan={quoted ? 7 : 8} className="text-center text-ink-3 py-6">{quoted||w.invoiceOnly?"No entries.":"Add a material to get a PO number. Quantity can be zero while you wait for pricing."}</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={quoted ? 7 : 8} className="text-center text-ink-3 py-6">{quoted||w.invoiceOnly?"No entries.":"Add a material or choose Create PO to order from a supplier. Unknown costs may stay blank."}</td></tr>}
               </tbody>
             </table>
             {!ro && !w.invoiceOnly && (
@@ -651,7 +652,8 @@ function Materials({ w }: { w: WorkOrder }) {
                 <Field label="Qty"><input type="number" className="field !w-20 num" value={form.qty} onChange={(e) => setForm({ ...form, qty: Number(e.target.value) })} /></Field>
                 <Field label="Unit cost"><input type="number" className="field !w-28 num" placeholder="optional" value={form.cost} onChange={(e) => setForm({ ...form, cost: e.target.value })} /></Field>
                 <Field label="Vendor"><input className="field !w-40" value={form.vendor} onChange={(e) => setForm({ ...form, vendor: e.target.value })} /></Field>
-                <button className="btn" disabled={createLine.busy || !form.item.trim() || !!w.closed || (form.cost!=="" && Number(form.cost)<0)} onClick={async () => { if(await createLine.add( { type: form.type, item: form.item, qty: form.qty, unitCost: form.cost === "" ? null : Number(form.cost), vendor: form.vendor.trim() || undefined, ...(!quoted ? {status:"Tech to Order" as const}: {}) }, quoted)) setForm({ ...form, item: "", cost: "", vendor: "", qty:1 }); }}><Plus size={15} />{quoted?"Add":"Add & get PO #"}</button>
+                {!quoted && <label className="text-sm"><input type="checkbox" checked={issuePO} onChange={e=>issue(e.target.checked)}/> Assign PO #</label>}
+                <button className="btn" disabled={createLine.busy || !form.item.trim() || !!w.closed || (form.cost!=="" && Number(form.cost)<0)} onClick={async () => { if(!quoted && issuePO && w.materials.some(m=>m.item.trim().toLowerCase()===form.item.trim().toLowerCase()) && !confirm("This item already exists on this job. Create a separate PO?"))return; if(await createLine.add( { type: form.type, item: form.item, qty: form.qty, unitCost: form.cost === "" ? null : Number(form.cost), vendor: form.vendor.trim() || undefined, ...(!quoted ? {status:"Tech to Order" as const}: {}) }, quoted, !quoted && issuePO)) {issue(false);setForm({ ...form, item: "", cost: "", vendor: "", qty:1 });} }}><Plus size={15} />{quoted?"Add":issuePO?"Add & get PO #":"Add material"}</button>
               </fieldset>
             )} </>}
           </div>

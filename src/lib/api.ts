@@ -932,7 +932,7 @@ export type Evidence={id:string;project:number;source:"UCora"|"Dropbox"|"Email";
 export const projectEvidence=()=>call<Evidence[]>("/api/projects/evidence")
 export type SchedulePlan={enabled:boolean;interval:number;title:string;next:string;labels:Record<string,string>}
 export type ReportArchive={version:number;plan?:SchedulePlan;issues:{due:string;created:string}[]}
-export type RateEvidence={wo:number;time:number;date:string;hours:number;type:string;cost:number|null;source:string}
+export type RateEvidence={wo:number;time:number;date:string;hours:number;type:string;cost:number|null;source?:string;employee?:number;sourceDate?:string;earlier?:string;later?:string;basis?:string}
 export const progressApi={
  plans:()=>call<Record<number,string>>("/api/progress-plans"),
  archive:(id:number)=>call<ReportArchive>("/api/projects/"+id+"/reports"),

@@ -110,10 +110,10 @@ export function command(
         p.ownerId,
         "Financials",
       );
-    else if (r.profit != null && r.profit < 0)
+    if (!q.shared.length && r.profit != null && r.profit < 0)
       add(
         "Financials",
-        "Loss · CAD " + r.profit.toFixed(2),
+        (r.invoiced===0?"Check missing revenue · CAD ":"Recorded loss · CAD ") + r.profit.toFixed(2),
         undefined,
         p.ownerId,
         "Financials",

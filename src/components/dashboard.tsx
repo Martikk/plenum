@@ -22,7 +22,7 @@ export function Portfolio() {
         r,
         over,
         estimate,
-        priority: Number(over) + Number(r.overdue) + r.late.length,
+        priority: (r.invoiced===0 && r.cost>0 ? 5:0) + Number(over) + Number(r.overdue) + r.late.length,
       };
     })
     .sort((a, b) => b.priority - a.priority);
@@ -54,7 +54,7 @@ export function Portfolio() {
             max={r.jobs.length || 1}
           />
           <div className="text-xs text-ink-2">
-            {r.overdue ? "Overdue" : p.status} · {r.late.length} late milestones
+            {!r.incomplete && r.invoiced===0 && r.cost>0 ? "Review unbilled costs · "+money(r.cost) : r.overdue ? "Overdue" : p.status} · {r.late.length} late milestones
             ·{" "}
             {r.incomplete
               ? "Partial data"

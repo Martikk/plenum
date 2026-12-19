@@ -1,4 +1,5 @@
 "use client";
+import { nextMaterialNumber } from "@/lib/po-number";
 import { useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { reserveMaterialNumber } from "@/lib/api";
@@ -10,7 +11,7 @@ export function useAddMaterial(wo: number) {
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, fail] = useState("");
-  async function add(line: Omit<MaterialEntry, "id">, quoted = false) {
+  async function add(line: Omit<MaterialEntry, "id">, quoted = false, issuePO = false) {
     if (lock.current) return false;
     lock.current = true;
     setBusy(true);
@@ -30,7 +31,10 @@ export function useAddMaterial(wo: number) {
         )
       )
         throw new Error();
-      state.addMaterial(wo, line, quoted, id);
+      if(issuePO && !quoted){
+        const number=id??nextMaterialNumber(new Set(state.workOrders.flatMap(j=>j.materials.flatMap(m=>[m.id,Number(m.orderRef)]))));
+        state.addMaterial(wo,{...line,orderRef:String(number)},false,number);
+      }else state.addMaterial(wo, line, quoted, id);
       const key = quoted ? "quotedMaterials" : "materials";
       if (
         useStore.getState().workOrders.find((w) => w.id === wo)?.[key]

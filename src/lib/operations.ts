@@ -84,6 +84,8 @@ export const flows: Record<Section, Record<string, string>> = {
   },
   Time: {
     "Set rate": "Employee Date Rate Cost Burden Notes",
+    "Approve change": "RequestID Date Notes",
+    "Reject change": "RequestID Date Notes",
     "Pay statement":
       "Employee Date Due Gross Deductions Net Reference Tax? EmployerCost?",
     "Close through": "Date Notes",
@@ -285,6 +287,14 @@ export function validate(
       if (prev?.action !== "Approve") throw Error("No approved entry");
       f.Date = prev.fields.Date;
     }
+    if (area === "Time" && f.RequestID) {
+      const rate = openChanges(rows).find(e => e.area==="Time" && e.action==="Set rate" && e.id===+f.RequestID);
+      if (!rate) throw Error("Select a pending payroll rate");
+      if (action==="Approve change" && closed && rate.fields.Date<=closed)
+        throw Error("Rate falls in a closed period");
+    }
+    if (area==="Time" && action==="Close through" && openChanges(rows).some(e=>e.action==="Set rate" && e.fields.Date<=f.Date))
+      throw Error("Decide pending payroll rates before closing the period");
     if (closed && f.Date <= closed)
       throw Error("Period closed through " + closed);
     if (
@@ -292,7 +302,7 @@ export function validate(
       (!+f.Rate ||
         !+f.Cost ||
         +f.Burden > 100 ||
-        rows.some(
+        unrejected(rows).some(
           (e) =>
             e.action === action &&
             e.fields.Employee === f.Employee &&
@@ -574,7 +584,7 @@ export function latest(rows: Entry[], key: string) {
 }
 
 export function effectiveRate(rows: Entry[], employee: string, date: string) {
-  return rows
+  return posted(rows)
     .filter(
       (e) =>
         e.area === "Time" &&
@@ -675,6 +685,7 @@ export function pendingPayroll(
 }
 
 export function needsDecision(area: Section, action: string) {
+  if(area==="Time") return action==="Set rate";
   return (
     area === "Finance" &&
     !["Approve change", "Reject change", "Close through"].includes(action)
