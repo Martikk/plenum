@@ -55,6 +55,7 @@ const day = () =>
   );
 const lanes: Record<string, string[]> = {
   "Project manager": [],
+  Dispatch: ["Resources", "Schedule", "Timeline", "Site"],
   Field: ["Site", "Timeline", "Register", "Resources"],
   Purchasing: ["Procurement", "Delivery", "Subtrades"],
   Accounting: ["Financials", "Subtrades"],
@@ -422,6 +423,9 @@ export function Workspace(props: Props) {
           value={role}
           onChange={(e) => {
             setRole(e.target.value);
+            filter("All");
+            search("");
+            more(30);
             pick(0);
             try {
               localStorage.setItem(key, e.target.value);

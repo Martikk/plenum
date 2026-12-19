@@ -4,7 +4,7 @@ import { ymd } from "@/lib/logic";
 import type { Project } from "@/lib/types";
 import type { Line, Book } from "@/lib/client-pdf";
 import { sections } from "@/lib/follow-ups";
-type Visit = { start: Date; end: Date };
+type Visit = { start: Date; end: Date | null };
 export function Manual({ project }: { project: Project }) {
   return <ProjectPDF project={project} manual />;
 }
@@ -40,15 +40,15 @@ export function ProjectPDF({
     new Map(
       visits.map(({ start, end }) => {
         const day = ymd(start),
-          last = ymd(new Date(+end - 1));
+          last = end ? ymd(new Date(+end - 1)) : day;
         return [
-          day + last,
+          day + last + (end ? "" : "-open"),
           {
-            id: "v" + day + last,
-            label: "Site visit",
+            id: "v" + day + last + (end ? "" : "-open"),
+            label: end ? "Site visit" : "Site visit (start only)",
             start: day,
             end: last,
-            state: "Scheduled",
+            state: end ? "Scheduled" : "End unconfirmed",
           },
         ];
       }),

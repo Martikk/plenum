@@ -104,8 +104,8 @@ export function ProjectOperations({
     .flatMap((w) =>
       w.kind === "WO"
         ? w.roles.flatMap((r) =>
-            r.start && r.end && r.personId
-              ? [{ w, r, start: new Date(r.start), end: new Date(r.end) }]
+            !r.quoteOnly && r.status !== "Declined" && r.start && Number.isFinite(Date.parse(r.start))
+              ? [{ w, r, start: new Date(r.start), end: r.end && Date.parse(r.end)>Date.parse(r.start) ? new Date(r.end) : null }]
               : [],
           )
         : [],
@@ -381,12 +381,12 @@ export function ProjectOperations({
                   {visits
                     .filter(
                       (v) =>
-                        ymd(v.start) <= day && ymd(new Date(+v.end - 1)) >= day,
+                        v.end ? ymd(v.start) <= day && ymd(new Date(+v.end - 1)) >= day : ymd(v.start) === day,
                     )
-                    .map(({ w, r, start }) => (
+                    .map(({ w, r, start, end }, index) => (
                       <Link
                         className="block p-1 rounded bg-primary-soft text-primary text-xs"
-                        key={w.id + "-" + r.id}
+                        key={w.id + "-" + (r.id ?? index)}
                         href={href(w.id)}
                       >
                         #{w.id} ·{" "}
@@ -397,7 +397,7 @@ export function ProjectOperations({
                             })
                           : "Continues"}
                         <br />
-                        {L.person(r.personId)?.name}
+                        {L.person(r.personId)?.name || "Unassigned"}{!end && " · End unconfirmed"}
                         {parts.some((p) => p.w.id === w.id) &&
                           r.status !== "Complete" && (
                             <span
@@ -423,10 +423,10 @@ export function ProjectOperations({
               <summary className="cursor-pointer">
                 All scheduled visits ({visits.length})
               </summary>
-              {visits.map(({ w, r, start }) => (
+              {visits.map(({ w, r, start, end }, index) => (
                 <button
                   className="block text-primary py-1"
-                  key={w.id + "-" + r.id}
+                  key={w.id + "-" + (r.id ?? index)}
                   onClick={() =>
                     setOffset(
                       (Date.parse(ymd(start)) - Date.parse(ymd(new Date()))) /
@@ -435,7 +435,7 @@ export function ProjectOperations({
                   }
                 >
                   #{w.id} · {fmtDateTime(start.toISOString())} ·{" "}
-                  {L.person(r.personId)?.name}
+                  {L.person(r.personId)?.name || "Unassigned"}{!end && " · End unconfirmed"}
                 </button>
               ))}
             </details>

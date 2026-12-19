@@ -1008,11 +1008,12 @@ export function DeliveryDesk({ project: p, jobs, open }: Props) {
       </div>
     );
   }
+  const missingDates = !p.start || !p.due || incoming.some(x=>!x.eta || !x.required);
   const metrics = [
     ["Waiting on", actions.length + waiting.length, Clock3],
     ["Equipment tracker", incoming.length, PackageOpen],
     ["Calendar", calendar.filter((t) => t.date >= today).length, CalendarDays],
-    ["Schedule risks", alerts.length, TriangleAlert],
+    ["Schedule risks", missingDates ? alerts.length ? alerts.length + " · partial" : "Unknown" : alerts.length, TriangleAlert],
   ] as const;
   return (
     <section className={css.desk}>
@@ -1211,10 +1212,11 @@ export function DeliveryDesk({ project: p, jobs, open }: Props) {
           ))}
         {tab === "Schedule risks" && (
           <>
+            {missingDates && <p>Check project start and finish dates, equipment ETAs and required dates before relying on the risk count.</p>}
             {alerts.length ? (
               alerts.map(({ item, text }, i) => row(item, text, String(i)))
             ) : (
-              <p>No conflicts detected in tracked records.</p>
+              !missingDates && <p>No conflicts detected in tracked records.</p>
             )}
             <nav>
               <button className="btn btn-sm" onClick={() => open("Timeline")}>

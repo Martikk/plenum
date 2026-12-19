@@ -11,12 +11,12 @@ import { ProjectOperations } from "@/components/project-operations";
 import { RecordFiles } from "@/components/record-files";
 import { linkableOrgs } from "@/lib/logic";
 import Link from "next/link";
-import { Suspense, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Check, Copy, FolderKanban, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useLookups, useStore } from "@/lib/store";
 import { useCan } from "@/lib/perms";
-import { DEFAULT_COMPANY, deriveStatus, fmtDate, mergeFields, money, pct, projectRollup, ymd } from "@/lib/logic";
+import { DEFAULT_COMPANY, deriveStatus, fmtDate, mergeFields, money2, money, pct, projectRollup, ymd } from "@/lib/logic";
 import { Chip, Empty, Field, PageHeader, WOStatusBadge } from "@/components/ui";
 import { ClassicCard, ClassicSearch, CRow, LayoutSwitch, RO, useLayout, type Layout } from "@/components/classic";
 import type { MilestoneStatus, Project, ProjectStatus } from "@/lib/types";
@@ -91,16 +91,16 @@ function Projects() {
         {STATUSES.map((x) => <Chip key={x} active={st === x} onClick={() => setSt(x)} count={s.projects.filter((p) => p.status === x).length}>{x}</Chip>)}
         <Chip active={st === "all"} onClick={() => setSt("all")}>All</Chip>
       </div>
-      <section className="grid grid-cols-2 lg:grid-cols-5 gap-2">
+      {edit && <><section className="grid grid-cols-2 lg:grid-cols-5 gap-2">
       <button className={"card text-left p-3 "+(risk?"ring-2 ring-primary":"")} aria-pressed={risk} onClick={()=>focusRisk(!risk)}><span className="label">At risk · {flagged.size} of {filtered.length}</span><strong className="block text-primary">{risk?"Clear filter":"Review risks →"}</strong></button>
       {totals&&[["Invoiced",totals.invoiced],["Marked paid",totals.collected],["Direct costs",totals.cost],["Gross profit",!totals.jobs.length||list.some(p=>{const r=results.get(p.id)!;return r.incomplete||(r.jobs.length&&r.profit==null)})?null:totals.profit]].map(([label,n])=><div key={label} className="card p-3"><div className="label">{label}</div><strong className="text-lg num">{typeof n==="number"?money(n):"Incomplete"}</strong></div>)}
-      </section><p className="text-xs text-ink-2">{list.some(p=>p.importedCosts) && "Imported costs are provisional. "}Shared jobs counted once. Risks include delays, losses, forecast overruns and incomplete costs.</p>
+      </section><p className="text-xs text-ink-2">{list.some(p=>p.importedCosts) && "Imported costs are provisional. "}Shared jobs counted once. Risks include delays, losses, forecast overruns and incomplete costs.</p></>}
       {edit&&<PortfolioChart items={list.map(p=>({p,r:results.get(p.id)!}))}/>}
       {edit&&<Sheet name="Edit projects" columns={["Name","Budget","Due"]} rows={list.map(p=>({id:String(p.id),label:"#"+p.id,cells:[p.name,String(p.budget??""),p.due||""]}))} validate={([name,n,d])=>!name.trim()||name.length>200?"Check name":n&&!validMoney(n)?"Invalid budget":!validDay(d)?"Use YYYY-MM-DD":""} save={rows=>rows.forEach(({id,cells})=>s.saveProject({...s.projects.find(p=>p.id===+id)!,name:cells[0],budget:cells[1]?+cells[1]:undefined,due:cells[2]||undefined}))}/>}
       {list.length === 0 ? <Empty>No projects here.</Empty> : (
         <div className="card overflow-x-auto">
           <table className="w-full text-[13.5px]">
-            <thead><tr className="text-left label border-b border-line"><th className="px-3 py-2">Project</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Owner</th><th className="px-3 py-2">Due</th><th className="px-3 py-2 text-right">Work orders</th><th className="px-3 py-2">Milestones</th><th className="px-3 py-2 text-right">Cost</th><th className="px-3 py-2 text-right">Gross profit</th><th className="px-3 py-2 text-right">Budget used</th></tr></thead>
+            <thead><tr className="text-left label border-b border-line"><th className="px-3 py-2">Project</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Owner</th><th className="px-3 py-2">Due</th><th className="px-3 py-2 text-right">Work orders</th><th className="px-3 py-2">Milestones</th>{edit && <><th className="px-3 py-2 text-right">Cost</th><th className="px-3 py-2 text-right">Gross profit</th><th className="px-3 py-2 text-right">Budget used</th></>}</tr></thead>
             <tbody>
               {list.map((p) => {
                 const r = results.get(p.id)!;
@@ -112,8 +112,8 @@ function Projects() {
                     <td className="px-3 py-2 num">{p.due ? fmtDate(p.due + "T12:00") : "—"}{r.overdue && <span className="ml-1 text-[11.5px]" style={{ color: "var(--danger)" }}>overdue</span>}</td>
                     <td className="px-3 py-2 num text-right">{r.done}/{r.jobs.length}</td>
                     <td className="px-3 py-2">{r.msDone}/{p.milestones.length}{r.late.length > 0 && <span className="ml-1 text-[11.5px]" style={{ color: "var(--warn)" }}>{r.late.length} late</span>}</td>
-                    <td className="px-3 py-2 num text-right">{money(r.cost)}</td><td className="px-3 py-2 num text-right"><Link href={"/projects?id="+p.id+"&view=Financials"} className="underline decoration-dotted underline-offset-4" style={{color:(r.profit??0)<0?"var(--danger)":undefined}}>{!r.jobs.length&&!r.incomplete?"No jobs":r.profit==null?"Check costs":money(r.profit)}</Link></td>
-                    <td className="px-3 py-2 num text-right">{r.budgetUsed == null ? "—" : pct(r.budgetUsed)}</td>
+                    {edit && <><td className="px-3 py-2 num text-right">{money(r.cost)}</td><td className="px-3 py-2 num text-right"><Link href={"/projects?id="+p.id+"&view=Financials"} className="underline decoration-dotted underline-offset-4" style={{color:(r.profit??0)<0?"var(--danger)":undefined}}>{!r.jobs.length&&!r.incomplete?"No jobs":r.profit==null?"Check costs":money(r.profit)}</Link></td>
+                    <td className="px-3 py-2 num text-right">{r.budgetUsed == null ? "—" : pct(r.budgetUsed)}</td></>}
                   </tr>);
               })}
             </tbody>
@@ -147,7 +147,18 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
   const office = s.people.filter((x) => x.kind === "staff");
   const projTpls = s.docTemplates.filter((t) => t.doc === "project");
   const save = (patch: Partial<Draft>) => { if (!p) return; s.saveProject({ ...p, ...patch }); };
-  const candidates = s.workOrders.filter((w) => !cur.woIds.includes(w.id)).sort((a, b) => Number(b.orgId === cur.orgId) - Number(a.orgId === cur.orgId) || b.id - a.id).slice(0, 300);
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(40);
+  const candidates = useMemo(() => {
+    const linked = new Set(cur.woIds);
+    const term = query.trim().toLowerCase().replace(/^#/, "");
+    const names = term ? new Map(s.buildings.map(b=>[b.id,b.name])) : null;
+    const matches = s.workOrders.filter(w => !linked.has(w.id) && (!term ||
+      String(w.id).includes(term) || w.customerRequest?.toLowerCase().includes(term) ||
+      names?.get(w.buildingId)?.toLowerCase().includes(term)));
+    return matches.sort((a,b) => Number(String(b.id) === term) - Number(String(a.id) === term)
+      || Number(b.orgId === cur.orgId) - Number(a.orgId === cur.orgId) || b.id-a.id);
+  }, [s.workOrders, cur.woIds, cur.orgId, query, s.buildings]);
   const nextMs = Math.max(0, ...cur.milestones.map((m) => m.id)) + 1;
   // A project can't sit under itself or one of its own sub-projects.
   const below = (pid: number): number[] => s.projects.filter((x) => x.parentId === pid).flatMap((x) => [x.id, ...below(x.id)]);
@@ -179,12 +190,19 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
                   </li>))}
               </ul>)}
             {edit && (
-              <div className="flex gap-2 mt-3">
-                <select className="field flex-1" aria-label="Work order to link" value={addWo} onChange={(e) => setAddWo(e.target.value)}>
+              <div className="mt-3 space-y-2">
+                <input className="field w-full" type="search" aria-label="Find a work order or quote" placeholder="Search by #, building or request" value={query} onChange={e=>{setQuery(e.target.value); setAddWo(""); setLimit(40)}} />
+                <div className="flex gap-2">
+                <select className="field flex-1 min-w-0" aria-label="Work order to link" value={addWo} onChange={(e) => setAddWo(e.target.value)}>
                   <option value="">Link a work order or quote…</option>
-                  {candidates.map((w) => <option key={w.id} value={w.id}>#{w.id} {w.kind === "QO" ? "(quote) " : ""}· {L.building(w.buildingId)?.name} · {w.customerRequest.slice(0, 60)}</option>)}
+                  {candidates.slice(0,limit).map((w) => <option key={w.id} value={w.id}>#{w.id} {w.kind === "QO" ? "(quote) " : ""}· {L.building(w.buildingId)?.name} · {w.customerRequest?.slice(0, 60)}</option>)}
                 </select>
-                <button className="btn" disabled={!addWo} onClick={() => { save({ woIds: [...p.woIds, Number(addWo)] }); setAddWo(""); }}><Plus size={14} />Link</button>
+                <button className="btn" disabled={!addWo || !candidates.some(w=>String(w.id)===addWo)} onClick={() => { save({ woIds: [...p.woIds, Number(addWo)] }); setAddWo(""); }}><Plus size={14} />Link</button>
+                </div>
+                <div className="text-sm text-ink-2" role="status">
+                  {Math.min(limit,candidates.length)} of {candidates.length} matches in loaded records
+                  {limit<candidates.length && <button className="ml-2 text-primary" onClick={()=>setLimit(limit+100)}>Show more</button>}
+                </div>
               </div>)}
           </section>);
   const msSection = p && (
@@ -309,9 +327,9 @@ function ProjectView({ p, edit, onSaved, onDeleted, classic }: { p?: Project; ed
               <button className="btn btn-sm btn-ghost" aria-label="Delete project" onClick={() => { if (confirm(`Delete project "${p.name}"? Its work orders stay.`)) { s.removeProject(p.id); onDeleted(); } }}><Trash2 size={13} /></button>
             </>}
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-4">
-            {[["Work orders done", `${r.done} / ${r.jobs.length}`], ["Hours (actual / quoted)", `${r.hours.toFixed(1)} / ${r.quotedHours.toFixed(1)}`], ["Cost to date", money(r.cost)],
-              ["Contract value", cur.importedCosts && cur.baseValue==null ? "Unconfirmed" : money(revisedValue(cur,r.value))], ["Gross profit", !r.jobs.length&&!r.incomplete?"No jobs":r.profit==null?"Check costs":money(r.profit)], ["Budget used", r.budgetUsed == null ? "no budget" : `${pct(r.budgetUsed)} of ${money(p.budget!)}`]].map(([k, v]) => (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7 gap-3 mt-4">
+            {[["Work orders done", `${r.done} / ${r.jobs.length}`], ["Hours (actual / quoted)", `${r.hours.toFixed(1)} / ${r.quotedHours.toFixed(1)}`], ["Issued revenue", r.incomplete ? "Partial" : money2(r.invoiced)], ["Cost to date", r.incomplete ? "Partial" : money2(r.cost)],
+              ["Contract value", cur.importedCosts && cur.baseValue==null ? "Unconfirmed" : money(revisedValue(cur,r.value))], ["Gross profit", !r.jobs.length&&!r.incomplete?"No jobs":r.profit==null?"Check costs":money(r.profit)], ["Budget used", r.budgetUsed == null ? "no budget" : `${pct(r.budgetUsed)} of ${money(p.budget!)}`]].slice(0, edit ? undefined : 2).map(([k, v]) => (
               <div key={k} className="border-l-2 border-line pl-3"><div className="label">{k}</div><div className="num text-lg font-semibold" style={k === "Budget used" && (r.budgetUsed ?? 0) > 1 ? { color: "var(--danger)" } : undefined}>{v}</div></div>))}
           </div>
         </section>

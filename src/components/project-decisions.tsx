@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { siteLog, type SiteRecord } from "@/lib/api";
 import { orderQueue, siteMaterialGroup } from "@/lib/purchasing";
-import { nextAction } from "@/lib/project-desk";
+import { nextAction, received } from "@/lib/project-desk";
 import type { Project, WorkOrder } from "@/lib/types";
 export function Decisions({ p, jobs }: { p: Project; jobs: WorkOrder[] }) {
   const [events, set] = useState<SiteRecord[]>(),
@@ -63,6 +63,9 @@ export function Decisions({ p, jobs }: { p: Project; jobs: WorkOrder[] }) {
     (v) => !p.trades?.some((t) => t.vendor.trim().toLowerCase() === v),
   );
   const equipment = desk.filter((x) => x.kind === "Equipment");
+  const pending = equipment.filter(x => !received(x));
+  const arrival = pending.filter(x=>x.eta).sort((a,b)=>a.eta!.localeCompare(b.eta!))[0];
+  const undated = pending.filter(x=>!x.eta).length;
   const hints = list.filter(
     (x) =>
       x.kind === "Reference" &&
@@ -113,16 +116,16 @@ export function Decisions({ p, jobs }: { p: Project; jobs: WorkOrder[] }) {
       true,
     );
   for (const r of list.filter((x) =>
-    ["Requested", "Submitted", "Open", "Ready for PO", "Resolved"].includes(
+    ["Blocked", "Requested", "Submitted", "Open", "Ready for PO", "Resolved"].includes(
       x.stage,
     ),
   ))
     add(
       r.subject,
-      [r.stage, r.owner, r.due].filter(Boolean).join(" · "),
+      [r.stage, r.owner || "Owner missing", r.due || "No due date"].filter(Boolean).join(" · "),
       "Open site record",
       link("Site&panel=Log&record=" + r.root),
-      !!r.due && r.due < day,
+      r.stage === "Blocked" || (!!r.due && r.due < day),
     );
   for (const x of hints)
     add(
@@ -131,7 +134,7 @@ export function Decisions({ p, jobs }: { p: Project; jobs: WorkOrder[] }) {
       "Prepare tracker entry",
       link("Delivery&source=" + x.root),
     );
-  if (
+  const missingIFC =
     !desk.some((x) => x.kind === "Link" && x.state === "IFC" && x.rev) &&
     !list.some(
       (x) =>
@@ -145,8 +148,8 @@ export function Decisions({ p, jobs }: { p: Project; jobs: WorkOrder[] }) {
             x.subject.toLowerCase() === y.subject.toLowerCase() &&
             y.root > x.root,
         ),
-    )
-  )
+    );
+  if(events && !failed && missingIFC)
     add(
       "Confirm the IFC revision",
       "A folder alone does not establish which revision the crew can use. Check the source, then issue the approved sheet.",
@@ -199,7 +202,7 @@ export function Decisions({ p, jobs }: { p: Project; jobs: WorkOrder[] }) {
         <span className="text-ink-2 text-sm">{queue.length} checks</span>
         <Link
           className="ml-auto text-primary text-sm"
-          href={link("Site&panel=3%20weeks")}
+          href={link("Lookahead")}
         >
           3-week plan →
         </Link>
@@ -254,7 +257,13 @@ export function Decisions({ p, jobs }: { p: Project; jobs: WorkOrder[] }) {
         </Link>
         <Link href={link("Delivery&focus=equipment")}>
           <b>Equipment</b>
-          {equipment.length} tracked · {hints.length} to verify
+          {arrival ? <>{arrival.title} · {arrival.eta! < day ? "Overdue" : arrival.confirmed ? "Confirmed ETA" : "Estimated"} {arrival.eta}</> : pending.length ? "Awaiting ETA" : equipment.length ? "No pending deliveries" : "Nothing tracked"}
+          {undated > 0 && <> · {undated} without ETA</>}
+          {hints.length > 0 && <> · {hints.length} to verify</>}
+        </Link>
+        <Link href={link("Site&panel=Drawings")}>
+          <b>IFC drawings</b>
+          {failed ? "Log unavailable" : !events ? "Checking…" : missingIFC ? "Confirm revision" : "Review recorded revision"}
         </Link>
         <Link href={link("Handover")}>
           <b>Maintenance</b>
