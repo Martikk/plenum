@@ -468,6 +468,7 @@ export interface ImportedJobCost {
   zeroHours: number; zeroItems: number;
 }
 export interface Project {
+  desk?: import("./project-desk").Entry[];
   progressIssues?: {from:string;through:string;interval:number;created:string;dates:Record<number,string>;next:string;photos:number}[];
   trades?: import("./trades").Trade[];
   followUps?: import("./follow-ups").FollowUp[];

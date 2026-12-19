@@ -1,5 +1,6 @@
 "use client";
 import { useSearchParams } from "next/navigation";
+import {DeliveryDesk} from "./delivery-desk";
 import { Brief,FollowUps } from "./project-follow-ups";
 import { Trades } from "./project-trades";
 import {ProgressReport} from "./progress-report";
@@ -130,6 +131,7 @@ export function ProjectOperations({
               </Link>
             )}
           </div>
+          <DeliveryDesk key={project.id} project={project} jobs={jobs} open={setView}/>
           <Brief project={project} jobs={jobs} open={setView}/>
           <ProjectInsights project={project} open={setView} />
           <div className="divide-y divide-line">

@@ -926,3 +926,5 @@ export async function reserveMaterialNumber(wo?:number) {
 export type SourceNotes = { date: string; scope: string | null; instructions: string | null };
 export const getSourceNotes = (id: number) =>
   call<{ notes: SourceNotes | null }>(`/api/work-orders/${id}/source-notes`);
+
+export const projectAssistant=(id:number,mode:"email"|"risk",input:string)=>call<{text:string}>("/api/ai/projects/"+id,{method:"POST",body:JSON.stringify({mode,input})})
