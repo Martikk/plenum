@@ -303,6 +303,8 @@ export const SCHEDULE_COLORS = [["Blue", "assigned"], ["Purple", "posted"], ["Or
 export type ScheduleColor = (typeof SCHEDULE_COLORS)[number][1];
 
 export interface WorkOrder {
+  /** Source progress for migrated records with no technician or an unresolved follow-up. */
+  verifiedProgress?: { status: "Complete" | "Incomplete"; assignmentKey: string; checkedAt: string };
   id: number; kind: "QO" | "WO"; name: string;
   /** M-124: manual colour on the schedule (Colour by › Work order); unset = an automatic colour per work order. */
   scheduleColor?: ScheduleColor;

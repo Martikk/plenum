@@ -124,6 +124,27 @@ const TIME_MULT: Record<TimeType, number> = {
   Regular: 1, "OT 1.5": 1.5, "OT 2.0": 2, "Call Out 1.5": 1.5, "Call Out 2.0": 2,
 };
 
+/** Bind a verified import to the original record and its current crew. No names or contact details. */
+export function assignmentKey(w: WorkOrder): string {
+  const crew = w.roles.filter(r => TECH_ROLES.includes(r.type) && r.type !== "Service Coordinator")
+    .sort((a,b) => a.id-b.id)
+    .map(r => [r.id,r.type,r.personId,r.status,!!r.quoteOnly]);
+  return JSON.stringify([w.id,w.kind,crew]);
+}
+
+export function verifiedProgress(w: WorkOrder) {
+  const p = w.verifiedProgress;
+  return p && !w.closed && !w.voided && p.assignmentKey === assignmentKey(w) ? p : undefined;
+}
+
+/** Never accept a new source status from a client or resurrect one after reassignment. */
+export function retainProgress(before: WorkOrder | null, changed: WorkOrder): WorkOrder {
+  if (!before?.verifiedProgress && !changed.verifiedProgress) return changed;
+  const next = { ...changed, verifiedProgress: before ? verifiedProgress(before) : undefined };
+  if (!verifiedProgress(next)) delete next.verifiedProgress;
+  return next;
+}
+
 /**
  * WO status is derived from the statuses of tech roles (spec: "status is not set directly").
  * A crew with completed and outstanding assignments is incomplete.
@@ -131,6 +152,8 @@ const TIME_MULT: Record<TimeType, number> = {
  */
 export function deriveStatus(wo: WorkOrder): WOStatus {
   if (wo.closed) return "Closed";
+  const progress = verifiedProgress(wo);
+  if (progress) return progress.status;
   const tech = wo.roles.filter((r) => (wo.kind === "QO" || !r.quoteOnly) && TECH_ROLES.includes(r.type) && r.type !== "Service Coordinator");
   const active = tech.filter((r) => r.status !== "Declined" && r.status !== "Holding" && r.status !== "Posted" && r.personId);
   if (active.length === 0) return "Unassigned";

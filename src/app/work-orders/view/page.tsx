@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { PERSONAS, useLookups, useStore } from "@/lib/store";
 import {
-  billing, deriveStatus, economics, ratesFor, fmtDate, fmtDateTime, invoiceSubtotal, materialSell, money, money2, pct, typeCode, marginThresholdFor, PST,
+  billing, deriveStatus, verifiedProgress, economics, ratesFor, fmtDate, fmtDateTime, invoiceSubtotal, materialSell, money, money2, pct, typeCode, marginThresholdFor, PST,
   ymd, underWarranty, customerVisit, peopleAtBuilding,
 } from "@/lib/logic";
 import { WarrantyBadge } from "@/components/equipment-ui";
@@ -142,6 +142,10 @@ function WODetail() {
               {isQ && w.previousWoId && <Link href={`/work-orders/view?id=${w.previousWoId}`} className="text-[12px] text-ink-3 hover:text-primary">from WO #{w.previousWoId}</Link>}
             </div>
             <h1 className="text-[22px] font-semibold tracking-tight mt-1.5"><span className="num text-ink-3 mr-2">#{w.id}{isQ && w.quoteRevision ? <span className="text-[14px]"> rev {w.quoteRevision}</span> : null}</span><BuildingLink id={b.id} /></h1>
+            {verifiedProgress(w) && <p className="mt-2 text-sm text-ink-2">
+              <strong>Verified progress · {st}</strong> · {fmtDate(w.verifiedProgress!.checkedAt)}
+              {st === "Complete" ? " · No technician listed in the original record." : " · Follow-up on hold. Check Roles before closing."}
+            </p>}
             {!isQ && <div className="mt-1"><CardWarning c={c} compact /></div>}
             <div className="mt-2 space-y-2 empty:hidden"><AccountIssueBanner c={c} />{!isQ && <PreAuthNote w={w} c={c} />}</div>
             {hasPerm(s, "office.records") && !w.voided && !s.projects.some(p => p.woIds.includes(w.id)) &&

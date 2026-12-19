@@ -12,7 +12,7 @@ import type {
 } from "./types";
 import { nextMaterialNumber } from "./po-number";
 import { ID_FLOOR, nextIdAbove } from "./idfloor";
-import { actualsInvoiceLines, canRelink, pmDueDate, applySettings, rolesFromContract, lockedInvoiceChange, lockedTimeChange, bcStatHolidays, billing, deriveStatus, DEFAULT_SETTINGS, backfillMilestones, nextRevision, stampMilestones, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
+import { actualsInvoiceLines, canRelink, pmDueDate, applySettings, rolesFromContract, lockedInvoiceChange, lockedTimeChange, bcStatHolidays, billing, deriveStatus, retainProgress, DEFAULT_SETTINGS, backfillMilestones, nextRevision, stampMilestones, newUnitCheck, splitHours, timeOffBlocks, withStatus, outOfRange, procedureForType, specText, ymd, type CalcSettings } from "./logic";
 import { planMerge, type MergeKind } from "./merge";
 /** Append a rate-log entry when rates or markups changed. */
 function logRates(prev: Contract, next: Contract, by: string, note: string): Contract {
@@ -186,7 +186,7 @@ export const useStore = create<State>()(
       const patchWO = (woId: number, fn: (w: WorkOrder) => WorkOrder) =>
         set((s) => {
           const w = s.workOrders.find((x) => x.id === woId); if (!w) return {};
-          const changed = fn(w); const err = lockedTimeChange(w, changed, s.settings.booksClosedThrough);
+          const changed = retainProgress(w, fn(w)); const err = lockedTimeChange(w, changed, s.settings.booksClosedThrough);
           if (err) { refuse(err); return {}; }
           // Milestones are stamped here for the screen; the server stamps them again on save (T-27).
           const next = stampMilestones(w, changed, new Date().toISOString(), me());
