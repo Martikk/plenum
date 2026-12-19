@@ -136,7 +136,7 @@ export function sourceTrades(jobs: import("./types").WorkOrder[]) {
 }
 
 export function compareTrade(t: Trade, jobs: import("./types").WorkOrder[]) {
-  const actual = sourceTrades(jobs).filter(
+  const actual = sourceTrades(jobs.filter(w=>!w.voided)).filter(
     (x) =>
       !x.quote &&
       (!t.wo || t.wo === x.wo) &&
@@ -162,7 +162,7 @@ export function compareTrade(t: Trade, jobs: import("./types").WorkOrder[]) {
         ref: d.ref,
         count: matches.length,
         difference:
-          !matches.length || matches.some((x) => x.m.unitCost == null)
+          !matches.length || matches.some((x) => !x.m.unitCost || !x.m.qty)
             ? null
             : sum - (d.kind === "Credit" ? -1 : 1) * d.cents,
       };

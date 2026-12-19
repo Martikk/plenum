@@ -1,4 +1,5 @@
 "use client";
+import {useSearchParams} from "next/navigation";
 import { useState } from "react";
 import { files, recordFiles, apiEnabled } from "@/lib/api";
 import { useStore, useLookups } from "@/lib/store";
@@ -28,10 +29,11 @@ export function Trades({
     today = new Intl.DateTimeFormat("sv-SE", {
       timeZone: "America/Vancouver",
     }).format(new Date());
+  const initialVendor=useSearchParams().get("vendor") || "";
   const [form, edit] = useState<Partial<Trade> | null>(null),
     [busy, set] = useState(false),
     [error, fail] = useState(""),
-    [q, find] = useState("");
+    [q, find] = useState(initialVendor);
   const source = sourceTrades(jobs.filter((w) => !w.voided));
   const [kind, select] = useState("All");
   const actual = source.filter((x) => !x.quote);
@@ -561,7 +563,7 @@ export function Trades({
                   {!x.count
                     ? "No matching supplier and reference"
                     : x.difference == null
-                      ? "Price missing"
+                      ? "Verify price or quantity"
                       : x.difference === 0
                         ? "Matched " + x.count + " lines"
                         : "Variance " + money2(x.difference / 100)}

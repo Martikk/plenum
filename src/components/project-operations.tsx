@@ -80,7 +80,7 @@ export function ProjectOperations({
   function setView(name: string) {
     const url = new URL(location.href);
     url.searchParams.set("view", name);
-    for (const key of ["ticket", "entry", "panel", "source", "focus", "record"])
+    for (const key of ["ticket", "entry", "panel", "source", "focus", "record", "vendor", "area"])
       url.searchParams.delete(key);
     history.pushState(null, "", url);
   }

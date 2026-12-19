@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { equipmentReference, issuedIFC } from "@/lib/project-review";
 import { RiskBrief } from "./project-lifecycle";
 import Link from "next/link";
 import {
@@ -69,13 +70,11 @@ export function Decisions({ p, jobs }: { p: Project; jobs: WorkOrder[] }) {
   const hints = list.filter(
     (x) =>
       x.kind === "Reference" &&
-      /pump|equipment|fan coil|boiler|chiller|compressor|air handler/i.test(
-        x.subject,
-      ) &&
+      equipmentReference(x.subject) &&
       !equipment.some(
-        (e) => e.title.toLowerCase() === x.subject.toLowerCase(),
+        (e) => e.title.toLowerCase() === x.subject.toLowerCase() && (!e.wo || +e.wo===x.wo),
       ) &&
-      !list.some((e) => e.kind === "Equipment" && e.subject === x.subject),
+      !list.some((e) => e.kind === "Equipment" && e.wo===x.wo && e.subject === x.subject),
   );
   const queue: {
     title: string;
@@ -112,7 +111,7 @@ export function Decisions({ p, jobs }: { p: Project; jobs: WorkOrder[] }) {
         .join(" · ") +
         ". Profit is provisional until these entries are verified.",
       "Review cost lines",
-      link("Site&panel=Controls"),
+      link("Checks&area=Costs"),
       true,
     );
   for (const r of list.filter((x) =>
@@ -134,34 +133,20 @@ export function Decisions({ p, jobs }: { p: Project; jobs: WorkOrder[] }) {
       "Prepare tracker entry",
       link("Delivery&source=" + x.root),
     );
-  const missingIFC =
-    !desk.some((x) => x.kind === "Link" && x.state === "IFC" && x.rev) &&
-    !list.some(
-      (x) =>
-        x.kind === "Drawing" &&
-        x.stage === "Issued" &&
-        /\bIFC\b/i.test(x.subject) &&
-        !list.some(
-          (y) =>
-            y.kind === "Drawing" &&
-            x.wo === y.wo &&
-            x.subject.toLowerCase() === y.subject.toLowerCase() &&
-            y.root > x.root,
-        ),
-    );
+  const missingIFC = work.some(w=>!issuedIFC(list,w.id));
   if(events && !failed && missingIFC)
     add(
       "Confirm the IFC revision",
       "A folder alone does not establish which revision the crew can use. Check the source, then issue the approved sheet.",
       "Review drawings",
-      link("Site&panel=Drawings"),
+      link("Checks&area=Documents"),
     );
   if (candidates.length)
     add(
       candidates.length + " subcontractors to review",
       "Supplier names from actual lines. Confirm scope and ownership before creating packages.",
       "Review companies",
-      link("Subtrades"),
+      link("Checks&area=Subtrades"),
     );
   if (!p.start || !p.due || !p.ownerId)
     add(
@@ -263,7 +248,7 @@ export function Decisions({ p, jobs }: { p: Project; jobs: WorkOrder[] }) {
         </Link>
         <Link href={link("Site&panel=Drawings")}>
           <b>IFC drawings</b>
-          {failed ? "Log unavailable" : !events ? "Checking…" : missingIFC ? "Confirm revision" : "Review recorded revision"}
+          {failed ? "Log unavailable" : !events ? "Checking…" : !work.length ? "No active work orders" : missingIFC ? "Confirm revision" : "Review recorded revision"}
         </Link>
         <Link href={link("Handover")}>
           <b>Maintenance</b>

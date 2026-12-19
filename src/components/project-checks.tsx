@@ -1,4 +1,5 @@
 "use client";
+import {ProjectReview} from "./project-review";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { connections, jobModel, apiEnabled, type FitReport } from "@/lib/api";
@@ -89,6 +90,7 @@ export function ProjectChecks({ p, jobs }: { p: Project; jobs: WorkOrder[] }) {
         </button>
       </header>
       <p>Read-only review. No invoices, payments or messages are sent.</p>
+      <ProjectReview p={p} jobs={jobs} reload={reload}/>
       <header>
         <h3 className="mr-auto">Work order benchmarks</h3>
         {work.length > 0 && (
